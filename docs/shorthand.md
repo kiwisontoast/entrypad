@@ -538,7 +538,9 @@ Diagnostics from the parser itself:
 
 ## Spreadsheet paste
 
-Rows copied from Excel or Google Sheets can be pasted into the editor, and a `.csv` or `.tsv` file can be dropped on it. The rows are turned into entries written in the shorthand, laid out as the formatter writes them. The spreadsheet is only an input: once the rows are imported, the shorthand text is the book.
+Rows copied from Excel or Google Sheets can be pasted into the editor, and a `.csv`, `.tsv` or `.txt` file can be dropped on it or opened with Open file. The rows are turned into entries written in the shorthand, laid out as the formatter writes them, and inserted at the cursor (or after the entry the cursor is in, so no entry is split). The spreadsheet is only an input: once the rows are imported, the shorthand text is the book, and a single undo takes the import out again.
+
+The editor converts a paste only when it is clearly a copied range: the cells are separated by tabs, there are at least two rows, each with at least two cells, and the first row is a header naming at least two of the columns below. Anything else, shorthand included, is pasted as it is. The editor's `spreadsheet.pasteRows` setting can show the columns before every conversion instead, or turn conversion off. A dropped or opened file is always previewed before it is inserted, because its rows aren't visible otherwise.
 
 The examples in this section are pasted into a book whose period is the 2026 calendar year. These rows, copied from Excel:
 
@@ -669,7 +671,7 @@ Jan 31
 
 ### Rows that can't be read
 
-The import never stops at a bad row. A row that can't be read is reported with its row number, counting the first row of the paste (usually the header) as row 1, and the other rows are imported as usual. A quoted cell with line breaks is still one row. The findings use the shorthand's codes:
+The import never stops at a bad row. A row that can't be read is reported with its row number, counting the first row of the paste (usually the header) as row 1, and the other rows are imported as usual. A quoted cell with line breaks is still one row. Once the entries are inserted, a finding about a row that became a posting is also underlined on that posting, and one about a date on the first line of its entry, until that line is edited. The findings use the shorthand's codes:
 
 | Code | Raised when |
 | --- | --- |
@@ -692,9 +694,9 @@ Entrypad reads and writes the plain-text journal format used by [hledger](https:
 
 ### Import
 
-The journal is converted to shorthand text, which from then on is the book.
+The journal is converted to shorthand text, which from then on is the book. A `.journal`, `.hledger` or `.ledger` file dropped on the editor or opened with Open file is previewed first, with its findings, and inserted into the book when confirmed.
 
-- Dates in `2026-01-03`, `2026/01/03` or `2026.01.03` form become entry dates. Status marks (`*`, `!`), codes in parentheses and secondary dates are dropped.
+- Dates in `2026-01-03`, `2026/01/03` or `2026.01.03` form become entry dates. Those inside the period of the book the journal goes into are written without a year. Status marks (`*`, `!`), codes in parentheses and secondary dates are dropped.
 - A positive amount becomes a debit and a negative amount a credit. Amounts can be written `$8,000`, `$-4,000`, `-$4,000` or `100 USD`; other commodities are flagged `invalid-amount`. A posting with no amount is filled in by the same rule as the shorthand's blank amount, on whichever side balances the transaction.
 - Colon-separated account names are matched to the chart by their last part, so `assets:cash` matches Cash. When that part matches nothing, the one account of the right type whose name contains it is used, so `liabilities:notes` matches Notes Payable and `expenses:rent` matches Rent Expense. When it matches more than one account, or none, the last part is kept as written and flagged `unknown-account` with suggestions.
 - `;` comments become `#` comments and stay with the transaction they sit in or above. Tags in a transaction's comment that name an Entrypad tag, such as `; adjusting:`, become tags.

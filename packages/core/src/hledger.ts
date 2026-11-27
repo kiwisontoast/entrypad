@@ -1,11 +1,14 @@
 import { matchAccount } from "./accounts.js";
+import { joinBlocks } from "./blocks.js";
+import { readBack } from "./rows.js";
+import type { BlockLine } from "./blocks.js";
 import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "./diagnostics.js";
 import { formatAmount, formatEntry } from "./format.js";
 import type { EntryContext } from "./format.js";
 import { parseAmount } from "./parse/amount.js";
 import { isoDate, isRealDate } from "./parse/date.js";
-import { entryTags, OPENING_ENTRY_ID, parse } from "./parse/parse.js";
+import { entryTags, OPENING_ENTRY_ID } from "./parse/parse.js";
 import { splitLines } from "./parse/text.js";
 import type { SourceLine } from "./parse/text.js";
 import { defaultSettings } from "./settings.js";
@@ -39,10 +42,19 @@ export interface HledgerImport {
   book: Book;
   /** What the import noticed, located in the journal it was given. */
   diagnostics: Diagnostic[];
+  /**
+   * The same findings located in `text` instead, for an editor to underline
+   * once the shorthand is inserted: on the comment a directive was kept as,
+   * the posting an amount belongs to, or the first line of the entry for a
+   * date. Findings about lines that were left out aren't included.
+   */
+  textDiagnostics: Diagnostic[];
 }
 
 export interface HledgerOptions {
   chart?: readonly Account[];
+  /** The period of the book the entries go into: dates inside it are written without a year. */
+  period?: { start: string; end: string };
   today?: Date;
 }
 
@@ -50,6 +62,14 @@ interface Finding {
   code: DiagnosticCode;
   message: string;
   source: SourceRange;
+  /** Where it ended up in the shorthand, once known. */
+  place?: BlockLine;
+}
+
+/** A comment line to be written, and the finding about it, if any. */
+interface Note {
+  text: string;
+  finding?: Finding;
 }
 
 const wholeWords = (haystack: string, needle: string) =>
@@ -103,17 +123,26 @@ export function importHledger(
   const findings: Finding[] = [];
   const keep = settings.hledger.keepUnsupportedAsComments;
   const blocks: string[] = [];
-  let comments: string[] = [];
+  let comments: Note[] = [];
   let entry: Entry | undefined;
+  /** Findings about the entry being read: on its first line, or on one of its postings. */
+  let entryFindings: { finding: Finding; posting?: number }[] = [];
   let mode: "none" | "entry" | "unsupported" | "comment-block" = "none";
   let previousYear: number | undefined;
   let count = 0;
   const currentYear = (options.today ?? new Date()).getFullYear();
-  const ctx: EntryContext = { chart, settings };
+  const ctx: EntryContext = { chart, settings, ...(options.period && { period: options.period }) };
   const at = (line: SourceLine, from = 0, to = line.text.length): SourceRange => ({ from: line.from + from, to: line.from + to });
 
+  const placeNotes = () =>
+    comments.forEach((c, line) => {
+      if (c.finding) c.finding.place = { block: blocks.length, line };
+    });
   const flushComments = () => {
-    if (comments.length) blocks.push(comments.join("\n"));
+    if (comments.length) {
+      placeNotes();
+      blocks.push(comments.map((c) => c.text).join("\n"));
+    }
     comments = [];
   };
   const finish = () => {
@@ -127,19 +156,28 @@ export function importHledger(
         blanks[0]!.side = net > 0 ? "cr" : "dr";
       }
       // Comments just above a transaction, or inside it, stay with it.
-      blocks.push([...comments, formatEntry(entry, ctx)].join("\n"));
+      // formatEntry writes the header, then one line per posting in order.
+      placeNotes();
+      for (const { finding, posting } of entryFindings) {
+        finding.place = { block: blocks.length, line: comments.length + (posting === undefined ? 0 : 1 + posting) };
+      }
+      blocks.push([...comments.map((c) => c.text), formatEntry(entry, ctx)].join("\n"));
       comments = [];
       if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
     }
     entry = undefined;
+    entryFindings = [];
   };
-  const unsupported = (line: SourceLine, what: string) => {
-    findings.push({
+  /** `posting` is the posting the finding is about, when the directive was part of one that is kept. */
+  const unsupported = (line: SourceLine, what: string, posting?: number) => {
+    const finding: Finding = {
       code: "unsupported-directive",
       message: `${what} isn't used by Entrypad${keep ? ", so it was kept as a comment" : " and was left out"}`,
       source: at(line, line.text.search(/\S/), line.text.trimEnd().length),
-    });
-    if (keep) comments.push(`# ${line.text.trim()}`);
+    };
+    findings.push(finding);
+    if (keep) comments.push({ text: `# ${line.text.trim()}`, finding });
+    else if (posting !== undefined) entryFindings.push({ finding, posting });
   };
 
   for (const line of splitLines(journal)) {
@@ -148,7 +186,7 @@ export function importHledger(
 
     if (mode === "comment-block") {
       if (/^end\s+comment\b/i.test(trimmed)) mode = "none";
-      else comments.push(trimmed ? `# ${trimmed}` : "#");
+      else comments.push({ text: trimmed ? `# ${trimmed}` : "#" });
       continue;
     }
     if (!trimmed) {
@@ -163,7 +201,7 @@ export function importHledger(
       finish();
       mode = "none";
       if (/^[;#*%|]/.test(text)) {
-        comments.push(`# ${text.slice(1).trim()}`.trimEnd());
+        comments.push({ text: `# ${text.slice(1).trim()}`.trimEnd() });
         continue;
       }
       if (/^comment\s*$/i.test(trimmed)) {
@@ -183,7 +221,7 @@ export function importHledger(
 
     // Indented lines belong to whatever started above them.
     if (mode === "unsupported") {
-      if (keep) comments.push(`# ${trimmed}`);
+      if (keep) comments.push({ text: `# ${trimmed}` });
       continue;
     }
     if (!entry) {
@@ -191,7 +229,7 @@ export function importHledger(
       continue;
     }
     if (trimmed.startsWith(";") || trimmed.startsWith("#")) {
-      comments.push(`# ${trimmed.slice(1).trim()}`.trimEnd());
+      comments.push({ text: `# ${trimmed.slice(1).trim()}`.trimEnd() });
       continue;
     }
     readPosting(line);
@@ -208,7 +246,9 @@ export function importHledger(
       entry.date = isoDate(year, month, day);
       previousYear = year;
     } else {
-      findings.push({ code: "invalid-date", message: `"${m[0]}" isn't a real date`, source: at(line, 0, m[0].length) });
+      const finding: Finding = { code: "invalid-date", message: `"${m[0]}" isn't a real date`, source: at(line, 0, m[0].length) };
+      findings.push(finding);
+      entryFindings.push({ finding });
     }
     let rest = line.text.slice(m[0].length);
     rest = rest.replace(/^=\S+/, ""); // a secondary date
@@ -238,7 +278,7 @@ export function importHledger(
     for (const mark of ["=", "@"]) {
       const i = amountText.indexOf(mark);
       if (i >= 0) {
-        unsupported(line, mark === "=" ? "A balance assertion" : "A price");
+        unsupported(line, mark === "=" ? "A balance assertion" : "A price", entry!.lines.length);
         amountText = amountText.slice(0, i).trim();
       }
     }
@@ -253,21 +293,29 @@ export function importHledger(
         posting.amount = Math.abs(amount.cents);
       } else {
         const from = start + text.slice(start).indexOf(amountText);
-        findings.push({ code: "invalid-amount", message: `"${amountText}" ${amount.problem}`, source: at(line, from, from + amountText.length) });
+        const finding: Finding = { code: "invalid-amount", message: `"${amountText}" ${amount.problem}`, source: at(line, from, from + amountText.length) };
+        findings.push(finding);
+        entryFindings.push({ finding, posting: entry!.lines.length });
         posting.blank = true;
       }
     }
     entry!.lines.push(posting);
   }
 
-  const shorthand = blocks.join("\n\n") + (blocks.length ? "\n" : "");
-  const book = parse(shorthand, settings, { chart, ...(options.today && { today: options.today }) }).book;
+  const joined = joinBlocks(blocks);
+  const shorthand = joined.text;
+  const book = readBack(shorthand, settings, chart, options);
   const diagnostics: Diagnostic[] = [];
+  const textDiagnostics: Diagnostic[] = [];
   for (const f of findings) {
     const severity = settings.diagnostics[f.code];
-    if (severity !== "off") diagnostics.push({ severity, code: f.code, message: f.message, target: { source: f.source } });
+    if (severity === "off") continue;
+    diagnostics.push({ severity, code: f.code, message: f.message, target: { source: f.source } });
+    const source = f.place && joined.range(f.place);
+    if (source) textDiagnostics.push({ severity, code: f.code, message: f.message, target: { source } });
   }
-  return { text: shorthand, book, diagnostics };
+  textDiagnostics.sort((a, b) => a.target.source!.from - b.target.source!.from);
+  return { text: shorthand, book, diagnostics, textDiagnostics };
 }
 
 /** The name an exported posting uses, following `hledger.exportAccountNames`. */

@@ -1,4 +1,6 @@
 import { matchAccount } from "./accounts.js";
+import { joinBlocks } from "./blocks.js";
+import type { BlockLine } from "./blocks.js";
 import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "./diagnostics.js";
 import { formatAmount, formatEntry } from "./format.js";
@@ -37,6 +39,14 @@ export interface RowImport {
   book: Book;
   /** Rows that couldn't be read, located in the text that was given. */
   diagnostics: Diagnostic[];
+  /**
+   * The same findings located in `text` instead, for an editor to underline
+   * once the shorthand is inserted: a finding about a row is placed on the
+   * posting the row became, and one about a date on its entry's first line.
+   * Findings about rows that were left out have no place there and aren't
+   * included.
+   */
+  textDiagnostics: Diagnostic[];
   delimiter: RowDelimiter;
   /** Every row's cells as read, header and blank rows included, for a preview. */
   rows: string[][];
@@ -88,6 +98,11 @@ const FIELD_NAMES: Record<RowField, string> = {
   amount: "Amount",
   side: "Dr/Cr",
 };
+
+/** The field a column's header names, if it is a name Entrypad knows. */
+export function columnField(header: string): RowField | undefined {
+  return HEADER_NAMES[headerKey(header)];
+}
 
 /** Case and punctuation don't matter, `#` reads as "no", and a trailing USD is dropped: `JE #` is `je no`. */
 export function headerKey(text: string): string {
@@ -315,6 +330,8 @@ interface Finding {
   code: DiagnosticCode;
   message: string;
   source: SourceRange;
+  /** The row it is about, counting from 1. */
+  row?: number;
 }
 
 /** A row once its cells have been read. */
@@ -335,7 +352,7 @@ interface ReadRow {
  * Reads the shorthand back as a book. Dates were written for a book with the
  * given period, so they are read inside one, with ranges into `shorthand`.
  */
-function readBack(shorthand: string, settings: EntrypadSettings, chart: readonly Account[], options: RowImportOptions): Book {
+export function readBack(shorthand: string, settings: EntrypadSettings, chart: readonly Account[], options: Pick<RowImportOptions, "period" | "today">): Book {
   const prefix = options.period ? `book "" period ${options.period.start}..${options.period.end}\n` : "";
   const book = parse(prefix + shorthand, settings, { chart, ...(options.today && { today: options.today }) }).book;
   if (!prefix) return book;
@@ -375,7 +392,7 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
   for (const [i, r] of raw.entries()) {
     if (r.unclosedQuote) {
       reported.add(i + 1);
-      findings.push({ code: "unreadable-line", message: `Row ${i + 1} has a quote that isn't closed, so the rest of the text was read as one cell`, source: { from: r.from, to: r.to } });
+      findings.push({ code: "unreadable-line", message: `Row ${i + 1} has a quote that isn't closed, so the rest of the text was read as one cell`, source: { from: r.from, to: r.to }, row: i + 1 });
     }
   }
 
@@ -436,7 +453,7 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
       return c ? { from: c.from, to: c.to } : { from: rawRow.from, to: rawRow.to };
     };
     const report = (code: DiagnosticCode, message: string, source: SourceRange = { from: rawRow.from, to: rawRow.to }) => {
-      findings.push({ code, message: `Row ${number}${message}`, source });
+      findings.push({ code, message: `Row ${number}${message}`, source, row: number });
       reported.add(number);
     };
 
@@ -572,6 +589,9 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
   const ctx: EntryContext = { chart, settings, ...(options.period && { period: options.period }) };
   const comment = settings.parsing.hashComments ? "#" : settings.parsing.semicolonComments ? ";" : undefined;
   const blocks: string[] = [];
+  /** Where each row was written: its posting, and its entry's first line. */
+  const postingOf = new Map<number, BlockLine>();
+  const headerOf = new Map<number, BlockLine>();
   let count = 0;
   for (const group of groups) {
     const lined = group.filter((r) => r.line);
@@ -597,22 +617,34 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
 
     // Memos of later rows have no place in the shorthand, so they are kept as comments.
     const notes = comment ? memos.slice(1).map((m) => `${comment} ${m}`) : [];
+    // formatEntry writes the header, then one line per posting in order.
+    const block = blocks.length;
+    for (const r of group) headerOf.set(r.number, { block, line: notes.length });
+    lined.forEach((r, j) => postingOf.set(r.number, { block, line: notes.length + 1 + j }));
     blocks.push([...notes, formatEntry(entry, ctx)].join("\n"));
     if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
   }
 
-  const shorthand = blocks.join("\n\n") + (blocks.length ? "\n" : "");
+  const joined = joinBlocks(blocks);
+  const shorthand = joined.text;
   const book = readBack(shorthand, settings, chart, options);
   const diagnostics: Diagnostic[] = [];
+  const textDiagnostics: Diagnostic[] = [];
   findings.sort((a, b) => a.source.from - b.source.from);
   for (const f of findings) {
     const severity = settings.diagnostics[f.code];
-    if (severity !== "off") diagnostics.push({ severity, code: f.code, message: f.message, target: { source: f.source } });
+    if (severity === "off") continue;
+    diagnostics.push({ severity, code: f.code, message: f.message, target: { source: f.source } });
+    const place = f.row === undefined ? undefined : f.code === "invalid-date" ? headerOf.get(f.row) : postingOf.get(f.row);
+    const source = place && joined.range(place);
+    if (source) textDiagnostics.push({ severity, code: f.code, message: f.message, target: { source } });
   }
+  textDiagnostics.sort((a, b) => a.target.source!.from - b.target.source!.from);
   return {
     text: shorthand,
     book,
     diagnostics,
+    textDiagnostics,
     delimiter,
     rows,
     ...(headerRow !== undefined && { headerRow }),

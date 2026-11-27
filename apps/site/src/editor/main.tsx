@@ -13,6 +13,9 @@ import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
 import "../typography.js";
 import { analyse, lintDiagnostics, writeBook } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
+import { ImportDialog } from "./importDialog.js";
+import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
+import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
@@ -115,8 +118,20 @@ function App() {
   const viewRef = useRef<EditorView | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [shareStatus, setShareStatus] = useState("");
+  const [importRequest, setImportRequest] = useState<ImportRequest | undefined>(undefined);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Read by the paste and drop handlers, which are created with the editor.
+  const importHooks = useRef<ImportHooks>({
+    settings: () => settingsRef.current,
+    request: setImportRequest,
+    status: setShareStatus,
+    open: (name, text) => {
+      replaceText(text);
+      setExample("file");
+      setShareStatus(`Opened ${name}.`);
+    },
+  }).current;
 
   const analysis = analyse(text, settings);
   const { book, findings } = analysis;
@@ -137,11 +152,12 @@ function App() {
           linter(
             (v) => {
               const s = settingsRef.current;
-              return s.display.showDiagnostics ? lintDiagnostics(analyse(v.state.doc.toString(), s), s) : [];
+              return s.display.showDiagnostics ? [...lintDiagnostics(analyse(v.state.doc.toString(), s), s), ...importLintDiagnostics(v)] : [];
             },
             { delay: 150 },
           ),
           lintGutter(),
+          importInput(importHooks),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) setText(update.state.doc.toString());
           }),
@@ -216,11 +232,10 @@ function App() {
   const embedVisual = analysis.shows.find((s) => EMBEDDABLE.includes(s.visual))?.visual ?? "t-accounts";
   const embedLink = () => bookUrl("/embed/", outgoing(), `?visual=${embedVisual}`);
 
-  const openFile = async (file: File | undefined) => {
-    if (!file) return;
-    replaceText(await file.text());
-    setExample("file");
-    setShareStatus(`Opened ${file.name}.`);
+  /** A book opens in place of this one; rows and journals are previewed, then added at the end. */
+  const openFile = (file: File | undefined) => {
+    const view = viewRef.current;
+    if (file && view) void takeFile(file, view, importHooks, view.state.doc.length);
   };
 
   /** A drag in any visual: write the changed entries back into the text. */
@@ -268,10 +283,10 @@ function App() {
             <input
               ref={fileInput}
               type="file"
-              accept=".entrypad,.txt,text/plain"
+              accept=".entrypad,.txt,.csv,.tsv,.journal,.hledger,.ledger,text/plain,text/csv,text/tab-separated-values"
               hidden
               onChange={(e) => {
-                void openFile(e.target.files?.[0]);
+                openFile(e.target.files?.[0]);
                 e.target.value = "";
               }}
             />
@@ -401,6 +416,17 @@ function App() {
           </section>
         </div>
       </div>
+      {importRequest && viewRef.current && (
+        <ImportDialog
+          request={importRequest}
+          view={viewRef.current}
+          settings={settings}
+          onDone={(status) => {
+            setImportRequest(undefined);
+            if (status) setShareStatus(status);
+          }}
+        />
+      )}
     </HighlightProvider>
   );
 }

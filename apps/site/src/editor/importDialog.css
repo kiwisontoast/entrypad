@@ -1,0 +1,312 @@
+/* The import preview dialog. Colours come from editor.css. */
+
+.import-dialog {
+  width: min(880px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(31, 35, 40, 0.18);
+  font: 14px/1.5 var(--font-text);
+  overflow: auto;
+}
+
+.import-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.import-dialog::backdrop {
+  background: rgba(31, 35, 40, 0.32);
+}
+
+.import-dialog > * {
+  flex-shrink: 0;
+  padding-inline: 20px;
+}
+
+.import-head {
+  padding-top: 16px;
+}
+
+.import-dialog h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.import-source {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.import-dialog h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.import-dialog section {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.import-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.import-header-toggle,
+.import-summary {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.import-header-toggle input {
+  margin: 0 2px 0 0;
+  vertical-align: -2px;
+  accent-color: var(--accent);
+}
+
+.import-ambiguous {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-left: 3px solid #b26a00;
+  border-radius: 0 6px 6px 0;
+  background: #fdf6ea;
+  font-size: 13px;
+}
+
+.import-ambiguous p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.import-ambiguous ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+.import-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.import-table-wrap:focus-visible,
+.import-shorthand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--canvas);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+}
+
+.import-table select {
+  width: 100%;
+  min-width: 96px;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.import-table select.ignored {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.import-column-name {
+  display: block;
+  margin-top: 3px;
+  padding: 0 2px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.import-table td {
+  padding: 4px 10px;
+  border-top: 1px solid #eaeef2;
+  white-space: nowrap;
+}
+
+.import-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.import-table td.ignored {
+  color: #8c959f;
+}
+
+.import-more {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.import-shorthand {
+  margin: 0;
+  min-height: 72px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--canvas);
+  font: 13px/1.55 var(--font-mono);
+}
+
+.import-shorthand .line {
+  display: block;
+  padding: 0 12px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.import-shorthand .has-error {
+  border-left-color: var(--error);
+  background: #fdecec;
+}
+
+.import-shorthand .has-warning {
+  border-left-color: #b26a00;
+  background: #fdf6ea;
+}
+
+.import-shorthand .has-hint {
+  border-left-color: var(--accent);
+  background: #eef5fc;
+}
+
+.import-empty {
+  display: block;
+  padding: 0 12px;
+  font-family: var(--font-text);
+  color: var(--muted);
+  white-space: normal;
+}
+
+.import-notes ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.import-notes li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.import-severity {
+  font-weight: 600;
+}
+
+.import-where {
+  font-weight: 600;
+}
+
+.note-error .import-severity {
+  color: var(--error);
+}
+
+.note-warning .import-severity {
+  color: #b26a00;
+}
+
+.note-hint .import-severity {
+  color: var(--accent);
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  padding-bottom: 16px;
+  border-top: 1px solid var(--border);
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+}
+
+.import-actions button {
+  min-width: 84px;
+  padding: 5px 14px;
+}
+
+.import-actions button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.import-actions button.primary:hover {
+  background: #094c8f;
+}
+
+.import-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.import-dialog button:focus-visible,
+.import-dialog select:focus-visible,
+.import-dialog input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 600px) {
+  .import-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .import-dialog > * {
+    padding-inline: 14px;
+  }
+
+  .import-shorthand {
+    max-height: 200px;
+    font-size: 12px;
+  }
+
+  .import-actions button {
+    flex: 1;
+  }
+}

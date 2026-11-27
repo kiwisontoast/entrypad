@@ -134,6 +134,31 @@ describe("importHledger", () => {
     ]);
   });
 
+  it("places findings in the shorthand: on kept comments, postings and entry headers", () => {
+    const journal = "include other.journal\n\n2026-02-30 x\n    assets:cash  10 AAPL\n    assets:cash  $5 = $105\n    equity:common stock  $-15\n";
+    const r = importHledger(journal, s(), { today });
+    expect(r.textDiagnostics.map((d) => [d.code, slice(r.text, d.target.source)])).toEqual([
+      ["unsupported-directive", "# include other.journal"],
+      ["unsupported-directive", "# assets:cash  $5 = $105"],
+      ["invalid-date", "-      x"],
+      ["invalid-amount", "Cash"],
+    ]);
+    const dropped = importHledger(journal, s("hledger.keepUnsupportedAsComments", false), { today });
+    expect(dropped.textDiagnostics.map((d) => [d.code, slice(dropped.text, d.target.source)!.replace(/ +/g, " ")])).toEqual([
+      ["invalid-date", "- x"],
+      ["invalid-amount", "Cash"],
+      ["unsupported-directive", "Cash 5"],
+    ]);
+  });
+
+  it("writes dates without a year when they fall in the period of the book they go into", () => {
+    const journal = "2026-01-03 Buy oven\n    assets:equipment  $8,000\n    assets:cash\n\n2025-12-31 Accrue\n    expenses:rent  $5\n    liabilities:accounts payable\n";
+    const r = importHledger(journal, s(), { today, period: { start: "2026-01-01", end: "2026-01-31" } });
+    expect(r.text.split("\n").filter((l) => /^[A-Z][a-z]{2} /.test(l))).toEqual(["Jan 3  Buy oven", "Dec 31, 2025 Accrue"]);
+    expect(r.book.entries.map((e) => e.date)).toEqual(["2026-01-03", "2025-12-31"]);
+    expect(r.book.name).toBeUndefined();
+  });
+
   it("reads comment blocks", () => {
     const r = importHledger("comment\nanything here\n\nend comment\n2026-01-02 x\n    assets:cash  $1\n    equity:common stock  $-1\n", s(), { today });
     expect(r.text.startsWith("# anything here\n#\n")).toBe(true);

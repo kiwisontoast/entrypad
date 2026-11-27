@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "./parse/parse.js";
-import { headerKey, importRows } from "./rows.js";
+import { columnField, headerKey, importRows } from "./rows.js";
 import type { RowImportOptions } from "./rows.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import type { SettingValue } from "./settings.js";
@@ -371,5 +371,41 @@ describe("importRows: grouping", () => {
     const r = rows(text);
     expect(r.book.entries).toHaveLength(1);
     expect(r.diagnostics.map((d) => d.message)).toEqual(["Row 5 has no account or amount, so it was left out"]);
+  });
+});
+
+describe("importRows: findings placed in the shorthand", () => {
+  const placed = (text: string, settings = s()) => {
+    const r = rows(text, settings);
+    return r.textDiagnostics.map((d) => [d.code, r.text.slice(d.target.source!.from, d.target.source!.to).replace(/ +/g, " ")]);
+  };
+
+  it("puts a finding about a row on the posting it became", () => {
+    expect(placed("Account,Debit,Credit\nCash,-100,\nService Revenue,,100\n")).toEqual([["negative-amount", "Cash 100"]]);
+    expect(placed("Account,Debit,Credit\nCash,\"12,34\",\nService Revenue,,1234\n")).toEqual([["invalid-amount", "Cash"]]);
+  });
+
+  it("puts a finding about a date on its entry's first line", () => {
+    const text = "Date,Account,Amount\n1/5,Cash,5\n,Supplies,-5\n2/30,Cash,1\n,Supplies,-1\n";
+    expect(placed(text)).toEqual([["invalid-date", "-"]]);
+  });
+
+  it("counts the memo comments above an entry when placing a finding", () => {
+    const r = rows("Ref,Account,Memo,Debit,Credit\n1,Cash,Sale,5,\n1,Service Revenue,Invoice 12,,-5\n");
+    expect(r.text.split("\n")[0]).toBe("# Invoice 12");
+    expect(r.textDiagnostics.map((d) => r.text.slice(d.target.source!.from, d.target.source!.to).replace(/ +/g, " "))).toEqual(["Service Revenue 5"]);
+  });
+
+  it("leaves out findings about rows that were left out, and those turned off", () => {
+    expect(placed("Account,Debit,Credit\nCash,100,\nService Revenue,,100\nTotal,100,100\n")).toEqual([]);
+    expect(rows("Account,Debit,Credit\nCash,-100,\nService Revenue,,100\n", s("diagnostics.negative-amount", "off")).textDiagnostics).toEqual([]);
+  });
+});
+
+describe("columnField", () => {
+  it("names the field a header means, or nothing", () => {
+    expect(columnField("JE #")).toBe("ref");
+    expect(columnField("Debit ($)")).toBe("debit");
+    expect(columnField("Department")).toBeUndefined();
   });
 });

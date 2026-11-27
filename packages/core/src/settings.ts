@@ -77,6 +77,8 @@ export interface EntrypadSettings {
     groupRows: "auto" | "blank-rows" | "date-and-memo";
     /** With a single Amount column and no Dr/Cr column, which sign is a credit. */
     amountSigns: "negative-credit" | "negative-debit";
+    /** What the editor does with rows pasted from a spreadsheet: convert them, always show the columns first, or paste them as text. */
+    pasteRows: "convert" | "preview" | "off";
   };
   display: {
     /** Draw squiggles in the editor. */
@@ -154,7 +156,7 @@ export function defaultSettings(): EntrypadSettings {
       exportCurrencySymbol: true,
     },
     cashFlow: { inferSections: true },
-    spreadsheet: { groupRows: "auto", amountSigns: "negative-credit" },
+    spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: { showDiagnostics: true, staticPartsAsComponents: true, singlePointerDrags: true, touchScroll: true },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5 },
     sharing: { linkWarningLength: 8000 },
@@ -450,6 +452,20 @@ export const settingsSpec: readonly SettingSpec[] = [
     choices: [
       { value: "negative-credit", label: "Negative amounts are credits" },
       { value: "negative-debit", label: "Negative amounts are debits" },
+    ],
+  },
+  {
+    key: "spreadsheet.pasteRows",
+    group: "Spreadsheet paste",
+    label: "Rows pasted from a spreadsheet",
+    description:
+      "Tab-separated rows whose first row is a header, as Excel and Google Sheets copy them. The columns are shown first whenever the header is unclear.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "convert", label: "Convert them into entries" },
+      { value: "preview", label: "Convert them, always showing the columns first" },
+      { value: "off", label: "Paste them as text" },
     ],
   },
   {
