@@ -47,23 +47,26 @@ export function renderReference(markdown: string): { body: string; contents: str
 const prose = (markdown: string) => markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
 
 /**
- * Fills `<!--reference-->` and `<!--contents-->` in docs/index.html with
- * docs/shorthand.md, converted to American English for the site. The build
- * stops if a British spelling gets through, so the site never mixes the two.
+ * Fills a page's `<!--reference:NAME-->` and `<!--contents-->` markers with
+ * the Markdown document `sources[NAME]`, converted to American English for
+ * the site. The build stops if a British spelling gets through, so the site
+ * never mixes the two.
  */
-export function shorthandReference(specPath: string): Plugin {
+export function referencePages(sources: Record<string, string>): Plugin {
   return {
-    name: "entrypad-shorthand-reference",
+    name: "entrypad-reference-pages",
     transformIndexHtml: {
       order: "pre",
-      handler(html, ctx) {
-        if (!html.includes("<!--reference-->")) return html;
-        const american = toAmerican(readFileSync(specPath, "utf8"));
+      handler(html) {
+        const marker = /<!--reference:([a-z-]+)-->/.exec(html);
+        if (!marker) return html;
+        const path = sources[marker[1]!];
+        if (!path) throw new Error(`No Markdown source for reference page "${marker[1]}"`);
+        const american = toAmerican(readFileSync(path, "utf8"));
         const left = britishLeft(prose(american));
-        if (left.length) throw new Error(`British spellings left in the shorthand reference: ${left.join(", ")} (add them to src/docs/american.ts)`);
+        if (left.length) throw new Error(`British spellings left in ${path}: ${left.join(", ")} (add them to src/docs/american.ts)`);
         const { body, contents } = renderReference(american);
-        void ctx;
-        return html.replace("<!--reference-->", body).replace("<!--contents-->", contents);
+        return html.replace(marker[0], body).replace("<!--contents-->", contents);
       },
     },
   };

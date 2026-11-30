@@ -1,0 +1,95 @@
+# Entrypad components
+
+The visuals in `@entrypad/react`, and in the one-line `entrypad` package, are React components. Each draws from one book and, when you let it, changes that book: give it `onBookChange` and a drag becomes a new book, which you keep the same way you keep any React state.
+
+```tsx
+import { parse, TAccount } from "entrypad";
+import { useState } from "react";
+
+const text = `Jan 1  Owner invests cash
+  Cash            10,000
+      Common Stock         10,000`;
+
+export function Books() {
+  const [book, setBook] = useState(() => parse(text).book);
+  return <TAccount book={book} onBookChange={setBook} />;
+}
+```
+
+React 19 is a peer dependency. The visuals draw their text in Source Sans 3 when the page loads it, and fall back to the system sans-serif otherwise.
+
+## Props every visual takes
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `book` | `Book` | The book to draw, from `parse` or built in code. |
+| `onBookChange` | `(book: Book) => void` | Called with the new book when a drag or key press changes it. Leave it out and the visual is read-only. |
+| `at` | `number` | Draw the book as it stood after this many entries, for stepping through a month. |
+| `accounts` | `string[]` | Ids of the accounts to show, in order. By default, every account the book uses. |
+| `showDiagnostics` | `boolean` | Underline mistakes, as the editor does. Off by default, and exports leave the underlines out either way. |
+| `diagnostics` | `Diagnostic[]` | The findings to underline. By default, `diagnose(book)`. |
+| `maxWidth` | `number` | The width available, in pixels; the layout fits inside it. |
+| `theme` | `Theme` | Colours and fonts. Start from the exported `theme` and change what you need. |
+
+Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where a partial view would mislead; the sections below say which.
+
+### Drag and touch options
+
+The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`) also take these. Each mirrors a display setting, and the defaults suit most pages.
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `touchScroll` | `true` | A finger on an empty part of the visual scrolls the page; a finger on something draggable drags it. |
+| `singlePointerDrags` | `true` | One finger per drag; a second finger is ignored, and a drag the browser cancels is dropped. |
+| `staticPartsAsComponents` | `true` | Draw the parts that don't move once, which keeps drags smooth on slower devices. |
+| `staticRender` | `false` | Draw plain SVG with no drag engine, for rendering on a server. Nothing can be dragged. |
+| `onDragStatus` | none | Called with `"dragging"` and `"idle"` as drags start and end. |
+
+Every drag has a keyboard equivalent, described with each visual.
+
+## TAccount
+
+A grid of T-accounts with every posting, a running total and the balance.
+
+- Drag a posted amount onto another T-account to reclassify it. Or click it (or press Enter), then click the account to move it to; Escape puts it back.
+- Drag an amount up or down inside its own T-account to change it, in steps of the largest power of ten within 1% of the amount. The up and down arrow keys do the same; hold Shift for ten steps. When the other side of the entry is a single line, it changes with it, so the entry stays balanced.
+
+## EntryCards
+
+Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or focus it and press Enter.
+
+## Equation
+
+Assets against liabilities plus equity, as two stacked bars drawn to the same scale, so a balanced book always shows two bars of the same height. Net income stays a separate part of equity until it is closed. Read-only; it takes neither `onBookChange` nor `accounts`.
+
+## TrialBalance
+
+Every account with a balance, in a debit or a credit column, with the totals. Rows light up when you point at an entry in another visual. Read-only. With `accounts`, it shows those rows and totals only those.
+
+## StatementFlow
+
+The income statement, the statement of retained earnings and the classified balance sheet, side by side on wide screens and stacked on narrow ones. Net income is carried into retained earnings, and ending retained earnings into equity. Drag a revenue or expense figure up or down to change it, or use the arrow keys on it; the change goes to that account's latest posting in view. It takes no `accounts`, since a partial statement would mislead.
+
+## PostingBoard
+
+Unposted transaction cards above a grid of T-accounts. Each card has one side missing; dropping it on an account posts it. It takes `book` and `drafts` (the unposted cards) with an `onChange` that receives both, rather than `onBookChange`.
+
+## HighlightProvider
+
+Wrap several visuals in a `HighlightProvider` to link them: pointing at a line in one lights up both sides of its entry in all of them.
+
+```tsx
+<HighlightProvider>
+  <EntryCards book={book} onBookChange={setBook} />
+  <TAccount book={book} onBookChange={setBook} />
+  <Equation book={book} />
+</HighlightProvider>
+```
+
+## SettingsPanel
+
+A searchable panel for every Entrypad setting, generated from the settings registry. It takes `settings` and `onChange`, and `scope` to show only the settings saved with a book (`"file"`), only personal ones (`"app"`), or both.
+
+## Exporting a visual
+
+`@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See its README for the functions.

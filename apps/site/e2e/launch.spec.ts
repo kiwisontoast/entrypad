@@ -13,7 +13,7 @@ import { center, grabPoint, mouseDrag } from "./helpers.js";
  */
 
 const LANDING = process.env.ENTRYPAD_LANDING ?? "/home/";
-const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/"];
+const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/", "/docs/components/"];
 
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/editor/");

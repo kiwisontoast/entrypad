@@ -21,6 +21,20 @@ test.describe("shorthand reference", () => {
     expect(broken).toEqual([]);
   });
 
+  test("the component reference renders, in American English", async ({ page }) => {
+    await page.goto("/docs/components/");
+    await expect(page.locator("h1")).toHaveText("Entrypad components");
+    await expect(page.locator(".contents")).toContainText("Props every visual takes");
+    await expect(page.locator(".reference pre").first()).toContainText('import { parse, TAccount } from "entrypad";');
+    const prose = await page.locator(".reference").evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("pre, code").forEach((c) => c.remove());
+      return copy.textContent ?? "";
+    });
+    expect(britishLeft(prose)).toEqual([]);
+    expect(prose).toContain("Colors and fonts");
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
