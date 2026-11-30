@@ -39,7 +39,6 @@ function LiveFigure({ source, visuals, width }: { source: string; visuals: Block
   const [parsed] = useState(() => parse(source));
   const [book, setBook] = useState<Book>(parsed.book);
   const [fit, setFit] = useState(width);
-  const accounts = shownAccounts(parsed);
 
   // Fit the figure's own column, never wider than the width it was drawn for.
   useEffect(() => {
@@ -53,7 +52,7 @@ function LiveFigure({ source, visuals, width }: { source: string; visuals: Block
     <HighlightProvider>
       {visuals.map((v) => (
         <div key={v} className="entrypad-visual" data-visual={v}>
-          {blockVisual(v, book, accounts, fit, setBook)}
+          {blockVisual(v, book, shownAccounts(parsed, v), fit, setBook)}
         </div>
       ))}
     </HighlightProvider>

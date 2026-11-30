@@ -66,6 +66,16 @@ describe("renderBlock", () => {
     ]);
   });
 
+  it("draws the trial balance and the statements as plain SVG too", () => {
+    const html = renderBlock(`${block}
+show trial-balance
+show statement-flow
+`);
+    expect([...html.matchAll(/data-visual="([a-z-]+)"/g)].map((m) => m[1])).toEqual(["t-accounts", "equation", "trial-balance", "statement-flow"]);
+    expect(drawn(html)).toContain("Balance Sheet");
+    expect(html).not.toMatch(/dragology/i);
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");

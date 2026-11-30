@@ -149,7 +149,9 @@ export function TrialBalance(props: TrialBalanceProps) {
           ) : null}
         </g>
       </svg>
-      <table style={SR_ONLY}>
+      {/* Hidden from sight on a wrapper: a table ignores a 1px width and would widen the page. */}
+      <div style={SR_ONLY}>
+      <table>
         <caption>Trial balance</caption>
         <thead>
           <tr>
@@ -173,6 +175,7 @@ export function TrialBalance(props: TrialBalanceProps) {
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

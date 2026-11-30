@@ -242,6 +242,10 @@ code {
   font-size: 0.9375rem;
 }
 
+.card.wide {
+  grid-column: 1 / -1;
+}
+
 .card-figure {
   flex: 1;
   min-width: 0;

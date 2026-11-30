@@ -35,13 +35,14 @@ import {
   resolveTheme,
   scrubAmount,
   squiggle,
+  staticSvg,
   useDragReporter,
   VisualShell,
   withAmount,
 } from "./visual.js";
-import type { InteractionProps, VisualProps } from "./visual.js";
+import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export type StatementFlowProps = Omit<VisualProps, "accounts"> & InteractionProps;
+export type StatementFlowProps = Omit<VisualProps, "accounts"> & InteractionProps & StaticProps;
 
 interface FlowState {
   book: Book;
@@ -596,7 +597,7 @@ export function StatementFlow(props: StatementFlowProps) {
   const theme = resolveTheme(props.theme);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
-  const editable = onBookChange !== undefined;
+  const editable = onBookChange !== undefined && !props.staticRender;
   const layout = cachedLayout(book, at, maxWidth);
   const refocus = useRef<{ container: HTMLElement; account: string } | null>(null);
 
@@ -648,6 +649,8 @@ export function StatementFlow(props: StatementFlowProps) {
     `Net income of ${money(is.netIncome, book)} carries to the statement of retained earnings. ` +
     `Ending retained earnings of ${money(re.ending, book)} carry to the balance sheet. ` +
     `Total assets ${money(bs.totalAssets, book)}; total liabilities and ${lower(EQUITY)} ${money(bs.totalLiabilitiesAndEquity, book)}.`;
+
+  if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, summary);
 
   return (
     <VisualShell

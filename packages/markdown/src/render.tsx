@@ -1,11 +1,11 @@
 import { matchAccount, parse } from "@entrypad/core";
 import type { Book, EntrypadSettings, ParseResult } from "@entrypad/core";
-import { EntryCards, Equation, TAccount } from "@entrypad/react";
+import { EntryCards, Equation, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /** The visuals an `entrypad` block can show, by the names `show` lines use. */
-export const blockVisuals = ["t-accounts", "equation", "entry-cards"] as const;
+export const blockVisuals = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow"] as const;
 export type BlockVisual = (typeof blockVisuals)[number];
 
 export interface BlockOptions {
@@ -21,9 +21,9 @@ export function visualsFor(parsed: Pick<ParseResult, "shows">): BlockVisual[] {
   return named.length ? [...new Set(named)] : ["t-accounts"];
 }
 
-/** The accounts a `show t-accounts:` line names, as ids, if any. */
-export function shownAccounts(parsed: ParseResult): string[] | undefined {
-  const names = parsed.shows.filter((s) => s.visual === "t-accounts").flatMap((s) => s.options);
+/** The accounts a `show t-accounts:` (or other) line names, as ids, if any. */
+export function shownAccounts(parsed: ParseResult, visual: BlockVisual = "t-accounts"): string[] | undefined {
+  const names = parsed.shows.filter((s) => s.visual === visual).flatMap((s) => s.options);
   const ids = names.map((n) => matchAccount(n, parsed.book.chart, parsed.resolved)?.id).filter((id): id is string => id !== undefined);
   return ids.length ? ids : undefined;
 }
@@ -45,6 +45,10 @@ export function blockVisual(
       return <EntryCards {...common} />;
     case "equation":
       return <Equation book={book} maxWidth={width} showDiagnostics={false} />;
+    case "trial-balance":
+      return <TrialBalance book={book} maxWidth={width} showDiagnostics={false} {...(accounts && { accounts })} />;
+    case "statement-flow":
+      return <StatementFlow {...common} />;
   }
 }
 
@@ -60,9 +64,8 @@ const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;
 export function renderBlock(source: string, options: BlockOptions = {}): string {
   const width = options.width ?? 720;
   const parsed = parse(source, options.settings);
-  const accounts = shownAccounts(parsed);
   const parts = visualsFor(parsed).map(
-    (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed.book, accounts, width))}</div>`,
+    (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed.book, shownAccounts(parsed, v), width))}</div>`,
   );
   return `<figure class="entrypad" data-entrypad-source="${escapeAttr(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
 }

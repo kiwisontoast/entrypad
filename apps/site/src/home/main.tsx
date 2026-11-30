@@ -1,6 +1,6 @@
 import { parse, toCents } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
-import { EntryCards, Equation, HighlightProvider, PostingBoard, TAccount } from "@entrypad/react";
+import { EntryCards, Equation, HighlightProvider, PostingBoard, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import type { BoardValue } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -130,9 +130,9 @@ function StepDrag() {
 const bakeryBook = parse(bakery).book;
 const bakeryLink = bookUrl("/editor/", bakery);
 
-function GalleryCard({ title, note, children }: { title: string; note: string; children: (width: number) => ReactNode }) {
+function GalleryCard({ title, note, wide, children }: { title: string; note: string; wide?: boolean; children: (width: number) => ReactNode }) {
   return (
-    <article className="card">
+    <article className={wide ? "card wide" : "card"}>
       <h3>{title}</h3>
       <p>{note}</p>
       <Island className="card-figure">{children}</Island>
@@ -155,6 +155,16 @@ function Gallery() {
       </GalleryCard>
       <GalleryCard title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
         {(width) => <EntryCards book={book} onBookChange={setBook} at={3} maxWidth={width} />}
+      </GalleryCard>
+      <GalleryCard title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
+        {(width) => <TrialBalance book={book} maxWidth={width} />}
+      </GalleryCard>
+      <GalleryCard
+        wide
+        title="Financial statements"
+        note="The income statement, retained earnings and the balance sheet, with net income carried through. Drag a revenue or expense figure to change it."
+      >
+        {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
     </HighlightProvider>
   );
