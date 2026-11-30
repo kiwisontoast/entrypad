@@ -4,6 +4,9 @@ const isCI = !!process.env.CI;
 // ENTRYPAD_E2E_PORT lets a second checkout (a git worktree) run its own
 // server alongside this one.
 const port = Number(process.env.ENTRYPAD_E2E_PORT ?? 4173);
+// ENTRYPAD_E2E_URL runs the tests against a deployed site instead, e.g. the
+// launch suite against https://entrypad.devshroff.com; no local server starts.
+const remote = process.env.ENTRYPAD_E2E_URL;
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,20 +17,22 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: remote ?? `http://localhost:${port}`,
     ...devices["Desktop Chrome"],
     // Tall enough for the whole 30-account board without scrolling.
     viewport: { width: 1280, height: 1100 },
     deviceScaleFactor: 1,
     trace: "retain-on-failure",
   },
-  webServer: {
-    // A profiling build, so the perf tests can read React commit times.
-    command: `pnpm exec vite build && pnpm exec vite preview --outDir dist-profile --port ${port}`,
-    env: { ENTRYPAD_PROFILE: "1" },
-    // The front page exists in every build, so a production build can be tested too.
-    url: `http://localhost:${port}/`,
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
-  },
+  webServer: remote
+    ? undefined
+    : {
+        // A profiling build, so the perf tests can read React commit times.
+        command: `pnpm exec vite build && pnpm exec vite preview --outDir dist-profile --port ${port}`,
+        env: { ENTRYPAD_PROFILE: "1" },
+        // The front page exists in every build, so a production build can be tested too.
+        url: `http://localhost:${port}/`,
+        reuseExistingServer: !isCI,
+        timeout: 120_000,
+      },
 });
