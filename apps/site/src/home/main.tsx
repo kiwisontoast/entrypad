@@ -1,6 +1,6 @@
 import { parse, toCents } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
-import { EntryCards, Equation, HighlightProvider, PostingBoard, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
+import { CashFlow, EntryCards, Equation, HighlightProvider, PostingBoard, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import type { BoardValue } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -165,6 +165,12 @@ function Gallery() {
         note="The income statement, retained earnings and the balance sheet, with net income carried through. Drag a revenue or expense figure to change it."
       >
         {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} />}
+      </GalleryCard>
+      <GalleryCard title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
+        {(width) => <CashFlow book={book} onBookChange={setBook} maxWidth={width} />}
+      </GalleryCard>
+      <GalleryCard title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
+        {(width) => <Schedule book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
     </HighlightProvider>
   );

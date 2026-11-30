@@ -6,10 +6,23 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { useHighlight } from "./highlight.js";
 import type { Theme } from "./theme.js";
-import { amountStep, closestWith, DRAG_HANDLE, KEEP_CLICKS, money, resolveTheme, squiggle, useDragReporter, useFindings, viewBook, VisualShell } from "./visual.js";
-import type { InteractionProps, VisualProps } from "./visual.js";
+import {
+  amountStep,
+  closestWith,
+  DRAG_HANDLE,
+  KEEP_CLICKS,
+  money,
+  resolveTheme,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFindings,
+  viewBook,
+  VisualShell,
+} from "./visual.js";
+import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export interface ScheduleProps extends Omit<VisualProps, "accounts">, InteractionProps {
+export interface ScheduleProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The asset to show, by id or name. Defaults to the book's first asset; with several, a menu picks another. */
   asset?: string;
   /** A row for each year of the asset's life (the default) or each month. The on-screen switch changes it. */
@@ -500,7 +513,7 @@ export function Schedule(props: ScheduleProps) {
   const findings = useFindings(book, props.diagnostics, showDiagnostics);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
-  const editable = onBookChange !== undefined;
+  const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
 
@@ -568,6 +581,8 @@ export function Schedule(props: ScheduleProps) {
     borderRadius: 6,
     cursor: "pointer",
   });
+
+  if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, `Depreciation schedule, ${asset.name}`);
 
   return (
     <VisualShell

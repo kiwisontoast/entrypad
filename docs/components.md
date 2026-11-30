@@ -35,7 +35,7 @@ Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where
 
 ### Drag and touch options
 
-The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`) also take these. Each mirrors a display setting, and the defaults suit most pages.
+The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and `Schedule`) also take these. Each mirrors a display setting, and the defaults suit most pages.
 
 | Prop | Default | What it does |
 | --- | --- | --- |
@@ -69,6 +69,22 @@ Every account with a balance, in a debit or a credit column, with the totals. Ro
 ## StatementFlow
 
 The income statement, the statement of retained earnings and the classified balance sheet, side by side on wide screens and stacked on narrow ones. Net income is carried into retained earnings, and ending retained earnings into equity. Drag a revenue or expense figure up or down to change it, or use the arrow keys on it; the change goes to that account's latest posting in view. It takes no `accounts`, since a partial statement would mislead.
+
+## CashFlow
+
+The statement of cash flows: operating, investing and financing activities, with cash at the beginning and end of the period.
+
+- `method` is `"indirect"` (the default, from the `display.cashFlowMethod` setting) or `"direct"`. The indirect method starts from net income, and a presenter can step through its adjustments one at a time with the buttons or the left and right arrow keys.
+- Drag a cash entry's line to another section to change its tag, which the editor writes into the entry's header. Or press Enter on the line and choose the section.
+- With `showDiagnostics`, a dotted underline marks an entry whose section was inferred from its accounts rather than tagged.
+- `controls={false}` hides the method switch and step buttons, for exports.
+
+## Schedule
+
+A depreciation schedule for one of the book's assets (`asset`, its id or name; the first by default): a chart of book value over the asset's life and a table by year or by month (`grain`).
+
+- Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle, with Shift for ten steps. The change goes back into the asset's line in the text.
+- It takes no `accounts`. When the book has no assets, it says so.
 
 ## PostingBoard
 

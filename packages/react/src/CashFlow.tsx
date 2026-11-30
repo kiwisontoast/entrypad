@@ -16,13 +16,14 @@ import {
   lazyDropTarget,
   money,
   resolveTheme,
+  staticSvg,
   useDragReporter,
   useFindings,
   VisualShell,
 } from "./visual.js";
-import type { Box, InteractionProps, VisualProps } from "./visual.js";
+import type { Box, InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export interface CashFlowProps extends Omit<VisualProps, "accounts">, InteractionProps {
+export interface CashFlowProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The method the statement opens with: the indirect method (the default) or the direct method. The on-screen switch changes it. */
   method?: CashFlowMethod;
   /** Settings the statement follows (`cashFlow.inferSections`). Defaults to the default settings. */
@@ -553,7 +554,7 @@ export function CashFlow(props: CashFlowProps) {
   const findings = useFindings(book, props.diagnostics, showDiagnostics);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
-  const editable = onBookChange !== undefined;
+  const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
   const pickingRef = useRef(picking);
@@ -657,6 +658,8 @@ export function CashFlow(props: CashFlowProps) {
     borderRadius: 6,
     cursor: "pointer",
   });
+
+  if (props.staticRender) return staticSvg(draggable, state, g.width, built.height, theme, `Statement of cash flows, ${method} method`);
 
   return (
     <VisualShell

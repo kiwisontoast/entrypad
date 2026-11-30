@@ -3,7 +3,7 @@ import type { Book } from "@entrypad/core";
 import { HighlightProvider } from "@entrypad/react";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { blockVisual, blockVisuals, shownAccounts } from "./render.js";
+import { blockVisual, blockVisuals } from "./render.js";
 import type { BlockVisual } from "./render.js";
 
 /**
@@ -52,7 +52,7 @@ function LiveFigure({ source, visuals, width }: { source: string; visuals: Block
     <HighlightProvider>
       {visuals.map((v) => (
         <div key={v} className="entrypad-visual" data-visual={v}>
-          {blockVisual(v, book, shownAccounts(parsed, v), fit, setBook)}
+          {blockVisual(v, parsed, book, fit, setBook)}
         </div>
       ))}
     </HighlightProvider>

@@ -76,6 +76,21 @@ show statement-flow
     expect(html).not.toMatch(/dragology/i);
   });
 
+  it("draws the cash flow statement by the method the show line names, and a depreciation schedule", () => {
+    const html = renderBlock(
+      `${block}asset "Oven" account Equipment cost 4,000 salvage 0 life 4 years method straight-line from 2026-01-03
+show cash-flow: direct
+show schedule
+`,
+    );
+    expect([...html.matchAll(/data-visual="([a-z-]+)"/g)].map((m) => m[1])).toEqual(["t-accounts", "equation", "cash-flow", "schedule"]);
+    expect(drawn(html)).toContain("Statement of Cash Flows");
+    expect(drawn(html)).toContain("Oven");
+    // Page controls stay out of a static figure.
+    expect(html).not.toContain("<button");
+    expect(html).not.toMatch(/dragology/i);
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");

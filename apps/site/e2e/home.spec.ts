@@ -15,7 +15,7 @@ test.describe("landing page preview", () => {
     await expect(page.locator("h1")).toHaveText("What if accounting visuals moved the way the books do?");
     await expect(page.locator("#hero-demo svg")).toBeVisible();
     await expect(page.locator("#step-text")).toContainText("Owner invests cash");
-    await expect(page.locator("#gallery .card")).toHaveCount(5);
+    await expect(page.locator("#gallery .card")).toHaveCount(7);
     await expect(page.locator("#dev-example")).toContainText('import { parse, TAccount } from "entrypad";');
     expect(errors).toEqual([]);
   });

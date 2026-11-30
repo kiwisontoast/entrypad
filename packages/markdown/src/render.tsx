@@ -1,11 +1,11 @@
 import { matchAccount, parse } from "@entrypad/core";
 import type { Book, EntrypadSettings, ParseResult } from "@entrypad/core";
-import { EntryCards, Equation, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
+import { CashFlow, EntryCards, Equation, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /** The visuals an `entrypad` block can show, by the names `show` lines use. */
-export const blockVisuals = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow"] as const;
+export const blockVisuals = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"] as const;
 export type BlockVisual = (typeof blockVisuals)[number];
 
 export interface BlockOptions {
@@ -28,16 +28,18 @@ export function shownAccounts(parsed: ParseResult, visual: BlockVisual = "t-acco
   return ids.length ? ids : undefined;
 }
 
+/** The cash flow method a `show cash-flow: direct` (or `indirect`) line asks for, if any. */
+function shownMethod(parsed: ParseResult): "direct" | "indirect" | undefined {
+  const options = parsed.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase()));
+  return options.includes("direct") ? "direct" : options.includes("indirect") ? "indirect" : undefined;
+}
+
 /** One visual of a block, as a React element. Live when `onBookChange` is given, otherwise plain SVG. */
-export function blockVisual(
-  visual: BlockVisual,
-  book: Book,
-  accounts: string[] | undefined,
-  width: number,
-  onBookChange?: (book: Book) => void,
-): ReactElement {
+export function blockVisual(visual: BlockVisual, parsed: ParseResult, book: Book, width: number, onBookChange?: (book: Book) => void): ReactElement {
   const live = onBookChange !== undefined;
   const common = { book, maxWidth: width, showDiagnostics: false, ...(live ? { onBookChange } : { staticRender: true }) };
+  const accounts = shownAccounts(parsed, visual);
+  const method = shownMethod(parsed);
   switch (visual) {
     case "t-accounts":
       return <TAccount {...common} {...(accounts && { accounts })} />;
@@ -49,6 +51,11 @@ export function blockVisual(
       return <TrialBalance book={book} maxWidth={width} showDiagnostics={false} {...(accounts && { accounts })} />;
     case "statement-flow":
       return <StatementFlow {...common} />;
+    case "cash-flow":
+      // The method switch and step buttons are page controls; a static figure leaves them out.
+      return <CashFlow {...common} settings={parsed.resolved} controls={live} {...(method && { method })} />;
+    case "schedule":
+      return <Schedule {...common} settings={parsed.resolved} controls={live} />;
   }
 }
 
@@ -65,7 +72,7 @@ export function renderBlock(source: string, options: BlockOptions = {}): string 
   const width = options.width ?? 720;
   const parsed = parse(source, options.settings);
   const parts = visualsFor(parsed).map(
-    (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed.book, shownAccounts(parsed, v), width))}</div>`,
+    (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed, parsed.book, width))}</div>`,
   );
   return `<figure class="entrypad" data-entrypad-source="${escapeAttr(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
 }
