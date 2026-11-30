@@ -25,7 +25,8 @@ export default defineConfig({
     // A profiling build, so the perf tests can read React commit times.
     command: `pnpm exec vite build && pnpm exec vite preview --outDir dist-profile --port ${port}`,
     env: { ENTRYPAD_PROFILE: "1" },
-    url: `http://localhost:${port}/spike/`,
+    // The front page exists in every build, so a production build can be tested too.
+    url: `http://localhost:${port}/`,
     reuseExistingServer: !isCI,
     timeout: 120_000,
   },

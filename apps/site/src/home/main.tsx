@@ -75,6 +75,25 @@ function mount(id: string, node: ReactNode): void {
   if (el) createRoot(el).render(<StrictMode>{node}</StrictMode>);
 }
 
+/**
+ * Mounts a figure once it comes within a screen of view, so a phone isn't
+ * busy drawing a dozen live visuals before the first one can be touched.
+ */
+function mountNear(id: string, node: ReactNode): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!("IntersectionObserver" in window)) return mount(id, node);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      mount(id, node);
+    },
+    { rootMargin: "400px 0px" },
+  );
+  observer.observe(el);
+}
+
 // The hero: three unposted cards and four T-accounts.
 
 function heroStart(): BoardValue {
@@ -204,7 +223,7 @@ const devExample = document.getElementById("dev-example");
 if (devExample) devExample.textContent = DEV_EXAMPLE;
 
 mount("hero-demo", <Hero />);
-mount("step-books", <Island>{(width) => <TAccount book={sampleBook} accounts={STEP_ACCOUNTS} maxWidth={width} />}</Island>);
-mount("step-drag", <StepDrag />);
-mount("gallery", <Gallery />);
-mount("try", <TryIt />);
+mountNear("step-books", <Island>{(width) => <TAccount book={sampleBook} accounts={STEP_ACCOUNTS} maxWidth={width} />}</Island>);
+mountNear("step-drag", <StepDrag />);
+mountNear("gallery", <Gallery />);
+mountNear("try", <TryIt />);

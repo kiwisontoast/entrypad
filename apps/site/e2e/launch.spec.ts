@@ -7,12 +7,10 @@ import { center, grabPoint, mouseDrag } from "./helpers.js";
 
 /**
  * The Phase 2 gate: what a visitor does on the public pages, at desktop and
- * phone sizes, plus an accessibility scan of each page. Until launch the
- * landing page lives at /home/; ENTRYPAD_LANDING=/ points the suite at the
- * real front page once it moves there.
+ * phone sizes, plus an accessibility scan of each page.
  */
 
-const LANDING = process.env.ENTRYPAD_LANDING ?? "/home/";
+const LANDING = "/";
 const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/", "/docs/components/"];
 
 async function openEditor(page: Page): Promise<void> {

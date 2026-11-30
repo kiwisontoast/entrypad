@@ -4,16 +4,38 @@ Drag a transaction onto the books and watch the T-accounts, the accounting equat
 
 Entrypad is an open-source toolkit for accountants. It turns plain-text journal entries into live accounting visuals for presentations and reports. You write the books the way you would write a general journal, and Entrypad draws linked diagrams you can drag to change.
 
-> **Status:** early development. The `entrypad` package on npm is a placeholder for now. This repo will fill up as the first version comes together.
+Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, open the editor, or step through a month of a sample business.
 
-## What it will do
+## What it does
 
-- Take entries written the way a general journal lays them out: debits flush left, credits indented.
-- Draw T-accounts, A = L + E, the income statement, retained earnings, the balance sheet, the cash flow statement (direct and indirect) and depreciation schedules from the same entries, so they always agree.
-- Post a transaction by dropping its card on the books, reverse it by pulling the card off, and reclassify a line by dragging it onto another account.
-- Underline unbalanced entries and unknown accounts the way a spell checker underlines typos. You can keep working, and the underlines never show up in exports.
-- Present live in the browser, export PNG, SVG or an animated GIF, or embed a visual in any page that accepts iframes.
-- Accept rows pasted from Excel or Google Sheets, and open hledger and ledger journals.
+- Reads entries written the way a general journal lays them out: debits flush left, credits indented.
+- Draws T-accounts, A = L + E, the trial balance, the income statement, retained earnings, the balance sheet, the cash flow statement (direct and indirect) and depreciation schedules from the same entries, so they always agree.
+- Lets you drag to change the books: post a transaction by dropping its card on an account, reclassify a line by dragging it onto another account, or drag an amount up or down. Every drag has a keyboard equivalent.
+- Underlines unbalanced entries and unknown accounts the way a spell checker underlines typos. You can keep working, and the underlines never show up in exports.
+- Presents live in the browser, exports PNG, SVG or an animated GIF, embeds a visual in any page that accepts iframes, and draws `entrypad` code blocks in Markdown.
+- Accepts rows pasted from Excel or Google Sheets, CSV files, and hledger and ledger journals.
+
+## Using it in your own app
+
+```sh
+npm install entrypad react react-dom
+```
+
+```tsx
+import { parse, TAccount } from "entrypad";
+import { useState } from "react";
+
+const text = `Jan 1  Owner invests cash
+  Cash            10,000
+      Common Stock         10,000`;
+
+export function Books() {
+  const [book, setBook] = useState(() => parse(text).book);
+  return <TAccount book={book} onBookChange={setBook} />;
+}
+```
+
+The [shorthand reference](docs/shorthand.md) covers the format and the [component reference](docs/components.md) the visuals. The packages are `entrypad` (core, react and export in one install), [`@entrypad/core`](packages/core), [`@entrypad/react`](packages/react), [`@entrypad/export`](packages/export) and [`@entrypad/markdown`](packages/markdown).
 
 ## A quick look at the format
 
@@ -33,8 +55,8 @@ show equation
 
 ## Roadmap
 
-1. Core: the parser, the ledger model, T-accounts, the accounting equation, and an editor that flags mistakes as you type.
-2. First release: the full set of statements, schedules, export, embedding, and a website with live demos.
+1. Core: the parser, the ledger model, T-accounts, the accounting equation, and an editor that flags mistakes as you type. Done.
+2. First release, 0.1: the full set of statements, schedules, export, embedding, and this website with live demos. Done.
 3. Corporate finance: a DCF template where you drag the discount rate and growth assumptions and watch the valuation change, tied back to the cash flow statement.
 4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition.
 5. Managerial accounting: cost-volume-profit, budgets, job costing and variances.
@@ -55,12 +77,10 @@ pnpm examples    # regenerate the sample books in examples/
 
 Before the first `pnpm e2e`, install the test browser once with `pnpm --filter @entrypad/site exec playwright install chromium`.
 
-`pnpm dev` also serves six development pages that aren't part of the published site:
+`pnpm dev` serves the public site (the landing page at `/`, the editor at `/editor/`, the embed player at `/embed/` and the references at `/docs/`) and four development pages that aren't published:
 
-- `/editor/`, the shorthand editor. Type entries on the left and the T-accounts, entry cards and accounting equation update on the right, with mistakes underlined as you type. Dragging in a visual rewrites the matching entry in the text. You can export each visual as SVG, PNG or a GIF of the month, and save a book as a file or share it as a link.
-- `/embed/`, which shows one visual from a link at full size, for putting in other tools through an iframe. The arrow keys, a swipe or the on-screen buttons step through the entries.
 - `/markdown/`, a docs page written in Markdown. Its `entrypad` code block is drawn as plain SVG on the page, then becomes draggable once the client script runs.
-- `/visuals/`, the same three visuals on a sample book, with step-through.
+- `/visuals/`, every visual on a sample book, with step-through.
 - `/spike/`, the original prototype of dragging entries onto T-accounts.
 - `/fonts/`, a typeface comparison.
 

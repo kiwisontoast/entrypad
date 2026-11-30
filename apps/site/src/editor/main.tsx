@@ -107,7 +107,9 @@ function App() {
   const [text, setText] = useState(() => (EXAMPLES[firstExample]?.text ?? EXAMPLES.bakery!.text).replace(/\r\n?/g, "\n"));
   const [example, setExample] = useState(EXAMPLES[firstExample] ? firstExample : "bakery");
   const [at, setAt] = useState<number | undefined>(undefined);
-  const [width, setWidth] = useState(720);
+  // A first guess at the visuals column, from the layout in editor.css (62% beside the text, full width when
+  // stacked), so the first draw is already the right size and nothing jumps when it is measured.
+  const [width, setWidth] = useState(() => Math.max(320, Math.floor(window.innerWidth >= 860 ? window.innerWidth * 0.62 : window.innerWidth)));
   const editorEl = useRef<HTMLDivElement>(null);
   const visualsEl = useRef<HTMLDivElement>(null);
   const equationEl = useRef<HTMLElement>(null);
@@ -334,7 +336,7 @@ function App() {
           </details>
         </div>
       </header>
-      <div className="workspace">
+      <main className="workspace">
         <div className="editor" ref={editorEl} />
         <div className="visuals" ref={visualsEl}>
           <section id="equation" ref={equationEl}>
@@ -467,7 +469,7 @@ function App() {
             </section>
           ) : null}
         </div>
-      </div>
+      </main>
       {importRequest && viewRef.current && (
         <ImportDialog
           request={importRequest}

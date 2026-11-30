@@ -11,3 +11,12 @@
 # included, at dev--entrypad.netlify.app. Production is unaffected.
 [context.dev.environment]
   ENTRYPAD_INTERNAL = "1"
+
+# The site's address is entrypad.devshroff.com; the Netlify address sends
+# visitors there. Branch deploys (dev--entrypad.netlify.app) are another
+# host and aren't affected.
+[[redirects]]
+  from = "https://entrypad.netlify.app/*"
+  to = "https://entrypad.devshroff.com/:splat"
+  status = 301
+  force = true
