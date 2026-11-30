@@ -91,7 +91,8 @@ select:hover {
 .workspace {
   display: grid;
   grid-template-columns: minmax(340px, 38%) 1fr;
-  height: calc(100vh - 92px);
+  /* The notice strip and the header above it. */
+  height: calc(100vh - 124px);
 }
 
 .editor {
@@ -174,4 +175,17 @@ select:hover {
 #share-status {
   color: var(--muted);
   font-size: 13px;
+}
+
+.dev-note {
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #f1ede3;
+  font-size: 13px;
+  text-align: center;
+}
+
+.dev-note a {
+  color: var(--accent);
 }

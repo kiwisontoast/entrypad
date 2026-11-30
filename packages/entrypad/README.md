@@ -2,6 +2,8 @@
 
 Live, draggable accounting visuals for presentations and reports. You write the journal entries in a plain-text shorthand; Entrypad draws the T-accounts, the accounting equation, the trial balance, the financial statements, the cash flow statement and depreciation schedules from them. Drag a transaction in any view and the others follow.
 
+Entrypad is in active development: version 0.1 works today, and its features and the shorthand format may still change before 1.0.
+
 ```sh
 npm install entrypad react react-dom
 ```

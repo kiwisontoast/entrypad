@@ -196,3 +196,14 @@ a:focus-visible {
     background: var(--surface);
   }
 }
+
+.dev-note {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  background: #f1ede3;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+}

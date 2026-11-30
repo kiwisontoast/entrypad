@@ -4,6 +4,8 @@ Drag a transaction onto the books and watch the T-accounts, the accounting equat
 
 Entrypad is an open-source toolkit for accountants. It turns plain-text journal entries into live accounting visuals for presentations and reports. You write the books the way you would write a general journal, and Entrypad draws linked diagrams you can drag to change.
 
+> **Status:** version 0.1, in active development. It works today, and its features and the shorthand format may still change before 1.0.
+
 Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, open the editor, or step through a month of a sample business.
 
 ## What it does

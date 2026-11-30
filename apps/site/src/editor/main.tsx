@@ -272,6 +272,10 @@ function App() {
 
   return (
     <HighlightProvider>
+      <p className="dev-note" role="note">
+        Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
+        change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
+      </p>
       <header>
         <h1>{book.name ?? "Untitled book"}</h1>
         <div className="controls">
