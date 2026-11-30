@@ -14,7 +14,7 @@ export type {
 } from "./types.js";
 export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
 export { entryTags, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
-export { format, formatAmount, formatAsset, formatDate, formatEntry, formatOpening, formatShow, quoteName } from "./format.js";
+export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, quoteName } from "./format.js";
 export type { EntryContext, FormatOptions } from "./format.js";
 export { applyChanges, bookChanges, editEntry, entryChanges } from "./edit.js";
 export { bookRules, diagnose } from "./diagnose.js";

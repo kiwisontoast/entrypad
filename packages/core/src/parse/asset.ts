@@ -74,6 +74,45 @@ interface Part {
 }
 
 /**
+ * Splits the tokens after an asset's name into parts, each a keyword and
+ * the words up to the next one. `method` takes exactly one word, so
+ * `method units` reads as a method. Returns the first token that belongs
+ * to no part, if any.
+ */
+function splitParts(tokens: readonly Token[]): { parts: Part[]; stray?: Token } {
+  const parts: Part[] = [];
+  for (const t of tokens) {
+    const current = parts[parts.length - 1];
+    if (current?.key === "method" && !current.values.length) current.values.push(t);
+    else if (isKeyword(t)) parts.push({ key: t.text.toLowerCase() as Keyword, keyToken: t, values: [] });
+    else if (current && current.key !== "method") current.values.push(t);
+    else return { parts, stray: t };
+  }
+  return { parts };
+}
+
+/**
+ * Where the value of each part sits in the text of an `asset` line (the
+ * line from the word `asset` to the end of its content), so that one part
+ * can be rewritten in place. `used` can repeat, so it isn't included.
+ * Returns undefined for a line that can't be read this far.
+ */
+export function assetValueSpans(lineText: string): Partial<Record<Exclude<Keyword, "used">, Span>> | undefined {
+  if (!/^asset\b/i.test(lineText)) return undefined;
+  const tokens = tokenize(lineText, { from: "asset".length, to: lineText.length });
+  if (!tokens?.length || !tokens[0]!.quoted) return undefined;
+  const { parts, stray } = splitParts(tokens.slice(1));
+  if (stray) return undefined;
+  const out: Partial<Record<Exclude<Keyword, "used">, Span>> = {};
+  for (const part of parts) {
+    if (part.key === "used" || !part.values.length) continue;
+    if (out[part.key]) return undefined;
+    out[part.key] = { from: part.values[0]!.span.from, to: part.values[part.values.length - 1]!.span.to };
+  }
+  return out;
+}
+
+/**
  * Reads every `asset` line into `book.assets`. A line with a part that
  * can't be read is flagged and left out, so no schedule is drawn from a
  * guess; an account name that isn't in the chart is kept as written and
@@ -100,20 +139,11 @@ export function readAssetLines(lines: ClassifiedLine[], book: Book, settings: En
     }
     const name = tokens[0]!.text.trim();
 
-    // Split the rest into parts, each a keyword and the words up to the next one.
-    // `method` takes exactly one word, so `method units` reads as a method.
-    const parts: Part[] = [];
-    for (const t of tokens.slice(1)) {
-      const current = parts[parts.length - 1];
-      if (current?.key === "method" && !current.values.length) current.values.push(t);
-      else if (isKeyword(t)) parts.push({ key: t.text.toLowerCase() as Keyword, keyToken: t, values: [] });
-      else if (current && current.key !== "method") current.values.push(t);
-      else {
-        flag("unreadable-line", `"${t.text}" isn't part of an asset line. ${FORM}`, t.span);
-        break;
-      }
+    const { parts, stray } = splitParts(tokens.slice(1));
+    if (stray) {
+      flag("unreadable-line", `"${stray.text}" isn't part of an asset line. ${FORM}`, stray.span);
+      continue;
     }
-    if (!ok) continue;
 
     const seen = new Set<Keyword>();
     let account: { name: string; span: Span } | undefined;

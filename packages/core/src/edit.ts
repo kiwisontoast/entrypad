@@ -1,10 +1,12 @@
-import { formatEntry, formatOpening } from "./format.js";
+import { formatAmount, formatAsset, formatEntry, formatLife, formatOpening } from "./format.js";
 import type { EntryContext } from "./format.js";
+import { assetValueSpans } from "./parse/asset.js";
 import { OPENING_ENTRY_ID, parse } from "./parse/parse.js";
 import type { ParseOptions } from "./parse/parse.js";
+import { backSpaces } from "./parse/tokens.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
-import type { Book, Entry } from "./types.js";
+import type { Account, Asset, Book, Entry, EntryTag } from "./types.js";
 
 /** Replace `text.slice(from, to)` with `insert`. The same shape CodeMirror uses. */
 export interface TextChange {
@@ -27,6 +29,87 @@ const nextLineStart = (text: string, at: number) => {
   return nl === -1 ? text.length : nl + 1;
 };
 const isBlankLine = (text: string, from: number) => /^[ \t]*(\r?\n|$)/.test(text.slice(from, nextLineStart(text, from)));
+
+/** An entry's postings, without where they came from or amounts the parser filled in. */
+const linesMeaning = (entry: Entry) =>
+  JSON.stringify(entry.lines.map((l) => ({ account: l.account, side: l.side, amount: l.blank ? null : l.amount })));
+const sameLines = (a: Entry, b: Entry) => linesMeaning(a) === linesMeaning(b);
+
+/** Where an entry's header line ends, before any line break. */
+function headerEnd(text: string, entry: Entry): number {
+  const { from, to } = entry.source!;
+  const nlAt = text.indexOf("\n", from);
+  let end = nlAt === -1 || nlAt > to ? to : nlAt;
+  if (text[end - 1] === "\r") end--;
+  return end;
+}
+
+/**
+ * The change that gives an entry new tags by rewriting only the tag groups
+ * at the end of its header (before the colon, in the one-line form). Other
+ * groups, spacing and the memo stay as written. Returns undefined when the
+ * header can't be changed this way, and the caller rewrites the entry.
+ */
+function tagChange(
+  text: string,
+  existing: Entry,
+  tags: readonly EntryTag[],
+  settings: EntrypadSettings,
+  resolved: EntrypadSettings,
+  options: ParseOptions,
+): TextChange | undefined {
+  const from = existing.source!.from;
+  const end = headerEnd(text, existing);
+  const header = text.slice(from, end);
+  if (resolved.parsing.endOfLineComments && /[#;]/.test(header)) return undefined;
+
+  // The tags end the header, or come just before the colon of a one-line entry.
+  let tagsEnd = header.length;
+  if (existing.lines.some((l) => l.source && l.source.line.from < end)) {
+    const slash = /[ \t]\/(?=[ \t]|$)/.exec(header);
+    if (!slash) return undefined;
+    tagsEnd = -1;
+    for (let i = slash.index; i >= 0; i--) {
+      if (header[i] === ":" && (header[i + 1] === " " || header[i + 1] === "\t")) {
+        tagsEnd = i;
+        break;
+      }
+    }
+    if (tagsEnd < 0) return undefined;
+  }
+  const oneLine = tagsEnd < header.length;
+
+  // Step back over the groups, as the parser reads them.
+  const groupsEnd = backSpaces(header, tagsEnd);
+  let groupsStart = groupsEnd;
+  let before = groupsEnd;
+  while (before > 0 && header[before - 1] === "]") {
+    const open = header.lastIndexOf("[", before - 1);
+    if (open < 0 || (open > 0 && header[open - 1] !== " " && header[open - 1] !== "\t")) break;
+    groupsStart = open;
+    before = backSpaces(header, open);
+  }
+
+  const group = tags.length ? `[${tags.join(", ")}]` : "";
+  let next: string;
+  if (groupsStart < groupsEnd) {
+    next = header.slice(0, before) + (group && header.slice(before, groupsStart) + group) + header.slice(groupsEnd);
+  } else {
+    if (!group) return undefined;
+    next = header.slice(0, groupsEnd) + (oneLine || !existing.memo ? " " : "   ") + group + header.slice(groupsEnd);
+  }
+
+  // Check the result reads back as the same entry with the new tags.
+  const change: TextChange = { from, to: end, insert: next };
+  const reread = parse(applyChanges(text, [change]), settings, options).book.entries.find((e) => e.id === existing.id);
+  const ok =
+    reread !== undefined &&
+    reread.date === existing.date &&
+    reread.memo === existing.memo &&
+    (reread.tags ?? []).join() === tags.join() &&
+    sameLines(reread, existing);
+  return ok ? change : undefined;
+}
 
 /**
  * The changes that rewrite one entry in the text and touch nothing else, so
@@ -88,6 +171,13 @@ export function entryChanges(
 
   const { from, to } = existing.source;
   if (entry) {
+    // Only the tags changed: rewrite the tags on the header and nothing else,
+    // so a retag in a visual keeps the entry as the user wrote it.
+    const tagsChanged = (existing.tags ?? []).join() !== (entry.tags ?? []).join();
+    if (tagsChanged && existing.date === entry.date && existing.memo === entry.memo && sameLines(existing, entry)) {
+      const retagged = tagChange(text, existing, entry.tags ?? [], settings, resolved, options);
+      if (retagged) return [retagged];
+    }
     const formatted = formatEntry(entry, ctx, nl);
     // Keep the header as the user wrote it when its date, memo and tags are
     // unchanged, unless it holds postings itself (the one-line form).
@@ -124,10 +214,88 @@ function meaning(entry: Entry): string {
   });
 }
 
+/** An asset's meaning, without where it came from in the text. */
+function assetMeaning(asset: Asset): string {
+  const { source: _source, ...rest } = asset;
+  return JSON.stringify(
+    Object.entries(rest)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
+/**
+ * The changes that rewrite one `asset` line. When only the cost, salvage
+ * or life changed, just those values are rewritten, so the line keeps its
+ * order and wording; any other change writes the whole line afresh.
+ */
+function assetLineChanges(text: string, was: Asset, next: Asset, chart: readonly Account[]): TextChange[] {
+  const { from, to } = was.source!;
+  const whole: TextChange[] = [{ from, to, insert: formatAsset(next, chart) }];
+  const fixed = ["name", "account", "method", "units", "usage", "from"] as const;
+  if (fixed.some((k) => JSON.stringify(was[k]) !== JSON.stringify(next[k]))) return whole;
+  if ((was.life === undefined) !== (next.life === undefined)) return whole;
+  const spans = assetValueSpans(text.slice(from, to));
+  if (!spans?.cost) return whole;
+
+  const out: TextChange[] = [];
+  const at = (span: { from: number; to: number }, insert: string) => out.push({ from: from + span.from, to: from + span.to, insert });
+  // A salvage value the line leaves out goes straight after the cost.
+  const addSalvage = was.salvage !== next.salvage && !spans.salvage ? ` salvage ${formatAmount(next.salvage)}` : "";
+  if (was.cost !== next.cost) at(spans.cost, formatAmount(next.cost) + addSalvage);
+  else if (addSalvage) at({ from: spans.cost.to, to: spans.cost.to }, addSalvage);
+  if (was.salvage !== next.salvage && spans.salvage) at(spans.salvage, formatAmount(next.salvage));
+  if (was.life !== next.life) {
+    if (!spans.life) return whole;
+    at(spans.life, formatLife(next.life!));
+  }
+  return out;
+}
+
+/**
+ * The changes that bring the `asset` lines in line with `assets`, matched
+ * by id: a changed asset rewrites its own line (see assetLineChanges), a
+ * new one is added after the last asset line (or before the first entry),
+ * and a removed one loses its line.
+ */
+function assetChanges(text: string, assets: readonly Asset[], settings: EntrypadSettings, options: ParseOptions): TextChange[] {
+  const { book } = parse(text, settings, options);
+  const nl = text.includes("\r\n") ? "\r\n" : "\n";
+  const current = (book.assets ?? []).filter((a) => a.source);
+  const byId = new Map(current.map((a) => [a.id, a]));
+  const keep = new Set(assets.map((a) => a.id));
+  const changes: TextChange[] = [];
+  const added: string[] = [];
+  for (const asset of assets) {
+    const was = byId.get(asset.id);
+    if (!was) added.push(formatAsset(asset, book.chart));
+    else if (assetMeaning(was) !== assetMeaning(asset)) changes.push(...assetLineChanges(text, was, asset, book.chart));
+  }
+  for (const was of current) {
+    if (!keep.has(was.id)) changes.push({ from: lineStart(text, was.source!.from), to: nextLineStart(text, was.source!.to), insert: "" });
+  }
+  if (added.length) {
+    const last = current[current.length - 1];
+    const first = book.entries.find((e) => e.source);
+    if (last) {
+      const at = last.source!.to;
+      changes.push({ from: at, to: at, insert: added.map((line) => nl + line).join("") });
+    } else if (first) {
+      const at = lineStart(text, first.source!.from);
+      changes.push({ from: at, to: at, insert: added.join(nl) + nl + nl });
+    } else {
+      const before = text.length && !text.endsWith("\n") ? nl : "";
+      changes.push({ from: text.length, to: text.length, insert: before + added.join(nl) + nl });
+    }
+  }
+  return changes;
+}
+
 /**
  * The changes that turn the text for `before` into text for `after`,
- * touching only the entries that differ. A visual reports a drag as a new
- * book; this is how the editor writes it back. Entries are matched by id.
+ * touching only the entries and `asset` lines that differ. A visual
+ * reports a drag as a new book; this is how the editor writes it back.
+ * Entries and assets are matched by id.
  */
 export function bookChanges(
   text: string,
@@ -146,6 +314,16 @@ export function bookChanges(
   for (const entry of before.entries) {
     if (!kept.has(entry.id)) changes.push(...entryChanges(text, entry.id, null, settings, options));
   }
+
+  const oldAssets = new Map((before.assets ?? []).map((a) => [a.id, a]));
+  const newAssets = after.assets ?? [];
+  const assetsChanged =
+    newAssets.length !== oldAssets.size ||
+    newAssets.some((a) => {
+      const was = oldAssets.get(a.id);
+      return !was || assetMeaning(was) !== assetMeaning(a);
+    });
+  if (assetsChanged) changes.push(...assetChanges(text, newAssets, settings, options));
   return changes;
 }
 

@@ -149,9 +149,12 @@ export function formatAsset(asset: Asset, chart: readonly Account[]): string {
     for (const u of asset.usage ?? []) line += ` used ${formatAmount(u.units * 100)} in ${MONTH_YEAR(u.month)}`;
     return line;
   }
-  const life = asset.life ?? 0;
-  const lifeText = life % 12 === 0 ? `${life / 12} year${life === 12 ? "" : "s"}` : `${life} month${life === 1 ? "" : "s"}`;
-  return `${line} life ${lifeText} method ${asset.method} from ${asset.from}`;
+  return `${line} life ${formatLife(asset.life ?? 0)} method ${asset.method} from ${asset.from}`;
+}
+
+/** A useful life in months as an `asset` line writes it: in years when it is a whole number of them. */
+export function formatLife(months: number): string {
+  return months % 12 === 0 && months > 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} month${months === 1 ? "" : "s"}`;
 }
 
 export function formatShow(show: Show): string {
