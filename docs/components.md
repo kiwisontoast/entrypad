@@ -64,11 +64,13 @@ Assets against liabilities plus equity, as two stacked bars drawn to the same sc
 
 ## TrialBalance
 
-Every account with a balance, in a debit or a credit column, with the totals. Rows light up when you point at an entry in another visual. Read-only. With `accounts`, it shows those rows and totals only those.
+Every account with a balance, in a debit or a credit column, with the totals. Rows light up when you point at an entry in another visual. Read-only. With `accounts`, it shows those rows and totals only those. `footColumns` works as for `StatementFlow`.
 
 ## StatementFlow
 
 The income statement, the statement of retained earnings and the classified balance sheet, side by side on wide screens and stacked on narrow ones. Net income is carried into retained earnings, and ending retained earnings into equity. Drag a revenue or expense figure up or down to change it, or use the arrow keys on it; the change goes to that account's latest posting in view. It takes no `accounts`, since a partial statement would mislead.
+
+In a book shown in whole dollars, each column is rounded so its lines add up to its total, as published financial statements are. The difference goes on the line with cents that rounding moved furthest the other way; a figure already in whole dollars, such as 25,000 of common stock, keeps its figure. Each statement's final figure, and the figures carried from one statement to another (net income, ending retained earnings and cash), keep their own rounding, so they agree everywhere. `footColumns={false}` rounds every figure on its own instead; the editor follows the `display.footColumns` setting.
 
 ## CashFlow
 
@@ -78,6 +80,7 @@ The statement of cash flows: operating, investing and financing activities, with
 - Drag a cash entry's line to another section to change its tag, which the editor writes into the entry's header. Or press Enter on the line and choose the section.
 - With `showDiagnostics`, a dotted underline marks an entry whose section was inferred from its accounts rather than tagged.
 - `controls={false}` hides the method switch and step buttons, for exports.
+- In a whole-dollar book its columns add up as shown, as on `StatementFlow`, unless `display.footColumns` is off in `settings`.
 
 ## Schedule
 
@@ -85,6 +88,7 @@ A depreciation schedule for one of the book's assets (`asset`, its id or name; t
 
 - Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle, with Shift for ten steps. The change goes back into the asset's line in the text.
 - It takes no `accounts`. When the book has no assets, it says so.
+- In a whole-dollar book the depreciation column adds up to its total as shown, unless `display.footColumns` is off in `settings`.
 
 ## PostingBoard
 

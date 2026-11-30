@@ -1,4 +1,4 @@
-import { diagnose, parse } from "@entrypad/core";
+import { diagnose, parse, resolveSettings } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
@@ -12,9 +12,12 @@ import "./visuals.css";
 /**
  * A development page for the Phase 1 visuals, with the bakery sample book.
  * `?accounts=30` draws the same 30 T-accounts as the spike, for the perf tests.
+ * `?foot=off` turns off footing (`display.footColumns`), so each figure is rounded on its own.
  */
 
 const params = new URLSearchParams(location.search);
+const footColumns = params.get("foot") !== "off";
+const settings = resolveSettings({ display: { footColumns } }).settings;
 const initial = (): Book => parse(bakery).book;
 const accounts = params.get("accounts") === "30" ? thirtyAccounts : undefined;
 const perf = createPerf();
@@ -104,16 +107,24 @@ function App() {
           <EntryCards book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
         </section>
         <section id="trial-balance">
-          <TrialBalance book={book} {...(at !== undefined && { at })} showDiagnostics maxWidth={width} />
+          <TrialBalance book={book} {...(at !== undefined && { at })} showDiagnostics footColumns={footColumns} maxWidth={width} />
         </section>
         <section id="statement-flow">
-          <StatementFlow book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics maxWidth={width} onDragStatus={perf.onStatus} />
+          <StatementFlow
+            book={book}
+            onBookChange={setBook}
+            {...(at !== undefined && { at })}
+            showDiagnostics
+            footColumns={footColumns}
+            maxWidth={width}
+            onDragStatus={perf.onStatus}
+          />
         </section>
         <section id="cash-flow">
-          <CashFlow book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
+          <CashFlow book={book} onBookChange={setBook} {...(at !== undefined && { at })} settings={settings} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
         </section>
         <section id="schedule">
-          <Schedule book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
+          <Schedule book={book} onBookChange={setBook} {...(at !== undefined && { at })} settings={settings} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
         </section>
       </main>
     </HighlightProvider>

@@ -1,4 +1,4 @@
-import { contraAccount, defaultSettings, depreciationSchedule, formatLife } from "@entrypad/core";
+import { contraAccount, defaultSettings, depreciationSchedule, footColumn, formatLife } from "@entrypad/core";
 import type { Asset, Book, Diagnostic, EntrypadSettings, ScheduleGrain, ScheduleRow } from "@entrypad/core";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
@@ -27,7 +27,7 @@ export interface ScheduleProps extends Omit<VisualProps, "accounts">, Interactio
   asset?: string;
   /** A row for each year of the asset's life (the default) or each month. The on-screen switch changes it. */
   grain?: ScheduleGrain;
-  /** Settings the schedule follows (`schedules.firstMonth`). Defaults to the default settings. */
+  /** Settings the schedule follows (`schedules.firstMonth`, and `display.footColumns` for rounding). Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Show the asset menu and the yearly/monthly switch above the schedule. On by default; exports leave them out. */
   controls?: boolean;
@@ -314,6 +314,9 @@ function makeDraggable(
     ];
     const headSize = g.narrow ? 10.5 : 11;
     const total = table.rows.reduce((s, r) => s + r.depreciation, 0);
+    // The depreciation column, as shown: footed to its total in a whole-dollar book unless the setting is off.
+    const depreciation =
+      settings.display?.footColumns !== false ? footColumn(table.rows.map((r) => r.depreciation), total, book.settings.decimals) : table.rows.map((r) => r.depreciation);
     const height = rowsTop + (table.rows.length + 1) * ROW_H + 4 + g.pad;
 
     const contra = contraAccount(book, asset);
@@ -456,13 +459,13 @@ function makeDraggable(
             </g>
           ))}
         </g>
-        {table.rows.map((r) => {
+        {table.rows.map((r, k) => {
           const current = nowMonth !== undefined && nowMonth >= monthIndex(r.start) && nowMonth <= monthIndex(r.end);
           const label = periodLabel(r, state.grain, g.narrow);
-          const values = [r.opening, r.depreciation, r.accumulated, r.closing];
+          const values = [r.opening, depreciation[k]!, r.accumulated, r.closing];
           return (
             <g id={`sch-row-${r.number}`} transform={translate(0, rowsTop + (r.number - 1) * ROW_H)}>
-              <title>{`${label}: opening book value ${money$(r.opening)}, depreciation ${money$(r.depreciation)}, accumulated depreciation ${money$(r.accumulated)}, closing book value ${money$(r.closing)}`}</title>
+              <title>{`${label}: opening book value ${money$(r.opening)}, depreciation ${money$(depreciation[k]!)}, accumulated depreciation ${money$(r.accumulated)}, closing book value ${money$(r.closing)}`}</title>
               <rect transform={translate(g.pad + 2, 0)} width={width - 2 * g.pad - 4} height={ROW_H} rx={3} fill={current ? theme.accentSoft : "transparent"} />
               <text transform={translate(g.pad + 8, 14)} fontSize={12} fill={theme.ink}>
                 {label}
@@ -496,7 +499,9 @@ const DEFAULTS = defaultSettings();
  * line chart, and the schedule as a table by year or by month. Drag the
  * handles on the chart to change the cost, the salvage value or the useful
  * life (or focus one and use the arrow keys); the schedule follows, and
- * the change goes to the asset's line in the book.
+ * the change goes to the asset's line in the book. In a whole-dollar book
+ * the depreciation column adds up to its total as shown, unless
+ * `display.footColumns` is off in `settings`.
  */
 export function Schedule(props: ScheduleProps) {
   const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;

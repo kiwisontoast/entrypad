@@ -39,11 +39,15 @@ test.describe("cash flow statement", () => {
     await expect(page.locator("#cash-flow")).toContainText("For the month ended January 31, 2026");
     await expect(page.locator("#cf-net-income")).toContainText(shown(cf.indirect.netIncome));
     await expect(page.locator("#cf-adj-depreciation-expense")).toContainText(shown(cf.indirect.depreciation));
+    // Footing: net income (6,287) and the operating total (5,747) keep their own rounding, so total
+    // adjustments show (540), not (539). The only adjustment with cents, utilities payable (410.75),
+    // takes the dollar and shows 410; the whole-dollar lines keep their own figures.
+    const footed: Record<string, string> = { "Utilities Payable": "410" };
     for (const [name, amount] of Object.entries<string>(cf.indirect.currentAssets)) {
-      await expect(page.locator(`#cf-ca-${accountId(name)}`)).toContainText(shown(amount));
+      await expect(page.locator(`#cf-ca-${accountId(name)}`)).toContainText(footed[name] ?? shown(amount));
     }
     for (const [name, amount] of Object.entries<string>(cf.indirect.currentLiabilities)) {
-      await expect(page.locator(`#cf-cl-${accountId(name)}`)).toContainText(shown(amount));
+      await expect(page.locator(`#cf-cl-${accountId(name)}`)).toContainText(footed[name] ?? shown(amount));
     }
     await expect(page.locator("#cf-total-operating > text").first()).toHaveText("Net cash provided by operating activities");
     await expect(page.locator("#cf-total-operating")).toContainText(shown(cf.indirect.operating));

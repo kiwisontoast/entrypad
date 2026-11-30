@@ -61,6 +61,8 @@ export type { DepreciationSchedule, ScheduleGrain, ScheduleOptions, ScheduleRow 
 export { assetKeywords, depreciationMethods } from "./parse/asset.js";
 export type { AccountBalance, Posting } from "./balances.js";
 export { formatCents, toCents } from "./money.js";
+export { footColumn, footTree, roundToUnit } from "./footing.js";
+export type { FootNode } from "./footing.js";
 export { usGaapIntroChart } from "./charts/usGaapIntro.js";
 export { diagnosticCodes, diagnosticDefaults, diagnosticLabels } from "./diagnostics.js";
 export type { Diagnostic, DiagnosticCode, DiagnosticFix, Severity } from "./diagnostics.js";

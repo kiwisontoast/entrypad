@@ -1,5 +1,5 @@
-import { balanceSheet, groupLabels, incomeStatement, retainedEarnings } from "@entrypad/core";
-import type { Book, Line, StatementSection } from "@entrypad/core";
+import { balanceSheet, effectiveGroup, groupLabels, incomeStatement, retainedEarnings } from "@entrypad/core";
+import type { Book, FootNode, Line, StatementSection } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef } from "react";
@@ -34,6 +34,7 @@ import {
   money,
   resolveTheme,
   scrubAmount,
+  shownFigures,
   squiggle,
   staticSvg,
   useDragReporter,
@@ -42,7 +43,12 @@ import {
 } from "./visual.js";
 import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export type StatementFlowProps = Omit<VisualProps, "accounts"> & InteractionProps & StaticProps;
+export type StatementFlowProps = Omit<VisualProps, "accounts"> &
+  InteractionProps &
+  StaticProps & {
+    /** In a whole-dollar book, round each column so its lines add up to its total (`display.footColumns`). On by default. */
+    footColumns?: boolean;
+  };
 
 interface FlowState {
   book: Book;
@@ -132,6 +138,8 @@ interface Row {
   label: string;
   indent: 0 | 1 | 2;
   amount?: number;
+  /** The amount as shown: rounded so the column adds up (see "Footing" below). */
+  shown?: number;
   col?: "inner" | "outer";
   /** A single rule over this column, above the row: the figures above it add up to this one. */
   rule?: "inner" | "outer";
@@ -162,15 +170,66 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
   return true;
 }
 
-function incomeRows(book: Book, at: number | undefined): Row[] {
+// ---------------------------------------------------------------------------
+// Footing: in a whole-dollar book each column adds up as shown.
+//
+// Each statement is a tree of figures (`FootNode`) mirroring the rows drawn:
+// a section total over its lines, a subtotal such as gross profit over the
+// figures above it, and the statement's final figure at the root. The root
+// shows its own rounding, and so do the figures carried between statements
+// (net income, ending retained earnings, cash), which are fixed; `footTree`
+// then rounds each level so it adds up to the figure above it. Any
+// difference goes to the figure that rounding moved furthest the other way,
+// and only to one with cents in it: a line in whole dollars, such as common
+// stock, never moves while another can. When subtotals don't add up to their
+// total, the chosen subtotal takes the unit and its own lines are footed to
+// that, so the unit ends up on a line inside it.
+// ---------------------------------------------------------------------------
+
+/** A section as a total over its lines, keyed as its rows are. */
+const sectionNode = (s: StatementSection, sign: 1 | -1 = 1, fixed?: (accountId: string) => boolean): FootNode => ({
+  id: `${s.id}-total`,
+  value: s.total,
+  sign,
+  parts: s.lines.map((l) => ({ id: l.account.id, value: l.amount, ...(fixed?.(l.account.id) && { fixed: true }) })),
+});
+
+/** Sets each row's shown amount from the footed figures, by row key. `magnitudes` are rows drawn without their sign. */
+function applyShown(rows: Row[], figures: Map<string, number>, magnitudes: readonly string[] = []): Row[] {
+  for (const r of rows) {
+    if (r.amount === undefined) continue;
+    const figure = figures.get(r.key) ?? r.amount;
+    r.shown = magnitudes.includes(r.key) ? Math.abs(figure) : figure;
+  }
+  return rows;
+}
+
+function incomeRows(book: Book, at: number | undefined, foot: boolean): Row[] {
   const is = incomeStatement(book, at);
   const rows: Row[] = [];
+  // The outer column, top to bottom; a subtotal drawn on the statement gathers the figures above it.
+  let parts: FootNode[] = [];
+  const part = (s: StatementSection, sign: 1 | -1) => {
+    if (s.lines.length) parts.push(sectionNode(s, sign));
+  };
+  const subtotal = (id: string, value: number) => {
+    parts = [{ id, value, parts }];
+  };
   addSection(rows, "Revenue", is.revenue, "Total revenue", 0, "cr");
   const cos = addSection(rows, "Cost of sales", is.costOfSales, "Total cost of sales", 0, "dr");
   if (cos) rows.push({ key: "gross-profit", label: "Gross profit", indent: 0, amount: is.grossProfit, col: "outer", rule: "outer" });
+  part(is.revenue, 1);
+  part(is.costOfSales, -1);
+  if (cos) subtotal("gross-profit", is.grossProfit);
+  part(is.operatingExpenses, -1);
   const opex = addSection(rows, "Operating expenses", is.operatingExpenses, "Total operating expenses", 0, "dr");
   const other = is.otherRevenue.lines.length + is.otherExpenses.lines.length + is.incomeTaxes.lines.length > 0;
   if (other && opex) rows.push({ key: "operating-income", label: "Operating income", indent: 0, amount: is.operatingIncome, col: "outer", rule: "outer" });
+  if (other && opex) subtotal("operating-income", is.operatingIncome);
+  part(is.otherRevenue, 1);
+  part(is.otherExpenses, -1);
+  if (is.incomeTaxes.lines.length) subtotal("income-before-taxes", is.incomeBeforeTaxes);
+  part(is.incomeTaxes, -1);
   addSection(rows, "Other revenue", is.otherRevenue, "Total other revenue", 0, "cr");
   addSection(rows, "Other expenses", is.otherExpenses, "Total other expenses", 0, "dr");
   if (is.incomeTaxes.lines.length) {
@@ -188,24 +247,63 @@ function incomeRows(book: Book, at: number | undefined): Row[] {
     strong: true,
     carry: "ni-out",
   });
-  return rows;
+  return applyShown(rows, shownFigures({ id: "net-income", value: is.netIncome, parts }, book, foot));
 }
 
-function retainedRows(book: Book, at: number | undefined): Row[] {
+function retainedRows(book: Book, at: number | undefined, foot: boolean): Row[] {
   const re = retainedEarnings(book, at);
   const loss = re.netIncome < 0;
-  return [
+  const figures = shownFigures(
+    {
+      id: "re-ending",
+      value: re.ending,
+      parts: [
+        { id: "re-beginning", value: re.beginning },
+        // Carried from the income statement, so it keeps its own rounding there and here.
+        { id: "re-net-income", value: re.netIncome, fixed: true },
+        ...(re.dividends ? [{ id: "re-dividends", value: re.dividends, sign: -1 as const }] : []),
+      ],
+    },
+    book,
+    foot,
+  );
+  const rows: Row[] = [
     { key: "re-beginning", label: "Retained earnings, beginning", indent: 0, amount: re.beginning, col: "outer" },
     { key: "re-net-income", label: loss ? "Less: Net loss" : "Add: Net income", indent: 0, amount: Math.abs(re.netIncome), col: "outer", carry: "ni-in" },
     ...(re.dividends ? [{ key: "re-dividends", label: "Less: Dividends", indent: 0, amount: re.dividends, col: "outer" } as Row] : []),
     { key: "re-ending", label: "Retained earnings, ending", indent: 0, amount: re.ending, col: "outer", rule: "outer", double: true, strong: true, carry: "re-out" },
   ];
+  return applyShown(rows, figures, ["re-net-income"]);
 }
 
 const EQUITY = "Stockholders’ equity";
 
-function balanceRows(book: Book, at: number | undefined): Row[] {
+function balanceRows(book: Book, at: number | undefined, foot: boolean): Row[] {
   const bs = balanceSheet(book, at);
+  // Cash matches the cash flow statement's ending cash, so it keeps its own rounding.
+  const isCash = (id: string) => {
+    const account = book.chart.find((a) => a.id === id);
+    return account !== undefined && effectiveGroup(account, book.chart) === "cash";
+  };
+  const assets = shownFigures({ id: "total-assets", value: bs.totalAssets, parts: bs.assets.map((s) => sectionNode(s, 1, isCash)) }, book, foot);
+  const liabilities = bs.liabilities.map((s) => sectionNode(s));
+  const equityLines: FootNode[] = [
+    ...bs.contributedCapital.lines.map((l) => ({ id: l.account.id, value: l.amount })),
+    // Carried from the statement of retained earnings.
+    { id: "retained-earnings", value: bs.retainedEarnings, fixed: true },
+  ];
+  const claims = shownFigures(
+    {
+      id: "total-le",
+      value: bs.totalLiabilitiesAndEquity,
+      parts: [
+        ...(liabilities.length > 1 ? [{ id: "total-liabilities", value: bs.totalLiabilities, parts: liabilities }] : liabilities),
+        ...(equityLines.length > 1 ? [{ id: "total-equity", value: bs.totalEquity, parts: equityLines }] : equityLines),
+      ],
+    },
+    book,
+    foot,
+  );
   const rows: Row[] = [{ key: "assets-head", label: "Assets", indent: 0, head: true, strong: true }];
   for (const s of bs.assets) addSection(rows, groupLabels[s.id], s, `Total ${lower(groupLabels[s.id])}`, 1);
   rows.push({ key: "total-assets", label: "Total assets", indent: 0, amount: bs.totalAssets, col: "outer", rule: "outer", double: true, strong: true, space: 2 });
@@ -231,7 +329,7 @@ function balanceRows(book: Book, at: number | undefined): Row[] {
     strong: true,
     space: 2,
   });
-  return rows;
+  return applyShown(rows, new Map([...assets, ...claims]));
 }
 
 // ---------------------------------------------------------------------------
@@ -264,7 +362,7 @@ function makeCard(id: CardId, book: Book, title: string, date: string | undefine
     baselines.push(y);
     y += ROW_H + (r.double ? 3 : 0);
   }
-  const colW = amountColumn(rows.filter((r) => r.amount !== undefined).map((r) => money(r.amount!, book)));
+  const colW = amountColumn(rows.filter((r) => r.shown !== undefined).map((r) => money(r.shown!, book)));
   return { id, lines, named: !!book.name, rows, baselines, width, height: (baselines.at(-1) ?? y) + 22, colW };
 }
 
@@ -317,7 +415,7 @@ function loop(id: string, x: number, y1: number, y2: number, out: number) {
   };
 }
 
-function layoutFlow(book: Book, at: number | undefined, maxWidth: number): FlowLayout {
+function layoutFlow(book: Book, at: number | undefined, maxWidth: number, foot: boolean): FlowLayout {
   const { start, end } = statementDates(book, at);
   const flowDate = periodLine(start, end);
   const pointDate = end && longDate(end);
@@ -326,9 +424,9 @@ function layoutFlow(book: Book, at: number | undefined, maxWidth: number): FlowL
   const mode = rowW >= MIN_W ? "row" : twoW >= MIN_W ? "two" : "stack";
   const width = mode === "row" ? rowW : mode === "two" ? twoW : Math.max(240, Math.min(440, maxWidth - 2 * PAD - RIGHT));
 
-  const is = makeCard("is", book, "Income Statement", flowDate, incomeRows(book, at), width);
-  const re = makeCard("re", book, "Statement of Retained Earnings", flowDate, retainedRows(book, at), width);
-  const bs = makeCard("bs", book, "Balance Sheet", pointDate, balanceRows(book, at), width);
+  const is = makeCard("is", book, "Income Statement", flowDate, incomeRows(book, at, foot), width);
+  const re = makeCard("re", book, "Statement of Retained Earnings", flowDate, retainedRows(book, at, foot), width);
+  const bs = makeCard("bs", book, "Balance Sheet", pointDate, balanceRows(book, at, foot), width);
   const base = (c: Card, carry: Carry) => c.baselines[c.rows.findIndex((r) => r.carry === carry)]!;
 
   let placed: [Placed, Placed, Placed];
@@ -365,14 +463,14 @@ function layoutFlow(book: Book, at: number | undefined, maxWidth: number): FlowL
   return { mode, cards: placed, connectors, width: right + PAD, height: bottom + PAD };
 }
 
-/** One layout per book, `at` and width; drags redraw the same state many times. */
+/** One layout per book, `at`, width and footing; drags redraw the same state many times. */
 const layoutCache = new WeakMap<Book, Map<string, FlowLayout>>();
-function cachedLayout(book: Book, at: number | undefined, maxWidth: number): FlowLayout {
+function cachedLayout(book: Book, at: number | undefined, maxWidth: number, foot: boolean): FlowLayout {
   let byKey = layoutCache.get(book);
   if (!byKey) layoutCache.set(book, (byKey = new Map()));
-  const key = `${at ?? "all"}:${maxWidth}`;
+  const key = `${at ?? "all"}:${maxWidth}:${foot}`;
   let layout = byKey.get(key);
-  if (!layout) byKey.set(key, (layout = layoutFlow(book, at, maxWidth)));
+  if (!layout) byKey.set(key, (layout = layoutFlow(book, at, maxWidth, foot)));
   return layout;
 }
 
@@ -416,7 +514,7 @@ function statementCard({ card, book, lit, live, theme }: CardProps): Svgx {
       </text>,
     );
     if (r.rule) parts.push(ruleAbove(colRight(card, r.rule), card.colW, y, theme, `${r.key}-rule`));
-    if (r.amount !== undefined && !liveSet.has(r.key)) {
+    if (r.shown !== undefined && !liveSet.has(r.key)) {
       const carried = r.carry !== undefined;
       parts.push(
         <text
@@ -426,10 +524,10 @@ function statementCard({ card, book, lit, live, theme }: CardProps): Svgx {
           textAnchor="end"
           fontSize={12}
           fontWeight={r.strong || carried ? 600 : 400}
-          fill={carried ? theme.accent : r.amount < 0 && r.strong ? theme.error : theme.ink}
+          fill={carried ? theme.accent : r.shown < 0 && r.strong ? theme.error : theme.ink}
           style={FIGURES}
         >
-          {money(r.amount, book)}
+          {money(r.shown, book)}
         </text>,
       );
     }
@@ -473,6 +571,7 @@ const EVERYWHERE = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
 function makeDraggable(
   at: number | undefined,
   maxWidth: number,
+  foot: boolean,
   showDiagnostics: boolean,
   theme: Theme,
   frames: boolean,
@@ -482,7 +581,7 @@ function makeDraggable(
   return ({ state, d, draggedId }) => {
     onRenderState?.();
     const { book } = state;
-    const layout = cachedLayout(book, at, maxWidth);
+    const layout = cachedLayout(book, at, maxWidth, foot);
     const highlighted = state.highlight && book.entries.findIndex((e) => e.id === state.highlight!.entry);
     const litAccounts =
       highlighted !== null && highlighted >= 0 && (at === undefined || highlighted < at) ? [...new Set(book.entries[highlighted]!.lines.map((l) => l.account))].join("|") : "";
@@ -499,7 +598,7 @@ function makeDraggable(
         liveKeys.set(card.id, [...(liveKeys.get(card.id) ?? []), r.key]);
         const id = statementAmountId(r.account, target.entryId, target.lineIndex);
         const name = r.label;
-        const shown = money(r.amount, book);
+        const shown = money(r.shown ?? r.amount, book);
         const entry = book.entries.find((e) => e.id === target.entryId);
         const lit = litSet.has(r.account) || draggedId === id;
         const step = amountStep(r.amount, book.settings.decimals);
@@ -581,6 +680,9 @@ function makeDraggable(
  * entries shown moves by the difference, and the other side of a two-line
  * entry moves with it (see `withStatementAmount`). Net income, retained
  * earnings and equity follow.
+ *
+ * In a whole-dollar book every column adds up as shown, unless
+ * `footColumns` is off (see "Footing" above).
  */
 export function StatementFlow(props: StatementFlowProps) {
   const {
@@ -593,12 +695,13 @@ export function StatementFlow(props: StatementFlowProps) {
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
+    footColumns = true,
   } = props;
   const theme = resolveTheme(props.theme);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
-  const layout = cachedLayout(book, at, maxWidth);
+  const layout = cachedLayout(book, at, maxWidth, footColumns);
   const refocus = useRef<{ container: HTMLElement; account: string } | null>(null);
 
   // A key press redraws the figure as a new element; put the focus back on it.
@@ -637,8 +740,8 @@ export function StatementFlow(props: StatementFlowProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(at, maxWidth, showDiagnostics, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
-    [at, maxWidth, showDiagnostics, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(at, maxWidth, footColumns, showDiagnostics, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
+    [at, maxWidth, footColumns, showDiagnostics, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<FlowState>(() => ({ book, highlight: store.value }), [book, store.value]);
 

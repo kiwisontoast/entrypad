@@ -93,6 +93,8 @@ export interface EntrypadSettings {
     cashFlowMethod: "indirect" | "direct";
     /** Whether a depreciation schedule starts with a row per year or per month. */
     scheduleGrain: "year" | "month";
+    /** In a whole-dollar book, round each statement column so its lines add up to its total. */
+    footColumns: boolean;
   };
   export: {
     /** Include squiggles in exported files. */
@@ -168,6 +170,7 @@ export function defaultSettings(): EntrypadSettings {
       touchScroll: true,
       cashFlowMethod: "indirect",
       scheduleGrain: "year",
+      footColumns: true,
     },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5 },
     sharing: { linkWarningLength: 8000 },
@@ -535,6 +538,15 @@ export const settingsSpec: readonly SettingSpec[] = [
       { value: "year", label: "One row per year" },
       { value: "month", label: "One row per month" },
     ],
+  },
+  {
+    key: "display.footColumns",
+    group: "Display",
+    label: "Make statement columns add up",
+    description:
+      "In a book shown in whole dollars, round each column of a statement so its lines add up to its total, as published financial statements do. The difference goes on a line that has cents, never on one already in whole dollars. Totals and amounts carried between statements keep their own rounding.",
+    scope: "app",
+    ...onOff,
   },
   {
     key: "export.includeDiagnostics",

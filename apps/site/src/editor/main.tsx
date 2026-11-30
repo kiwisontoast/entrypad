@@ -399,6 +399,7 @@ function App() {
               {...(shownAt !== undefined && { at: shownAt })}
               {...(tbAccounts && { accounts: tbAccounts })}
               showDiagnostics={display.showDiagnostics}
+              footColumns={display.footColumns}
               maxWidth={width}
             />
             <ExportMenu
@@ -407,7 +408,7 @@ function App() {
               settings={settings}
               count={count}
               shareLink={shareLink}
-              renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} maxWidth={width} />}
+              renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
             />
           </section>
           <section id="statement-flow" ref={statementFlowEl}>
@@ -416,6 +417,7 @@ function App() {
               onBookChange={onBookChange}
               {...(shownAt !== undefined && { at: shownAt })}
               showDiagnostics={display.showDiagnostics}
+              footColumns={display.footColumns}
               maxWidth={width}
               {...interaction}
             />
@@ -425,7 +427,7 @@ function App() {
               settings={settings}
               count={count}
               shareLink={shareLink}
-              renderAt={(n) => <StatementFlow book={book} at={n} maxWidth={width} />}
+              renderAt={(n) => <StatementFlow book={book} at={n} footColumns={display.footColumns} maxWidth={width} />}
             />
           </section>
           <section id="cash-flow" ref={cashFlowEl}>

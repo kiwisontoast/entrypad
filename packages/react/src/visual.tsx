@@ -1,5 +1,5 @@
-import { diagnose, formatCents } from "@entrypad/core";
-import type { Account, Book, Diagnostic } from "@entrypad/core";
+import { diagnose, formatCents, footTree } from "@entrypad/core";
+import type { Account, Book, Diagnostic, FootNode } from "@entrypad/core";
 import { renderStateReadOnly } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx } from "dragology";
 import { Children, createElement, isValidElement, useCallback, useMemo, useRef } from "react";
@@ -104,6 +104,22 @@ export function useVisibleAccounts(book: Book, ids: readonly string[] | undefine
 }
 
 export const money = (cents: number, book: Book) => formatCents(cents, book.settings.decimals);
+
+/**
+ * The figure to show for every node of a statement, by id. With footing on
+ * (`display.footColumns`) the columns add up as shown (see `footTree`);
+ * with it off, each figure is shown exactly and rounded on its own.
+ */
+export function shownFigures(root: FootNode, book: Book, foot: boolean): Map<string, number> {
+  if (foot) return footTree(root, book.settings.decimals);
+  const out = new Map<string, number>();
+  const walk = (node: FootNode) => {
+    out.set(node.id, node.value);
+    node.parts?.forEach(walk);
+  };
+  walk(root);
+  return out;
+}
 
 /** A spell-check style wavy underline of the given width, starting at the origin. */
 export function squiggle(width: number): string {

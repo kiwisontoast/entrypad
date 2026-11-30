@@ -1,5 +1,5 @@
 import { cashFlow, cashFlowSections, cashSections, defaultSettings } from "@entrypad/core";
-import type { Book, CashActivity, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, IndirectOperating } from "@entrypad/core";
+import type { Book, CashActivity, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, FootNode, IndirectOperating } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import {
   lazyDropTarget,
   money,
   resolveTheme,
+  shownFigures,
   staticSvg,
   useDragReporter,
   useFindings,
@@ -26,7 +27,7 @@ import type { Box, InteractionProps, StaticProps, VisualProps } from "./visual.j
 export interface CashFlowProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The method the statement opens with: the indirect method (the default) or the direct method. The on-screen switch changes it. */
   method?: CashFlowMethod;
-  /** Settings the statement follows (`cashFlow.inferSections`). Defaults to the default settings. */
+  /** Settings the statement follows (`cashFlow.inferSections`, and `display.footColumns` for rounding). Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Show the method switch and the step-through buttons above the statement. On by default; exports leave them out. */
   controls?: boolean;
@@ -159,6 +160,51 @@ interface Options {
 
 const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total < 0 ? "used in" : "provided by"} ${section} activities`;
 
+/** The indirect method's adjustments, in the order they are drawn. */
+function indirectAdjustments(op: IndirectOperating) {
+  return [
+    ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.account.name, amount: l.amount })),
+    ...op.currentAssets.map((l) => ({ id: `cf-ca-${l.account.id}`, text: `${l.amount < 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
+    ...op.currentLiabilities.map((l) => ({ id: `cf-cl-${l.account.id}`, text: `${l.amount > 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
+  ];
+}
+
+/**
+ * The statement's figures as a tree keyed by row id, for footing: ending
+ * cash over beginning cash and the net change, the net change over the
+ * three sections, and each section over its lines. The indirect operating
+ * section is net income plus total adjustments, with the adjustments under
+ * their total. Ending cash (the balance sheet's cash) is the root and net
+ * income (the income statement's) is fixed, so both keep their own rounding.
+ */
+function cashFlowTree(flow: ReturnType<typeof cashFlow>): FootNode {
+  const sections = cashFlowSections.map((section): FootNode => {
+    if (flow.method === "indirect" && section === "operating") {
+      const op = flow.operating;
+      const adjustments = indirectAdjustments(op).map((a) => ({ id: a.id, value: a.amount }));
+      const adjusted = adjustments.reduce((sum, a) => sum + a.value, 0);
+      return {
+        id: "cf-total-operating",
+        value: op.netIncome + adjusted,
+        parts: [
+          { id: "cf-net-income", value: op.netIncome, fixed: true },
+          ...(adjustments.length ? [{ id: "cf-total-adjustments", value: adjusted, parts: adjustments }] : []),
+        ],
+      };
+    }
+    const activity = flow[section] as CashActivity;
+    return { id: `cf-total-${section}`, value: activity.total, parts: activity.items.map((item) => ({ id: cashItemId(item.entryId), value: item.amount })) };
+  });
+  return {
+    id: "cf-ending",
+    value: flow.endingCash,
+    parts: [
+      { id: "cf-beginning", value: flow.beginningCash },
+      { id: "cf-net-change", value: flow.netChange, parts: sections },
+    ],
+  };
+}
+
 /** The statement as rows, top to bottom. */
 function layout(book: Book, o: Options): CashFlowLayout {
   const g = o.geometry;
@@ -170,6 +216,9 @@ function layout(book: Book, o: Options): CashFlowLayout {
   let steps = 0;
   let stepping = false;
   const money$ = (cents: number) => money(cents, book);
+  // Every figure as shown, by row id: footed so each column adds up, unless the setting is off.
+  const figures = shownFigures(cashFlowTree(flow), book, o.settings.display?.footColumns !== false);
+  const fig = (id: string, exact: number) => figures.get(id) ?? exact;
 
   const add = (row: Omit<Row, "y" | "h" | "label" | "title"> & { text: string; title?: string; lines?: string[] }) => {
     const right = row.amount === undefined ? g.outerRight : (row.column === "outer" ? g.outerRight : g.innerRight) - g.amountWidth + 10;
@@ -191,12 +240,10 @@ function layout(book: Book, o: Options): CashFlowLayout {
 
     if (o.method === "indirect" && section === "operating") {
       const op = flow.operating as IndirectOperating;
-      add({ id: "cf-net-income", style: "line", text: "Net income", labelX: PAD + INDENT, amount: op.netIncome, column: "outer" });
-      const adjustments = [
-        ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.account.name, amount: l.amount })),
-        ...op.currentAssets.map((l) => ({ id: `cf-ca-${l.account.id}`, text: `${l.amount < 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
-        ...op.currentLiabilities.map((l) => ({ id: `cf-cl-${l.account.id}`, text: `${l.amount > 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
-      ];
+      const netIncome = fig("cf-net-income", op.netIncome);
+      add({ id: "cf-net-income", style: "line", text: "Net income", labelX: PAD + INDENT, amount: netIncome, column: "outer" });
+      // While stepping through, the totals are the sums of the adjustments shown so far, as shown.
+      const adjustments = indirectAdjustments(op).map((a) => ({ ...a, amount: fig(a.id, a.amount) }));
       steps = adjustments.length;
       const shown = o.step === null ? steps : Math.max(0, Math.min(steps, o.step));
       stepping = shown < steps;
@@ -222,7 +269,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
         });
         add({ id: "cf-total-adjustments", style: "total", text: "Total adjustments", labelX: PAD + INDENT, amount: sum, column: "outer", ruleAbove: "inner" });
       }
-      const total = op.netIncome + sum;
+      const total = netIncome + sum;
       add({
         id: "cf-total-operating",
         style: "total",
@@ -241,10 +288,10 @@ function layout(book: Book, o: Options): CashFlowLayout {
           id: cashItemId(item.entryId),
           style: "item",
           text: item.memo ?? "No memo",
-          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(item.amount))}, ${section} activities${how?.inferred ? " (inferred)" : ""}`,
+          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(cashItemId(item.entryId), item.amount)))}, ${section} activities${how?.inferred ? " (inferred)" : ""}`,
           labelX: PAD + INDENT + DATE_W,
           date: shortDate(item.date),
-          amount: item.amount,
+          amount: fig(cashItemId(item.entryId), item.amount),
           column: "inner",
           entryId: item.entryId,
           section,
@@ -258,7 +305,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
           style: "total",
           text: netLabel(section, activity.total),
           labelX: PAD,
-          amount: activity.total,
+          amount: fig(`cf-total-${section}`, activity.total),
           column: "outer",
           ruleAbove: "inner",
           ...(stepping && { dim: true }),
@@ -270,9 +317,9 @@ function layout(book: Book, o: Options): CashFlowLayout {
 
   const dim = stepping ? { dim: true } : {};
   y += GAP;
-  add({ id: "cf-net-change", style: "total", text: `Net ${flow.netChange < 0 ? "decrease" : "increase"} in cash`, labelX: PAD, amount: flow.netChange, column: "outer", ruleAbove: "outer", ...dim });
-  add({ id: "cf-beginning", style: "line", text: "Cash at beginning of period", labelX: PAD, amount: flow.beginningCash, column: "outer", ...dim });
-  add({ id: "cf-ending", style: "grand", text: "Cash at end of period", labelX: PAD, amount: flow.endingCash, column: "outer", ruleAbove: "outer", doubleBelow: true, ...dim });
+  add({ id: "cf-net-change", style: "total", text: `Net ${flow.netChange < 0 ? "decrease" : "increase"} in cash`, labelX: PAD, amount: fig("cf-net-change", flow.netChange), column: "outer", ruleAbove: "outer", ...dim });
+  add({ id: "cf-beginning", style: "line", text: "Cash at beginning of period", labelX: PAD, amount: fig("cf-beginning", flow.beginningCash), column: "outer", ...dim });
+  add({ id: "cf-ending", style: "grand", text: "Cash at end of period", labelX: PAD, amount: fig("cf-ending", flow.endingCash), column: "outer", ruleAbove: "outer", doubleBelow: true, ...dim });
 
   if (flow.nonCashActivities.length) {
     y += GAP + 4;
@@ -528,7 +575,8 @@ const isActivation = (e: KeyboardEvent) => e.key === "Enter" || e.key === " ";
  * method starts from net income and can be stepped through one adjustment
  * at a time (the buttons, or the left and right arrow keys). Drag a cash
  * entry's line to another section to tag it for that section, or focus it,
- * press Enter and choose one.
+ * press Enter and choose one. In a whole-dollar book every column adds up
+ * as shown, unless `display.footColumns` is off in `settings`.
  */
 export function CashFlow(props: CashFlowProps) {
   const {
