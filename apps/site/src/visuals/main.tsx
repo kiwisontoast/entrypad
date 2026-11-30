@@ -1,6 +1,6 @@
 import { diagnose, parse } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
-import { EntryCards, Equation, HighlightProvider, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
+import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
@@ -108,6 +108,12 @@ function App() {
         </section>
         <section id="statement-flow">
           <StatementFlow book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics maxWidth={width} onDragStatus={perf.onStatus} />
+        </section>
+        <section id="cash-flow">
+          <CashFlow book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
+        </section>
+        <section id="schedule">
+          <Schedule book={book} onBookChange={setBook} {...(at !== undefined && { at })} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
         </section>
       </main>
     </HighlightProvider>

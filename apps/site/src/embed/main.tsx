@@ -1,6 +1,6 @@
 import { matchAccount, parse } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
-import { EntryCards, Equation, HighlightProvider, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
+import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,13 +15,13 @@ import "./embed.css";
  * change what this viewer sees.
  *
  * URL: /embed/?visual=t-accounts#v1:<book>. `visual` is t-accounts,
- * equation, entry-cards, trial-balance or statement-flow; without it, the
- * book's first show line that names one of them, else t-accounts. `at=n`
- * starts after n entries.
+ * equation, entry-cards, trial-balance, statement-flow, cash-flow or schedule;
+ * without it, the book's first show line that names one of them, else
+ * t-accounts. `at=n` starts after n entries.
  */
 
-type VisualName = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow";
-const VISUALS: readonly VisualName[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow"];
+type VisualName = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
+const VISUALS: readonly VisualName[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
 const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.includes(v as VisualName);
 
 const params = new URLSearchParams(location.search);
@@ -101,12 +101,16 @@ function Player({ initial }: { initial: Book }) {
   const common = { book, onBookChange: setBook, showDiagnostics: false, maxWidth: width - 16, ...(shown !== undefined && { at: shown }) };
   const accounts = namedAccounts(book);
   const tbAccounts = namedAccounts(book, "trial-balance");
+  const methods = parsed?.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase())) ?? [];
+  const cashFlowMethod = methods.includes("direct") ? "direct" : methods.includes("indirect") ? "indirect" : undefined;
   const view: Record<VisualName, () => ReactElement> = {
     "t-accounts": () => <TAccount {...common} {...(accounts && { accounts })} />,
     equation: () => <Equation {...common} />,
     "entry-cards": () => <EntryCards {...common} />,
     "trial-balance": () => <TrialBalance {...common} {...(tbAccounts && { accounts: tbAccounts })} />,
     "statement-flow": () => <StatementFlow {...common} />,
+    "cash-flow": () => <CashFlow {...common} {...(cashFlowMethod && { method: cashFlowMethod })} {...(parsed && { settings: parsed.resolved })} />,
+    schedule: () => <Schedule {...common} {...(parsed && { settings: parsed.resolved })} />,
   };
 
   return (

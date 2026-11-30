@@ -18,3 +18,7 @@ export { SettingsPanel } from "./SettingsPanel.js";
 export type { SettingsPanelProps } from "./SettingsPanel.js";
 export { theme } from "./theme.js";
 export type { Theme } from "./theme.js";
+export { CashFlow, cashItemId, periodCaption, retag } from "./CashFlow.js";
+export type { CashFlowProps } from "./CashFlow.js";
+export { Schedule, nudgeAsset, withAsset } from "./Schedule.js";
+export type { ScheduleProps } from "./Schedule.js";

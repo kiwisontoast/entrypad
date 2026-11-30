@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { matchAccount, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings } from "@entrypad/core";
-import { EntryCards, Equation, HighlightProvider, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
+import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
@@ -72,7 +72,7 @@ function download(blob: Blob, name: string): void {
 }
 
 /** The visual an embed link shows, from the book's first show line it can draw. */
-const EMBEDDABLE = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow"];
+const EMBEDDABLE = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
 
 /** Accounts the book's `show` lines for one visual name, as ids; undefined when they name none. */
 function namedAccounts({ shows, book, resolved }: Analysis, visual: string): string[] | undefined {
@@ -115,6 +115,8 @@ function App() {
   const cardsEl = useRef<HTMLElement>(null);
   const trialBalanceEl = useRef<HTMLElement>(null);
   const statementFlowEl = useRef<HTMLElement>(null);
+  const cashFlowEl = useRef<HTMLElement>(null);
+  const scheduleEl = useRef<HTMLElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [shareStatus, setShareStatus] = useState("");
@@ -134,7 +136,7 @@ function App() {
   }).current;
 
   const analysis = analyse(text, settings);
-  const { book, findings } = analysis;
+  const { book, findings, resolved } = analysis;
 
   useEffect(() => {
     const view = new EditorView({
@@ -247,6 +249,12 @@ function App() {
   const tAccounts = useMemo(() => namedAccounts(analysis, "t-accounts"), [analysis]);
   // `show trial-balance: ...` lines pick its rows the same way; otherwise every account with a balance.
   const tbAccounts = useMemo(() => namedAccounts(analysis, "trial-balance"), [analysis]);
+
+  // `show cash-flow: direct` (or indirect) picks the method; otherwise the setting does.
+  const cashFlowMethod = useMemo(() => {
+    const named = analysis.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase()));
+    return named.includes("direct") ? "direct" : named.includes("indirect") ? "indirect" : settings.display.cashFlowMethod;
+  }, [analysis, settings.display.cashFlowMethod]);
 
   const count = book.entries.length;
   const shownAt = at === undefined || at >= count ? undefined : at;
@@ -414,6 +422,50 @@ function App() {
               renderAt={(n) => <StatementFlow book={book} at={n} maxWidth={width} />}
             />
           </section>
+          <section id="cash-flow" ref={cashFlowEl}>
+            <CashFlow
+              book={book}
+              onBookChange={onBookChange}
+              {...(shownAt !== undefined && { at: shownAt })}
+              method={cashFlowMethod}
+              settings={resolved}
+              showDiagnostics={display.showDiagnostics}
+              diagnostics={findings}
+              maxWidth={width}
+              {...interaction}
+            />
+            <ExportMenu
+              section={cashFlowEl}
+              fileName={slug(book.name ?? "book", "cash-flow")}
+              settings={settings}
+              count={count}
+              shareLink={shareLink}
+              renderAt={(n) => <CashFlow book={book} at={n} method={cashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
+            />
+          </section>
+          {book.assets?.length ? (
+            <section id="schedule" ref={scheduleEl}>
+              <Schedule
+                book={book}
+                onBookChange={onBookChange}
+                {...(shownAt !== undefined && { at: shownAt })}
+                grain={display.scheduleGrain}
+                settings={resolved}
+                showDiagnostics={display.showDiagnostics}
+                diagnostics={findings}
+                maxWidth={width}
+                {...interaction}
+              />
+              <ExportMenu
+                section={scheduleEl}
+                fileName={slug(book.name ?? "book", "schedule")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <Schedule book={book} at={n} grain={display.scheduleGrain} settings={resolved} controls={false} maxWidth={width} />}
+              />
+            </section>
+          ) : null}
         </div>
       </div>
       {importRequest && viewRef.current && (

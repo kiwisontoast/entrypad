@@ -1,0 +1,719 @@
+import { cashFlow, cashFlowSections, cashSections, defaultSettings } from "@entrypad/core";
+import type { Book, CashActivity, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, IndirectOperating } from "@entrypad/core";
+import { DraggableRenderer, translate } from "dragology";
+import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
+import { useHighlight } from "./highlight.js";
+import type { Highlight } from "./highlight.js";
+import type { Theme } from "./theme.js";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  entryAttrs,
+  highlightHandlers,
+  KEEP_CLICKS,
+  lazyDropTarget,
+  money,
+  resolveTheme,
+  useDragReporter,
+  useFindings,
+  VisualShell,
+} from "./visual.js";
+import type { Box, InteractionProps, VisualProps } from "./visual.js";
+
+export interface CashFlowProps extends Omit<VisualProps, "accounts">, InteractionProps {
+  /** The method the statement opens with: the indirect method (the default) or the direct method. The on-screen switch changes it. */
+  method?: CashFlowMethod;
+  /** Settings the statement follows (`cashFlow.inferSections`). Defaults to the default settings. */
+  settings?: EntrypadSettings;
+  /** Show the method switch and the step-through buttons above the statement. On by default; exports leave them out. */
+  controls?: boolean;
+  /** Open the indirect method part way through its step-through, with this many adjustments shown. */
+  step?: number;
+}
+
+interface CState {
+  book: Book;
+  highlight: Highlight | null;
+  /** The entry whose section picker is open. */
+  picking: string | null;
+}
+
+// Layout, in SVG user units.
+const PAD = 24;
+const MAX_W = 640;
+const TITLE_H = 86;
+const ROW_H = 20;
+const HEAD_H = 28;
+const GAP = 10;
+const BASE = 14;
+const INDENT = 14;
+const DATE_W = 42;
+/** Average advance of a 12px character of the text face: generous for wrapping, closer for underlines. */
+const CH = 6.1;
+const CH_TIGHT = 5.5;
+
+const SECTION_NAMES: Record<CashFlowSection, string> = { operating: "Operating", investing: "Investing", financing: "Financing" };
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const shortDate = (iso?: string) => (iso ? `${MONTHS[+iso.slice(5, 7) - 1]!.slice(0, 3)} ${+iso.slice(8, 10)}` : "");
+const longDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/** "For the month ended January 31, 2026", and the like, from the book's period. */
+export function periodCaption(period?: { start: string; end: string }): string | undefined {
+  if (!period) return undefined;
+  const [sy, sm, sd] = period.start.split("-").map(Number) as [number, number, number];
+  const [ey, em, ed] = period.end.split("-").map(Number) as [number, number, number];
+  const months = (ey - sy) * 12 + em - sm + 1;
+  if (sd === 1 && ed === lastDay(ey, em)) {
+    const span = months === 1 ? "month" : months === 3 ? "quarter" : months === 12 ? "year" : undefined;
+    if (span) return `For the ${span} ended ${longDate(period.end)}`;
+  }
+  return `For the period ${longDate(period.start)} to ${longDate(period.end)}`;
+}
+
+/** Splits a label into lines of at most `max` characters, at spaces. */
+function wrap(text: string, max: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line && line.length + 1 + word.length > max) {
+      out.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  out.push(line);
+  if (out.length > MAX_LINES) {
+    out.length = MAX_LINES;
+    out[MAX_LINES - 1] += "…";
+  }
+  return out.map((l) => (l.length > max ? l.slice(0, Math.max(1, max - 1)) + "…" : l));
+}
+
+const MAX_LINES = 3;
+const LINE_SLOTS = [0, 1, 2] as const;
+
+type Style = "heading" | "item" | "line" | "subhead" | "total" | "grand" | "note";
+
+interface Row {
+  id: string;
+  y: number;
+  h: number;
+  style: Style;
+  label: string[];
+  labelX: number;
+  date?: string;
+  amount?: number;
+  column?: "inner" | "outer";
+  /** A draggable line: the entry it stands for, and where it sits. */
+  entryId?: string;
+  section?: CashFlowSection;
+  inferred?: boolean;
+  /** Its place in the indirect method's step-through. */
+  step?: number;
+  hidden?: boolean;
+  current?: boolean;
+  dim?: boolean;
+  ruleAbove?: "inner" | "outer";
+  doubleBelow?: boolean;
+  /** For screen readers. */
+  title: string;
+}
+
+interface Geometry {
+  width: number;
+  outerRight: number;
+  innerRight: number;
+  amountWidth: number;
+}
+
+function geometry(maxWidth: number): Geometry {
+  const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
+  const outerRight = width - PAD;
+  // On a phone the totals share the one amount column, set apart by weight and rules.
+  if (width < 480) return { width, outerRight, innerRight: outerRight, amountWidth: 72 };
+  return { width, outerRight, innerRight: outerRight - 100, amountWidth: 100 };
+}
+
+export interface CashFlowLayout {
+  rows: Row[];
+  /** The area of each section, the drop target for retagging. */
+  sections: Record<CashFlowSection, Box>;
+  /** Adjustments in the indirect method's step-through. */
+  steps: number;
+  height: number;
+  geometry: Geometry;
+}
+
+interface Options {
+  method: CashFlowMethod;
+  at: number | undefined;
+  settings: EntrypadSettings;
+  /** How many adjustments are shown, or null for all of them. */
+  step: number | null;
+  geometry: Geometry;
+}
+
+const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total < 0 ? "used in" : "provided by"} ${section} activities`;
+
+/** The statement as rows, top to bottom. */
+function layout(book: Book, o: Options): CashFlowLayout {
+  const g = o.geometry;
+  const flow = cashFlow(book, o.method, o.at, o.settings);
+  const placed = cashSections(book, o.settings, o.at);
+  const rows: Row[] = [];
+  const sections = {} as Record<CashFlowSection, Box>;
+  let y = TITLE_H;
+  let steps = 0;
+  let stepping = false;
+  const money$ = (cents: number) => money(cents, book);
+
+  const add = (row: Omit<Row, "y" | "h" | "label" | "title"> & { text: string; title?: string; lines?: string[] }) => {
+    const right = row.amount === undefined ? g.outerRight : (row.column === "outer" ? g.outerRight : g.innerRight) - g.amountWidth + 10;
+    const max = Math.max(8, Math.floor((right - row.labelX) / (row.style === "heading" || row.style === "grand" ? CH + 0.5 : CH)));
+    const label = row.lines ?? wrap(row.text, max);
+    const h = Math.max(1, label.length) * ROW_H;
+    const { text, title, lines: _lines, ...rest } = row;
+    const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${money$(row.amount)}`) };
+    rows.push(r);
+    y += h;
+    return r;
+  };
+
+  for (const section of cashFlowSections) {
+    const top = y;
+    y += section === "operating" ? 0 : GAP;
+    add({ id: `cf-head-${section}`, style: "heading", text: `Cash flows from ${section} activities`, labelX: PAD, section, ...(stepping && { dim: true }) });
+    y += HEAD_H - ROW_H;
+
+    if (o.method === "indirect" && section === "operating") {
+      const op = flow.operating as IndirectOperating;
+      add({ id: "cf-net-income", style: "line", text: "Net income", labelX: PAD + INDENT, amount: op.netIncome, column: "outer" });
+      const adjustments = [
+        ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.account.name, amount: l.amount })),
+        ...op.currentAssets.map((l) => ({ id: `cf-ca-${l.account.id}`, text: `${l.amount < 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
+        ...op.currentLiabilities.map((l) => ({ id: `cf-cl-${l.account.id}`, text: `${l.amount > 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
+      ];
+      steps = adjustments.length;
+      const shown = o.step === null ? steps : Math.max(0, Math.min(steps, o.step));
+      stepping = shown < steps;
+      let sum = 0;
+      if (adjustments.length) {
+        add({
+          id: "cf-adjustments",
+          style: "subhead",
+          text: "Adjustments to reconcile net income to net cash provided by operating activities:",
+          labelX: PAD + INDENT,
+        });
+        adjustments.forEach((a, i) => {
+          if (i < shown) sum += a.amount;
+          add({
+            ...a,
+            style: "line",
+            labelX: PAD + 2 * INDENT,
+            column: "inner",
+            step: i,
+            ...(i >= shown && { hidden: true }),
+            ...(o.step !== null && i === shown - 1 && { current: true }),
+          });
+        });
+        add({ id: "cf-total-adjustments", style: "total", text: "Total adjustments", labelX: PAD + INDENT, amount: sum, column: "outer", ruleAbove: "inner" });
+      }
+      const total = op.netIncome + sum;
+      add({
+        id: "cf-total-operating",
+        style: "total",
+        text: stepping ? "Running total" : netLabel("operating", total),
+        labelX: PAD,
+        amount: total,
+        column: "outer",
+        ruleAbove: "outer",
+      });
+    } else {
+      const activity = flow[section] as CashActivity;
+      if (!activity.items.length) add({ id: `cf-none-${section}`, style: "note", text: `No ${section} activities`, labelX: PAD + INDENT, ...(stepping && { dim: true }) });
+      for (const item of activity.items) {
+        const how = placed.get(item.entryId);
+        add({
+          id: cashItemId(item.entryId),
+          style: "item",
+          text: item.memo ?? "No memo",
+          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(item.amount))}, ${section} activities${how?.inferred ? " (inferred)" : ""}`,
+          labelX: PAD + INDENT + DATE_W,
+          date: shortDate(item.date),
+          amount: item.amount,
+          column: "inner",
+          entryId: item.entryId,
+          section,
+          ...(how?.inferred && { inferred: true }),
+          ...(stepping && { dim: true }),
+        });
+      }
+      if (activity.items.length) {
+        add({
+          id: `cf-total-${section}`,
+          style: "total",
+          text: netLabel(section, activity.total),
+          labelX: PAD,
+          amount: activity.total,
+          column: "outer",
+          ruleAbove: "inner",
+          ...(stepping && { dim: true }),
+        });
+      }
+    }
+    sections[section] = { x: 0, y: top, width: g.width, height: y - top };
+  }
+
+  const dim = stepping ? { dim: true } : {};
+  y += GAP;
+  add({ id: "cf-net-change", style: "total", text: `Net ${flow.netChange < 0 ? "decrease" : "increase"} in cash`, labelX: PAD, amount: flow.netChange, column: "outer", ruleAbove: "outer", ...dim });
+  add({ id: "cf-beginning", style: "line", text: "Cash at beginning of period", labelX: PAD, amount: flow.beginningCash, column: "outer", ...dim });
+  add({ id: "cf-ending", style: "grand", text: "Cash at end of period", labelX: PAD, amount: flow.endingCash, column: "outer", ruleAbove: "outer", doubleBelow: true, ...dim });
+
+  if (flow.nonCashActivities.length) {
+    y += GAP + 4;
+    add({ id: "cf-head-noncash", style: "heading", text: "Noncash investing and financing activities", labelX: PAD, ...dim });
+    y += HEAD_H - ROW_H;
+    for (const a of flow.nonCashActivities) {
+      add({ id: `cf-noncash-${a.entryId}`, style: "note", text: a.memo ?? "No memo", labelX: PAD + INDENT + DATE_W, date: shortDate(a.date), ...dim });
+    }
+  }
+  return { rows, sections, steps, height: y + PAD, geometry: g };
+}
+
+export const cashItemId = (entryId: string) => `cf-item-${entryId}`;
+
+const isSection = (tag: EntryTag): tag is CashFlowSection => (cashFlowSections as readonly string[]).includes(tag);
+
+/** A copy of the book with an entry's cash flow tag set to `section`, its other tags kept. */
+export function retag(book: Book, entryId: string, section: CashFlowSection): Book {
+  return {
+    ...book,
+    entries: book.entries.map((e) => (e.id !== entryId ? e : { ...e, tags: [...(e.tags ?? []).filter((t) => !isSection(t)), section] })),
+  };
+}
+
+interface TitleProps {
+  name: string;
+  caption: string;
+  width: number;
+  theme: Theme;
+}
+
+/** The heading, which never moves (Phase 0 rule 2). */
+const TitleBlock = memo(function TitleBlock(props: TitleProps) {
+  return titleBlock(props);
+});
+
+function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
+  return (
+    <g>
+      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={16} fontWeight={600} fill={theme.ink}>
+        {name}
+      </text>
+      <text transform={translate(width / 2, 53)} textAnchor="middle" fontSize={13} fontWeight={600} fill={theme.ink}>
+        Statement of Cash Flows
+      </text>
+      <text transform={translate(width / 2, 70)} textAnchor="middle" fontSize={12} fill={theme.muted}>
+        {caption}
+      </text>
+    </g>
+  );
+}
+
+const PICK_W = 318;
+
+function makeDraggable(
+  options: Omit<Options, "geometry">,
+  g: Geometry,
+  findings: readonly Diagnostic[],
+  theme: Theme,
+  frames: boolean,
+  editable: boolean,
+): Draggable<CState> {
+  const hints = new Map(findings.filter((f) => f.code === "inferred-cash-section" && f.target.entry).map((f) => [f.target.entry!, f]));
+  return ({ state, d, draggedId }) => {
+    const book = state.book;
+    const { rows, sections, height } = layout(book, { ...options, geometry: g });
+    const width = g.width;
+    const z = (id: string) => (draggedId === id ? "/1" : false);
+
+    const retagSpec = (row: Row): DragSpec<CState> =>
+      d
+        .closest(
+          cashFlowSections
+            .filter((s) => s !== row.section)
+            .map((s) => lazyDropTarget(d as DragSpecBuilder<CState>, sections[s], { ...state, book: retag(book, row.entryId!, s), picking: null })),
+        )
+        .whenFar(state)
+        .withFloating();
+
+    const drawRow = (row: Row): Svgx => {
+      const draggable = editable && row.entryId !== undefined;
+      const lit = row.entryId !== undefined && state.highlight?.entry === row.entryId;
+      const picked = row.entryId !== undefined && state.picking === row.entryId;
+      const strong = row.style === "heading" || row.style === "total" || row.style === "grand";
+      const amountRight = row.column === "outer" ? g.outerRight : g.innerRight;
+      const fill = row.style === "note" ? theme.muted : theme.ink;
+      return (
+        <g
+          id={row.id}
+          transform={translate(0, row.y)}
+          opacity={row.hidden ? 0 : row.dim ? 0.35 : 1}
+          dragologyZIndex={z(row.id)}
+          {...(row.hidden && { "aria-hidden": "true" })}
+          {...(row.entryId !== undefined && entryAttrs(row.entryId))}
+          {...(draggable && {
+            ...DRAG_HANDLE,
+            ...KEEP_CLICKS,
+            "data-entrypad-cash-item": row.entryId,
+            tabIndex: 0,
+            role: "button",
+            ...(picked && { "aria-expanded": "true" }),
+            dragologyOnDrag: () => retagSpec(row),
+          })}
+        >
+          <title>{draggable ? `${row.title}. Press Enter to move it to another section.` : row.title}</title>
+          <rect
+            transform={translate(PAD - 8, 0)}
+            width={width - 2 * PAD + 16}
+            height={row.h}
+            rx={3}
+            fill={picked || lit || row.current || draggedId === row.id ? theme.accentSoft : "transparent"}
+            stroke={picked ? theme.accent : "none"}
+          />
+          {row.date !== undefined && (
+            <text transform={translate(PAD + INDENT, BASE)} fontSize={11.5} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
+              {row.date}
+            </text>
+          )}
+          {/* Always the same number of lines, without ids: an id would lift a
+              line out of the row (Phase 0 rule 1), so it couldn't be grabbed. */}
+          {LINE_SLOTS.map((i) => (
+            <text
+              transform={translate(row.labelX, BASE + i * ROW_H)}
+              fontSize={row.style === "heading" ? 12.5 : 12}
+              fontWeight={strong ? 600 : 400}
+              fill={fill}
+              {...(row.style === "note" && { fontStyle: "italic" })}
+            >
+              {row.label[i] ?? ""}
+            </text>
+          ))}
+          {row.amount !== undefined && (
+            <text
+              transform={translate(amountRight, BASE + (row.label.length - 1) * ROW_H)}
+              textAnchor="end"
+              fontSize={12}
+              fontWeight={strong ? 600 : 400}
+              fill={theme.ink}
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {money(row.amount, book)}
+            </text>
+          )}
+          {row.ruleAbove !== undefined && (
+            <line
+              x1={(row.ruleAbove === "outer" ? g.outerRight : g.innerRight) - g.amountWidth + 18}
+              x2={row.ruleAbove === "outer" ? g.outerRight : g.innerRight}
+              y1={1}
+              y2={1}
+              stroke={theme.ink}
+              strokeWidth={0.75}
+            />
+          )}
+          {row.doubleBelow && (
+            <path
+              d={`M${g.outerRight - g.amountWidth + 18} ${row.h - 1}H${g.outerRight}M${g.outerRight - g.amountWidth + 18} ${row.h + 1.5}H${g.outerRight}`}
+              stroke={theme.ink}
+              strokeWidth={0.75}
+              fill="none"
+            />
+          )}
+        </g>
+      );
+    };
+
+    // Inferred sections: a dotted underline under the memo, in the hint color.
+    const marks: Svgx[] = [];
+    for (const row of rows) {
+      const finding = row.inferred && row.entryId !== undefined ? hints.get(row.entryId) : undefined;
+      if (!finding) continue;
+      const w = Math.min(row.label[0]!.length * CH_TIGHT, g.innerRight - g.amountWidth - row.labelX);
+      marks.push(
+        <path
+          id={`dx-cf-${row.entryId}`}
+          data-entrypad-layer="diagnostics"
+          data-code={finding.code}
+          transform={translate(row.labelX, row.y + BASE + 3.5)}
+          d={`M0 0H${Math.max(12, w)}`}
+          fill="none"
+          stroke={theme[finding.severity]}
+          strokeWidth={1.1}
+          strokeDasharray="1 2.5"
+          strokeLinecap="round"
+          opacity={row.dim ? 0.35 : 1}
+        >
+          <title>{finding.message}</title>
+        </path>,
+      );
+    }
+
+    // The section picker, under the line it moves.
+    const pickedRow = state.picking === null ? undefined : rows.find((r) => r.entryId === state.picking);
+    const picker = pickedRow && editable && (
+      <g
+        id="cf-picker"
+        transform={translate(Math.max(PAD - 8, Math.min(pickedRow.labelX - DATE_W, width - PAD + 8 - PICK_W)), pickedRow.y + pickedRow.h + 2)}
+        dragologyZIndex={3}
+      >
+        <rect width={PICK_W} height={36} rx={6} fill={theme.surface} stroke={theme.accent} />
+        <text transform={translate(12, 22)} fontSize={12} fill={theme.muted}>
+          Move to
+        </text>
+        {cashFlowSections.map((s, i) => {
+          const current = pickedRow.section === s;
+          return (
+            <g
+              id={`cf-pick-${s}`}
+              transform={translate(64 + i * 82, 7)}
+              data-entrypad-section={s}
+              tabIndex={0}
+              role="button"
+              {...(current && { "aria-pressed": "true" })}
+            >
+              <title>{current && !pickedRow.inferred ? `Keep in ${s} activities` : `Move to ${s} activities`}</title>
+              <rect width={76} height={22} rx={11} fill={current ? theme.accentSoft : theme.canvas} stroke={current ? theme.accent : theme.border} />
+              <text transform={translate(38, 15)} textAnchor="middle" fontSize={12} fill={theme.ink}>
+                {SECTION_NAMES[s]}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+    );
+
+    return (
+      <g>
+        <rect width={width} height={height} fill={theme.canvas} />
+        <rect transform={translate(8, 8)} width={width - 16} height={height - 16} rx={8} fill={theme.surface} stroke={theme.border} />
+        <g id="cf-title">
+          <rect width={width} height={TITLE_H} fill="none" />
+          {frames ? (
+            <TitleBlock name={book.name ?? "Statement of cash flows"} caption={periodCaption(book.period) ?? ""} width={width} theme={theme} />
+          ) : (
+            titleBlock({ name: book.name ?? "Statement of cash flows", caption: periodCaption(book.period) ?? "", width, theme })
+          )}
+        </g>
+        {rows.map(drawRow)}
+        <g id="cf-diagnostics" data-entrypad-layer="diagnostics" dragologyZIndex={2}>
+          {marks}
+        </g>
+        {picker}
+      </g>
+    );
+  };
+}
+
+const DEFAULTS = defaultSettings();
+const isActivation = (e: KeyboardEvent) => e.key === "Enter" || e.key === " ";
+
+/**
+ * The statement of cash flows: operating, investing and financing
+ * activities, then the net change, beginning and ending cash. The indirect
+ * method starts from net income and can be stepped through one adjustment
+ * at a time (the buttons, or the left and right arrow keys). Drag a cash
+ * entry's line to another section to tag it for that section, or focus it,
+ * press Enter and choose one.
+ */
+export function CashFlow(props: CashFlowProps) {
+  const {
+    book,
+    onBookChange,
+    showDiagnostics = false,
+    at,
+    maxWidth = 1200,
+    controls = true,
+    staticPartsAsComponents = true,
+    singlePointerDrags = true,
+    touchScroll = true,
+    onDragStatus,
+  } = props;
+  const theme = resolveTheme(props.theme);
+  const settings = props.settings ?? DEFAULTS;
+  const [method, setMethod] = useState<CashFlowMethod>(props.method ?? "indirect");
+  useEffect(() => {
+    if (props.method) setMethod(props.method);
+  }, [props.method]);
+  const [step, setStep] = useState<number | null>(props.step ?? null);
+  const [picking, setPicking] = useState<string | null>(null);
+  const findings = useFindings(book, props.diagnostics, showDiagnostics);
+  const store = useHighlight();
+  const report = useDragReporter(store, onDragStatus);
+  const editable = onBookChange !== undefined;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<string | null>(null);
+  const pickingRef = useRef(picking);
+  pickingRef.current = picking;
+
+  const g = geometry(maxWidth);
+  const shownStep = method === "indirect" ? step : null;
+  const options = { method, at, settings, step: shownStep };
+  const built = useMemo(() => layout(book, { ...options, geometry: g }), [book, method, at, settings, shownStep, g.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = built.steps;
+
+  // Puts the focus back where a key press left it, once the change has drawn.
+  useEffect(() => {
+    const selector = focusNext.current;
+    if (!selector) return;
+    focusNext.current = null;
+    let tries = 0;
+    // Dragology may still replace the element while it animates the change, so try for a few frames.
+    const attempt = () => {
+      const el = wrapper.current?.querySelector<SVGElement>(selector);
+      el?.focus();
+      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  });
+
+  const placedSection = (entryId: string) => built.rows.find((r) => r.entryId === entryId);
+
+  const open = (entryId: string) => {
+    if (pickingRef.current === entryId) return setPicking(null);
+    const row = placedSection(entryId);
+    const first = cashFlowSections.find((s) => s !== row?.section) ?? "operating";
+    focusNext.current = `[data-entrypad-section="${first}"]`;
+    setPicking(entryId);
+  };
+  const close = () => {
+    const id = pickingRef.current;
+    setPicking(null);
+    if (id) focusNext.current = `#${cashItemId(id)}`;
+  };
+  const choose = (section: CashFlowSection) => {
+    const id = pickingRef.current;
+    close();
+    const row = id ? placedSection(id) : undefined;
+    if (!id || !row || (row.section === section && !row.inferred)) return;
+    onBookChange?.(retag(book, id, section));
+  };
+  const moveStep = (by: number) => {
+    if (method !== "indirect" || !steps) return;
+    setStep((s) => {
+      const next = (s ?? (by > 0 ? -1 : steps)) + by;
+      return Math.max(0, Math.min(steps, next));
+    });
+  };
+
+  const handlers = {
+    ...highlightHandlers(store),
+    onClick: (e: { target: EventTarget | null }) => {
+      const section = closestWith(e.target, "entrypad-section")?.getAttribute("data-entrypad-section");
+      if (section) return choose(section as CashFlowSection);
+      const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
+      if (item && editable) return open(item);
+      if (pickingRef.current) setPicking(null);
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      const chip = closestWith(e.target, "entrypad-section");
+      const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
+      if (chip) {
+        const section = chip.getAttribute("data-entrypad-section") as CashFlowSection;
+        if (isActivation(e)) choose(section);
+        else if (e.key === "Escape") close();
+        else if (e.key.startsWith("Arrow")) {
+          const by = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+          const i = (cashFlowSections.indexOf(section) + by + cashFlowSections.length) % cashFlowSections.length;
+          wrapper.current?.querySelector<SVGElement>(`[data-entrypad-section="${cashFlowSections[i]}"]`)?.focus();
+        } else return;
+      } else if (item && isActivation(e) && editable) open(item);
+      else if (e.key === "Escape" && pickingRef.current) close();
+      else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && method === "indirect" && steps && !(e.target instanceof HTMLSelectElement)) {
+        moveStep(e.key === "ArrowRight" ? 1 : -1);
+      } else return;
+      e.preventDefault();
+      // Keep the keys this visual uses from also stepping a page's entries.
+      e.stopPropagation();
+    },
+  };
+
+  const draggable = useMemo(
+    () => makeDraggable(options, g, findings, theme, staticPartsAsComponents, editable),
+    [method, at, settings, shownStep, g.width, findings, theme, staticPartsAsComponents, editable], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const state = useMemo<CState>(() => ({ book, highlight: store.value, picking }), [book, store.value, picking]);
+
+  const stepping = method === "indirect" && step !== null;
+  const button = (pressed?: boolean): CSSProperties => ({
+    font: `13px/1.3 ${theme.font}`,
+    padding: "4px 11px",
+    border: `1px solid ${pressed ? theme.accent : theme.border}`,
+    background: pressed ? theme.accentSoft : theme.surface,
+    color: theme.ink,
+    borderRadius: 6,
+    cursor: "pointer",
+  });
+
+  return (
+    <VisualShell
+      label={`Statement of cash flows, ${method} method`}
+      theme={theme}
+      singlePointerDrags={singlePointerDrags}
+      touchScroll={touchScroll}
+      onAbort={() => report("idle")}
+      handlers={handlers}
+    >
+      {(epoch) => (
+        <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
+          {controls && (
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", margin: "0 0 8px" }}>
+              <div role="group" aria-label="Method" style={{ display: "inline-flex", gap: 4 }}>
+                {(["indirect", "direct"] as const).map((m) => (
+                  <button key={m} type="button" data-entrypad-method={m} aria-pressed={method === m} style={button(method === m)} onClick={() => setMethod(m)}>
+                    {m === "indirect" ? "Indirect" : "Direct"}
+                  </button>
+                ))}
+              </div>
+              {method === "indirect" && steps > 0 && !stepping && (
+                <button type="button" data-entrypad-step="start" style={button()} onClick={() => setStep(0)}>
+                  Step through adjustments
+                </button>
+              )}
+              {stepping && (
+                <div role="group" aria-label="Step through adjustments" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <button type="button" data-entrypad-step="previous" style={button()} disabled={step === 0} onClick={() => moveStep(-1)}>
+                    Previous
+                  </button>
+                  <span role="status" style={{ font: `13px/1.3 ${theme.font}`, color: theme.muted, minWidth: 112, textAlign: "center" }}>
+                    {step === 0 ? "Net income" : `Adjustment ${step} of ${steps}`}
+                  </span>
+                  <button type="button" data-entrypad-step="next" style={button()} disabled={step! >= steps} onClick={() => moveStep(1)}>
+                    Next
+                  </button>
+                  <button type="button" data-entrypad-step="all" style={button()} onClick={() => setStep(null)}>
+                    Show all
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <DraggableRenderer<CState>
+            key={epoch}
+            draggable={draggable}
+            state={state}
+            width={g.width}
+            height={built.height}
+            onDropState={(s) => {
+              if (s.book !== book) onBookChange?.(s.book);
+            }}
+            onDragStatus={(s) => report(s.type)}
+          />
+        </div>
+      )}
+    </VisualShell>
+  );
+}

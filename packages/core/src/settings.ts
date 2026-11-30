@@ -89,6 +89,10 @@ export interface EntrypadSettings {
     singlePointerDrags: boolean;
     /** A finger on an empty part of a visual scrolls and zooms the page. */
     touchScroll: boolean;
+    /** The method the cash flow statement starts with, unless a show line names one. */
+    cashFlowMethod: "indirect" | "direct";
+    /** Whether a depreciation schedule starts with a row per year or per month. */
+    scheduleGrain: "year" | "month";
   };
   export: {
     /** Include squiggles in exported files. */
@@ -157,7 +161,14 @@ export function defaultSettings(): EntrypadSettings {
     },
     cashFlow: { inferSections: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
-    display: { showDiagnostics: true, staticPartsAsComponents: true, singlePointerDrags: true, touchScroll: true },
+    display: {
+      showDiagnostics: true,
+      staticPartsAsComponents: true,
+      singlePointerDrags: true,
+      touchScroll: true,
+      cashFlowMethod: "indirect",
+      scheduleGrain: "year",
+    },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5 },
     sharing: { linkWarningLength: 8000 },
   };
@@ -500,6 +511,30 @@ export const settingsSpec: readonly SettingSpec[] = [
       "A finger on an empty part of a visual scrolls or zooms the page. A finger on something you can drag still drags it.",
     scope: "app",
     ...onOff,
+  },
+  {
+    key: "display.cashFlowMethod",
+    group: "Display",
+    label: "Cash flow statement method",
+    description: "The method the statement opens with. A show cash-flow line in the book can name the other one, and the statement has a switch.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "indirect", label: "Indirect (from net income)" },
+      { value: "direct", label: "Direct (cash received and paid)" },
+    ],
+  },
+  {
+    key: "display.scheduleGrain",
+    group: "Display",
+    label: "Depreciation schedule rows",
+    description: "Whether a schedule opens with a row for each year or each month. The schedule has a switch.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "year", label: "One row per year" },
+      { value: "month", label: "One row per month" },
+    ],
   },
   {
     key: "export.includeDiagnostics",
