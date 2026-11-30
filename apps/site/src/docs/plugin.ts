@@ -32,7 +32,12 @@ export function renderReference(markdown: string): { body: string; contents: str
       token.attrSet("id", id);
       if (token.tag === "h2") sections.push({ id, text });
     });
+    // Wide tables scroll sideways on narrow screens, so they take keyboard focus too.
+    for (const token of state.tokens) if (token.type === "table_open") token.attrSet("tabindex", "0");
   });
+  // Code blocks scroll sideways on narrow screens, so they take keyboard focus.
+  const fence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => fence(tokens, idx, options, env, self).replace(/^<pre>/, '<pre tabindex="0">');
   const body = md.render(markdown);
   const contents = sections.map((s) => `<li><a href="#${s.id}">${escapeHtml(s.text)}</a></li>`).join("");
   return { body, contents, title };
