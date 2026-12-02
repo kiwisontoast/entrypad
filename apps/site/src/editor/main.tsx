@@ -9,6 +9,7 @@ import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
+import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
 import "../typography.js";
 import { analyse, lintDiagnostics, writeBook } from "./analyse.js";
@@ -29,6 +30,7 @@ import "./editor.css";
 
 const EXAMPLES: Record<string, { label: string; text: string }> = {
   bakery: { label: "Sunrise Bakery (January)", text: bakery },
+  "bakery-2026": { label: "Sunrise Bakery (2026)", text: bakeryYear },
   bikes: { label: "Spoke & Chain Bikes (March)", text: bikes },
   advisory: { label: "Northfield Advisory (April)", text: advisory },
   blank: { label: "Blank book", text: 'book "My company" period 2026-01-01..2026-01-31\n\n' },

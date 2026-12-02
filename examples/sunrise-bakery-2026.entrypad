@@ -1,0 +1,871 @@
+# Sunrise Bakery, 2026
+# The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought in June, a December dividend and the year's income tax.
+book "Sunrise Bakery" period 2026-01-01..2026-12-31
+asset "Ovens" account Equipment cost 12,000 salvage 0 life 5 years method straight-line from 2026-01-03
+asset "Mixer" account Equipment cost 3,600 salvage 0 life 3 years method straight-line from 2026-06-08
+
+Jan 1  Owner invests cash   [financing]
+  Cash                25,000
+      Common Stock                  25,000
+
+Jan 2  Pay January rent: Rent Expense 1,800 / Cash 1,800
+
+Jan 3  Buy ovens, half cash, half note   [investing]
+  Equipment            12,000
+      Cash                            6,000
+      Notes Payable                   6,000
+
+Jan 4  Flour, sugar and boxes on account
+  Supplies         2,350
+      A/P                        2,350
+
+Jan 5  Insure the shop for a year
+  Prepaid Insurance         1,440
+      Cash                                1,440
+
+Jan 7  Counter sales, first week
+  Cash               3,988.45
+      Sales Revenue                3,988.45
+
+Jan 10 Bill a catering order
+  A/R                   1,250
+      Sales Revenue
+
+Jan 14 Counter sales, second week
+  Cash               3,653.54
+      Sales Revenue                3,653.54
+
+Jan 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Jan 18 Pay part of the supplier's bill
+  Accounts Payable         1,500
+      Cash                               1,500
+
+Jan 21 Counter sales, third week
+  Cash               3,896.28
+      Sales Revenue                3,896.28
+
+Jan 22 Collect the catering invoice
+  Cash                        1,250
+      Accounts Receivable                   1,250
+
+Jan 25 Flyers for the opening: Advertising Expense 300 / Cash 300
+
+Jan 28 Counter sales, fourth week
+  Cash               4,399.14
+      Sales Revenue                4,399.14
+
+Jan 29 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Jan 31 Supplies used in January   [adjusting]
+  Supplies Expense         1,640
+      Supplies                           1,640
+
+Jan 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Jan 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Jan 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Jan 31 January electricity, billed in February   [adjusting]
+  Utilities Expense        410.75
+      Utilities Payable                  410.75
+
+Feb 1  Pay February rent: Rent Expense 1,800 / Cash 1,800
+
+Feb 4  Flour, sugar and boxes on account
+  Supplies         2,106
+      A/P                        2,106
+
+Feb 7  Counter sales, first week
+  Cash               3,822.88
+      Sales Revenue                3,822.88
+
+Feb 10 Bill a catering order
+  A/R                     680
+      Sales Revenue                     680
+
+Feb 12 Pay January's electricity
+  Utilities Payable        410.75
+      Cash                               410.75
+
+Feb 14 Counter sales, second week
+  Cash               3,133.27
+      Sales Revenue                3,133.27
+
+Feb 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Feb 18 Pay last month's supplier bill
+  Accounts Payable           850
+      Cash                                 850
+
+Feb 21 Counter sales, third week
+  Cash               3,575.44
+      Sales Revenue                3,575.44
+
+Feb 24 Collect the catering invoice
+  Cash                          680
+      Accounts Receivable                     680
+
+Feb 27 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Feb 28 Counter sales, fourth week
+  Cash               3,322.95
+      Sales Revenue                3,322.95
+
+Feb 28 Supplies used in February   [adjusting]
+  Supplies Expense         2,245
+      Supplies                           2,245
+
+Feb 28 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Feb 28 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Feb 28 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Feb 28 February electricity, billed in March   [adjusting]
+  Utilities Expense        457.16
+      Utilities Payable                  457.16
+
+Mar 1  Pay March rent: Rent Expense 1,800 / Cash 1,800
+
+Mar 4  Flour, sugar and boxes on account
+  Supplies         2,040
+      A/P                        2,040
+
+Mar 7  Counter sales, first week
+  Cash               3,346.74
+      Sales Revenue                3,346.74
+
+Mar 10 Bill a catering order
+  A/R                   1,526
+      Sales Revenue                   1,526
+
+Mar 12 Pay February's electricity
+  Utilities Payable        457.16
+      Cash                               457.16
+
+Mar 14 Counter sales, second week
+  Cash               3,521.12
+      Sales Revenue                3,521.12
+
+Mar 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Mar 18 Pay last month's supplier bill
+  Accounts Payable         2,106
+      Cash                               2,106
+
+Mar 21 Counter sales, third week
+  Cash               3,761.95
+      Sales Revenue                3,761.95
+
+Mar 24 Collect the catering invoice
+  Cash                        1,526
+      Accounts Receivable                   1,526
+
+Mar 25 Advertising: Advertising Expense 302 / Cash 302
+
+Mar 28 Counter sales, fourth week
+  Cash               4,394.08
+      Sales Revenue                4,394.08
+
+Mar 30 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Mar 31 Supplies used in March   [adjusting]
+  Supplies Expense         1,771
+      Supplies                           1,771
+
+Mar 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Mar 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Mar 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Mar 31 March electricity, billed in April   [adjusting]
+  Utilities Expense        396.20
+      Utilities Payable                  396.20
+
+Apr 1  Pay April rent: Rent Expense 1,800 / Cash 1,800
+
+Apr 2  Pay the quarter's interest on the note
+  Interest Payable            90
+      Cash                                  90
+
+Apr 4  Flour, sugar and boxes on account
+  Supplies         2,485
+      A/P                        2,485
+
+Apr 7  Counter sales, first week
+  Cash               3,330.57
+      Sales Revenue                3,330.57
+
+Apr 10 Bill a catering order
+  A/R                     804
+      Sales Revenue                     804
+
+Apr 12 Pay March's electricity
+  Utilities Payable        396.20
+      Cash                               396.20
+
+Apr 14 Counter sales, second week
+  Cash               3,689.50
+      Sales Revenue                3,689.50
+
+Apr 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Apr 18 Pay last month's supplier bill
+  Accounts Payable         2,040
+      Cash                               2,040
+
+Apr 21 Counter sales, third week
+  Cash               3,529.82
+      Sales Revenue                3,529.82
+
+Apr 24 Collect the catering invoice
+  Cash                          804
+      Accounts Receivable                     804
+
+Apr 28 Counter sales, fourth week
+  Cash               3,623.58
+      Sales Revenue                3,623.58
+
+Apr 29 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Apr 30 Supplies used in April   [adjusting]
+  Supplies Expense         2,017
+      Supplies                           2,017
+
+Apr 30 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Apr 30 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Apr 30 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Apr 30 April electricity, billed in May   [adjusting]
+  Utilities Expense        454.50
+      Utilities Payable                  454.50
+
+May 1  Pay May rent: Rent Expense 1,800 / Cash 1,800
+
+May 4  Flour, sugar and boxes on account
+  Supplies         2,166
+      A/P                        2,166
+
+May 7  Counter sales, first week
+  Cash                  4,187
+      Sales Revenue                   4,187
+
+May 10 Bill a catering order
+  A/R                   1,192
+      Sales Revenue                   1,192
+
+May 12 Pay April's electricity
+  Utilities Payable        454.50
+      Cash                               454.50
+
+May 14 Counter sales, second week
+  Cash               3,995.72
+      Sales Revenue                3,995.72
+
+May 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+May 18 Pay last month's supplier bill
+  Accounts Payable         2,485
+      Cash                               2,485
+
+May 21 Counter sales, third week
+  Cash               4,378.21
+      Sales Revenue                4,378.21
+
+May 24 Collect the catering invoice
+  Cash                        1,192
+      Accounts Receivable                   1,192
+
+May 28 Counter sales, fourth week
+  Cash               3,974.14
+      Sales Revenue                3,974.14
+
+May 30 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+May 31 Supplies used in May   [adjusting]
+  Supplies Expense         1,969
+      Supplies                           1,969
+
+May 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+May 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+May 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+May 31 May electricity, billed in June   [adjusting]
+  Utilities Expense        479.31
+      Utilities Payable                  479.31
+
+Jun 1  Pay June rent: Rent Expense 1,800 / Cash 1,800
+
+Jun 4  Flour, sugar and boxes on account
+  Supplies         2,393
+      A/P                        2,393
+
+Jun 7  Counter sales, first week
+  Cash               3,420.71
+      Sales Revenue                3,420.71
+
+Jun 8  Buy a mixer   [investing]
+  Equipment         3,600
+      Cash                        3,600
+
+Jun 10 Bill a catering order
+  A/R                   1,251
+      Sales Revenue                   1,251
+
+Jun 12 Pay May's electricity
+  Utilities Payable        479.31
+      Cash                               479.31
+
+Jun 14 Counter sales, second week
+  Cash               3,258.42
+      Sales Revenue                3,258.42
+
+Jun 15 Pay wages for the first half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Jun 18 Pay last month's supplier bill
+  Accounts Payable         2,166
+      Cash                               2,166
+
+Jun 21 Counter sales, third week
+  Cash               4,420.86
+      Sales Revenue                4,420.86
+
+Jun 24 Collect the catering invoice
+  Cash                        1,251
+      Accounts Receivable                   1,251
+
+Jun 25 Advertising: Advertising Expense 332 / Cash 332
+
+Jun 28 Counter sales, fourth week
+  Cash               3,322.24
+      Sales Revenue                3,322.24
+
+Jun 29 Pay wages for the second half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Jun 30 Supplies used in June   [adjusting]
+  Supplies Expense         2,071
+      Supplies                           2,071
+
+Jun 30 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Jun 30 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Jun 30 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Jun 30 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Jun 30 June electricity, billed in July   [adjusting]
+  Utilities Expense        475.60
+      Utilities Payable                  475.60
+
+Jul 1  Pay July rent: Rent Expense 1,800 / Cash 1,800
+
+Jul 2  Pay the quarter's interest on the note
+  Interest Payable            90
+      Cash                                  90
+
+Jul 4  Flour, sugar and boxes on account
+  Supplies         2,483
+      A/P                        2,483
+
+Jul 7  Counter sales, first week
+  Cash               3,626.30
+      Sales Revenue                3,626.30
+
+Jul 10 Bill a catering order
+  A/R                   1,488
+      Sales Revenue                   1,488
+
+Jul 12 Pay June's electricity
+  Utilities Payable        475.60
+      Cash                               475.60
+
+Jul 14 Counter sales, second week
+  Cash               3,039.27
+      Sales Revenue                3,039.27
+
+Jul 15 Pay wages for the first half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Jul 18 Pay last month's supplier bill
+  Accounts Payable         2,393
+      Cash                               2,393
+
+Jul 21 Counter sales, third week
+  Cash               3,308.18
+      Sales Revenue                3,308.18
+
+Jul 24 Collect the catering invoice
+  Cash                        1,488
+      Accounts Receivable                   1,488
+
+Jul 28 Counter sales, fourth week
+  Cash               3,720.68
+      Sales Revenue                3,720.68
+
+Jul 30 Pay wages for the second half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Jul 31 Supplies used in July   [adjusting]
+  Supplies Expense         1,917
+      Supplies                           1,917
+
+Jul 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Jul 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Jul 31 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Jul 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Jul 31 July electricity, billed in August   [adjusting]
+  Utilities Expense        360.76
+      Utilities Payable                  360.76
+
+Aug 1  Pay August rent: Rent Expense 1,800 / Cash 1,800
+
+Aug 4  Flour, sugar and boxes on account
+  Supplies         2,305
+      A/P                        2,305
+
+Aug 7  Counter sales, first week
+  Cash               3,186.35
+      Sales Revenue                3,186.35
+
+Aug 10 Bill a catering order
+  A/R                   1,449
+      Sales Revenue                   1,449
+
+Aug 12 Pay July's electricity
+  Utilities Payable        360.76
+      Cash                               360.76
+
+Aug 14 Counter sales, second week
+  Cash               3,324.38
+      Sales Revenue                3,324.38
+
+Aug 15 Pay wages for the first half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Aug 18 Pay last month's supplier bill
+  Accounts Payable         2,483
+      Cash                               2,483
+
+Aug 21 Counter sales, third week
+  Cash               4,114.62
+      Sales Revenue                4,114.62
+
+Aug 24 Collect the catering invoice
+  Cash                        1,449
+      Accounts Receivable                   1,449
+
+Aug 28 Counter sales, fourth week
+  Cash               3,361.28
+      Sales Revenue                3,361.28
+
+Aug 30 Pay wages for the second half
+  Wages Expense         3,600
+      Cash                            3,600
+
+Aug 31 Supplies used in August   [adjusting]
+  Supplies Expense         1,897
+      Supplies                           1,897
+
+Aug 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Aug 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Aug 31 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Aug 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Aug 31 August electricity, billed in September   [adjusting]
+  Utilities Expense        436.33
+      Utilities Payable                  436.33
+
+Sep 1  Pay September rent: Rent Expense 1,800 / Cash 1,800
+
+Sep 4  Flour, sugar and boxes on account
+  Supplies         2,571
+      A/P                        2,571
+
+Sep 7  Counter sales, first week
+  Cash               4,205.61
+      Sales Revenue                4,205.61
+
+Sep 10 Bill a catering order
+  A/R                   1,363
+      Sales Revenue                   1,363
+
+Sep 12 Pay August's electricity
+  Utilities Payable        436.33
+      Cash                               436.33
+
+Sep 14 Counter sales, second week
+  Cash               4,381.84
+      Sales Revenue                4,381.84
+
+Sep 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Sep 18 Pay last month's supplier bill
+  Accounts Payable         2,305
+      Cash                               2,305
+
+Sep 21 Counter sales, third week
+  Cash                  3,411
+      Sales Revenue                   3,411
+
+Sep 24 Collect the catering invoice
+  Cash                        1,363
+      Accounts Receivable                   1,363
+
+Sep 25 Advertising: Advertising Expense 325 / Cash 325
+
+Sep 28 Counter sales, fourth week
+  Cash               3,553.28
+      Sales Revenue                3,553.28
+
+Sep 29 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Sep 30 Supplies used in September   [adjusting]
+  Supplies Expense         1,511
+      Supplies                           1,511
+
+Sep 30 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Sep 30 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Sep 30 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Sep 30 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Sep 30 September electricity, billed in October   [adjusting]
+  Utilities Expense           405
+      Utilities Payable                     405
+
+Oct 1  Pay October rent: Rent Expense 1,800 / Cash 1,800
+
+Oct 2  Pay the quarter's interest on the note
+  Interest Payable            90
+      Cash                                  90
+
+Oct 4  Flour, sugar and boxes on account
+  Supplies         2,329
+      A/P                        2,329
+
+Oct 7  Counter sales, first week
+  Cash               3,830.93
+      Sales Revenue                3,830.93
+
+Oct 10 Bill a catering order
+  A/R                   1,986
+      Sales Revenue                   1,986
+
+Oct 12 Pay September's electricity
+  Utilities Payable           405
+      Cash                                  405
+
+Oct 14 Counter sales, second week
+  Cash               3,619.66
+      Sales Revenue                3,619.66
+
+Oct 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Oct 18 Pay last month's supplier bill
+  Accounts Payable         2,571
+      Cash                               2,571
+
+Oct 21 Counter sales, third week
+  Cash               4,144.36
+      Sales Revenue                4,144.36
+
+Oct 24 Collect the catering invoice
+  Cash                        1,986
+      Accounts Receivable                   1,986
+
+Oct 28 Counter sales, fourth week
+  Cash               3,542.14
+      Sales Revenue                3,542.14
+
+Oct 30 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Oct 31 Supplies used in October   [adjusting]
+  Supplies Expense         2,151
+      Supplies                           2,151
+
+Oct 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Oct 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Oct 31 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Oct 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Oct 31 October electricity, billed in November   [adjusting]
+  Utilities Expense        398.22
+      Utilities Payable                  398.22
+
+Nov 1  Pay November rent: Rent Expense 1,800 / Cash 1,800
+
+Nov 4  Flour, sugar and boxes on account
+  Supplies         2,339
+      A/P                        2,339
+
+Nov 7  Counter sales, first week
+  Cash               3,677.73
+      Sales Revenue                3,677.73
+
+Nov 10 Bill a catering order
+  A/R                   1,871
+      Sales Revenue                   1,871
+
+Nov 12 Pay October's electricity
+  Utilities Payable        398.22
+      Cash                               398.22
+
+Nov 14 Counter sales, second week
+  Cash               4,627.84
+      Sales Revenue                4,627.84
+
+Nov 15 Pay wages for the first half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Nov 18 Pay last month's supplier bill
+  Accounts Payable         2,329
+      Cash                               2,329
+
+Nov 21 Counter sales, third week
+  Cash               4,779.47
+      Sales Revenue                4,779.47
+
+Nov 24 Collect the catering invoice
+  Cash                        1,871
+      Accounts Receivable                   1,871
+
+Nov 25 Advertising: Advertising Expense 341 / Cash 341
+
+Nov 28 Counter sales, fourth week
+  Cash               3,640.18
+      Sales Revenue                3,640.18
+
+Nov 29 Pay wages for the second half
+  Wages Expense         3,200
+      Cash                            3,200
+
+Nov 30 Supplies used in November   [adjusting]
+  Supplies Expense         2,244
+      Supplies                           2,244
+
+Nov 30 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Nov 30 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Nov 30 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Nov 30 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Nov 30 November electricity, billed in December   [adjusting]
+  Utilities Expense        483.89
+      Utilities Payable                  483.89
+
+Dec 1  Pay December rent: Rent Expense 1,800 / Cash 1,800
+
+Dec 4  Flour, sugar and boxes on account
+  Supplies         2,442
+      A/P                        2,442
+
+Dec 7  Counter sales, first week
+  Cash               4,502.86
+      Sales Revenue                4,502.86
+
+Dec 10 Bill a catering order
+  A/R                   1,834
+      Sales Revenue                   1,834
+
+Dec 12 Pay November's electricity
+  Utilities Payable        483.89
+      Cash                               483.89
+
+Dec 14 Counter sales, second week
+  Cash               3,829.67
+      Sales Revenue                3,829.67
+
+Dec 15 Pay wages for the first half
+  Wages Expense         3,800
+      Cash                            3,800
+
+Dec 18 Pay last month's supplier bill
+  Accounts Payable         2,339
+      Cash                               2,339
+
+Dec 20 Pay a dividend   [financing]
+  Dividends         2,000
+      Cash                        2,000
+
+Dec 21 Counter sales, third week
+  Cash               5,298.15
+      Sales Revenue                5,298.15
+
+Dec 24 Collect the catering invoice
+  Cash                        1,834
+      Accounts Receivable                   1,834
+
+Dec 28 Counter sales, fourth week
+  Cash               4,025.50
+      Sales Revenue                4,025.50
+
+Dec 30 Pay wages for the second half
+  Wages Expense         3,800
+      Cash                            3,800
+
+Dec 31 Supplies used in December   [adjusting]
+  Supplies Expense         1,754
+      Supplies                           1,754
+
+Dec 31 One month of insurance   [adjusting]
+  Insurance Expense           120
+      Prepaid Insurance                     120
+
+Dec 31 Depreciate the ovens   [adjusting]
+  Depreciation Expense                          200
+      Accumulated Depreciation, Equipment                     200
+
+Dec 31 Depreciate the mixer   [adjusting]
+  Depreciation Expense                          100
+      Accumulated Depreciation, Equipment                     100
+
+Dec 31 Interest owed on the note   [adjusting]
+  Interest Expense            30
+      Interest Payable                      30
+
+Dec 31 December electricity, billed in January   [adjusting]
+  Utilities Expense        466.17
+      Utilities Payable                  466.17
+
+Dec 31 Income tax for the year   [adjusting]
+  Income Tax Expense          13,121
+      Income Taxes Payable                  13,121
+
+show cash-flow
+show statement-flow

@@ -41,8 +41,10 @@ describe.each(samples().map((s) => [s.slug, s] as const))("sample book %s", (slu
     expect(book.name).toBe(expected.book);
     expect(book.period).toEqual(expected.period);
     expect(book.entries).toHaveLength(expected.entries);
-    expect(book.entries.length).toBeGreaterThanOrEqual(10);
-    expect(book.entries.length).toBeLessThanOrEqual(26);
+    // Between 10 and 26 entries a month.
+    const months = Number(expected.period.end.slice(5, 7)) - Number(expected.period.start.slice(5, 7)) + 1;
+    expect(book.entries.length).toBeGreaterThanOrEqual(10 * months);
+    expect(book.entries.length).toBeLessThanOrEqual(26 * months);
   });
 
   it("gives every account the expected balance, and leaves the rest at zero", () => {

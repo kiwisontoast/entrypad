@@ -76,6 +76,8 @@ const ALIASES: Record<string, string> = { "A/R": "Accounts Receivable", "A/P": "
 type Posting = [account: string, cents: number];
 
 interface Txn {
+  /** The month, when the book covers more than one; otherwise the book's month. */
+  month?: number;
   day: number;
   memo: string;
   tags?: string[];
@@ -91,7 +93,10 @@ interface Business {
   slug: string;
   name: string;
   year: number;
+  /** The book's first month. */
   month: number;
+  /** The book's last month, when it covers more than one. */
+  lastMonth?: number;
   intro: string;
   opening?: Posting[];
   txns: Txn[];
@@ -160,6 +165,113 @@ function bakery(): Business {
       { day: 31, memo: "January electricity, billed in February", tags: ["adjusting"], dr: [["Utilities Expense", 41_075]], cr: [["Utilities Payable", 41_075]] },
     ],
     shows: ["show t-accounts: Cash, Supplies, Equipment, Accounts Payable, Sales Revenue", "show equation"],
+  };
+}
+
+/**
+ * The bakery's whole first year. January is the one-month book exactly;
+ * each later month repeats the bakery's routine with seeded figures, sales
+ * following the seasons. A mixer is bought in June, the note's interest is
+ * paid each quarter (the last quarter's stays owed), a dividend is paid in
+ * December, and the year's income tax is accrued at 21% of income before
+ * taxes, to the dollar.
+ */
+function bakeryYear(): Business {
+  const january = bakery();
+  const rand = seeded(2026_12);
+  const txns: Txn[] = [...january.txns];
+  // Average weekly counter sales against January's range, in percent.
+  const season = [100, 92, 98, 102, 106, 104, 100, 98, 104, 108, 112, 126];
+  // What January leaves owing or on hand.
+  let supplierOwed = $(2_350) - $(1_500);
+  let supplies = $(2_350) - $(1_640);
+  let electricityOwed = 41_075;
+  let interestOwed = $(30);
+
+  for (let m = 2; m <= 12; m++) {
+    const last = lastDay(2026, m);
+    const name = monthName(2026, m);
+    const monthTxns: Txn[] = [];
+    const add = (t: Txn) => monthTxns.push({ month: m, ...t });
+
+    add({ day: 1, memo: `Pay ${name} rent`, dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true });
+    if (m === 4 || m === 7 || m === 10) {
+      add({ day: 2, memo: "Pay the quarter's interest on the note", dr: [["Interest Payable", interestOwed]], cr: [["Cash", interestOwed]] });
+      interestOwed = 0;
+    }
+    const bought = $(rand(1_800, 2_600));
+    add({ day: 4, memo: "Flour, sugar and boxes on account", dr: [["Supplies", bought]], cr: [["A/P", bought]] });
+    supplies += bought;
+    const sales = [7, 14, 21, 28].map((day) => ({ day, cents: Math.floor((rand(300_000, 450_000) * season[m - 1]! + 50) / 100) }));
+    const week = ["first", "second", "third", "fourth"];
+    const sale = (i: number) =>
+      add({ day: sales[i]!.day, memo: `Counter sales, ${week[i]} week`, dr: [["Cash", sales[i]!.cents]], cr: [["Sales Revenue", sales[i]!.cents]] });
+    sale(0);
+    if (m === 6) add({ day: 8, memo: "Buy a mixer", tags: ["investing"], dr: [["Equipment", $(3_600)]], cr: [["Cash", $(3_600)]] });
+    const catering = $(rand(600, 2_400));
+    add({ day: 10, memo: "Bill a catering order", dr: [["A/R", catering]], cr: [["Sales Revenue", catering]] });
+    add({ day: 12, memo: `Pay ${monthName(2026, m - 1)}'s electricity`, dr: [["Utilities Payable", electricityOwed]], cr: [["Cash", electricityOwed]] });
+    sale(1);
+    const wages = m >= 6 && m <= 8 ? $(3_600) : m === 12 ? $(3_800) : $(3_200);
+    add({ day: 15, memo: "Pay wages for the first half", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
+    add({ day: 18, memo: "Pay last month's supplier bill", dr: [["Accounts Payable", supplierOwed]], cr: [["Cash", supplierOwed]] });
+    supplierOwed = bought;
+    if (m === 12) add({ day: 20, memo: "Pay a dividend", tags: ["financing"], dr: [["Dividends", $(2_000)]], cr: [["Cash", $(2_000)]] });
+    sale(2);
+    add({ day: 24, memo: "Collect the catering invoice", dr: [["Cash", catering]], cr: [["Accounts Receivable", catering]] });
+    if (m === 3 || m === 6 || m === 9 || m === 11) {
+      const ads = $(rand(250, 400));
+      add({ day: 25, memo: "Advertising", dr: [["Advertising Expense", ads]], cr: [["Cash", ads]], oneLine: true });
+    }
+    sale(3);
+    add({ day: last - 1, memo: "Pay wages for the second half", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
+
+    const used = Math.min($(rand(1_500, 2_300)), supplies - $(200));
+    supplies -= used;
+    add({ day: last, memo: `Supplies used in ${name}`, tags: ["adjusting"], dr: [["Supplies Expense", used]], cr: [["Supplies", used]] });
+    add({ day: last, memo: "One month of insurance", tags: ["adjusting"], dr: [["Insurance Expense", $(120)]], cr: [["Prepaid Insurance", $(120)]] });
+    add({ day: last, memo: "Depreciate the ovens", tags: ["adjusting"], dr: [["Depreciation Expense", $(200)]], cr: [["Accumulated Depreciation, Equipment", $(200)]] });
+    if (m >= 6) {
+      add({ day: last, memo: "Depreciate the mixer", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] });
+    }
+    add({ day: last, memo: "Interest owed on the note", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] });
+    interestOwed += $(30);
+    electricityOwed = rand(35_000, 52_000);
+    add({
+      day: last,
+      memo: `${name} electricity, billed in ${m === 12 ? "January" : monthName(2026, m + 1)}`,
+      tags: ["adjusting"],
+      dr: [["Utilities Expense", electricityOwed]],
+      cr: [["Utilities Payable", electricityOwed]],
+    });
+    // In date order; entries on the same day keep the order above (a stable sort).
+    txns.push(...monthTxns.sort((a, b) => a.day - b.day));
+  }
+
+  // Income tax on the year, worked out from the entries above.
+  const signedTotal = (kind: Kind, exclude: string[] = []) =>
+    txns.reduce((sum, t) => {
+      const side = (ps: Posting[], sign: number) =>
+        ps.reduce((s, [a, c]) => {
+          const n = ALIASES[a] ?? a;
+          return ACCOUNTS[n]!.kind === kind && !exclude.includes(n) ? s + sign * c : s;
+        }, 0);
+      return sum + side(t.dr, 1) + side(t.cr, -1);
+    }, 0);
+  const incomeBeforeTaxes = -signedTotal("revenue") - signedTotal("expense", ["Income Tax Expense"]);
+  const tax = Math.floor((incomeBeforeTaxes * 21 + 5_000) / 10_000) * 100;
+  txns.push({ month: 12, day: 31, memo: "Income tax for the year", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] });
+
+  return {
+    slug: "sunrise-bakery-2026",
+    name: "Sunrise Bakery",
+    year: 2026,
+    month: 1,
+    lastMonth: 12,
+    intro:
+      "The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought in June, a December dividend and the year's income tax.",
+    txns,
+    shows: ["show cash-flow", "show statement-flow"],
   };
 }
 
@@ -291,13 +403,20 @@ function dollars(cents: number): string {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
+const monthName = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+
+/** The book's period as ISO dates. */
+function periodOf(b: Business) {
+  const lastMonth = b.lastMonth ?? b.month;
+  return { start: `${b.year}-${pad2(b.month)}-01`, end: `${b.year}-${pad2(lastMonth)}-${pad2(lastDay(b.year, lastMonth))}` };
+}
+
 function writeShorthand(b: Business): string {
-  const last = DAYS_IN[b.month - 1]!;
-  const monthName = new Date(Date.UTC(b.year, b.month - 1, 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const period = periodOf(b);
   const out: string[] = [
-    `# ${b.name}, ${monthName} ${b.year}`,
+    b.lastMonth ? `# ${b.name}, ${b.year}` : `# ${b.name}, ${monthName(b.year, b.month)} ${b.year}`,
     `# ${b.intro}`,
-    `book "${b.name}" period ${b.year}-${pad2(b.month)}-01..${b.year}-${pad2(b.month)}-${last}`,
+    `book "${b.name}" period ${period.start}..${period.end}`,
     ...assetLines(b),
     "",
   ];
@@ -306,7 +425,7 @@ function writeShorthand(b: Business): string {
     out.push("");
   }
   for (const t of b.txns) {
-    const date = `${MONTHS[b.month - 1]} ${t.day}`.padEnd(6);
+    const date = `${MONTHS[(t.month ?? b.month) - 1]} ${t.day}`.padEnd(6);
     const tags = t.tags?.length ? `   [${t.tags.join(", ")}]` : "";
     if (t.oneLine) {
       const side = (ps: Posting[]) => ps.map(([a, c]) => `${a} ${money(c)}`).join(", ");
@@ -499,10 +618,9 @@ function expectedFor(b: Business): Expected {
   const cl = workingCapital("current-liability");
   const indirectOperating = netIncome + depreciation + ca.sum + cl.sum;
   if (indirectOperating !== flows.operating) throw new Error(`${b.name}: the indirect method doesn't reach the direct method's operating total`);
-  const last = DAYS_IN[b.month - 1]!;
   return {
     book: b.name,
-    period: { start: `${b.year}-${pad2(b.month)}-01`, end: `${b.year}-${pad2(b.month)}-${last}` },
+    period: periodOf(b),
     entries: b.txns.length + (b.opening ? 1 : 0),
     balances,
     trialBalance: { debits: dollars(tbDebits), credits: dollars(tbCredits), rows },
@@ -572,6 +690,10 @@ interface AssetSpec {
 
 const ASSETS: Record<string, AssetSpec[]> = {
   "sunrise-bakery": [{ name: "Ovens", account: "Equipment", cost: $(12_000), salvage: 0, lifeMonths: 60, from: "2026-01-03" }],
+  "sunrise-bakery-2026": [
+    { name: "Ovens", account: "Equipment", cost: $(12_000), salvage: 0, lifeMonths: 60, from: "2026-01-03" },
+    { name: "Mixer", account: "Equipment", cost: $(3_600), salvage: 0, lifeMonths: 36, from: "2026-06-08" },
+  ],
   "spoke-and-chain-bikes": [{ name: "Workshop tools", account: "Equipment", cost: $(6_000), salvage: 0, lifeMonths: 60, from: "2025-03-01" }],
   "northfield-advisory": [{ name: "Laptops", account: "Equipment", cost: $(4_800), salvage: 0, lifeMonths: 36, from: "2026-04-02" }],
 };
@@ -645,7 +767,7 @@ function schedulesFor(b: Business): { schedules?: ExpectedSchedule[] } {
       asset: a.name,
       method: "straight-line",
       depreciable: dollars(base),
-      period: months.filter((m) => m.year === b.year && m.month === b.month).map((m) => row([m])),
+      period: months.filter((m) => m.year === b.year && m.month >= b.month && m.month <= (b.lastMonth ?? b.month)).map((m) => row([m])),
       years,
     };
   });
@@ -659,7 +781,7 @@ export interface Sample {
 }
 
 export function samples(): Sample[] {
-  return [bakery(), bikeShop(), consulting()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b) } }));
+  return [bakery(), bikeShop(), consulting(), bakeryYear()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b) } }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
