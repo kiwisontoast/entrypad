@@ -1,0 +1,51 @@
+{
+  "name": "@entrypad/pack-finance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Entrypad corporate finance pack: discounted cash flow models, NPV and IRR, and loan schedules.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@entrypad/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "9.0.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kiwisontoast/entrypad.git",
+    "directory": "packages/pack-finance"
+  },
+  "homepage": "https://entrypad.devshroff.com",
+  "bugs": "https://github.com/kiwisontoast/entrypad/issues",
+  "keywords": [
+    "accounting",
+    "corporate-finance",
+    "dcf",
+    "npv",
+    "irr",
+    "loan-amortization"
+  ]
+}

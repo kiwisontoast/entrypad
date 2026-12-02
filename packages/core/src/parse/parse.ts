@@ -4,7 +4,9 @@ import { usGaapIntroChart } from "../charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "../diagnostics.js";
 import { defaultSettings, parseSettingText, setSetting, settingSpec } from "../settings.js";
 import type { EntrypadSettings, SettingValue } from "../settings.js";
-import type { Account, AccountType, Book, Entry, EntryTag, Line, Side, SourceRange } from "../types.js";
+import { packBlockReaders, packDirectiveReaders, registeredPacks } from "../packs.js";
+import type { PackLine, ReadContext } from "../packs.js";
+import type { Account, AccountType, Book, Entry, EntryTag, Line, Model, Side, SourceRange } from "../types.js";
 import { looksLikeAmount, parseAmount } from "./amount.js";
 import { readAssetLines } from "./asset.js";
 import { classifyLine } from "./classify.js";
@@ -23,6 +25,8 @@ export interface Show {
 
 export interface ParseResult {
   book: Book;
+  /** The registered packs' blocks, such as a DCF `model`, in text order. */
+  models: Model[];
   diagnostics: Diagnostic[];
   shows: Show[];
   /** The file's own settings, from its `set` lines, by dotted key. */
@@ -38,7 +42,7 @@ export interface ParseOptions {
   today?: Date;
 }
 
-/** The visuals a `show` line can name. */
+/** Core's visuals, which a `show` line can name. Registered packs add theirs (see `knownVisuals`). */
 export const visuals = [
   "entry-cards",
   "t-accounts",
@@ -49,14 +53,20 @@ export const visuals = [
   "schedule",
 ] as const;
 
+/** Every visual a `show` line can name: core's, then each registered pack's. */
+export function knownVisuals(): readonly string[] {
+  const packs = registeredPacks();
+  return packs.length ? [...visuals, ...packs.flatMap((p) => p.visuals ?? [])] : visuals;
+}
+
 export const entryTags: readonly EntryTag[] = ["adjusting", "closing", "operating", "investing", "financing"];
 
 /** The id of the entry that `open` lines form. */
 export const OPENING_ENTRY_ID = "opening";
 
-/** A finding before its severity is looked up in the settings. */
+/** A finding before its severity is looked up in the settings. Pack readers report their own codes. */
 interface Finding {
-  code: DiagnosticCode;
+  code: DiagnosticCode | (string & {});
   message: string;
   target: Diagnostic["target"];
 }
@@ -247,6 +257,69 @@ function readAccountLines(lines: ClassifiedLine[], book: Book, settings: Entrypa
   }
 }
 
+const packLine = (line: ClassifiedLine): PackLine => ({
+  text: line.text,
+  from: line.from,
+  start: line.start,
+  end: line.end,
+  column: line.column,
+});
+
+/**
+ * Hands each registered pack its blocks and directive lines. A block runs
+ * from its keyword line to the next blank line or directive; its lines are
+ * returned so the entry reader skips them. Directive lines need the chart
+ * and the period, so this runs after the book, account and asset lines.
+ */
+function readPackLines(lines: ClassifiedLine[], book: Book, settings: EntrypadSettings, report: Report) {
+  const models: Model[] = [];
+  const consumed = new Set<number>();
+  if (!registeredPacks().length) return { models, consumed };
+  const blocks = packBlockReaders();
+  const directives = packDirectiveReaders();
+  const context: ReadContext = { book, settings, report };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.kind !== "directive" || line.keyword === undefined) continue;
+    const directive = directives.get(line.keyword);
+    if (directive) {
+      const value = directive.reader.read(packLine(line), context);
+      if (value !== undefined) ((book.directives ??= {})[line.keyword] ??= []).push(value);
+      continue;
+    }
+    const block = blocks.get(line.keyword);
+    if (!block) continue;
+    const body: PackLine[] = [];
+    let last = line;
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      const next = lines[j]!;
+      if (next.kind === "blank" || next.kind === "directive") break;
+      consumed.add(j);
+      if (next.kind === "comment") continue;
+      body.push(packLine(next));
+      last = next;
+    }
+    const source = { from: line.from + line.start, to: last.from + last.end };
+    const read = block.reader.read({ keyword: line.keyword, header: packLine(line), body, source }, context);
+    if (read) models.push({ kind: line.keyword, pack: block.pack.id, ...read, source });
+    i = j - 1;
+  }
+  return { models, consumed };
+}
+
+/** A check's severity: from the settings, else the default of the pack that owns it. */
+function severityOf(code: string, settings: EntrypadSettings): Diagnostic["severity"] | "off" {
+  const set = (settings.diagnostics as Record<string, Diagnostic["severity"] | "off">)[code];
+  if (set) return set;
+  for (const pack of registeredPacks()) {
+    const check = pack.checks?.find((c) => c.code === code);
+    if (check) return check.severity;
+  }
+  return "error";
+}
+
 /** An entry being read, with what the next posting line needs to know. */
 interface Building {
   entry: Entry;
@@ -282,6 +355,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   readAccountLines(lines, book, s, report);
   // Asset lines need the period and the whole chart, so they come after both.
   readAssetLines(lines, book, s, report);
+  const { models, consumed } = readPackLines(lines, book, s, report);
 
   const currentYear = (options.today ?? new Date()).getFullYear();
   let previousYear: number | undefined;
@@ -529,7 +603,8 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
     const visualFrom = skipSpaces(line.text, after, line.end);
     const visualSpan = { from: visualFrom, to: backSpaces(line.text, colon >= 0 ? colon : line.end, visualFrom) };
     const visual = line.text.slice(visualSpan.from, visualSpan.to);
-    const known = visuals.find((v) => v === visual.toLowerCase());
+    const all = knownVisuals();
+    const known = all.find((v) => v === visual.toLowerCase());
     const source = abs(line, content(line));
     let options = colon >= 0 ? line.text.slice(colon + 1, line.end).split(",").map((o) => o.trim()) : [];
     if (options.length === 1 && options[0] === "") options = [];
@@ -545,14 +620,15 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
     if (!known) {
       report({
         code: "unknown-visual",
-        message: `"${visual}" isn't a visual. The visuals are ${visuals.join(", ")}.`,
+        message: `"${visual}" isn't a visual. The visuals are ${all.join(", ")}.`,
         target: { source: abs(line, visualSpan.from < visualSpan.to ? visualSpan : content(line)) },
       });
     }
     shows.push({ visual: known ?? visual, options: merged.filter(Boolean), source });
   };
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    if (consumed.has(index)) continue;
     switch (line.kind) {
       case "blank":
         if (s.parsing.blankLineEndsEntry) finish();
@@ -596,10 +672,10 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
 
   const diagnostics: Diagnostic[] = [];
   for (const f of findings) {
-    const severity = s.diagnostics[f.code];
+    const severity = severityOf(f.code, s);
     if (severity !== "off") diagnostics.push({ severity, ...f });
   }
-  return { book, diagnostics, shows, settings: own, resolved: s };
+  return { book, models, diagnostics, shows, settings: own, resolved: s };
 }
 
 /**

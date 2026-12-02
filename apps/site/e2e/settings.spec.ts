@@ -1,4 +1,4 @@
-import { settingsSpec } from "@entrypad/core";
+import { settingSpecs } from "@entrypad/core";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { center, grabPoint, mouseDrag, openSpike } from "./helpers.js";
@@ -24,8 +24,8 @@ test.describe("settings", () => {
 
   test("the panel offers every setting in the registry", async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator("#settings [data-setting]")).toHaveCount(settingsSpec.length);
-    for (const spec of settingsSpec) await expect(row(page, spec.key)).toHaveCount(1);
+    await expect(page.locator("#settings [data-setting]")).toHaveCount(settingSpecs().length);
+    for (const spec of settingSpecs()) await expect(row(page, spec.key)).toHaveCount(1);
     await expect(page.locator("#settings")).toContainText("All defaults");
   });
 

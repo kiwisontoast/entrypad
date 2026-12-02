@@ -3,12 +3,13 @@ import { balances } from "./balances.js";
 import { cashFlowSections, cashSections } from "./cashflow.js";
 import type { Diagnostic } from "./diagnostics.js";
 import { formatAmount } from "./format.js";
+import { registeredPacks } from "./packs.js";
 import { runRules } from "./rules.js";
 import { depreciationMismatch } from "./schedules.js";
 import type { Rule, RuleFinding } from "./rules.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
-import type { Account, Book, Entry, Line } from "./types.js";
+import type { Account, Book, Entry, Line, Model } from "./types.js";
 
 const dollars = (cents: number) => `$${formatAmount(cents)}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -299,6 +300,12 @@ export const bookRules: readonly Rule<Book>[] = [
   depreciationMismatch,
 ];
 
+/** Core's book rules, then those of every registered pack. */
+export function allBookRules(): readonly Rule<Book>[] {
+  const packs = registeredPacks();
+  return packs.length ? [...bookRules, ...packs.flatMap((p) => p.bookRules ?? [])] : bookRules;
+}
+
 /**
  * Checks a book and returns its findings, in text order. Never changes the
  * book and never refuses one. Severities come from `diagnostics.*`.
@@ -306,7 +313,27 @@ export const bookRules: readonly Rule<Book>[] = [
 export function diagnose(
   book: Book,
   settings: EntrypadSettings = defaultSettings(),
-  rules: readonly Rule<Book>[] = bookRules,
+  rules: readonly Rule<Book>[] = allBookRules(),
 ): Diagnostic[] {
   return runRules(book, rules, settings);
+}
+
+/**
+ * Checks the models a file holds (a pack's blocks), each with the book and
+ * the other models beside it, using the rules of the pack that read it.
+ * Findings come back in text order.
+ */
+export function diagnoseModels(
+  models: readonly Model[],
+  book: Book,
+  settings: EntrypadSettings = defaultSettings(),
+): Diagnostic[] {
+  const packs = registeredPacks();
+  const out: Diagnostic[] = [];
+  for (const model of models) {
+    const rules = packs.find((p) => p.id === model.pack)?.modelRules ?? [];
+    out.push(...runRules({ model, book, models }, rules, settings));
+  }
+  const at = (d: Diagnostic) => d.target.source?.from ?? Infinity;
+  return out.map((d, i) => [d, i] as const).sort(([a, i], [b, j]) => at(a) - at(b) || i - j).map(([d]) => d);
 }

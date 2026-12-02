@@ -1,5 +1,6 @@
 import { diagnosticCodes, diagnosticDefaults, diagnosticLabels } from "./diagnostics.js";
 import type { DiagnosticCode, Severity } from "./diagnostics.js";
+import { packsVersion, registeredPacks } from "./packs.js";
 
 /**
  * Every choice Entrypad makes on the user's behalf is a setting with a
@@ -133,7 +134,25 @@ export type SettingSpec = SpecBase &
     | { type: "number"; min: number; max: number; step: number }
   );
 
+/**
+ * The defaults, including those of every registered pack: a pack's checks
+ * under `diagnostics`, and its settings in sections of their own (for
+ * example `dcf`), which packs read with `getSetting`.
+ */
 export function defaultSettings(): EntrypadSettings {
+  const settings = coreDefaults();
+  const sections = settings as unknown as Record<string, Record<string, SettingValue>>;
+  for (const pack of registeredPacks()) {
+    for (const check of pack.checks ?? []) sections.diagnostics![check.code] = check.severity;
+    for (const spec of pack.settings ?? []) {
+      const [group, name] = splitKey(spec.key);
+      (sections[group] ??= {})[name] = spec.default;
+    }
+  }
+  return settings;
+}
+
+function coreDefaults(): EntrypadSettings {
   return {
     book: { decimals: 0 },
     parsing: {
@@ -185,7 +204,7 @@ const severityChoices = [
   { value: "off", label: "Off" },
 ] as const;
 
-/** Every setting, in the order the settings screen shows them. */
+/** Core's settings, in the order the settings screen shows them. `settingSpecs()` adds those of registered packs. */
 export const settingsSpec: readonly SettingSpec[] = [
   {
     key: "book.decimals",
@@ -604,7 +623,39 @@ export const settingsSpec: readonly SettingSpec[] = [
   },
 ];
 
-const specByKey = new Map(settingsSpec.map((s) => [s.key, s]));
+const coreSpecByKey = new Map(settingsSpec.map((s) => [s.key, s]));
+
+let cached: { version: number; specs: readonly SettingSpec[]; byKey: Map<string, SettingSpec> } | undefined;
+
+function allSpecs() {
+  const version = packsVersion();
+  if (cached?.version !== version) {
+    const packSpecs = registeredPacks().flatMap((pack): SettingSpec[] => [
+      ...(pack.checks ?? []).map(
+        (check): SettingSpec => ({
+          key: `diagnostics.${check.code}`,
+          group: "Checks",
+          label: check.label,
+          description: `Code: ${check.code}`,
+          scope: "file",
+          type: "choice",
+          choices: severityChoices,
+        }),
+      ),
+      ...(pack.settings ?? []).map(({ default: _, ...spec }) => spec as SettingSpec),
+    ]);
+    const specs = [...settingsSpec, ...packSpecs];
+    cached = { version, specs, byKey: new Map(specs.map((s) => [s.key, s])) };
+  }
+  return cached;
+}
+
+/** Every setting, core's and then each registered pack's, in the order the settings screen shows them. */
+export function settingSpecs(): readonly SettingSpec[] {
+  return registeredPacks().length ? allSpecs().specs : settingsSpec;
+}
+
+const specByKey = { get: (key: string) => coreSpecByKey.get(key) ?? (registeredPacks().length ? allSpecs().byKey.get(key) : undefined) };
 
 export function settingSpec(key: string): SettingSpec | undefined {
   return specByKey.get(key);
@@ -721,7 +772,7 @@ export function formatSettingText(value: SettingValue): string {
  */
 export function fileSettingLines(settings: EntrypadSettings): string[] {
   const defaults = defaultSettings();
-  return settingsSpec
+  return settingSpecs()
     .filter((s) => s.scope === "file")
     .filter((s) => getSetting(settings, s.key) !== getSetting(defaults, s.key))
     .map((s) => `set ${s.key} ${formatSettingText(getSetting(settings, s.key)!)}`);

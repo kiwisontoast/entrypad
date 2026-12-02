@@ -9,15 +9,32 @@ export type {
   EntryTag,
   Line,
   LineSource,
+  Model,
   Side,
   SourceRange,
 } from "./types.js";
+export { registerPack } from "./register.js";
+export { registeredPacks, unregisterPack } from "./packs.js";
+export type {
+  BlockReader,
+  DirectiveReader,
+  ModelSubject,
+  Pack,
+  PackBlock,
+  PackCheck,
+  PackLine,
+  PackSetting,
+  ReadContext,
+  ReadFinding,
+} from "./packs.js";
+export { tokenize } from "./parse/tokens.js";
+export type { Span, Token } from "./parse/tokens.js";
 export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
-export { entryTags, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
+export { entryTags, knownVisuals, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
 export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, quoteName } from "./format.js";
 export type { EntryContext, FormatOptions } from "./format.js";
 export { applyChanges, bookChanges, editEntry, entryChanges } from "./edit.js";
-export { bookRules, diagnose } from "./diagnose.js";
+export { allBookRules, bookRules, diagnose, diagnoseModels } from "./diagnose.js";
 export { exportHledger, importHledger, matchHledgerAccount } from "./hledger.js";
 export type { HledgerImport, HledgerOptions } from "./hledger.js";
 export { columnField, headerKey, importRows } from "./rows.js";
@@ -76,6 +93,7 @@ export {
   resolveSettings,
   setSetting,
   settingSpec,
+  settingSpecs,
   settingsSpec,
 } from "./settings.js";
 export type {

@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import {
+  add,
+  applyRate,
+  cents,
+  compare,
+  discountFactor,
+  formatDecimal,
+  formatPercent,
+  fraction,
+  growthFactor,
+  mul,
+  parsePercent,
+  presentValue,
+  roundHalfUp,
+  sum,
+} from "./rates.js";
+
+describe("parsePercent", () => {
+  it("reads rates to a hundredth of a percent as basis points", () => {
+    expect(parsePercent("8%")).toEqual({ ok: true, bp: 800 });
+    expect(parsePercent("8.25%")).toEqual({ ok: true, bp: 825 });
+    expect(parsePercent("2.5%")).toEqual({ ok: true, bp: 250 });
+    expect(parsePercent("0.05%")).toEqual({ ok: true, bp: 5 });
+    expect(parsePercent("0%")).toEqual({ ok: true, bp: 0 });
+    expect(parsePercent("-2%")).toEqual({ ok: true, bp: -200 });
+    expect(parsePercent("+1.5%")).toEqual({ ok: true, bp: 150 });
+    expect(parsePercent(" 120% ")).toEqual({ ok: true, bp: 12_000 });
+    expect(parsePercent("-0%")).toEqual({ ok: true, bp: 0 });
+  });
+
+  it("explains what's wrong with anything else", () => {
+    expect(parsePercent("8.255%")).toMatchObject({ ok: false, problem: expect.stringMatching(/hundredth/) });
+    expect(parsePercent("8")).toMatchObject({ ok: false, problem: expect.stringMatching(/% sign/) });
+    expect(parsePercent("8.%")).toMatchObject({ ok: false });
+    expect(parsePercent("eight%")).toMatchObject({ ok: false });
+    expect(parsePercent("%")).toMatchObject({ ok: false });
+  });
+
+  it("writes them back without trailing zeros", () => {
+    expect([825, 800, 250, 5, 0, -150, 12_000].map(formatPercent)).toEqual(["8.25%", "8%", "2.5%", "0.05%", "0%", "-1.5%", "120%"]);
+    for (const bp of [-999, -1, 0, 1, 10, 99, 100, 101, 1234]) expect(parsePercent(formatPercent(bp))).toEqual({ ok: true, bp });
+  });
+});
+
+describe("fractions", () => {
+  it("keep lowest terms and a positive denominator", () => {
+    expect(fraction(6, -4)).toEqual({ num: -3n, den: 2n });
+    expect(fraction(0, 5)).toEqual({ num: 0n, den: 1n });
+    expect(() => fraction(1, 0)).toThrow(RangeError);
+    expect(add(fraction(1, 6), fraction(1, 3))).toEqual(fraction(1, 2));
+    expect(compare(fraction(2, 3), fraction(3, 5))).toBe(1);
+  });
+});
+
+describe("roundHalfUp", () => {
+  it("rounds halves away from zero, as formatCents does", () => {
+    expect(roundHalfUp(fraction(1, 2))).toBe(1);
+    expect(roundHalfUp(fraction(3, 2))).toBe(2);
+    expect(roundHalfUp(fraction(-1, 2))).toBe(-1);
+    expect(roundHalfUp(fraction(-5, 2))).toBe(-3);
+    expect(roundHalfUp(fraction(5, 4))).toBe(1);
+    expect(roundHalfUp(fraction(-7, 4))).toBe(-2);
+    expect(roundHalfUp(fraction(-1, 3))).toBe(0);
+    expect(Object.is(roundHalfUp(fraction(-1, 3)), -0)).toBe(false);
+  });
+
+  it("refuses an amount too large to be safe", () => {
+    expect(() => roundHalfUp(fraction(2n ** 60n))).toThrow(RangeError);
+  });
+});
+
+describe("discount factors", () => {
+  it("are exact fractions", () => {
+    expect(discountFactor(1000, 1)).toEqual(fraction(10, 11));
+    expect(discountFactor(1000, 2)).toEqual(fraction(100, 121));
+    expect(growthFactor(1000, 2)).toEqual(fraction(121, 100));
+    expect(growthFactor(825, 0)).toEqual(fraction(1));
+    expect(mul(growthFactor(637, 7), discountFactor(637, 7))).toEqual(fraction(1));
+  });
+
+  it("match a present value table to four places", () => {
+    // Standard tables of 1 / (1 + r)^n.
+    expect(formatDecimal(discountFactor(900, 3), 4)).toBe("0.7722");
+    expect(formatDecimal(discountFactor(1000, 5), 4)).toBe("0.6209");
+    expect(formatDecimal(discountFactor(1200, 10), 4)).toBe("0.3220");
+    expect(formatDecimal(discountFactor(800, 30), 4)).toBe("0.0994");
+    expect(formatDecimal(discountFactor(500, 1), 4)).toBe("0.9524");
+  });
+
+  it("refuse a rate of -100% or less, and part periods", () => {
+    expect(() => discountFactor(-10_000, 1)).toThrow(RangeError);
+    expect(() => discountFactor(825, 0.5)).toThrow(RangeError);
+    expect(() => discountFactor(8.25, 1)).toThrow(RangeError);
+    expect(formatDecimal(discountFactor(-5000, 1), 2)).toBe("2.00");
+  });
+});
+
+describe("present value", () => {
+  it("works out hand-worked cases to the cent", () => {
+    // $1,100 a year from now at 10% is exactly $1,000.
+    expect(presentValue(110_000, 1000, 1)).toEqual(cents(100_000));
+    // $1,000 three years out at 9%: 1,000 / 1.295029 = 772.1835...
+    expect(roundHalfUp(presentValue(100_000, 900, 3))).toBe(77_218);
+    // $50,000 five years out at 6%: 50,000 / 1.3382255776 = 37,362.9086...
+    expect(roundHalfUp(presentValue(5_000_000, 600, 5))).toBe(3_736_291);
+    // A negative flow rounds the same way on its absolute value.
+    expect(roundHalfUp(presentValue(-5_000_000, 600, 5))).toBe(-3_736_291);
+  });
+
+  it("rounds a total once, not each part", () => {
+    // Half a cent three times: 1.5 cents in all, which rounds to 2, while
+    // rounding each part first would give 3.
+    const parts = [presentValue(1, 10_000, 1), presentValue(1, 10_000, 1), presentValue(1, 10_000, 1)];
+    expect(roundHalfUp(sum(parts))).toBe(2);
+    expect(parts.map(roundHalfUp).reduce((a, b) => a + b)).toBe(3);
+  });
+
+  it("stays exact over long horizons and large amounts", () => {
+    const amount = 100_000_000_000; // $1 billion
+    const pv = presentValue(amount, 825, 50);
+    // Growing the exact present value back gives the amount exactly.
+    expect(mul(pv, growthFactor(825, 50))).toEqual(cents(amount));
+    // The rounded present value is within half a cent of exact.
+    const rounded = roundHalfUp(pv);
+    const error = add(cents(rounded), { num: -pv.num, den: pv.den });
+    expect(compare(error, fraction(1, 2))).toBeLessThanOrEqual(0);
+    expect(compare(error, fraction(-1, 2))).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("applyRate", () => {
+  it("takes an exact share", () => {
+    expect(applyRate(120_000_000, 1500)).toEqual(cents(18_000_000));
+    expect(roundHalfUp(applyRate(33_333, 2500))).toBe(8333);
+    expect(applyRate(fraction(1, 3), 5000)).toEqual(fraction(1, 6));
+  });
+});
+
+describe("formatDecimal", () => {
+  it("rounds half up on the absolute value", () => {
+    expect(formatDecimal(fraction(-2, 3), 2)).toBe("-0.67");
+    expect(formatDecimal(fraction(1, 8), 2)).toBe("0.13");
+    expect(formatDecimal(fraction(-1, 8), 2)).toBe("-0.13");
+    expect(formatDecimal(fraction(-1, 1000), 2)).toBe("0.00");
+    expect(formatDecimal(fraction(5, 2), 0)).toBe("3");
+    expect(formatDecimal(fraction(12_345, 1), 1)).toBe("12345.0");
+  });
+});

@@ -81,6 +81,30 @@ export interface Book {
   settings: BookSettings;
   /** Depreciable assets, from `asset` lines. Absent when there are none. */
   assets?: Asset[];
+  /**
+   * What packs read from their own directive lines, by keyword: for example
+   * `directives.loan` once the finance pack is registered. Absent when there
+   * are none.
+   */
+  directives?: Record<string, unknown[]>;
+}
+
+/**
+ * A pack's block, such as a DCF `model` or a `project`: assumptions that
+ * drive projections, read from the lines under the block's keyword. It sits
+ * beside the `Book` in the same file and posts nothing to it.
+ */
+export interface Model<T = unknown> {
+  /** The block's keyword, e.g. "model". */
+  kind: string;
+  /** The id of the pack that read it. */
+  pack: string;
+  /** The block's name as written, e.g. "Sunrise Bakery DCF". */
+  name?: string;
+  /** What the pack read from the block. */
+  data: T;
+  /** The whole block, from its keyword line to its last line. */
+  source: SourceRange;
 }
 
 export type DepreciationMethod = "straight-line" | "double-declining" | "units";

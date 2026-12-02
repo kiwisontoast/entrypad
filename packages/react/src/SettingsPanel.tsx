@@ -1,4 +1,4 @@
-import { defaultSettings, getSetting, setSetting, settingsSpec } from "@entrypad/core";
+import { defaultSettings, getSetting, setSetting, settingSpecs } from "@entrypad/core";
 import type { EntrypadSettings, SettingSpec, SettingValue } from "@entrypad/core";
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
@@ -39,7 +39,7 @@ export function SettingsPanel({
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const shown = settingsSpec.filter(
+    const shown = settingSpecs().filter(
       (s) =>
         (scope === "all" || s.scope === scope) &&
         (!q || [s.label, s.description, s.group, s.key].some((t) => t.toLowerCase().includes(q))),
@@ -49,7 +49,7 @@ export function SettingsPanel({
     return [...byGroup];
   }, [query, scope]);
 
-  const changed = settingsSpec.filter((s) => getSetting(settings, s.key) !== getSetting(defaults, s.key)).length;
+  const changed = settingSpecs().filter((s) => getSetting(settings, s.key) !== getSetting(defaults, s.key)).length;
 
   return (
     <div className="entrypad-settings" style={styles.panel}>

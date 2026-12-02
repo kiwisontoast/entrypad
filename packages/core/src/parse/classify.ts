@@ -1,3 +1,4 @@
+import { CORE_DIRECTIVES, packsVersion, registeredPacks } from "../packs.js";
 import type { EntrypadSettings } from "../settings.js";
 import { readDateMark } from "./date.js";
 import type { DateMark } from "./date.js";
@@ -6,8 +7,22 @@ import type { SourceLine } from "./text.js";
 
 export type LineKind = "blank" | "comment" | "directive" | "header" | "posting";
 
-export const DIRECTIVES = ["book", "open", "account", "asset", "show", "set"] as const;
-export type DirectiveKeyword = (typeof DIRECTIVES)[number];
+export const DIRECTIVES = CORE_DIRECTIVES;
+/** A core directive, or a block or directive keyword of a registered pack. */
+export type DirectiveKeyword = string;
+
+let packKeywords: { version: number; set: ReadonlySet<string> } | undefined;
+
+/** Core's directives and every registered pack's block and directive keywords. */
+function isKeyword(word: string): boolean {
+  if ((CORE_DIRECTIVES as readonly string[]).includes(word)) return true;
+  const version = packsVersion();
+  if (packKeywords?.version !== version) {
+    const words = registeredPacks().flatMap((p) => [...(p.blocks ?? []), ...(p.directives ?? [])].map((r) => r.keyword));
+    packKeywords = { version, set: new Set(words) };
+  }
+  return packKeywords.set.has(word);
+}
 
 export interface ClassifiedLine extends SourceLine {
   kind: LineKind;
@@ -58,9 +73,8 @@ export function classifyLine(line: SourceLine, settings: ReadSettings): Classifi
   if (end <= start) return { ...base, kind: "comment" };
 
   if (start === 0) {
-    const word = /^[A-Za-z]+(?=[ \t])/.exec(text)?.[0].toLowerCase();
-    const keyword = DIRECTIVES.find((d) => d === word);
-    if (keyword) return { ...base, end, kind: "directive", keyword };
+    const word = /^[A-Za-z][A-Za-z-]*(?=[ \t])/.exec(text)?.[0].toLowerCase();
+    if (word !== undefined && isKeyword(word)) return { ...base, end, kind: "directive", keyword: word };
     const date = readDateMark(text.slice(0, end), settings);
     if (date) return { ...base, end, kind: "header", date };
   }
