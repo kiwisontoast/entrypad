@@ -1,16 +1,15 @@
 import type { Pack } from "@entrypad/core";
+import { dcfPart } from "./dcf/part.js";
+import { loanPart } from "./loan/part.js";
+import { joinParts } from "./part.js";
+import { projectPart } from "./project/part.js";
 
 /**
  * The corporate finance pack. Register it once, before reading any text:
  *
  *     registerPack(financePack);
- *
- * Its blocks, directives, checks, settings and visuals arrive milestone by
- * milestone; for now it registers only its id.
  */
-export const financePack: Pack = {
-  id: "finance",
-};
+export const financePack: Pack = joinParts("finance", [dcfPart, projectPart, loanPart]);
 
 export {
   add,
