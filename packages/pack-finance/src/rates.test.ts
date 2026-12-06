@@ -5,7 +5,11 @@ import {
   cents,
   compare,
   discountFactor,
+  footCents,
   formatDecimal,
+  halfGrowthFactor,
+  isqrt,
+  midYearDiscountFactor,
   formatPercent,
   fraction,
   growthFactor,
@@ -126,6 +130,37 @@ describe("present value", () => {
     const error = add(cents(rounded), { num: -pv.num, den: pv.den });
     expect(compare(error, fraction(1, 2))).toBeLessThanOrEqual(0);
     expect(compare(error, fraction(-1, 2))).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("mid-year factors", () => {
+  it("take integer square roots exactly", () => {
+    expect([0n, 1n, 2n, 3n, 4n, 15n, 16n, 17n].map(isqrt)).toEqual([0n, 1n, 1n, 1n, 2n, 3n, 4n, 4n]);
+    expect(isqrt(10n ** 60n)).toBe(10n ** 30n);
+    expect(isqrt(10n ** 60n - 1n)).toBe(10n ** 30n - 1n);
+  });
+
+  it("give the half-year growth factor to 30 places", () => {
+    // 1.21 is 1.1 squared, so 21% gives exactly 1.1.
+    expect(halfGrowthFactor(2100)).toEqual(fraction(11, 10));
+    // The square root of 1.09 is 1.04403065089105501...
+    expect(formatDecimal(halfGrowthFactor(900), 17)).toBe("1.04403065089105502");
+    expect(formatDecimal(midYearDiscountFactor(900, 1), 4)).toBe("0.9578");
+    expect(formatDecimal(midYearDiscountFactor(1000, 5), 4)).toBe("0.6512");
+  });
+});
+
+describe("footCents", () => {
+  it("makes rounded parts add up to their total rounded once", () => {
+    const half = fraction(1, 2);
+    // Three halves round to 1 each, a cent over their total of 2; on a tie the earliest part gives it back.
+    expect(footCents([half, half, half])).toEqual({ parts: [0, 1, 1], total: 2 });
+    expect(footCents([fraction(-1, 2), fraction(-1, 2), fraction(-1, 2)])).toEqual({ parts: [0, -1, -1], total: -2 });
+    expect(footCents([fraction(10, 3), fraction(10, 3), fraction(10, 3)])).toEqual({ parts: [4, 3, 3], total: 10 });
+  });
+
+  it("reaches a total given from elsewhere", () => {
+    expect(footCents([fraction(5, 2), fraction(5, 2)], 6)).toEqual({ parts: [3, 3], total: 6 });
   });
 });
 

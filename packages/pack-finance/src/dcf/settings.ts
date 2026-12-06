@@ -1,0 +1,150 @@
+import { getSetting } from "@entrypad/core";
+import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
+import { parsePercent } from "../rates.js";
+import { parseMultiple } from "./read.js";
+
+const percentChoices = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
+
+/**
+ * The DCF settings. Percentages are choices written as a set line spells
+ * them (`set dcf.terminalGrowthCap 3%`); `dcfSettings` turns them into
+ * basis points.
+ */
+export const dcfSettingSpecs: readonly PackSetting[] = [
+  {
+    key: "dcf.terminalMethod",
+    group: "Discounted cash flow",
+    label: "Terminal value method",
+    description: "Used when a model gives both a terminal growth rate and an exit multiple. The DCF has a switch.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "perpetuity", label: "Growing perpetuity" },
+      { value: "multiple", label: "Exit multiple of EBITDA" },
+    ],
+    default: "perpetuity",
+  },
+  {
+    key: "dcf.midYear",
+    group: "Discounted cash flow",
+    label: "Mid-year discounting",
+    description:
+      "Discount each year's cash flow from the middle of the year rather than its end. A perpetuity terminal value is discounted the same way; an exit multiple is a sale at the end of the final year.",
+    scope: "file",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "dcf.terminalGrowthCap",
+    group: "Discounted cash flow",
+    label: "Flag terminal growth above",
+    description: "A long-run growth rate above this is flagged, since few businesses outgrow the economy forever.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["2%", "2.5%", "3%", "3.5%", "4%", "5%"]),
+    default: "3%",
+  },
+  {
+    key: "dcf.terminalShareHint",
+    group: "Discounted cash flow",
+    label: "Flag a terminal value share above",
+    description: "A hint when the present value of the terminal value is more than this share of enterprise value.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["50%", "60%", "70%", "75%", "80%", "90%"]),
+    default: "75%",
+  },
+  {
+    key: "dcf.gridSize",
+    group: "Discounted cash flow",
+    label: "Sensitivity grid size",
+    description: "Rows and columns in the sensitivity grid, centered on the model's own assumptions.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: 3, label: "3 by 3" },
+      { value: 5, label: "5 by 5" },
+      { value: 7, label: "7 by 7" },
+    ],
+    default: 5,
+  },
+  {
+    key: "dcf.waccStep",
+    group: "Discounted cash flow",
+    label: "Sensitivity grid WACC step",
+    description: "The difference in WACC between neighboring rows of the sensitivity grid.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["0.25%", "0.5%", "1%", "2%"]),
+    default: "1%",
+  },
+  {
+    key: "dcf.growthStep",
+    group: "Discounted cash flow",
+    label: "Sensitivity grid growth step",
+    description: "The difference in terminal growth between neighboring columns of the sensitivity grid.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["0.25%", "0.5%", "1%"]),
+    default: "0.5%",
+  },
+  {
+    key: "dcf.multipleStep",
+    group: "Discounted cash flow",
+    label: "Sensitivity grid multiple step",
+    description: "The difference in exit multiple between neighboring columns, when the terminal value uses an exit multiple.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "0.5x", label: "0.5x" },
+      { value: "1x", label: "1x" },
+      { value: "2x", label: "2x" },
+    ],
+    default: "0.5x",
+  },
+];
+
+export const dcfChecks: readonly PackCheck[] = [
+  { code: "terminal-growth-at-wacc", severity: "error", label: "Terminal growth is at or above the WACC" },
+  { code: "terminal-growth-cap", severity: "warning", label: "Terminal growth is above the long-run cap" },
+  { code: "terminal-value-share", severity: "hint", label: "The terminal value is most of the enterprise value" },
+  { code: "short-base-year", severity: "hint", label: "A linked book covers less than a year" },
+  { code: "base-year-gap", severity: "warning", label: "A model's first year doesn't follow its linked book" },
+];
+
+export interface DcfSettings {
+  terminalMethod: "perpetuity" | "multiple";
+  midYear: boolean;
+  /** Basis points. */
+  terminalGrowthCap: number;
+  /** Basis points. */
+  terminalShareHint: number;
+  gridSize: number;
+  /** Basis points. */
+  waccStep: number;
+  /** Basis points. */
+  growthStep: number;
+  /** Hundredths of a times. */
+  multipleStep: number;
+}
+
+const bp = (text: unknown, fallback: string) => {
+  const read = parsePercent(String(text ?? fallback));
+  return read.ok ? read.bp : (parsePercent(fallback) as { bp: number }).bp;
+};
+
+/** The DCF settings, with percentages in basis points and the multiple step in hundredths. */
+export function dcfSettings(settings: EntrypadSettings): DcfSettings {
+  const get = (key: string) => getSetting(settings, key);
+  const step = String(get("dcf.multipleStep") ?? "0.5x");
+  return {
+    terminalMethod: get("dcf.terminalMethod") === "multiple" ? "multiple" : "perpetuity",
+    midYear: get("dcf.midYear") === true,
+    terminalGrowthCap: bp(get("dcf.terminalGrowthCap"), "3%"),
+    terminalShareHint: bp(get("dcf.terminalShareHint"), "75%"),
+    gridSize: Number(get("dcf.gridSize") ?? 5),
+    waccStep: bp(get("dcf.waccStep"), "1%"),
+    growthStep: bp(get("dcf.growthStep"), "0.5%"),
+    multipleStep: parseMultiple(step) ?? 50,
+  };
+}

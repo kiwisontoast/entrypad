@@ -1,0 +1,112 @@
+import type { ModelSubject, Rule, RuleFinding } from "@entrypad/core";
+import { formatPercent } from "../rates.js";
+import { dcf } from "./dcf.js";
+import type { DcfInputs } from "./read.js";
+import { dcfSettings } from "./settings.js";
+
+const inputsOf = (subject: ModelSubject): DcfInputs | undefined => (subject.model.kind === "model" ? (subject.model.data as DcfInputs) : undefined);
+
+/** Terminal growth at or above the WACC: the growing perpetuity has no value. */
+const growthAtWacc: Rule<ModelSubject> = {
+  code: "terminal-growth-at-wacc",
+  severity: "error",
+  check(subject) {
+    const m = inputsOf(subject);
+    if (!m || m.terminalGrowth === undefined || m.terminalGrowth < m.wacc) return [];
+    return [
+      {
+        message: `Terminal growth (${formatPercent(m.terminalGrowth)}) must be below the WACC (${formatPercent(m.wacc)}), or the terminal value has no limit`,
+        target: { source: m.sources["terminal-growth"]! },
+      },
+    ];
+  },
+};
+
+/** Terminal growth above the long-run cap (`dcf.terminalGrowthCap`). */
+const growthCap: Rule<ModelSubject> = {
+  code: "terminal-growth-cap",
+  severity: "warning",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    const cap = dcfSettings(settings).terminalGrowthCap;
+    if (!m || m.terminalGrowth === undefined || m.terminalGrowth <= cap || m.terminalGrowth >= m.wacc) return [];
+    return [
+      {
+        message: `Terminal growth of ${formatPercent(m.terminalGrowth)} is above ${formatPercent(cap)}, a rate few businesses can keep up forever`,
+        target: { source: m.sources["terminal-growth"]! },
+      },
+    ];
+  },
+};
+
+/** The present value of the terminal value is most of enterprise value (`dcf.terminalShareHint`). */
+const terminalShare: Rule<ModelSubject> = {
+  code: "terminal-value-share",
+  severity: "hint",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    if (!m || (m.baseYearBook !== undefined && !subject.book.name)) return [];
+    const limit = dcfSettings(settings).terminalShareHint;
+    const result = dcf(m, subject.book, settings);
+    if (result.terminalShare === undefined || result.terminalShare <= limit) return [];
+    const source = m.sources[result.terminal.method === "perpetuity" ? "terminal-growth" : "multiple"];
+    return [
+      {
+        message: `The terminal value is ${formatPercent(result.terminalShare)} of enterprise value, so the valuation rests mostly on what happens after ${m.lastYear}`,
+        target: source ? { source } : { source: subject.model.source },
+      },
+    ];
+  },
+};
+
+const DAY = 86_400_000;
+const time = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+
+/**
+ * A linked book shorter than a year (decision 2). Its figures are used as
+ * they are, never annualised, so the hint says so.
+ */
+const shortBaseYear: Rule<ModelSubject> = {
+  code: "short-base-year",
+  severity: "hint",
+  check(subject) {
+    const m = inputsOf(subject);
+    if (!m || m.baseYearBook === undefined) return [];
+    const source = m.sources["base-year"]!;
+    const period = subject.book.period;
+    if (!period) {
+      return [{ message: "The book has no period, so it isn't clear its figures cover a full year. They are used as they are.", target: { source } }];
+    }
+    // A full year ends the day before the same date a year later, or later still.
+    const start = time(period.start);
+    const yearLater = Date.UTC(+period.start.slice(0, 4) + 1, +period.start.slice(5, 7) - 1, +period.start.slice(8, 10)) - DAY;
+    if (time(period.end) >= yearLater) return [];
+    const days = Math.round((time(period.end) - start) / DAY) + 1;
+    return [
+      {
+        message: `The book covers ${days} day${days === 1 ? "" : "s"}, not a full year. Its figures are the base year as they stand, not scaled up to a year.`,
+        target: { source },
+      },
+    ];
+  },
+};
+
+/** A model whose first projected year doesn't follow the linked book's year. */
+const baseYearGap: Rule<ModelSubject> = {
+  code: "base-year-gap",
+  severity: "warning",
+  check(subject) {
+    const m = inputsOf(subject);
+    const end = subject.book.period?.end;
+    if (!m || m.baseYearBook === undefined || !end) return [];
+    const bookYear = +end.slice(0, 4);
+    if (m.firstYear === bookYear + 1) return [];
+    const finding: RuleFinding = {
+      message: `The book's period ends in ${bookYear}, so the projections would normally start in ${bookYear + 1}, not ${m.firstYear}`,
+      target: { source: m.sources.years! },
+    };
+    return [finding];
+  },
+};
+
+export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, shortBaseYear, baseYearGap];

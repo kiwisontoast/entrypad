@@ -108,6 +108,77 @@ export function growthFactor(bp: number, periods: number): Fraction {
   return periods < 0 ? div(ONE, up) : up;
 }
 
+/** Decimal places the square root of a growth factor is carried to (decision 8). */
+export const ROOT_PLACES = 30;
+
+/** The largest integer whose square is at most n, for n of any size. */
+export function isqrt(n: bigint): bigint {
+  if (n < 0n) throw new RangeError("No square root of a negative number");
+  if (n < 2n) return n;
+  // Newton's method from above: start at a power of two no smaller than the root.
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
+  for (;;) {
+    const y = (x + n / x) >> 1n;
+    if (y >= x) return x;
+    x = y;
+  }
+}
+
+/**
+ * (1 + r)^0.5, which is no fraction, carried to `ROOT_PLACES` decimal places
+ * (truncated). The error is below 10^-30, far beneath a cent on any amount
+ * Entrypad can hold, so a figure rounded once from it is the same as one
+ * rounded from the true value.
+ */
+export function halfGrowthFactor(bp: number): Fraction {
+  if (!Number.isSafeInteger(bp) || bp <= -10_000) throw new RangeError(`A rate must be a whole number of basis points above -100%: ${bp}`);
+  const scale = 10n ** BigInt(ROOT_PLACES);
+  // sqrt((10000 + bp) / 10000) = sqrt(10000 + bp) / 100.
+  return fraction(isqrt((WHOLE + BigInt(bp)) * scale * scale), scale * 100n);
+}
+
+/**
+ * The mid-year discount factor, 1 / (1 + r)^(t - 0.5): cash that arrives in
+ * the middle of year t rather than at its end.
+ */
+export function midYearDiscountFactor(bp: number, periods: number): Fraction {
+  return mul(halfGrowthFactor(bp), discountFactor(bp, periods));
+}
+
+/**
+ * Rounds parts to cents so they add up exactly to their total rounded once:
+ * each part is rounded half up, then any difference is spread a cent at a
+ * time over the parts whose rounding went furthest the other way (the
+ * largest remainder method, as `footColumn` in core does for dollars). On a
+ * tie the larger part goes first, then the earlier. The total is the exact
+ * sum of the parts rounded once, unless a rounded total is given (one
+ * already shown elsewhere, which the parts must reach).
+ */
+export function footCents(parts: readonly Fraction[], total: number = roundHalfUp(sum(parts))): { parts: number[]; total: number } {
+  const rounded = parts.map(roundHalfUp);
+  let diff = total - rounded.reduce((a, b) => a + b, 0);
+  if (diff !== 0) {
+    const step = diff > 0 ? 1 : -1;
+    // What rounding took away from each part: positive when it rounded down.
+    const lost = parts.map((p, i) => sub(p, cents(rounded[i]!)));
+    const order = parts
+      .map((_, i) => i)
+      .sort((i, j) => {
+        const byLoss = compare(lost[j]!, lost[i]!) * step;
+        if (byLoss) return byLoss;
+        const size = compare(absFraction(parts[j]!), absFraction(parts[i]!));
+        return size || i - j;
+      });
+    for (let k = 0; diff !== 0; k = (k + 1) % order.length) {
+      rounded[order[k]!]! += step;
+      diff -= step;
+    }
+  }
+  return { parts: rounded, total };
+}
+
+const absFraction = (a: Fraction): Fraction => (a.num < 0n ? neg(a) : a);
+
 /** 1 / (1 + r)^t: what one dollar t periods from now is worth today. */
 export function discountFactor(bp: number, periods: number): Fraction {
   return growthFactor(bp, -periods);
