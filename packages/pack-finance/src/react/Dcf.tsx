@@ -616,7 +616,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             {...(open && o.interactive && { "aria-expanded": "true" })}
           >
             <title>{`${y.year}: free cash flow ${money(y.fcf)}, times the discount factor ${factor}, is a present value of ${money(y.pv)}.${o.interactive ? (open ? " Press Enter to close its build-up." : " Press Enter to see its build-up.") : ""}`}</title>
-            <rect transform={translate(-slot / 2, f.top - 30)} width={slot} height={f.bottom - f.top + 74} fill={open ? theme.accentSoft : "transparent"} rx={4} />
+            {/* Below the heading, down to the figures under the bar. */}
+            <rect transform={translate(-slot / 2 + 2, f.top - 14)} width={slot - 4} height={f.bottom - f.top + 64} fill={open ? theme.accentSoft : "transparent"} rx={4} />
             <rect transform={translate(-barW / 2, fTop)} width={barW} height={Math.abs(yAt(y.fcf) - base)} fill={mix(theme.surface, theme.accent, 0.18)} stroke={theme.accent} strokeWidth={1} />
             <rect transform={translate(-barW / 2 + 4, pTop)} width={Math.max(0, barW - 8)} height={Math.abs(yAt(y.pv) - base)} fill={theme.accent} />
             <text transform={translate(0, fTop - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
@@ -739,10 +740,10 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             <rect transform={translate(g.left - 8, s.y)} width={g.right - g.left + 16} height={30 + (linked ? 18 : 0) + STATEMENT_ROWS * ROW_H + 4} rx={6} fill={theme.canvas} />
             {heading(g.left, s.y + 2, `${year.year} free cash flow, built up`, theme)}
             <text transform={translate(amountRight, s.y + 40)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
-              {linked ? `${year.year}, projected` : ""}
+              {linked ? (narrow ? "Projected" : `${year.year}, projected`) : ""}
             </text>
             <text transform={translate(baseRight, s.y + 40)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
-              {linked ? `${o.base!.year}, from the book` : ""}
+              {linked ? (narrow ? `${o.base!.year} book` : `${o.base!.year}, from the book`) : ""}
             </text>
           </g>,
         );
@@ -783,14 +784,14 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
       const steps: { key: BridgeKey; label: [string, string]; from: number; to: number; total?: boolean; formula: string }[] = [
         {
           key: "pv",
-          label: ["PV of", "cash flows"],
+          label: narrow ? ["PV of", "FCF"] : ["PV of", "cash flows"],
           from: 0,
           to: v.pvCashFlows,
           formula: `PV of cash flows = ${v.years.length <= 6 ? v.years.map((y) => money(y.pv)).join(" + ") : `the sum of ${v.years.length} years' present values`} = ${money(v.pvCashFlows)}`,
         },
         {
           key: "tv",
-          label: ["PV of", "terminal value"],
+          label: narrow ? ["PV of", "TV"] : ["PV of", "terminal value"],
           from: v.pvCashFlows,
           to: v.pvCashFlows + (v.terminal.pv ?? 0),
           formula:

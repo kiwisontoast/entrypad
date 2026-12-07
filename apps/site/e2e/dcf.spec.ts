@@ -1,0 +1,306 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { dcfCases, expectedDcf, linkedBase } from "../../../examples/dcf.ts";
+import { Finger } from "./finger.js";
+import { center, mouseDrag } from "./helpers.js";
+
+const yearExpected = JSON.parse(readFileSync(new URL("../../../examples/sunrise-bakery-2026.expected.json", import.meta.url), "utf8"));
+const linkedCase = dcfCases.find((c) => c.linked)!;
+const want = expectedDcf(linkedCase, linkedBase(yearExpected));
+
+/** Cents as the DCF shows them: two places, parentheses when negative. */
+const money = (cents: number) => {
+  const text = (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return cents < 0 ? `(${text})` : text;
+};
+
+async function openDcf(page: Page, query = ""): Promise<void> {
+  await page.goto(`/visuals/?view=dcf${query}`);
+  await page.locator("#dcf svg").waitFor();
+  await page.waitForFunction(() => window.__dcf !== undefined);
+  await page.locator("#dcf").evaluate((el) => el.scrollIntoView());
+}
+
+const text = (page: Page) => page.evaluate(() => window.__dcf.text());
+const modelLine = (page: Page, start: string) => text(page).then((t) => t.split("\n").find((l) => l.startsWith(start)));
+const handle = (page: Page, name: string) => page.locator(`#dcf [data-entrypad-handle="${name}"]`);
+
+/** Only one line of the text changed, and it's the one starting with `start`. */
+async function expectOnlyLineChanged(page: Page, before: string, start: string) {
+  const after = (await text(page)).split("\n");
+  const was = before.split("\n");
+  expect(after.length).toBe(was.length);
+  const changed = after.flatMap((l, i) => (l !== was[i] ? [l] : []));
+  expect(changed).toHaveLength(1);
+  expect(changed[0]!.startsWith(start)).toBe(true);
+}
+
+async function scrollTo(locator: Locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center" }));
+}
+
+test.describe("discounted cash flow", () => {
+  test.use({ viewport: { width: 1280, height: 1300 } });
+
+  test("draws the linked model with the independently worked figures", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await openDcf(page);
+    const dcf = page.locator("#dcf");
+    await expect(dcf).toContainText("Sunrise Bakery, five years out");
+    await expect(dcf).toContainText("Base year 2026 from the Sunrise Bakery book");
+    for (const [i, y] of want.years.entries()) {
+      await expect(page.locator(`#dcf-bar-${i} title`)).toContainText(`${y.year}: free cash flow ${money(y.fcf)}`);
+    }
+    await expect(page.locator("#dcf-tv-value")).toContainText(money(want.terminalValue!));
+    await expect(page.locator("#dcf-bridge-ev")).toContainText(money(want.enterpriseValue!));
+    await expect(page.locator("#dcf-bridge-equity")).toContainText(money(want.equityValue!));
+    // Net cash adds to enterprise value.
+    await expect(page.locator("#dcf-bridge-debt")).toContainText("Net");
+    await expect(page.locator("#dcf-bridge-debt")).toContainText("cash");
+    // The grid's centre is the model's own equity value, marked.
+    await expect(page.locator("#dcf-cell-2-2 text")).toHaveText(money(want.equityValue!));
+    await expect(page.locator("#dcf-grid-current")).not.toHaveAttribute("opacity", "0");
+    expect(errors).toEqual([]);
+  });
+
+  test("the arrow keys move the WACC, and only its value changes in the text", async ({ page }) => {
+    await openDcf(page);
+    const before = await text(page);
+    await handle(page, "wacc").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 11.35%");
+    await expect(handle(page, "wacc")).toBeFocused();
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 10.35%");
+    await expectOnlyLineChanged(page, before, "wacc");
+    // Every discount factor follows: year one is 1 / 1.1035.
+    await expect(page.locator("#dcf-bar-0")).toContainText("× 0.9062");
+  });
+
+  test("dragging the WACC up raises it in tenths of a percent and moves the bridge", async ({ page }) => {
+    await openDcf(page);
+    const before = await text(page);
+    const ev = await page.locator("#dcf-bridge-ev title").textContent();
+    const from = await center(handle(page, "wacc"));
+    await mouseDrag(page, from, { x: from.x, y: from.y - 40 });
+    await expect.poll(() => modelLine(page, "wacc")).not.toBe("wacc 11.25%");
+    const wacc = Number((await modelLine(page, "wacc"))!.replace(/^wacc |%$/g, ""));
+    expect(wacc).toBeGreaterThan(11.25);
+    expect(Math.round(wacc * 100) % 10).toBe(5);
+    await expectOnlyLineChanged(page, before, "wacc");
+    await expect(page.locator("#dcf-bridge-ev title")).not.toHaveText(ev!);
+  });
+
+  test("dragging terminal growth changes only the terminal growth", async ({ page }) => {
+    await openDcf(page);
+    const before = await text(page);
+    const from = await center(handle(page, "terminal-growth"));
+    await mouseDrag(page, from, { x: from.x, y: from.y + 20 });
+    await expect.poll(() => modelLine(page, "terminal growth")).not.toBe("terminal growth 3%");
+    await expectOnlyLineChanged(page, before, "terminal growth");
+  });
+
+  test("terminal growth at the WACC draws no terminal value and flags it", async ({ page }) => {
+    await openDcf(page);
+    await page.evaluate(() => window.__dcf.setText(window.__dcf.text().replace("terminal growth 3%", "terminal growth 11.25%")));
+    await expect(page.locator("#dcf-tv")).toContainText("No value");
+    await expect(page.locator('#dcf [data-code="terminal-growth-at-wacc"]')).toHaveCount(1);
+    await expect(page.locator("#dcf-bridge-foot")).toContainText("No value");
+  });
+
+  test("a year's growth point moves that year and the years after it", async ({ page }) => {
+    await openDcf(page);
+    const before = await text(page);
+    const fcf2030 = await page.locator("#dcf-bar-3 title").textContent();
+    const fcf2027 = await page.locator("#dcf-bar-0 title").textContent();
+    await scrollTo(handle(page, "growth.2"));
+    const from = await center(handle(page, "growth.2"));
+    await mouseDrag(page, from, { x: from.x, y: from.y - 30 });
+    await expect.poll(() => modelLine(page, "revenue")).not.toBe("revenue growth 12% 10% 8% 6% 4%");
+    expect(await modelLine(page, "revenue")).toMatch(/^revenue growth 12% 10% \d+(\.\d+)?% 6% 4%$/);
+    await expectOnlyLineChanged(page, before, "revenue");
+    await expect(page.locator("#dcf-bar-3 title")).not.toHaveText(fcf2030!);
+    // 2027's free cash flow and discount factor stay; its present value may move a cent, as the
+    // present values are footed to the bridge's total.
+    expect(fcf2027).toContain("2027: free cash flow ");
+    await expect(page.locator("#dcf-bar-0 title")).toContainText(fcf2027!.slice(0, fcf2027!.indexOf(", is a present value")));
+  });
+
+  test("the arrow keys move along the margin line and change a year", async ({ page }) => {
+    await openDcf(page);
+    await handle(page, "margin.1").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(handle(page, "margin.2")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    // The fifth year repeats the last rate written; setting it writes it out.
+    await page.keyboard.press("ArrowRight");
+    await expect(handle(page, "margin.4")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => modelLine(page, "operating-margin")).toBe("operating-margin 30% 31% 32% 32.5% 32.6%");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => modelLine(page, "operating-margin")).toBe("operating-margin 30% 31% 32% 32.5%");
+  });
+
+  test("a free cash flow bar opens its build-up, linked to the book's cash flow statement", async ({ page }) => {
+    await openDcf(page);
+    const bar = page.locator("#dcf-bar-0");
+    await bar.click();
+    await expect(page.locator("#dcf")).toContainText("2027 free cash flow, built up");
+    await expect(page.locator("#dcf-st-fcf")).toContainText(money(want.years[0]!.fcf));
+    await expect(page.locator("#dcf")).toContainText("2026, from the book");
+
+    // Pointing to the base year's D&A lights the depreciation rows on the cash flow statement.
+    const lit = page.locator('#dcf-cash-flow [id^="cf-adj-"] > rect[fill="#e3effb"]');
+    await expect(lit).toHaveCount(0);
+    await scrollTo(page.locator("#dcf-st-da"));
+    await page.locator("#dcf-st-da").hover();
+    await expect.poll(() => lit.count()).toBeGreaterThan(0);
+    // And capital spending lights the investing section.
+    await page.locator("#dcf-st-capex").hover();
+    await expect(page.locator('#dcf-cash-flow #cf-total-investing > rect[fill="#e3effb"]')).toHaveCount(1);
+    // Pointing to an investing entry on the statement lights capital spending in the build-up.
+    await page.mouse.move(0, 0);
+    const investing = page.locator('#dcf-cash-flow [id^="cf-item-"]').filter({ has: page.locator("title", { hasText: "investing activities" }) }).first();
+    await scrollTo(investing);
+    await investing.hover();
+    await expect(page.locator('#dcf-st-capex > rect[fill="#e3effb"]')).toHaveCount(1);
+
+    // Enter closes it again.
+    await bar.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#dcf")).not.toContainText("2027 free cash flow, built up");
+  });
+
+  test("a bridge bar shows the formula behind it", async ({ page }) => {
+    await openDcf(page);
+    await scrollTo(page.locator("#dcf-bridge-ev"));
+    await page.locator("#dcf-bridge-ev").hover();
+    await expect(page.locator("#dcf-bridge-foot")).toContainText(`Enterprise value = `);
+    await expect(page.locator("#dcf-bridge-foot")).toContainText(`= ${money(want.enterpriseValue!)}`);
+  });
+
+  test("a sensitivity grid cell sets the WACC and terminal growth", async ({ page }) => {
+    await openDcf(page);
+    const before = await text(page);
+    await scrollTo(page.locator("#dcf-cell-0-4"));
+    const cell = await page.locator("#dcf-cell-0-4 text").textContent();
+    await page.locator("#dcf-cell-0-4").click();
+    await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 9.25%");
+    expect(await modelLine(page, "terminal growth")).toBe("terminal growth 4%");
+    // The grid stays centred on the new assumptions, and its centre is the value the cell showed.
+    await expect(page.locator("#dcf-cell-2-2 text")).toHaveText(cell!);
+    const after = (await text(page)).split("\n");
+    expect(after.filter((l, i) => l !== before.split("\n")[i])).toEqual(["wacc 9.25%", "terminal growth 4%"]);
+  });
+
+  test("the method switch shows the exit multiple, with its own handle", async ({ page }) => {
+    await openDcf(page, "&dcf=plan");
+    await expect(page.locator("#dcf-tv-head")).toContainText("Perpetuity growing at 2.5%");
+    await page.locator("#dcf [data-entrypad-method=multiple]").click();
+    await expect(page.locator("#dcf-tv-head")).toContainText("7.5x the 2031 EBITDA");
+    await handle(page, "multiple").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => modelLine(page, "terminal multiple")).toBe("terminal multiple 7.6x");
+    await expect(page.locator("#dcf-grid-head")).toContainText("exit multiple across");
+  });
+
+  test("fits a 390 pixel phone screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDcf(page);
+    await page.locator("#dcf-bar-1").click();
+    const box = (await page.locator("#dcf svg").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expect(page.locator("#dcf-bridge-equity")).toContainText(money(want.equityValue!).split(".")[0]!);
+  });
+});
+
+test.describe("discounted cash flow by touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("a finger drag on the WACC changes it, and a finger elsewhere scrolls", async ({ page }) => {
+    await openDcf(page);
+    await scrollTo(handle(page, "wacc"));
+    const finger = await Finger.on(page);
+    const from = await center(handle(page, "wacc"));
+    await finger.down(from);
+    await finger.glide(from, { x: from.x, y: from.y - 40 });
+    await finger.up();
+    await expect.poll(() => modelLine(page, "wacc")).not.toBe("wacc 11.25%");
+    expect(await page.evaluate(() => window.__dcf.status())).toBe("idle");
+
+    // A finger on the grid scrolls the page instead.
+    const before = await text(page);
+    await scrollTo(page.locator("#dcf-cell-2-2"));
+    const y0 = await page.evaluate(() => scrollY);
+    const at = await center(page.locator("#dcf-grid-head"));
+    await finger.down(at);
+    await finger.glide(at, { x: at.x, y: at.y - 200 });
+    await finger.up();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0);
+    expect(await text(page)).toBe(before);
+  });
+});
+
+test.describe("discounted cash flow performance", () => {
+  test.use({ viewport: { width: 1280, height: 1300 } });
+
+  for (const cpu of process.env.PERF_FULL === "1" ? [1, 4] : [1]) {
+    test(`dragging the WACC and a growth point, ${cpu}x CPU slowdown`, async ({ page }, testInfo) => {
+      test.setTimeout(120_000);
+      await openDcf(page);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+      // Frame intervals while dragging, from the page itself.
+      await page.evaluate(() => {
+        const w = window as unknown as { __frames: number[]; __stop: boolean };
+        w.__frames = [];
+        w.__stop = false;
+        let last = performance.now();
+        const tick = (now: number) => {
+          w.__frames.push(now - last);
+          last = now;
+          if (!w.__stop) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      const renders0 = await page.evaluate(() => window.__dcf.renders);
+      const drag = async (name: string, dy: number) => {
+        const from = await center(handle(page, name));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x, from.y - 4, { steps: 2 });
+        // Up and back down over the same values, so previews are reused.
+        await page.mouse.move(from.x, from.y - dy, { steps: 30 });
+        await page.mouse.move(from.x, from.y + dy, { steps: 30 });
+        await page.mouse.move(from.x, from.y, { steps: 15 });
+        await page.mouse.up();
+        await page.waitForTimeout(500);
+      };
+      await drag("wacc", 60);
+      await drag("growth.2", 40);
+      const frames: number[] = await page.evaluate(() => {
+        const w = window as unknown as { __frames: number[]; __stop: boolean };
+        w.__stop = true;
+        return w.__frames.slice(1);
+      });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const renders = (await page.evaluate(() => window.__dcf.renders)) - renders0;
+      const sorted = [...frames].sort((a, b) => a - b);
+      const at = (q: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
+      const row = { component: "Dcf", cpu, renders, frames: frames.length, frameP50: at(0.5), frameP95: at(0.95), frameMax: at(1), over33ms: frames.filter((f) => f > 33.4).length };
+      console.log(`[perf] ${JSON.stringify(row)}`);
+      await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
+      mkdirSync("test-results", { recursive: true });
+      writeFileSync(`test-results/perf-dcf-${cpu}x.json`, JSON.stringify(row, null, 2));
+      expect(await page.evaluate(() => window.__dcf.status())).toBe("idle");
+      // Each distinct value is drawn once as a preview, so far fewer states than pointer moves.
+      expect(renders).toBeLessThan(150);
+      if (cpu === 1) expect(row.frameP50).toBeLessThan(20);
+    });
+  }
+});

@@ -10,6 +10,7 @@ import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import { createPerf } from "../spike/perf.js";
+import { DcfSection } from "./dcf.js";
 import { thirtyAccounts } from "../spike/sample.js";
 import "../typography.js";
 import "./visuals.css";
@@ -202,8 +203,37 @@ function App() {
   );
 }
 
+/** The DCF has its own book (the full year) and highlight, below the January visuals. */
+/**
+ * `?view=dcf` shows the DCF section on its own: it draws a second cash flow
+ * statement, whose element ids would clash with the January one's.
+ */
+function Page() {
+  const [width, setWidth] = useState(() => Math.min(window.innerWidth, 1240));
+  useEffect(() => {
+    const onResize = () => setWidth(Math.min(window.innerWidth, 1240));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  if (params.get("view") !== "dcf") return <App />;
+  return (
+    <>
+      <main>
+        <section id="dcf-section">
+          <h2>Discounted cash flow</h2>
+          <p>
+            The full-year bakery with a model linked to it. Drag an assumption or a year's growth or margin point, click a free cash
+            flow bar for its build-up, and point to its D&amp;A, capex or working capital line to find it on the cash flow statement.
+          </p>
+          <DcfSection width={width} />
+        </section>
+      </main>
+    </>
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Page />
   </StrictMode>,
 );
