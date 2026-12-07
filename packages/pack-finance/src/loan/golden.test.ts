@@ -91,7 +91,7 @@ describe("the full-year bakery's loan", () => {
     }
     // The schedule rounds each period's interest on the balance owed; Excel carries the unrounded balance.
     expect(worst).toBeLessThanOrEqual(6);
-    // The first year agrees exactly.
+    // In the first year the interest agrees exactly.
     for (const row of s.rows.slice(0, 12)) expect(Math.round(ipmt(r, row.number, 36, 6000) * 100)).toBe(row.interest);
   });
 });

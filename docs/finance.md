@@ -177,7 +177,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years paym
 | `"Bank loan"` | The loan's name, in double quotes. It names the loan in the schedule and in hints. |
 | `account Notes Payable` | The liability account the loan is carried in. An account name that contains one of the loan line's words (`account`, `interest`, `principal`, `rate`, `term`, `payments`, `from`) goes in double quotes, such as `account "Term Loan"`. |
 | `interest "Bank Loan Interest"` | Optional: the expense account the loan's interest is recorded in. Without it, Interest Expense. It must be an expense account, and like `account` it goes in double quotes when its name contains one of the loan line's words, as `interest "Interest Expense"` does. |
-| `principal 6,000` | The amount borrowed. |
+| `principal 6,000` | The amount borrowed. It must be large enough that each payment comes to at least a cent. |
 | `rate 6%` | The annual interest rate, to a hundredth of a percent at most. It can be `0%`. |
 | `term 3 years` | The term, in years or months (`term 36 months`); at most 50 years. With annual payments it must be a whole number of years. |
 | `payments monthly` | `monthly` or `annually`. |
@@ -222,18 +222,23 @@ To cross-check a monthly schedule in Excel or Google Sheets, with the principal 
 | Interest in payment k | `=ROUND(IPMT(B2/12, k, B3, -B1), 2)` |
 | Principal in payment k | `=ROUND(PPMT(B2/12, k, B3, -B1), 2)` |
 
-For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent. IPMT and PPMT work from the unrounded payment and an unrounded balance, so after many periods they can drift from the schedule by a few cents, which the final payment settles; the schedule rounds each period's interest on the balance actually owed, as a lender's statement does.
+For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent. IPMT and PPMT carry an unrounded payment and an unrounded balance, while the schedule pays the rounded payment and rounds each period's interest on the balance actually owed, as a lender's statement does. So interest agrees with `ROUND(IPMT)` whenever the two balances agree to the cent, but principal can differ by cents, and the difference builds up over the term until the final payment absorbs all of it. On a loan of $300,000 at 6.5% over 360 months, the final payment's principal is $4.68 more than `ROUND(PPMT)` gives, and the final payment is $4.71 more than the others.
 
 ### Matching the book
 
-`loan-mismatch` compares each payment with the entries for its period, which runs from the day after the previous payment (or after the loan was taken out) to the payment date itself:
+`loan-mismatch` compares each payment with the entries in its window. Every entry falls in exactly one payment's window:
 
-- **Principal** recorded is the debits to the loan's account in the period.
-- **Interest** recorded is the debits to the loan's interest account in the period: the account its `interest` part names, or else Interest Expense. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
+- A payment's window ends on its due date plus the grace days (the `loan.graceDays` setting, 7 by default), or on the day before the next payment's due date if that comes sooner.
+- It starts the day after the previous payment's window ends; the first payment's window starts the day after the loan is taken out.
 
-Only payments whose periods start within the book's period and end by its latest entry are compared, and closing entries are left out. When two loans share an account their principal isn't compared, and when two loans share an interest account (as they do when neither names one) their interest isn't, since one account can't tell them apart. Give each loan its own `interest` account to have both compared.
+So an entry counts toward the latest payment due on or before it when it is no more than the grace days late, and toward the next payment otherwise. A payment due on Saturday 3 October and posted on Monday 5 October counts toward the 3 October payment. With `set loan.graceDays 0` it counts toward the next payment, and the 3 October payment is reported as not recorded. In each window:
 
-The bakery's full-year book follows the schedule: at each month end it accrues the interest of the payment due on the 3rd of the next month, and on the 3rd it records the payment as two entries, one for the interest and one for the principal. The cash flow statement shows the interest under operating activities and the principal under financing. Where an entry differs, the hint says by how much, and its fix changes the entry to the scheduled amount (moving the entry's one credit line with it). Where nothing is recorded, the fix adds an entry paying the amount in cash on the payment date.
+- **Principal** recorded is the net debits (debits less credits) to the loan's account.
+- **Interest** recorded is the net debits to the loan's interest account: the account its `interest` part names, or else Interest Expense. Because credits count, an accrual that is reversed and then recorded again with the payment counts once. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
+
+A payment is compared only once its window has closed by the book's latest entry, and only when its window starts within the book's period; closing entries are left out. When two loans share an account their principal isn't compared, and when two loans share an interest account (as they do when neither names one) their interest isn't, since one account can't tell them apart. Give each loan its own `interest` account to have both compared. With a single loan that names no interest account, everything in Interest Expense counts as the loan's interest, so other interest, such as on an overdraft, makes the hint fire; an `interest` part naming the loan's own account avoids that.
+
+The bakery's full-year book follows the schedule: at each month end it accrues the interest of the payment due on the 3rd of the next month, and on the 3rd it records the payment as two entries, one for the interest and one for the principal. The cash flow statement shows the interest under operating activities and the principal under financing. Where an entry differs, the hint says by how much, and its fix changes the entry to the scheduled amount (moving the entry's one credit line with it). Where nothing is recorded by the end of the window, the fix adds an entry paying the amount in cash on the due date.
 
 ```
 book "Sunrise Bakery" period 2026-01-01..2026-02-28
@@ -254,9 +259,13 @@ Feb 3  Loan payment, interest
 Feb 3  Loan payment, principal
   Notes Payable         150
     Cash
+
+Feb 20 Counter sales
+  Cash                  900
+    Sales Revenue
 ```
 
-Here the hint flags the principal: the schedule repays $152.53 with the payment on February 3, 2026, and the book debits Notes Payable with $150.00.
+Once the payment's window has closed (the 20 February entry shows the book has moved past it), the hint flags the principal: the schedule repays $152.53 with the payment due February 3, 2026, and the book records $150.00 in Notes Payable for it.
 
 A `show loan` line refers to the book's first loan, or to the one its option names, as in `show loan: Bank loan`. Nothing draws it yet, since the loan visual is still to come.
 
@@ -282,6 +291,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `dcf.multipleStep` | `0.5x` | Exit multiple step between columns, when the terminal value is a multiple: `0.5x`, `1x` or `2x` |
 | `project.paybackDecimals` | `1` | Decimal places for payback and discounted payback, `0` to `4` |
 | `project.rateStep` | `0.25%` | In the project visual, how far the rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
+| `loan.graceDays` | `7` | How many days after a loan payment's due date an entry still counts toward that payment, `0` to `31`, unless the next payment falls due first |
 
 ## Checks
 

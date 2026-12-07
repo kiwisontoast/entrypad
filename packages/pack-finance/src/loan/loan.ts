@@ -11,7 +11,8 @@
  */
 import { formatAmount, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
-import { formatPercent, parsePercent } from "../rates.js";
+import { formatPercent, parsePercent, roundHalfUp } from "../rates.js";
+import { exactPayment } from "./schedule.js";
 
 export type LoanPayments = "monthly" | "annually";
 
@@ -72,15 +73,21 @@ function splitParts(tokens: readonly Token[]): { parts: Part[]; stray?: Token } 
   return { parts };
 }
 
-/** `3 years`, `36 months` or `2.5 years`, as a whole number of months. */
+/**
+ * `3 years`, `36 months` or `2.5 years`, as a whole number of months. The
+ * count is read exactly, in BigInt, so a term that isn't a whole number of
+ * months (0.0833333 years) is refused rather than rounded. A term beyond
+ * any loan comes back as Infinity, for the caller's limit to refuse.
+ */
 export function readTerm(count: string, unit: string): number | undefined {
   const m = /^([0-9]+)(?:\.([0-9]+))?$/.exec(count);
-  const perUnit = /^years?$/i.test(unit) ? 12 : /^months?$/i.test(unit) ? 1 : 0;
+  const perUnit = /^years?$/i.test(unit) ? 12n : /^months?$/i.test(unit) ? 1n : 0n;
   if (!m || !perUnit) return undefined;
-  const scale = 10 ** (m[2]?.length ?? 0);
-  const scaled = Number(m[1]! + (m[2] ?? "")) * perUnit;
-  if (scaled % scale !== 0 || scaled === 0) return undefined;
-  return scaled / scale;
+  const scale = 10n ** BigInt(m[2]?.length ?? 0);
+  const scaled = BigInt(m[1]! + (m[2] ?? "")) * perUnit;
+  if (scaled % scale !== 0n || scaled === 0n) return undefined;
+  const months = scaled / scale;
+  return months > 1_000_000n ? Infinity : Number(months);
 }
 
 /** A term in months as a loan line writes it: in years when it is a whole number of them, or as the line already wrote it. */
@@ -138,6 +145,7 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
   let account: { name: string; span: Span } | undefined;
   let interest: { name: string; span: Span } | undefined;
   let principal: number | undefined;
+  let principalSpan: Span | undefined;
   let rate: number | undefined;
   let term: number | undefined;
   let termSpan: Span | undefined;
@@ -178,7 +186,10 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
         if (!r || !r.ok || r.negative || r.cents === 0) {
           const problem = !r ? "isn't a single amount" : !r.ok ? r.problem : r.negative ? "is negative" : "is zero";
           flag("invalid-amount", `The principal "${valueText}" ${problem}`, valueSpan);
-        } else principal = r.cents;
+        } else {
+          principal = r.cents;
+          principalSpan = valueSpan;
+        }
         break;
       }
       case "rate": {
@@ -221,6 +232,13 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
   }
   if (payments === "annually" && term! % 12 !== 0) {
     flag("unreadable-line", "With annual payments, the term must be a whole number of years", termSpan);
+    return undefined;
+  }
+
+  // A principal of a few cents spread over many payments would pay nothing each time.
+  const periods = payments === "monthly" ? term! : term! / 12;
+  if (roundHalfUp(exactPayment(principal!, rate!, periods, payments!)) === 0) {
+    flag("invalid-amount", `The principal is too small for ${periods} payments: each payment would round to $0.00`, principalSpan);
     return undefined;
   }
 

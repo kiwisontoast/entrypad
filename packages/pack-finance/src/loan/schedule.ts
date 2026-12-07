@@ -20,10 +20,14 @@
  *     Interest, period k:   =ROUND(IPMT(R/12, k, n, -P), 2)
  *     Principal, period k:  =ROUND(PPMT(R/12, k, n, -P), 2)
  *
- * IPMT and PPMT work from an unrounded payment, so they can differ from
- * this schedule by a cent or two after many periods; the balances here are
- * what a lender's statement shows, with each period's interest rounded on
- * the balance actually owed.
+ * The payment agrees to the cent. IPMT and PPMT carry an unrounded payment
+ * and balance, while this schedule pays the rounded payment and rounds each
+ * period's interest on the balance actually owed, as a lender's statement
+ * does. Interest agrees with ROUND(IPMT) whenever the two balances agree to
+ * the cent; principal can differ by cents, and the difference builds up
+ * over the term until the final payment absorbs it all (on 300,000 at 6.5%
+ * over 360 months the final payment's principal is 4.68 more than
+ * ROUND(PPMT) gives, and the payment 4.71 more than the others).
  */
 import { daysInMonth } from "@entrypad/core";
 import { fraction, roundHalfUp } from "../rates.js";
