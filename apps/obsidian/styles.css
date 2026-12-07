@@ -1,0 +1,86 @@
+/*
+ * Entrypad draws its visuals with a fixed light palette, as SVG presentation
+ * attributes (fill="#1f2328" and so on). A CSS rule outranks a presentation
+ * attribute, so each palette colour is mapped here to the Obsidian variable
+ * that plays the same part, and the visuals follow the light and dark themes
+ * and any community theme. Keep the hex values in step with
+ * packages/react/src/theme.ts.
+ */
+
+.entrypad-block {
+  --entrypad-canvas: var(--background-secondary);
+  --entrypad-surface: var(--background-primary);
+  --entrypad-ink: var(--text-normal);
+  --entrypad-muted: var(--text-muted);
+  --entrypad-border: var(--background-modifier-border);
+  --entrypad-accent: var(--text-accent);
+  --entrypad-accent-soft: var(--background-modifier-hover);
+  --entrypad-error: var(--text-error);
+  --entrypad-warning: var(--text-warning, var(--color-orange));
+  margin: 0 0 var(--p-spacing, 1em);
+  overflow-x: auto;
+}
+
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .entrypad-block {
+    --entrypad-accent-soft: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+  }
+}
+
+.entrypad-block .entrypad-visual + .entrypad-visual {
+  margin-top: 1em;
+}
+
+/* Palette, by part. */
+.entrypad-block [fill="#f6f7f9"] { fill: var(--entrypad-canvas); }
+.entrypad-block [stroke="#f6f7f9"] { stroke: var(--entrypad-canvas); }
+.entrypad-block [fill="#ffffff"] { fill: var(--entrypad-surface); }
+.entrypad-block [stroke="#ffffff"] { stroke: var(--entrypad-surface); }
+.entrypad-block [fill="#1f2328"] { fill: var(--entrypad-ink); }
+.entrypad-block [stroke="#1f2328"] { stroke: var(--entrypad-ink); }
+.entrypad-block [fill="#656d76"] { fill: var(--entrypad-muted); }
+.entrypad-block [stroke="#656d76"] { stroke: var(--entrypad-muted); }
+.entrypad-block [fill="#d0d7de"] { fill: var(--entrypad-border); }
+.entrypad-block [stroke="#d0d7de"] { stroke: var(--entrypad-border); }
+.entrypad-block [fill="#0b5cad"] { fill: var(--entrypad-accent); }
+.entrypad-block [stroke="#0b5cad"] { stroke: var(--entrypad-accent); }
+.entrypad-block [fill="#e3effb"] { fill: var(--entrypad-accent-soft); }
+.entrypad-block [stroke="#e3effb"] { stroke: var(--entrypad-accent-soft); }
+.entrypad-block [fill="#c62828"] { fill: var(--entrypad-error); }
+.entrypad-block [stroke="#c62828"] { stroke: var(--entrypad-error); }
+.entrypad-block [fill="#b26a00"] { fill: var(--entrypad-warning); }
+.entrypad-block [stroke="#b26a00"] { stroke: var(--entrypad-warning); }
+
+/*
+ * The cash flow and schedule step buttons set their colours inline, which
+ * only !important outranks. Scoped to buttons inside a block.
+ */
+.entrypad-block button {
+  background: var(--interactive-normal) !important;
+  color: var(--text-normal) !important;
+  border-color: var(--background-modifier-border) !important;
+}
+.entrypad-block button[aria-pressed="true"] {
+  background: var(--entrypad-accent-soft) !important;
+  border-color: var(--interactive-accent) !important;
+}
+.entrypad-block [role="status"],
+.entrypad-block [role="note"] {
+  color: var(--text-muted) !important;
+}
+.entrypad-block label {
+  color: var(--text-normal) !important;
+}
+
+.entrypad-block .entrypad-errors {
+  margin: 0.5em 0 0;
+  padding-left: 1.25em;
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+.entrypad-block .entrypad-failed {
+  margin: 0;
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}

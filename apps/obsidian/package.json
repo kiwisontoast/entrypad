@@ -1,0 +1,30 @@
+{
+  "name": "@entrypad/obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Draw Entrypad visuals from entrypad code blocks in your notes.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@entrypad/core": "workspace:*",
+    "@entrypad/markdown": "workspace:*",
+    "@entrypad/react": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "obsidian": "1.14.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "entrypad",
+  "name": "Entrypad",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Draw T-accounts, journal entries, statements and other accounting visuals from entrypad code blocks.",
+  "author": "Dev Shroff",
+  "authorUrl": "https://entrypad.devshroff.com",
+  "isDesktopOnly": false
+}
