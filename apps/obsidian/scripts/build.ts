@@ -23,3 +23,19 @@ copyFileSync(join(appDir, "manifest.json"), join(release, "manifest.json"));
 copyFileSync(join(appDir, "styles.css"), join(release, "styles.css"));
 
 console.log(`Built Entrypad ${manifest.version} into ${release}`);
+
+// The contents of the separate public repo the plugin is submitted from
+// (Obsidian reads manifest.json from a repo's root): README, LICENSE,
+// manifest.json and versions.json at the root, the release files in
+// release/ to attach to the GitHub release, and RELEASING.md.
+const publish = join(appDir, "publish");
+rmSync(publish, { recursive: true, force: true });
+mkdirSync(join(publish, "release"), { recursive: true });
+copyFileSync(join(appDir, "README.md"), join(publish, "README.md"));
+copyFileSync(join(appDir, "..", "..", "LICENSE"), join(publish, "LICENSE"));
+copyFileSync(join(appDir, "RELEASING.md"), join(publish, "RELEASING.md"));
+copyFileSync(join(appDir, "manifest.json"), join(publish, "manifest.json"));
+copyFileSync(join(appDir, "versions.json"), join(publish, "versions.json"));
+for (const file of ["main.js", "manifest.json", "styles.css"]) copyFileSync(join(release, file), join(publish, "release", file));
+
+console.log(`Assembled the plugin repo's contents into ${publish}`);
