@@ -49,6 +49,8 @@ export { looksLikeAmount, parseAmount } from "./parse/amount.js";
 export type { AmountResult } from "./parse/amount.js";
 export { balances, isBalanced } from "./balances.js";
 export { equation, ledger } from "./views.js";
+export { entryMonths, monthOfEntry } from "./months.js";
+export type { EntryMonth } from "./months.js";
 export type { AccountLedger, Equation, LedgerRow } from "./views.js";
 export { balanceSheet, incomeStatement, retainedEarnings, trialBalance } from "./statements.js";
 export type {
