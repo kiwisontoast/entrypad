@@ -3,6 +3,9 @@
  *
  *     loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-15
  *
+ * An optional `interest <account>` part names the expense account its
+ * interest is recorded in; without it, Interest Expense.
+ *
  * It posts nothing. Its schedule is a view (see schedule.ts), and the
  * `loan-mismatch` check compares the book's entries with it.
  */
@@ -19,6 +22,12 @@ export interface Loan {
   name: string;
   /** The liability account the loan is carried in: its id when it matched the chart, otherwise the name as written. */
   account: string;
+  /**
+   * The expense account its interest is recorded in, when the line names
+   * one (its id when it matched the chart, otherwise the name as written).
+   * Absent when the line leaves it out: then Interest Expense.
+   */
+  interest?: string;
   /** The amount borrowed, in cents. */
   principal: number;
   /** The annual rate in basis points: 600 is 6%. */
@@ -33,7 +42,9 @@ export interface Loan {
 }
 
 /** The words that start each part of a `loan` line. An account name containing one is quoted. */
-export const loanKeywords = ["account", "principal", "rate", "term", "payments", "from"] as const;
+export const loanKeywords = ["account", "interest", "principal", "rate", "term", "payments", "from"] as const;
+/** The parts every loan line must have; `interest` is optional. */
+const REQUIRED = ["account", "principal", "rate", "term", "payments", "from"] as const;
 type Keyword = (typeof loanKeywords)[number];
 
 /** The longest term a loan line accepts, in months. */
@@ -125,6 +136,7 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
 
   const seen = new Set<Keyword>();
   let account: { name: string; span: Span } | undefined;
+  let interest: { name: string; span: Span } | undefined;
   let principal: number | undefined;
   let rate: number | undefined;
   let term: number | undefined;
@@ -140,7 +152,11 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
     }
     seen.add(part.key);
     if (!part.values.length) {
-      flag("unreadable-line", `Write a value after ${part.key}. ${FORM}`, span);
+      const quote =
+        part.key === "account" || part.key === "interest"
+          ? ` An account name that contains one of the loan line's words goes in double quotes, e.g. ${part.key} "${part.key === "account" ? "Term Loan" : "Interest Expense"}".`
+          : ` ${FORM}`;
+      flag("unreadable-line", `Write a value after ${part.key}.${quote}`, span);
       continue;
     }
     const valueSpan: Span = { from: part.values[0]!.span.from, to: part.values[part.values.length - 1]!.span.to };
@@ -148,10 +164,13 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
     const one = part.values.length === 1 ? part.values[0]!.text : undefined;
 
     switch (part.key) {
-      case "account": {
+      case "account":
+      case "interest": {
         const first = part.values[0]!;
-        if (first.quoted && part.values.length > 1) flag("unreadable-line", "Only one account name can follow account", span);
-        else account = { name: first.quoted ? first.text.trim() : valueText, span: valueSpan };
+        const named = { name: first.quoted ? first.text.trim() : valueText, span: valueSpan };
+        if (first.quoted && part.values.length > 1) flag("unreadable-line", `Only one account name can follow ${part.key}`, span);
+        else if (part.key === "account") account = named;
+        else interest = named;
         break;
       }
       case "principal": {
@@ -195,7 +214,7 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
   }
   if (!ok) return undefined;
 
-  const missing = loanKeywords.filter((k) => !seen.has(k));
+  const missing = REQUIRED.filter((k) => !seen.has(k));
   if (missing.length) {
     flag("unreadable-line", `This loan line has no ${missing.join(" or ")}. ${FORM}`);
     return undefined;
@@ -211,6 +230,17 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
     flag("unreadable-line", `${matched.name} is ${article} ${matched.type} account. A loan line needs the liability account it is carried in, such as Notes Payable.`, account!.span);
     return undefined;
   }
+  let interestId: string | undefined;
+  if (interest) {
+    const found = matchAccount(interest.name, book.chart, settings);
+    if (found && found.type !== "expense") {
+      const article = found.type === "asset" || found.type === "equity" ? "an" : "a";
+      flag("unreadable-line", `${found.name} is ${article} ${found.type} account. The interest part needs the expense account the loan's interest is recorded in, such as Interest Expense.`, interest.span);
+      return undefined;
+    }
+    interestId = found?.id ?? interest.name;
+    if (!found) report({ code: "unknown-account", message: `"${interest.name}" isn't in the chart`, target: { account: interest.name, source: abs(interest.span) } });
+  }
   if (!matched) {
     report({ code: "unknown-account", message: `"${account!.name}" isn't in the chart`, target: { account: account!.name, source: abs(account!.span) } });
   }
@@ -221,6 +251,7 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
     id: slug(name, ids),
     name,
     account: matched?.id ?? account!.name,
+    ...(interestId !== undefined && { interest: interestId }),
     principal: principal!,
     rate: rate!,
     term: term!,
@@ -251,12 +282,17 @@ export function loanValueSpans(lineText: string): Partial<Record<Keyword, Span>>
 
 const nameOf = (account: string, chart: readonly Account[]) => chart.find((a) => a.id === account)?.name ?? account;
 
-/** Writes a `loan` line with every part spelled out, in a fixed order. */
+/** An account name as a loan line writes it: quoted when it holds one of the line's words. */
+function shownName(account: string, chart: readonly Account[]): string {
+  const name = nameOf(account, chart);
+  const clashes = name.split(/\s+/).some((w) => (loanKeywords as readonly string[]).includes(w.toLowerCase()));
+  return (clashes || name !== name.trim()) && !name.includes('"') ? `"${name}"` : name;
+}
+
+/** Writes a `loan` line with every part spelled out, in a fixed order; `interest` only when the loan names its account. */
 export function formatLoan(loan: Loan, chart: readonly Account[]): string {
-  const account = nameOf(loan.account, chart);
-  const clashes = account.split(/\s+/).some((w) => (loanKeywords as readonly string[]).includes(w.toLowerCase()));
-  const shown = (clashes || account !== account.trim()) && !account.includes('"') ? `"${account}"` : account;
-  return `loan "${loan.name}" account ${shown} principal ${formatAmount(loan.principal)} rate ${formatPercent(loan.rate)} term ${formatTerm(loan.term)} payments ${loan.payments} from ${loan.from}`;
+  const interest = loan.interest !== undefined ? ` interest ${shownName(loan.interest, chart)}` : "";
+  return `loan "${loan.name}" account ${shownName(loan.account, chart)}${interest} principal ${formatAmount(loan.principal)} rate ${formatPercent(loan.rate)} term ${formatTerm(loan.term)} payments ${loan.payments} from ${loan.from}`;
 }
 
 /**
@@ -269,7 +305,7 @@ export function loanLineChanges(text: string, was: Loan, next: Loan, chart: read
   if (!was.source) return [];
   const { from, to } = was.source;
   const whole: TextChange[] = [{ from, to, insert: formatLoan(next, chart) }];
-  const fixed = ["name", "account", "payments", "from"] as const;
+  const fixed = ["name", "account", "interest", "payments", "from"] as const;
   if (fixed.some((k) => was[k] !== next[k])) return whole;
   const lineText = text.slice(from, to);
   const spans = loanValueSpans(lineText);

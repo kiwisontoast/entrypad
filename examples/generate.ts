@@ -916,6 +916,12 @@ interface ExpectedLoan {
   /** The level payment; the last may differ by the rounding. */
   payment: string;
   totalInterest: string;
+  /**
+   * At the book's end: the principal still owed, the current portion (the
+   * principal of the payments dated within the 12 months after it) and the
+   * long-term portion (the rest).
+   */
+  atBookEnd: { date: string; balance: string; current: string; longTerm: string };
   rows: { number: number; date: string; opening: string; payment: string; interest: string; principal: string; closing: string }[];
 }
 
@@ -925,6 +931,10 @@ function loansFor(b: Business): { loans?: ExpectedLoan[] } {
   return {
     loans: specs.map((l) => {
       const rows = loanRows(l);
+      const end = periodOf(b).end;
+      const nextYearEnd = `${+end.slice(0, 4) + 1}${end.slice(4)}`;
+      const owed = l.principal - rows.filter((r) => r.date <= end).reduce((s, r) => s + r.principal, 0);
+      const current = rows.filter((r) => r.date > end && r.date <= nextYearEnd).reduce((s, r) => s + r.principal, 0);
       return {
         name: l.name,
         account: l.account,
@@ -933,6 +943,7 @@ function loansFor(b: Business): { loans?: ExpectedLoan[] } {
         periods: rows.length,
         payment: dollars(rows[0]!.payment),
         totalInterest: dollars(rows.reduce((s, r) => s + r.interest, 0)),
+        atBookEnd: { date: end, balance: dollars(owed), current: dollars(current), longTerm: dollars(owed - current) },
         rows: rows.map((r) => ({
           number: r.number,
           date: r.date,

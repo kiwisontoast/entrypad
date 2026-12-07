@@ -408,6 +408,12 @@
       "periods": 36,
       "payment": "182.53",
       "totalInterest": "571.14",
+      "atBookEnd": {
+        "date": "2026-12-31",
+        "balance": "4,279.60",
+        "current": "1,987.66",
+        "longTerm": "2,291.94"
+      },
       "rows": [
         {
           "number": 1,

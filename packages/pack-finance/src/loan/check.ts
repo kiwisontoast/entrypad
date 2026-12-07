@@ -6,15 +6,16 @@
  * after the loan was taken out) to the payment's own date. In it:
  *
  * - principal recorded is the debits to the loan's account;
- * - interest recorded is the debits to Interest Expense (the chart's
- *   `interest-expense` account), whether the interest is accrued at a month
- *   end before the payment or recorded with the payment itself.
+ * - interest recorded is the debits to the loan's interest account (the
+ *   account its `interest` part names, or else Interest Expense), whether
+ *   the interest is accrued at a month end before the payment or recorded
+ *   with the payment itself.
  *
  * Closing entries are left out. Only periods that end within the book (on
  * or before its latest entry, and starting within its period) are checked.
  * Principal is compared only for a loan that has its account to itself, and
- * interest only when the book has one loan, since Interest Expense can't
- * tell two loans apart.
+ * interest only for a loan that has its interest account to itself, since
+ * one account can't tell two loans apart.
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Account, Book, Diagnostic, Entry, Line, Rule, RuleFinding } from "@entrypad/core";
@@ -130,13 +131,14 @@ export const loanMismatch: Rule<Book> = {
     const dates = dated.map((e) => e.date!).sort();
     const first = period?.start ?? dates[0]!;
     const last = dates[dates.length - 1]!;
-    const interestAccount = book.chart.find((a) => a.id === "interest-expense");
+    const interestOf = (l: Loan) => l.interest ?? "interest-expense";
     const out: RuleFinding[] = [];
 
     for (const loan of loans) {
       const account = book.chart.find((a) => a.id === loan.account);
       const ownAccount = account !== undefined && loans.filter((l) => l.account === loan.account).length === 1;
-      const checkInterest = interestAccount !== undefined && loans.length === 1;
+      const interestAccount = book.chart.find((a) => a.id === interestOf(loan));
+      const checkInterest = interestAccount !== undefined && loans.filter((l) => interestOf(l) === interestOf(loan)).length === 1;
       if (!ownAccount && !checkInterest) continue;
 
       for (const row of loanSchedule(loan).rows) {

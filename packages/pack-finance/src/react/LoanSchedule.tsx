@@ -208,7 +208,9 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
     const g = geometry(maxWidth);
     const width = g.width;
     const { axis } = state;
-    const schedule = loanSchedule(loan);
+    // The date the visual shows: the book's end, or its latest entry while stepping through.
+    const date = bookDate(book, at);
+    const schedule = loanSchedule(loan, date);
     const per = loan.payments === "monthly" ? 1 : 12;
     const plotW = g.plotRight - g.plotLeft;
     const base = g.plotTop + g.plotH;
@@ -237,7 +239,6 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
     const labelEvery = Math.ceil((8 * 6 + 10) / ((every / axis.months) * plotW));
     const yTicks = [0, axis.top / 2, axis.top];
 
-    const date = bookDate(book, at);
     const now = date ? monthIndex(date) - firstMonth + (+date.slice(8, 10) >= +loan.from.slice(8, 10) ? 0 : -1) : undefined;
     const showNow = date !== undefined && now !== undefined && now >= 0 && now <= axis.months && date > loan.from;
 
@@ -298,6 +299,8 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
     const height = rowsTop + (rows.length + 1) * ROW_H + 4 + g.pad;
     const flagged = findings.filter((f) => f.code === "loan-mismatch" && f.message.startsWith(`The ${loan.name} schedule`));
     const first = schedule.rows[0]?.date ?? loan.from;
+    // Shown from the day the loan is taken out.
+    const portions = schedule.portions && date !== undefined && date >= loan.from ? schedule.portions : undefined;
 
     return (
       <g>
@@ -310,6 +313,14 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
         <text id="loan-caption" transform={translate(width / 2, 54)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.muted}>
           {caption(loan, schedule.payment, schedule.periods, first)}
         </text>
+        {portions && (
+          <text id="loan-portions" transform={translate(width / 2, 72)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <title>{`At ${shortDate(portions.asOf)}: balance ${money(portions.balance)}, of which ${money(portions.current)} is due within 12 months (current portion) and ${money(portions.longTerm)} after (long-term portion)`}</title>
+            {g.narrow
+              ? `${shortDate(portions.asOf)}: current ${money(portions.current)}, long-term ${money(portions.longTerm)}`
+              : `At ${shortDate(portions.asOf)}: balance ${money(portions.balance)}, current portion ${money(portions.current)}, long-term portion ${money(portions.longTerm)}`}
+          </text>
+        )}
         {flagged.length > 0 && (
           <path
             id="dx-loan"

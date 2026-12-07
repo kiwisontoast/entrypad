@@ -8,6 +8,7 @@ const expected = JSON.parse(readFileSync(new URL("../../../examples/sunrise-bake
 const bankLoan = expected.loans[0] as {
   payment: string;
   totalInterest: string;
+  atBookEnd: { balance: string; current: string; longTerm: string };
   rows: { date: string; opening: string; payment: string; interest: string; principal: string; closing: string }[];
 };
 
@@ -61,6 +62,10 @@ test.describe("loan schedule", () => {
     await openVisuals(page);
     await expect(page.locator("#loan")).toContainText("Bank loan: loan schedule");
     await expect(page.locator("#loan-caption")).toHaveText(`6,000.00 at 6%: 36 monthly payments of ${bankLoan.payment} from Feb 3, 2026`);
+    const end = bankLoan.atBookEnd;
+    await expect(page.locator("#loan-portions")).toHaveText(
+      `At Dec 31, 2026: balance ${end.balance}, current portion ${end.current}, long-term portion ${end.longTerm}`,
+    );
 
     await expect(rowCount(page)).toHaveCount(years.length);
     for (const [k, y] of years.entries()) {
@@ -110,6 +115,8 @@ test.describe("loan schedule", () => {
     await expect(caption).toContainText(`48 monthly payments of ${shown(pmt(601_000, 600, 48))}`);
     await page.keyboard.press("ArrowLeft");
     await expect.poll(() => loan(page).then((l) => l.term)).toBe(36);
+    // A longer term moves principal out of the current portion.
+    await expect(page.locator("#loan-portions")).not.toContainText(`current portion ${bankLoan.atBookEnd.current}`);
     // The principal still adds up.
     await expect(page.locator("#loan-total-2")).toHaveText("6,010.00");
   });
@@ -154,6 +161,7 @@ test.describe("loan schedule", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }
+    await expect(page.locator("#loan-portions")).toHaveText(`Dec 31, 2026: current ${bankLoan.atBookEnd.current}, long-term ${bankLoan.atBookEnd.longTerm}`);
     // On a phone the table leaves out the opening balance: payment, interest, principal, closing.
     await expect(page.locator("#loan-row-1-0")).toHaveText(bankLoan.rows[0]!.payment);
     await expect(page.locator("#loan-row-1-3")).toHaveText(bankLoan.rows[0]!.closing);

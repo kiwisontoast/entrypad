@@ -56,6 +56,45 @@ export interface LoanSchedule {
   rows: LoanRow[];
   totalPayments: number;
   totalInterest: number;
+  /** The balance split into its current and long-term portions, when the schedule was asked for them at a date. */
+  portions?: LoanPortions;
+}
+
+/**
+ * A loan's balance at a date, split as a balance sheet would split it: the
+ * principal of the payments due within the next 12 months (the current
+ * portion) and the rest (the long-term portion). Integer cents, from the
+ * exact schedule. A view only: the statements are unchanged.
+ */
+export interface LoanPortions {
+  /** ISO date the split is made at. */
+  asOf: string;
+  /** Principal still owed after the payments made on or before `asOf`. */
+  balance: number;
+  /** Principal of the payments dated after `asOf` and up to 12 months after it. */
+  current: number;
+  longTerm: number;
+}
+
+/** The date 12 months after an ISO date: the same day, or the month's last day when it is shorter (29 February to 28 February). */
+function yearAfter(iso: string): string {
+  const y = +iso.slice(0, 4) + 1;
+  const m = +iso.slice(5, 7);
+  const d = Math.min(+iso.slice(8, 10), daysInMonth(y, m));
+  return `${String(y).padStart(4, "0")}-${iso.slice(5, 7)}-${String(d).padStart(2, "0")}`;
+}
+
+/**
+ * The current and long-term portions of a schedule's balance at a date.
+ * Before the loan is taken out nothing is owed, so every figure is zero.
+ */
+export function loanPortions(schedule: Pick<LoanSchedule, "loan" | "rows">, asOf: string): LoanPortions {
+  if (asOf < schedule.loan.from) return { asOf, balance: 0, current: 0, longTerm: 0 };
+  const until = yearAfter(asOf);
+  const paid = schedule.rows.filter((r) => r.date <= asOf).reduce((s, r) => s + r.principal, 0);
+  const balance = schedule.loan.principal - paid;
+  const current = schedule.rows.filter((r) => r.date > asOf && r.date <= until).reduce((s, r) => s + r.principal, 0);
+  return { asOf, balance, current, longTerm: balance - current };
 }
 
 /** Basis points in a whole, and periods a year. */
@@ -92,8 +131,12 @@ export function exactPayment(principal: number, bp: number, periods: number, pay
   return fraction(BigInt(principal) * b * grown, d * (grown - d ** n));
 }
 
-/** The loan's schedule, every payment from the first to the last. This is a view: it posts nothing. */
-export function loanSchedule(loan: Loan): LoanSchedule {
+/**
+ * The loan's schedule, every payment from the first to the last. This is a
+ * view: it posts nothing. Given a date, it also splits the balance at that
+ * date into its current and long-term portions.
+ */
+export function loanSchedule(loan: Loan, asOf?: string): LoanSchedule {
   const periods = periodsOf(loan);
   const d = WHOLE * BigInt(perYear(loan));
   const b = BigInt(loan.rate);
@@ -116,7 +159,7 @@ export function loanSchedule(loan: Loan): LoanSchedule {
     });
     balance -= principal;
   }
-  return {
+  const schedule: LoanSchedule = {
     loan,
     periods,
     periodicRate: fraction(b, d),
@@ -125,6 +168,8 @@ export function loanSchedule(loan: Loan): LoanSchedule {
     totalPayments: rows.reduce((s, r) => s + r.payment, 0),
     totalInterest: rows.reduce((s, r) => s + r.interest, 0),
   };
+  if (asOf !== undefined) schedule.portions = loanPortions(schedule, asOf);
+  return schedule;
 }
 
 /** A calendar year of a schedule: the payments that fall in it. */

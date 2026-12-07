@@ -19,6 +19,7 @@ interface ExpectedLoan {
   periods: number;
   payment: string;
   totalInterest: string;
+  atBookEnd: { date: string; balance: string; current: string; longTerm: string };
   rows: { number: number; date: string; opening: string; payment: string; interest: string; principal: string; closing: string }[];
 }
 
@@ -40,7 +41,13 @@ describe("the full-year bakery's loan", () => {
     const loans = loansOf(book);
     expect(loans.map((l) => l.name)).toEqual(expected.map((e) => e.name));
     for (const [i, want] of expected.entries()) {
-      const s = loanSchedule(loans[i]!);
+      const s = loanSchedule(loans[i]!, book.period!.end);
+      expect(s.portions).toEqual({
+        asOf: want.atBookEnd.date,
+        balance: cents(want.atBookEnd.balance),
+        current: cents(want.atBookEnd.current),
+        longTerm: cents(want.atBookEnd.longTerm),
+      });
       expect(s.loan.principal).toBe(cents(want.principal));
       expect(s.periods).toBe(want.periods);
       expect(s.payment).toBe(cents(want.payment));

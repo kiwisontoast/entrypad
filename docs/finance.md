@@ -175,14 +175,15 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years paym
 | Part | What it says |
 | --- | --- |
 | `"Bank loan"` | The loan's name, in double quotes. It names the loan in the schedule and in hints. |
-| `account Notes Payable` | The liability account the loan is carried in. An account name that contains one of the loan line's words (`account`, `principal`, `rate`, `term`, `payments`, `from`) goes in double quotes, such as `account "Term Loan"`. |
+| `account Notes Payable` | The liability account the loan is carried in. An account name that contains one of the loan line's words (`account`, `interest`, `principal`, `rate`, `term`, `payments`, `from`) goes in double quotes, such as `account "Term Loan"`. |
+| `interest "Bank Loan Interest"` | Optional: the expense account the loan's interest is recorded in. Without it, Interest Expense. It must be an expense account, and like `account` it goes in double quotes when its name contains one of the loan line's words, as `interest "Interest Expense"` does. |
 | `principal 6,000` | The amount borrowed. |
 | `rate 6%` | The annual interest rate, to a hundredth of a percent at most. It can be `0%`. |
 | `term 3 years` | The term, in years or months (`term 36 months`); at most 50 years. With annual payments it must be a whole number of years. |
 | `payments monthly` | `monthly` or `annually`. |
 | `from 2026-01-03` | The date the loan is taken out. |
 
-Every part is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it.
+Every part but `interest` is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it.
 
 ### The schedule
 
@@ -228,9 +229,9 @@ For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent
 `loan-mismatch` compares each payment with the entries for its period, which runs from the day after the previous payment (or after the loan was taken out) to the payment date itself:
 
 - **Principal** recorded is the debits to the loan's account in the period.
-- **Interest** recorded is the debits to Interest Expense in the period. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
+- **Interest** recorded is the debits to the loan's interest account in the period: the account its `interest` part names, or else Interest Expense. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
 
-Only payments whose periods start within the book's period and end by its latest entry are compared, and closing entries are left out. When two loans share an account their principal isn't compared, and when a book has more than one loan their interest isn't, since one Interest Expense account can't tell them apart.
+Only payments whose periods start within the book's period and end by its latest entry are compared, and closing entries are left out. When two loans share an account their principal isn't compared, and when two loans share an interest account (as they do when neither names one) their interest isn't, since one account can't tell them apart. Give each loan its own `interest` account to have both compared.
 
 The bakery's full-year book follows the schedule: at each month end it accrues the interest of the payment due on the 3rd of the next month, and on the 3rd it records the payment as two entries, one for the interest and one for the principal. The cash flow statement shows the interest under operating activities and the principal under financing. Where an entry differs, the hint says by how much, and its fix changes the entry to the scheduled amount (moving the entry's one credit line with it). Where nothing is recorded, the fix adds an entry paying the amount in cash on the payment date.
 
@@ -258,6 +259,12 @@ Feb 3  Loan payment, principal
 Here the hint flags the principal: the schedule repays $152.53 with the payment on February 3, 2026, and the book debits Notes Payable with $150.00.
 
 A `show loan` line refers to the book's first loan, or to the one its option names, as in `show loan: Bank loan`. Nothing draws it yet, since the loan visual is still to come.
+
+### Current and long-term portions
+
+The schedule also splits the balance owed at a date into its current portion, the principal of the payments due within the 12 months after that date, and its long-term portion, the rest. Both come from the exact schedule, and the payment that falls on the date itself counts as made. The loan schedule visual shows the split at the book's end date, or at the latest entry while stepping through the book. It is a view only: the balance sheet still shows the loan's account where its statement group puts it.
+
+At 31 December 2026 the bakery owes $4,279.60 on its loan. The twelve payments from 3 January to 3 December 2027 repay $1,987.66 of principal, the current portion, which leaves $2,291.94 as the long-term portion.
 
 ## Settings
 

@@ -6,7 +6,7 @@ import { financePack } from "../index.js";
 import { fraction, roundHalfUp } from "../rates.js";
 import { formatLoan, loansOf, withLoan } from "./loan.js";
 import type { Loan } from "./loan.js";
-import { exactPayment, loanSchedule, loanYears, paymentDate } from "./schedule.js";
+import { exactPayment, loanPortions, loanSchedule, loanYears, paymentDate } from "./schedule.js";
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));
@@ -47,6 +47,30 @@ describe("the loan line", () => {
     expect(found).toEqual([]);
     expect(loans[0]).toMatchObject({ account: "notes-payable", principal: 3_000_000, rate: 825, term: 48, payments: "annually", from: "2026-03-31" });
     expect(findings('loan "A" account Notes Payable principal 1,000 rate 0% term 2.5 years payments monthly from 2026-01-01').loans[0]!.term).toBe(30);
+  });
+
+  it("reads an optional interest account, which must be an expense account", () => {
+    const named = findings(`${LINE.replace("principal", 'interest "Interest Expense" principal')}`);
+    expect(named.found).toEqual([]);
+    expect(named.loans[0]!.interest).toBe("interest-expense");
+    expect(loanIn(BOOK).interest).toBeUndefined();
+    // Any order, and a name without a loan line word needs no quotes.
+    const other = findings('loan "L" from 2026-01-01 interest Bank Charges account Notes Payable principal 500 rate 6% term 1 year payments monthly');
+    expect(other.loans[0]!.interest).toBe("Bank Charges");
+    expect(other.found).toEqual([["unknown-account", '"Bank Charges" isn\'t in the chart', "Bank Charges"]]);
+
+    const wrong = findings(LINE.replace("principal", "interest Interest Payable principal"));
+    expect(wrong.loans).toEqual([]);
+    expect(wrong.found[0]![1]).toMatch(/^Write a value after interest\. An account name that contains one of the loan line's words goes in double quotes/);
+    const liability = findings(LINE.replace("principal", 'interest "Interest Payable" principal'));
+    expect(liability.loans).toEqual([]);
+    expect(liability.found).toEqual([
+      [
+        "unreadable-line",
+        "Interest Payable is a liability account. The interest part needs the expense account the loan's interest is recorded in, such as Interest Expense.",
+        '"Interest Payable"',
+      ],
+    ]);
   });
 
   it("gives two loans with one name different ids", () => {
@@ -105,6 +129,7 @@ describe("the loan line", () => {
     expect(formatLoan(quoted, book.chart)).toBe(
       'loan "Bank loan" account "Term Loan" principal 6,000 rate 8.25% term 30 months payments monthly from 2026-01-03',
     );
+    expect(formatLoan({ ...loan, interest: "interest-expense" }, book.chart)).toBe(LINE.replace("principal", 'interest "Interest Expense" principal'));
   });
 });
 
@@ -120,6 +145,17 @@ describe("rewriting a loan line", () => {
     expect(write({ ...loan, term: 48 })).toBe(text.replace("term 3 years", "term 4 years"));
     expect(write({ ...loan, term: 40 })).toBe(text.replace("term 3 years", "term 40 months"));
     expect(write({ ...loan, principal: 100, rate: 0 })).toBe(text.replace("principal 6,000 rate 6%", "principal 1 rate 0%"));
+  });
+
+  it("keeps the interest part, and rewrites the line when the interest account changes", () => {
+    const withInterest = text.replace("from 2026-01-03", 'from 2026-01-03 interest "Interest Expense"');
+    const { book } = read(withInterest);
+    const loan = loansOf(book)[0]!;
+    const write = (next: Loan) => applyChanges(withInterest, bookChanges(withInterest, book, withLoan(book, next)));
+    expect(write({ ...loan, rate: 650 })).toBe(withInterest.replace("rate 6%", "rate 6.5%"));
+    expect(write({ ...loan, interest: "Loan Interest" })).toBe(
+      withInterest.replace(LINE + ' interest "Interest Expense"', LINE.replace("principal", 'interest "Loan Interest" principal')),
+    );
   });
 
   it("keeps a term written in months in months, and rewrites the whole line when another part changed", () => {
@@ -200,6 +236,23 @@ describe("loan schedules", () => {
     expect(paymentDate("2028-01-30", 1, "monthly")).toBe("2028-02-29");
     expect([1, 2].map((k) => paymentDate("2024-02-29", k, "annually"))).toEqual(["2025-02-28", "2026-02-28"]);
     expect(paymentDate("2026-11-15", 2, "monthly")).toBe("2027-01-15");
+  });
+
+  it("splits the balance at a date into the principal due within 12 months and the rest", () => {
+    const s = loanSchedule(loan({}), "2026-12-31");
+    // Payments 12 to 23 (3 January to 3 December 2027) fall within the year.
+    const due = s.rows.slice(11, 23).reduce((t, r) => t + r.principal, 0);
+    expect(s.portions).toEqual({ asOf: "2026-12-31", balance: 427_960, current: due, longTerm: 427_960 - due });
+    // On a payment date that payment is made, and the one a year later is due within the year.
+    const onDate = loanPortions(s, "2027-01-03");
+    expect(onDate.balance).toBe(s.rows[11]!.closing);
+    expect(onDate.current).toBe(s.rows.slice(12, 24).reduce((t, r) => t + r.principal, 0));
+    expect(loanPortions(s, "2025-12-31")).toEqual({ asOf: "2025-12-31", balance: 0, current: 0, longTerm: 0 });
+    expect(loanPortions(s, "2028-06-30")).toMatchObject({ longTerm: 0 });
+    expect(loanSchedule(loan({})).portions).toBeUndefined();
+    // A year after 29 February is 28 February.
+    const leap = loanSchedule(loan({ from: "2024-02-29", payments: "annually", term: 36 }), "2024-02-29").portions!;
+    expect(leap.current).toBe(loanSchedule(loan({ from: "2024-02-29", payments: "annually", term: 36 })).rows[0]!.principal);
   });
 
   it("groups payments by calendar year", () => {
@@ -298,11 +351,22 @@ Mar 3 Loan payment
     expect(diagnose(r.book, r.resolved).filter((d) => d.code === "loan-mismatch")).toEqual([]);
   });
 
-  it("leaves interest alone when a book has two loans", () => {
+  it("leaves interest alone when two loans share an interest account", () => {
     const two = BASE.replace(LINE, `${LINE}\nloan "Van loan" account Bonds Payable principal 1,000 rate 6% term 1 year payments monthly from 2026-01-03`);
     const found = hints(two.replace("Interest Expense 29.24", "Interest Expense 30"));
     // Only the van loan's unrecorded principal.
     expect(found.map((d) => d.message.slice(0, 20))).toEqual(["The Van loan schedul", "The Van loan schedul"]);
+  });
+
+  it("compares each loan's interest in its own interest account", () => {
+    const van = `loan "Van loan" account Bonds Payable interest Advertising Expense principal 1,000 rate 6% term 1 year payments monthly from 2026-01-03`;
+    const two = BASE.replace(LINE, `${LINE}\n${van}`).replace("Interest Expense 29.24", "Interest Expense 30");
+    const found = hints(two).map((d) => d.message);
+    expect(found).toContain(
+      "The Bank loan schedule has $29.24 of interest for the payment on March 3, 2026, and the book debits Interest Expense with $30.00 for that period",
+    );
+    expect(found.filter((m) => m.startsWith("The Van loan schedule has") && m.includes("Advertising Expense"))).toEqual([]);
+    expect(found.filter((m) => m.startsWith("The Van loan schedule has $5.00 of interest for the payment on February 3, 2026, and the book records none of it"))).toHaveLength(1);
   });
 });
 

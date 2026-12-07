@@ -19,6 +19,8 @@ describe("LoanSchedule", () => {
     expect(html).toContain("Bank loan: loan schedule");
     expect(html).toContain("36 monthly payments of 182.53 from Feb 3, 2026");
     expect(html).toContain("571.14");
+    // At the book's end: what is owed, split into the principal due within 12 months and the rest.
+    expect(html).toContain("At Dec 31, 2026: balance 4,279.60, current portion 1,987.66, long-term portion 2,291.94");
     expect(html).not.toContain("data-entrypad-handle");
     expect(html).not.toMatch(/dragology/i);
   });
