@@ -1,0 +1,601 @@
+import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
+import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
+import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
+import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
+import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
+import { memo, useEffect, useMemo, useRef } from "react";
+import type { KeyboardEvent } from "react";
+import { formatPercent } from "../rates.js";
+import { formatIrr, formatIrrs, formatYears, IRR_HIGH, npvProfile, projectFigures, timedFlows } from "../project/figures.js";
+import type { ProjectFigures } from "../project/figures.js";
+import type { ProjectInputs } from "../project/read.js";
+import { projectSettings } from "../project/settings.js";
+
+export interface ProjectCashFlowsProps extends InteractionProps, StaticProps {
+  /** The `project` block to draw, as the parser reads it. */
+  model: Model<ProjectInputs>;
+  /**
+   * Called with the project's new inputs when a drag or key press changes a
+   * year's cash flow or the rate. Without it the visual is read-only. Pass
+   * them to `projectChanges` to write them back into the text.
+   */
+  onChange?: (inputs: ProjectInputs) => void;
+  /** Settings the visual follows: `project.paybackDecimals` and `project.rateStep`. Defaults to the default settings. */
+  settings?: EntrypadSettings;
+  /** Draw the project's findings as a squiggle under its title. */
+  showDiagnostics?: boolean;
+  /** The findings to draw. Defaults to the project's own checks. */
+  diagnostics?: readonly Diagnostic[];
+  theme?: Theme;
+  /** Width available, in pixels; the layout fits itself inside it. */
+  maxWidth?: number;
+}
+
+/** The scales of both charts, fixed for the length of a drag so a handle stays under the pointer. */
+interface Axis {
+  /** Cash flow chart, integer cents above and below zero. */
+  top: number;
+  bottom: number;
+  /** NPV profile: rates in basis points along the bottom, NPV in cents up the side. */
+  rateMin: number;
+  rateMax: number;
+  npvMin: number;
+  npvMax: number;
+  /** Cents per step of a bar drag or arrow key. */
+  step: number;
+}
+
+interface PState {
+  inputs: ProjectInputs;
+  axis: Axis;
+}
+
+const MAX_W = 720;
+const POINTS = 60;
+const ROW_H = 20;
+
+/** The smallest of 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten that is at least `n`. */
+function niceCeil(n: number): number {
+  if (n <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(n));
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= n) return Math.round(m * p);
+  return Math.round(10 * p);
+}
+
+/** The largest power of ten no more than 1% of the largest flow, and at least a dollar (a cent when the project has cents). */
+function stepFor(inputs: ProjectInputs): number {
+  const cents = inputs.flows.some((f) => f.amount % 100 !== 0);
+  const largest = Math.max(...inputs.flows.map((f) => Math.abs(f.amount)));
+  let step = cents ? 1 : 100;
+  while (step * 10 * 100 <= largest) step *= 10;
+  return step;
+}
+
+/** Scales with room to drag: the cash flow chart some way past the largest flows, the profile past the rate and the IRR. */
+function axisFor(inputs: ProjectInputs, figures: ProjectFigures): Axis {
+  const ups = inputs.flows.map((f) => Math.max(0, f.amount));
+  const downs = inputs.flows.map((f) => Math.max(0, -f.amount));
+  const top = niceCeil(Math.max(...ups, 100) * 1.3);
+  const bottom = niceCeil(Math.max(...downs, top / 4) * 1.3);
+  const found = figures.irrs;
+  const high = Math.max(inputs.rate * 2, ...found.map((r) => r * 1.5), 2_000);
+  const rateMax = Math.min(IRR_HIGH, niceCeil(high / 100) * 100);
+  const low = Math.min(0, inputs.rate, ...found);
+  const rateMin = low < 0 ? Math.max(-9_000, -niceCeil(-low * 1.4 / 100) * 100) : 0;
+  const flows = timedFlows(inputs);
+  const profile = npvProfile(flows, ratesFor(rateMin, rateMax));
+  // At very negative rates NPV runs away, so the scale stops at twice the
+  // flows' total size; the curve runs off the chart beyond that.
+  const size = inputs.flows.reduce((t, f) => t + Math.abs(f.amount), 0);
+  const values = profile.map((p) => Math.max(-2 * size, Math.min(2 * size, p.npv)));
+  const npvMax = niceCeil(Math.max(...values, 100) * 1.15);
+  const npvMin = -niceCeil(Math.max(...values.map((v) => -v), npvMax / 4) * 1.15);
+  return { top, bottom, rateMin, rateMax, npvMin, npvMax, step: stepFor(inputs) };
+}
+
+/** A fixed number of rates across the profile, so the curve can blend between any two states. */
+const ratesFor = (min: number, max: number) => Array.from({ length: POINTS + 1 }, (_, i) => Math.round(min + ((max - min) * i) / POINTS));
+
+/** A copy of the inputs with one year's cash flow changed. */
+const withFlow = (inputs: ProjectInputs, index: number, amount: number): ProjectInputs => ({
+  ...inputs,
+  flows: inputs.flows.map((f, i) => (i === index ? { ...f, amount } : f)),
+});
+
+interface Geometry {
+  width: number;
+  pad: number;
+  narrow: boolean;
+  plotLeft: number;
+  plotRight: number;
+  statsTop: number;
+  statsH: number;
+  barsTop: number;
+  barsH: number;
+  profileTop: number;
+  profileH: number;
+  tableTop: number;
+  height: number;
+  /** Right edges of the table's three amount columns. */
+  cols: [number, number, number];
+}
+
+function geometry(maxWidth: number, rows: number): Geometry {
+  const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
+  const narrow = width < 480;
+  const pad = narrow ? 16 : 24;
+  const statsTop = 70;
+  const statsH = narrow ? 104 : 52;
+  const barsTop = statsTop + statsH + 40;
+  const barsH = narrow ? 140 : 170;
+  const profileTop = barsTop + barsH + 70;
+  const profileH = narrow ? 140 : 170;
+  const tableTop = profileTop + profileH + 62;
+  const height = tableTop + 36 + rows * ROW_H + pad + 8;
+  const right = width - pad - 8;
+  const colW = narrow ? 78 : 120;
+  return {
+    width,
+    pad,
+    narrow,
+    plotLeft: pad + (narrow ? 46 : 60),
+    plotRight: width - pad - 16,
+    statsTop,
+    statsH,
+    barsTop,
+    barsH,
+    profileTop,
+    profileH,
+    tableTop,
+    height,
+    cols: [right - 2 * colW, right - colW, right],
+  };
+}
+
+interface TitleProps {
+  name: string;
+  caption: string;
+  width: number;
+  theme: Theme;
+}
+
+/** The heading, which only changes when the project's years do (Phase 0 rule 2). */
+const TitleBlock = memo(function TitleBlock(props: TitleProps) {
+  return titleBlock(props);
+});
+
+function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
+  return (
+    <g>
+      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={16} fontWeight={600} fill={theme.ink}>
+        {`${name}: net present value`}
+      </text>
+      <text transform={translate(width / 2, 53)} textAnchor="middle" fontSize={12} fill={theme.muted}>
+        {caption}
+      </text>
+    </g>
+  );
+}
+
+/** Dragging a year's bar up or down: the amount follows the pointer on the chart's fixed scale, in whole steps. */
+function dragBar(d: DragSpecBuilder<PState>, state: PState, index: number, perCent: number): DragSpec<PState> {
+  const { axis } = state;
+  const start = state.inputs.flows[index]!.amount;
+  return d.custom((ctx) => {
+    const previews = new Map<number, LayeredSvgx>();
+    let originY: number | undefined;
+    return (frame) => {
+      const y = frame.pointer.y;
+      originY ??= y;
+      const raw = start + (originY - y) / perCent;
+      const snapped = start + Math.round((raw - start) / axis.step) * axis.step;
+      const cents = Math.max(-axis.bottom, Math.min(axis.top, snapped));
+      const dropState = { ...state, inputs: withFlow(state.inputs, index, cents) };
+      const preview = () => {
+        let p = previews.get(cents);
+        if (!p) previews.set(cents, (p = renderStateReadOnly(ctx, dropState)));
+        return p;
+      };
+      return { preview, dropState, gap: 0 };
+    };
+  });
+}
+
+/** Dragging the rate handle along the profile's rate axis, in steps of `project.rateStep`. */
+function dragRate(d: DragSpecBuilder<PState>, state: PState, perBp: number, rateStep: number): DragSpec<PState> {
+  const { axis } = state;
+  const start = state.inputs.rate;
+  return d.custom((ctx) => {
+    const previews = new Map<number, LayeredSvgx>();
+    let originX: number | undefined;
+    return (frame) => {
+      const x = frame.pointer.x;
+      originX ??= x;
+      const raw = start + (x - originX) / perBp;
+      const snapped = Math.round(raw / rateStep) * rateStep;
+      const bp = Math.max(axis.rateMin, -9_999, Math.min(axis.rateMax, snapped));
+      const dropState = { ...state, inputs: { ...state.inputs, rate: bp } };
+      const preview = () => {
+        let p = previews.get(bp);
+        if (!p) previews.set(bp, (p = renderStateReadOnly(ctx, dropState)));
+        return p;
+      };
+      return { preview, dropState, gap: 0 };
+    };
+  });
+}
+
+function makeDraggable(
+  maxWidth: number,
+  name: string,
+  settings: EntrypadSettings,
+  findings: readonly Diagnostic[],
+  theme: Theme,
+  frames: boolean,
+  editable: boolean,
+): Draggable<PState> {
+  const { paybackDecimals, rateStep } = projectSettings(settings);
+  return ({ state, d, draggedId }) => {
+    const { inputs, axis } = state;
+    const g = geometry(maxWidth, inputs.flows.length);
+    const width = g.width;
+    const figures = projectFigures(inputs);
+    const flows = timedFlows(inputs);
+    const decimals: 0 | 2 = inputs.flows.some((f) => f.amount % 100 !== 0) ? 2 : 0;
+    const money = (cents: number) => formatCents(cents, decimals);
+    const first = inputs.flows[0]!.year;
+    const last = inputs.flows[inputs.flows.length - 1]!.year;
+    const span = last - first + 1;
+    const plotW = g.plotRight - g.plotLeft;
+    const z = (id: string) => (draggedId === id ? "/1" : 4);
+
+    // The cash flow chart: a slot per year, a bar per listed year.
+    const barsRange = axis.top + axis.bottom;
+    const perCent = g.barsH / barsRange;
+    const zeroY = g.barsTop + axis.top * perCent;
+    const yFlow = (cents: number) => zeroY - Math.max(-axis.bottom, Math.min(axis.top, cents)) * perCent;
+    const slot = plotW / span;
+    const barW = Math.max(10, Math.min(56, slot * 0.6));
+    const xYear = (year: number) => g.plotLeft + (year - first + 0.5) * slot;
+    const yearLabelEvery = Math.ceil(34 / slot);
+
+    // The NPV profile.
+    const perBp = plotW / (axis.rateMax - axis.rateMin);
+    const xRate = (bp: number) => g.plotLeft + (Math.max(axis.rateMin, Math.min(axis.rateMax, bp)) - axis.rateMin) * perBp;
+    const profBase = g.profileTop + g.profileH;
+    const yNpv = (cents: number) =>
+      profBase - ((Math.max(axis.npvMin, Math.min(axis.npvMax, cents)) - axis.npvMin) / (axis.npvMax - axis.npvMin)) * g.profileH;
+    const profile = npvProfile(flows, ratesFor(axis.rateMin, axis.rateMax));
+    const curve = profile.map((p, i) => `${i ? "L" : "M"}${xRate(p.rate).toFixed(1)} ${yNpv(p.npv).toFixed(1)}`).join("");
+    const rateTicks: number[] = [];
+    const tickEvery = niceCeil((axis.rateMax - axis.rateMin) / (g.narrow ? 4 : 6) / 100) * 100;
+    for (let r = Math.ceil(axis.rateMin / tickEvery) * tickEvery; r <= axis.rateMax; r += tickEvery) rateTicks.push(r);
+    const irrsShown = figures.irrs.filter((r) => r >= axis.rateMin && r <= axis.rateMax);
+
+    const stats: [string, string, string][] = [
+      // NPV is rounded to the cent once (decision 5), so it is shown with its cents.
+      ["npv", "NPV", formatCents(figures.npv, 2)],
+      ["irr", figures.irrs.length > 1 ? "IRRs" : "IRR", formatIrrs(figures.irrs)],
+      ["payback", "Payback", figures.payback === undefined ? "Never" : `${formatYears(figures.payback, paybackDecimals)} years`],
+      [
+        "discounted-payback",
+        g.narrow ? "Disc. payback" : "Discounted payback",
+        figures.discountedPayback === undefined ? "Never" : `${formatYears(figures.discountedPayback, paybackDecimals)} years`,
+      ],
+    ];
+    const statCols = g.narrow ? 2 : 4;
+    const statW = (width - 2 * g.pad - 8 - (statCols - 1) * 8) / statCols;
+
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const slider = (handle: string, label: string, value: number, min: number, max: number) => ({
+      ...(editable && {
+        ...DRAG_HANDLE,
+        ...KEEP_CLICKS,
+        "data-entrypad-handle": handle,
+        tabIndex: 0,
+        role: "slider",
+        // A fixed name per element (rule 6); the value is in aria-valuenow and the <title>.
+        "aria-label": label,
+        "aria-valuenow": value,
+        "aria-valuemin": min,
+        "aria-valuemax": max,
+      }),
+    });
+
+    // The table: each listed year with its cash flow, present value and the running total of present values.
+    let cumulative = 0;
+    const rows = inputs.flows.map((f, i) => {
+      cumulative += figures.presentValues[i]!;
+      return { year: f.year, amount: f.amount, pv: figures.presentValues[i]!, cumulative };
+    });
+    const heads: [string, string][] = [
+      ["", "Cash flow"],
+      ["Present", "value"],
+      ["Cumulative", "present value"],
+    ];
+
+    return (
+      <g>
+        <rect width={width} height={g.height} fill={theme.canvas} />
+        <rect transform={translate(8, 8)} width={width - 16} height={g.height - 16} rx={8} fill={theme.surface} stroke={theme.border} />
+        <g id="npv-title">
+          <rect width={width} height={60} fill="none" />
+          {frames ? (
+            <TitleBlock name={name} caption={`Cash flows ${first} to ${last}`} width={width} theme={theme} />
+          ) : (
+            titleBlock({ name, caption: `Cash flows ${first} to ${last}`, width, theme })
+          )}
+        </g>
+        {findings.length > 0 && (
+          <path
+            id="dx-project"
+            data-entrypad-layer="diagnostics"
+            transform={translate(width / 2 - 70, 40)}
+            d={squiggle(140)}
+            fill="none"
+            stroke={theme[findings[0]!.severity]}
+            strokeWidth={1.25}
+          >
+            <title>{findings.map((f) => f.message).join(". ")}</title>
+          </path>
+        )}
+
+        {stats.map(([key, label, value], i) => (
+          <g id={`npv-stat-${key}`} transform={translate(g.pad + 4 + (i % statCols) * (statW + 8), g.statsTop + Math.floor(i / statCols) * 52)}>
+            <title>{`${label}: ${value}`}</title>
+            <rect width={statW} height={44} rx={6} fill={theme.canvas} stroke={theme.border} />
+            <text transform={translate(10, 17)} fontSize={11} fontWeight={600} fill={theme.muted}>
+              {label}
+            </text>
+            <text id={`npv-value-${key}`} transform={translate(10, 36)} fontSize={15} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+              {value}
+            </text>
+          </g>
+        ))}
+
+        <g id="npv-bars-head" transform={translate(g.pad + 8, g.barsTop - 14)}>
+          <text fontSize={12} fontWeight={600} fill={theme.ink}>
+            Cash flows by year
+          </text>
+          <rect transform={translate(g.narrow ? 112 : 132, -9)} width={10} height={10} fill={theme.accentSoft} stroke={theme.accent} />
+          <text transform={translate(g.narrow ? 126 : 146, 0)} fontSize={11} fill={theme.muted}>
+            Cash flow
+          </text>
+          <rect transform={translate(g.narrow ? 186 : 206, -9)} width={10} height={10} fill={theme.accent} />
+          <text transform={translate(g.narrow ? 200 : 220, 0)} fontSize={11} fill={theme.muted}>
+            Present value
+          </text>
+        </g>
+        <g id="npv-bars-grid">
+          {[axis.top, 0, -axis.bottom].map((v, i) => (
+            <g id={`npv-bars-y-${i}`} transform={translate(0, yFlow(v))}>
+              <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
+              <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {formatCents(v, 0)}
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: span }, (_, k) => (
+            <text id={`npv-year-${k}`} transform={translate(xYear(first + k), g.barsTop + g.barsH + 18)} textAnchor="middle" fontSize={11} fill={theme.muted}>
+              {k % yearLabelEvery ? "" : String(first + k)}
+            </text>
+          ))}
+        </g>
+        {inputs.flows.map((f, i) => {
+          const id = `npv-bar-${f.year}`;
+          const yTop = Math.min(zeroY, yFlow(f.amount));
+          const h = Math.max(1, Math.abs(yFlow(f.amount) - zeroY));
+          const pv = figures.presentValues[i]!;
+          const pvTop = Math.min(zeroY, yFlow(pv));
+          const pvH = Math.abs(yFlow(pv) - zeroY);
+          // The label sits outside the bar's end: above an inflow, below an outflow.
+          const labelY = f.amount >= 0 ? yTop - 6 : yTop + h + 14;
+          return (
+            <g
+              id={id}
+              transform={translate(xYear(f.year), 0)}
+              dragologyZIndex={z(id)}
+              {...slider(`flow-${i}`, `Cash flow, ${f.year}`, f.amount / 100, -axis.bottom / 100, axis.top / 100)}
+              {...(editable && { dragologyOnDrag: () => dragBar(d, state, i, perCent) })}
+            >
+              <title>{`${f.year}: cash flow ${money(f.amount)}, present value ${formatCents(pv, 2)}${hint("up or down", "the cash flow")}`}</title>
+              <rect transform={translate(-barW / 2 - 4, g.barsTop - 4)} width={barW + 8} height={g.barsH + 8} fill="transparent" />
+              <rect transform={translate(-barW / 2, yTop)} width={barW} height={h} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1.25} />
+              <rect transform={translate(-barW / 4, pvTop)} width={barW / 2} height={pvH} fill={theme.accent} />
+              <text id={`${id}-label`} transform={translate(0, labelY)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {money(f.amount)}
+              </text>
+            </g>
+          );
+        })}
+
+        <g id="npv-profile-head" transform={translate(g.pad + 8, g.profileTop - 14)}>
+          <text fontSize={12} fontWeight={600} fill={theme.ink}>
+            NPV at each discount rate
+          </text>
+        </g>
+        <g id="npv-profile-grid">
+          {[axis.npvMax, 0, axis.npvMin].map((v, i) => (
+            <g id={`npv-prof-y-${i}`} transform={translate(0, yNpv(v))}>
+              <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
+              <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {formatCents(v, 0)}
+              </text>
+            </g>
+          ))}
+          {rateTicks.map((r, i) => (
+            <g id={`npv-prof-x-${i}`} transform={translate(xRate(r), profBase)}>
+              <line x1={0} x2={0} y1={0} y2={4} stroke={theme.ink} strokeWidth={1} />
+              <text transform={translate(0, 40)} textAnchor="middle" fontSize={11} fill={theme.muted}>
+                {formatPercent(r)}
+              </text>
+            </g>
+          ))}
+        </g>
+        <path id="npv-curve" dragologyZIndex={2} d={curve} stroke={theme.accent} strokeWidth={2} fill="none" strokeLinejoin="round" />
+        {irrsShown.map((r, i) => (
+          <g id={`npv-irr-${i}`} dragologyZIndex={3} transform={translate(xRate(r), yNpv(0))}>
+            <title>{`IRR ${formatIrr(r)}: NPV is zero at this rate`}</title>
+            <circle r={4.5} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
+            <text transform={translate(0, i % 2 ? 18 : -10)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink}>
+              {`IRR ${formatIrr(r)}`}
+            </text>
+          </g>
+        ))}
+        <g id="npv-now" dragologyZIndex={3} transform={translate(xRate(inputs.rate), 0)}>
+          <title>{`At ${formatPercent(inputs.rate)}, NPV is ${formatCents(figures.npv, 2)}`}</title>
+          <line x1={0} x2={0} y1={g.profileTop} y2={profBase} stroke={theme.ink} strokeWidth={0.75} strokeDasharray="2 3" />
+          <circle transform={translate(0, yNpv(figures.npv))} r={4} fill={theme.accent} />
+        </g>
+        <g
+          id="npv-handle-rate"
+          transform={translate(xRate(inputs.rate), profBase + 18)}
+          dragologyZIndex={z("npv-handle-rate")}
+          {...slider("rate", "Discount rate", inputs.rate / 100, axis.rateMin / 100, axis.rateMax / 100)}
+          {...(editable && { dragologyOnDrag: () => dragRate(d, state, perBp, rateStep) })}
+        >
+          <title>{`Discount rate, ${formatPercent(inputs.rate)}${hint("left or right", "the rate")}`}</title>
+          <rect transform={translate(-32, -10)} width={64} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
+          <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
+            {formatPercent(inputs.rate)}
+          </text>
+        </g>
+
+        <g id="npv-table-head" transform={translate(0, g.tableTop)}>
+          <line x1={g.pad + 4} x2={width - g.pad - 4} y1={30} y2={30} stroke={theme.ink} strokeWidth={0.75} />
+          <text transform={translate(g.pad + 8, 24)} fontSize={11} fontWeight={600} fill={theme.muted}>
+            Year
+          </text>
+          {heads.map(([a, b], i) => (
+            <g id={`npv-table-head-${i}`} transform={translate(g.cols[i]!, 0)}>
+              <text transform={translate(0, 10)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
+                {a}
+              </text>
+              <text transform={translate(0, 24)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
+                {b}
+              </text>
+            </g>
+          ))}
+        </g>
+        {rows.map((r, k) => (
+          <g id={`npv-row-${r.year}`} transform={translate(0, g.tableTop + 36 + k * ROW_H)}>
+            <title>{`${r.year}: cash flow ${money(r.amount)}, present value ${formatCents(r.pv, 2)}, cumulative present value ${formatCents(r.cumulative, 2)}`}</title>
+            <text transform={translate(g.pad + 8, 14)} fontSize={12} fill={theme.ink}>
+              {String(r.year)}
+            </text>
+            {[money(r.amount), formatCents(r.pv, 2), formatCents(r.cumulative, 2)].map((v, i) => (
+              <text id={`npv-row-${r.year}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {v}
+              </text>
+            ))}
+          </g>
+        ))}
+      </g>
+    );
+  };
+}
+
+const DEFAULTS = defaultSettings();
+
+/**
+ * A single project's cash flows and what they are worth: NPV, IRR, payback
+ * and discounted payback, a bar for each year (the cash flow, with its
+ * present value inside), the NPV profile with an IRR marked wherever it crosses
+ * zero, and a table of present values. Drag a bar up or down to change
+ * that year's cash flow, or the rate handle along the profile to change
+ * the rate (or focus either and use the arrow keys); `onChange` gets the
+ * new inputs, for `projectChanges` to write back.
+ */
+export function ProjectCashFlows(props: ProjectCashFlowsProps) {
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const theme = resolveTheme(props.theme);
+  const settings = props.settings ?? DEFAULTS;
+  const inputs = model.data;
+  const name = model.name ?? "Project";
+  const store = useHighlight();
+  const report = useDragReporter(store, onDragStatus);
+  const editable = onChange !== undefined && !props.staticRender;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<string | null>(null);
+
+  const findings = useMemo(() => {
+    if (!showDiagnostics) return [];
+    if (props.diagnostics) return props.diagnostics.filter((f) => f.target.source && f.target.source.from >= model.source.from && f.target.source.to <= model.source.to);
+    return diagnoseModels([model], { chart: [], entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: 0 } } satisfies Book, settings);
+  }, [showDiagnostics, props.diagnostics, model, settings]);
+  const axis = useMemo(() => axisFor(inputs, projectFigures(inputs)), [inputs]);
+  const g = geometry(maxWidth, inputs.flows.length);
+  const { rateStep } = projectSettings(settings);
+
+  useEffect(() => {
+    const selector = focusNext.current;
+    if (!selector) return;
+    focusNext.current = null;
+    let tries = 0;
+    // Dragology may still replace the element while it animates the change, so try for a few frames.
+    const attempt = () => {
+      const el = wrapper.current?.querySelector<SVGElement>(selector);
+      el?.focus();
+      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  });
+
+  const handlers = {
+    ...(editable && {
+      onKeyDown: (e: KeyboardEvent) => {
+        const handle = closestWith(e.target, "entrypad-handle")?.getAttribute("data-entrypad-handle");
+        if (!handle) return;
+        const up = e.key === "ArrowUp" || e.key === "ArrowRight";
+        const down = e.key === "ArrowDown" || e.key === "ArrowLeft";
+        if (!up && !down) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const steps = (up ? 1 : -1) * (e.shiftKey ? 10 : 1);
+        let next: ProjectInputs;
+        if (handle === "rate") {
+          const rate = Math.max(-9_999, inputs.rate + steps * rateStep);
+          if (rate === inputs.rate) return;
+          next = { ...inputs, rate };
+        } else {
+          const index = Number(handle.slice("flow-".length));
+          const flow = inputs.flows[index];
+          if (!flow) return;
+          next = withFlow(inputs, index, flow.amount + steps * axis.step);
+        }
+        focusNext.current = `[data-entrypad-handle="${handle}"]`;
+        onChange?.(next);
+      },
+    }),
+  };
+
+  const draggable = useMemo(
+    () => makeDraggable(maxWidth, name, settings, findings, theme, staticPartsAsComponents, editable),
+    [maxWidth, name, settings, findings, theme, staticPartsAsComponents, editable],
+  );
+  const state = useMemo<PState>(() => ({ inputs, axis }), [inputs, axis]);
+  const label = `Net present value, ${name}`;
+
+  if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
+
+  return (
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+      {(epoch) => (
+        <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
+          <DraggableRenderer<PState>
+            key={epoch}
+            draggable={draggable}
+            state={state}
+            width={g.width}
+            height={g.height}
+            onDropState={(s) => {
+              if (s.inputs !== inputs) onChange?.(s.inputs);
+            }}
+            onDragStatus={(s) => report(s.type)}
+          />
+        </div>
+      )}
+    </VisualShell>
+  );
+}

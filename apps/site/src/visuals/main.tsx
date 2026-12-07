@@ -1,9 +1,13 @@
-import { diagnose, parse, resolveSettings } from "@entrypad/core";
-import type { Book } from "@entrypad/core";
+import { applyChanges, diagnose, diagnoseModels, parse, registerPack, resolveSettings } from "@entrypad/core";
+import type { Book, Model } from "@entrypad/core";
+import { financePack, projectChanges } from "@entrypad/pack-finance";
+import type { ProjectInputs } from "@entrypad/pack-finance";
+import { ProjectCashFlows } from "@entrypad/pack-finance/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
+import projectsText from "../../../../examples/projects.entrypad?raw";
 import { createPerf } from "../spike/perf.js";
 import { thirtyAccounts } from "../spike/sample.js";
 import "../typography.js";
@@ -13,7 +17,11 @@ import "./visuals.css";
  * A development page for the Phase 1 visuals, with the bakery sample book.
  * `?accounts=30` draws the same 30 T-accounts as the spike, for the perf tests.
  * `?foot=off` turns off footing (`display.footColumns`), so each figure is rounded on its own.
+ * The finance pack is registered for the project section, which draws the
+ * projects in examples/projects.entrypad and writes drags back into that text.
  */
+
+registerPack(financePack);
 
 const params = new URLSearchParams(location.search);
 const footColumns = params.get("foot") !== "off";
@@ -35,6 +43,9 @@ declare global {
       perf: typeof perf.log;
       /** How many states the T-accounts have drawn, previews included. */
       renders: number;
+      /** The projects' text, which the project visual writes back into. */
+      projectText: () => string;
+      setProjectText: (text: string) => void;
     };
   }
 }
@@ -43,6 +54,10 @@ function App() {
   const [book, setBook] = useState<Book>(initial);
   const [at, setAt] = useState<number | undefined>(() => (params.has("at") ? Number(params.get("at")) : undefined));
   const [width, setWidth] = useState(() => Math.min(window.innerWidth, 1240));
+  const [projectText, setProjectText] = useState(() => projectsText.replace(/\r\n/g, "\n"));
+  const [projectName, setProjectName] = useState("Second oven");
+  const projectRef = useRef(projectText);
+  projectRef.current = projectText;
   const bookRef = useRef(book);
   bookRef.current = book;
   const atRef = useRef(at);
@@ -51,13 +66,25 @@ function App() {
   useEffect(() => {
     const onResize = () => setWidth(Math.min(window.innerWidth, 1240));
     window.addEventListener("resize", onResize);
-    window.__visuals = { book: () => bookRef.current, setBook, at: () => atRef.current, status: () => perf.status, perf: perf.log, renders: 0 };
+    window.__visuals = {
+      book: () => bookRef.current,
+      setBook,
+      at: () => atRef.current,
+      status: () => perf.status,
+      perf: perf.log,
+      renders: 0,
+      projectText: () => projectRef.current,
+      setProjectText,
+    };
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const count = book.entries.length;
   const step = (by: number) => setAt((a) => Math.max(0, Math.min(count, (a ?? count) + by)));
   const diagnostics = diagnose(book);
+  const parsedProjects = parse(projectText);
+  const projects = parsedProjects.models.filter((m): m is Model<ProjectInputs> => m.kind === "project");
+  const project = projects.find((p) => p.name === projectName) ?? projects[0];
 
   return (
     <HighlightProvider>
@@ -125,6 +152,31 @@ function App() {
         </section>
         <section id="schedule">
           <Schedule book={book} onBookChange={setBook} {...(at !== undefined && { at })} settings={settings} showDiagnostics diagnostics={diagnostics} maxWidth={width} />
+        </section>
+        <section id="project">
+          <div className="controls">
+            <label>
+              Project{" "}
+              <select id="project-pick" value={project?.name} onChange={(e) => setProjectName(e.target.value)}>
+                {projects.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {project && (
+            <ProjectCashFlows
+              model={project}
+              onChange={(next) => setProjectText((text) => applyChanges(text, projectChanges(text, project, next)))}
+              settings={parsedProjects.resolved}
+              showDiagnostics
+              diagnostics={diagnoseModels(parsedProjects.models, parsedProjects.book, parsedProjects.resolved)}
+              maxWidth={width}
+              onDragStatus={perf.onStatus}
+            />
+          )}
         </section>
       </main>
     </HighlightProvider>

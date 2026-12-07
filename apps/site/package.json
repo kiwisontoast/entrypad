@@ -20,6 +20,7 @@
     "@entrypad/core": "workspace:*",
     "@entrypad/export": "workspace:*",
     "@entrypad/markdown": "workspace:*",
+    "@entrypad/pack-finance": "workspace:*",
     "@entrypad/react": "workspace:*",
     "@fontsource/source-code-pro": "5.3.1",
     "@fontsource/source-sans-3": "5.3.1",

@@ -2,4 +2,5 @@
  * The finance pack's visuals, for React: `@entrypad/pack-finance/react`.
  * Kept apart from the main entry so the calculations work without React.
  */
-export {};
+export { ProjectCashFlows } from "./ProjectCashFlows.js";
+export type { ProjectCashFlowsProps } from "./ProjectCashFlows.js";
