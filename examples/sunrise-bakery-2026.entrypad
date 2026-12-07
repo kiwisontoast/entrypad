@@ -1,9 +1,10 @@
 # Sunrise Bakery, 2026
-# The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.
+# The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, monthly payments on the bank loan, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.
 book "Sunrise Bakery" period 2026-01-01..2026-12-31
 account "Dividends Payable" liability
 asset "Ovens" account Equipment cost 12,000 salvage 0 life 5 years method straight-line from 2026-01-03
 asset "Mixer" account Equipment cost 3,600 salvage 0 life 3 years method straight-line from 2026-06-08
+loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-03
 
 Jan 1  Owner invests cash   [financing]
   Cash                25,000
@@ -84,6 +85,14 @@ Jan 31 January electricity, billed in February   [adjusting]
 
 Feb 1  Pay February rent: Rent Expense 1,800 / Cash 1,800
 
+Feb 3  Loan payment, interest
+  Interest Payable            30
+      Cash                                  30
+
+Feb 3  Loan payment, principal
+  Notes Payable        152.53
+      Cash                           152.53
+
 Feb 4  Flour, sugar and boxes on account
   Supplies         2,106
       A/P                        2,106
@@ -141,14 +150,22 @@ Feb 28 Depreciate the ovens   [adjusting]
       Accumulated Depreciation, Equipment                     200
 
 Feb 28 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         29.24
+      Interest Payable                   29.24
 
 Feb 28 February electricity, billed in March   [adjusting]
   Utilities Expense        457.16
       Utilities Payable                  457.16
 
 Mar 1  Pay March rent: Rent Expense 1,800 / Cash 1,800
+
+Mar 3  Loan payment, interest
+  Interest Payable         29.24
+      Cash                               29.24
+
+Mar 3  Loan payment, principal
+  Notes Payable        153.29
+      Cash                           153.29
 
 Mar 4  Flour, sugar and boxes on account
   Supplies         2,040
@@ -209,8 +226,8 @@ Mar 31 Depreciate the ovens   [adjusting]
       Accumulated Depreciation, Equipment                     200
 
 Mar 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         28.47
+      Interest Payable                   28.47
 
 Mar 31 March electricity, billed in April   [adjusting]
   Utilities Expense        396.20
@@ -218,9 +235,13 @@ Mar 31 March electricity, billed in April   [adjusting]
 
 Apr 1  Pay April rent: Rent Expense 1,800 / Cash 1,800
 
-Apr 2  Pay the quarter's interest on the note
-  Interest Payable            90
-      Cash                                  90
+Apr 3  Loan payment, interest
+  Interest Payable         28.47
+      Cash                               28.47
+
+Apr 3  Loan payment, principal
+  Notes Payable        154.06
+      Cash                           154.06
 
 Apr 4  Flour, sugar and boxes on account
   Supplies         2,485
@@ -279,14 +300,22 @@ Apr 30 Depreciate the ovens   [adjusting]
       Accumulated Depreciation, Equipment                     200
 
 Apr 30 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         27.70
+      Interest Payable                   27.70
 
 Apr 30 April electricity, billed in May   [adjusting]
   Utilities Expense        454.50
       Utilities Payable                  454.50
 
 May 1  Pay May rent: Rent Expense 1,800 / Cash 1,800
+
+May 3  Loan payment, interest
+  Interest Payable         27.70
+      Cash                               27.70
+
+May 3  Loan payment, principal
+  Notes Payable        154.83
+      Cash                           154.83
 
 May 4  Flour, sugar and boxes on account
   Supplies         2,166
@@ -345,14 +374,22 @@ May 31 Depreciate the ovens   [adjusting]
       Accumulated Depreciation, Equipment                     200
 
 May 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         26.93
+      Interest Payable                   26.93
 
 May 31 May electricity, billed in June   [adjusting]
   Utilities Expense        479.31
       Utilities Payable                  479.31
 
 Jun 1  Pay June rent: Rent Expense 1,800 / Cash 1,800
+
+Jun 3  Loan payment, interest
+  Interest Payable         26.93
+      Cash                               26.93
+
+Jun 3  Loan payment, principal
+  Notes Payable        155.60
+      Cash                           155.60
 
 Jun 4  Flour, sugar and boxes on account
   Supplies         2,393
@@ -425,8 +462,8 @@ Jun 30 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Jun 30 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         26.15
+      Interest Payable                   26.15
 
 Jun 30 June electricity, billed in July   [adjusting]
   Utilities Expense        475.60
@@ -434,9 +471,13 @@ Jun 30 June electricity, billed in July   [adjusting]
 
 Jul 1  Pay July rent: Rent Expense 1,800 / Cash 1,800
 
-Jul 2  Pay the quarter's interest on the note
-  Interest Payable            90
-      Cash                                  90
+Jul 3  Loan payment, interest
+  Interest Payable         26.15
+      Cash                               26.15
+
+Jul 3  Loan payment, principal
+  Notes Payable        156.38
+      Cash                           156.38
 
 Jul 4  Flour, sugar and boxes on account
   Supplies         2,483
@@ -499,14 +540,22 @@ Jul 31 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Jul 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         25.37
+      Interest Payable                   25.37
 
 Jul 31 July electricity, billed in August   [adjusting]
   Utilities Expense        360.76
       Utilities Payable                  360.76
 
 Aug 1  Pay August rent: Rent Expense 1,800 / Cash 1,800
+
+Aug 3  Loan payment, interest
+  Interest Payable         25.37
+      Cash                               25.37
+
+Aug 3  Loan payment, principal
+  Notes Payable        157.16
+      Cash                           157.16
 
 Aug 4  Flour, sugar and boxes on account
   Supplies         2,305
@@ -569,14 +618,22 @@ Aug 31 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Aug 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         24.58
+      Interest Payable                   24.58
 
 Aug 31 August electricity, billed in September   [adjusting]
   Utilities Expense        436.33
       Utilities Payable                  436.33
 
 Sep 1  Pay September rent: Rent Expense 1,800 / Cash 1,800
+
+Sep 3  Loan payment, interest
+  Interest Payable         24.58
+      Cash                               24.58
+
+Sep 3  Loan payment, principal
+  Notes Payable        157.95
+      Cash                           157.95
 
 Sep 4  Flour, sugar and boxes on account
   Supplies         2,571
@@ -641,8 +698,8 @@ Sep 30 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Sep 30 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         23.79
+      Interest Payable                   23.79
 
 Sep 30 September electricity, billed in October   [adjusting]
   Utilities Expense           405
@@ -650,9 +707,13 @@ Sep 30 September electricity, billed in October   [adjusting]
 
 Oct 1  Pay October rent: Rent Expense 1,800 / Cash 1,800
 
-Oct 2  Pay the quarter's interest on the note
-  Interest Payable            90
-      Cash                                  90
+Oct 3  Loan payment, interest
+  Interest Payable         23.79
+      Cash                               23.79
+
+Oct 3  Loan payment, principal
+  Notes Payable        158.74
+      Cash                           158.74
 
 Oct 4  Flour, sugar and boxes on account
   Supplies         2,329
@@ -715,14 +776,22 @@ Oct 31 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Oct 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense            23
+      Interest Payable                      23
 
 Oct 31 October electricity, billed in November   [adjusting]
   Utilities Expense        398.22
       Utilities Payable                  398.22
 
 Nov 1  Pay November rent: Rent Expense 1,800 / Cash 1,800
+
+Nov 3  Loan payment, interest
+  Interest Payable            23
+      Cash                                  23
+
+Nov 3  Loan payment, principal
+  Notes Payable        159.53
+      Cash                           159.53
 
 Nov 4  Flour, sugar and boxes on account
   Supplies         2,339
@@ -787,8 +856,8 @@ Nov 30 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Nov 30 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         22.20
+      Interest Payable                   22.20
 
 Nov 30 November electricity, billed in December   [adjusting]
   Utilities Expense        483.89
@@ -799,6 +868,14 @@ Dec 1  Pay December rent: Rent Expense 1,800 / Cash 1,800
 Dec 3  Declare a dividend
   Dividends                 2,000
       Dividends Payable                   2,000
+
+Dec 3  Loan payment, interest
+  Interest Payable         22.20
+      Cash                               22.20
+
+Dec 3  Loan payment, principal
+  Notes Payable        160.33
+      Cash                           160.33
 
 Dec 4  Flour, sugar and boxes on account
   Supplies         2,442
@@ -865,16 +942,16 @@ Dec 31 Depreciate the mixer   [adjusting]
       Accumulated Depreciation, Equipment                     100
 
 Dec 31 Interest owed on the note   [adjusting]
-  Interest Expense            30
-      Interest Payable                      30
+  Interest Expense         21.40
+      Interest Payable                   21.40
 
 Dec 31 December electricity, billed in January   [adjusting]
   Utilities Expense        466.17
       Utilities Payable                  466.17
 
 Dec 31 Income tax for the year   [adjusting]
-  Income Tax Expense          13,121
-      Income Taxes Payable                  13,121
+  Income Tax Expense          13,132
+      Income Taxes Payable                  13,132
 
 show cash-flow
 show statement-flow

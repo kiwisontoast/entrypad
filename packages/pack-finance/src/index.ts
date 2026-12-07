@@ -73,3 +73,8 @@ export { MAX_PROJECT_YEARS, projectReader } from "./project/read.js";
 export type { ProjectFlow, ProjectInputs } from "./project/read.js";
 export { projectSettings } from "./project/settings.js";
 export { projectForShow } from "./project/show.js";
+export { formatLoan, formatTerm, loanKeywords, loanLineChanges, loansOf, loanValueSpans, withLoan } from "./loan/loan.js";
+export type { Loan, LoanPayments } from "./loan/loan.js";
+export { exactPayment, loanSchedule, loanYears, paymentDate, periodsOf } from "./loan/schedule.js";
+export type { LoanRow, LoanSchedule, LoanYear } from "./loan/schedule.js";
+export { loanMismatch } from "./loan/check.js";

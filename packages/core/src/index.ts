@@ -29,6 +29,7 @@ export type {
   ReadFinding,
 } from "./packs.js";
 export { tokenize } from "./parse/tokens.js";
+export { daysInMonth, isRealDate, readFullDate } from "./parse/date.js";
 export type { Span, Token } from "./parse/tokens.js";
 export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
 export { entryTags, knownVisuals, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";

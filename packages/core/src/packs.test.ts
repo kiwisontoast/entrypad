@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { diagnose, diagnoseModels } from "./diagnose.js";
+import { applyChanges, bookChanges } from "./edit.js";
 import { registeredPacks, unregisterPack } from "./packs.js";
 import type { Pack } from "./packs.js";
 import { knownVisuals, parse, visuals } from "./parse/parse.js";
@@ -297,6 +298,50 @@ describe("pack keywords that need a quoted name", () => {
     unregisterPack("lease");
     expect(lines(`${chart}\nJan 5 x\nLease Liability 1,000\n    Cash 1,000\n`)).toEqual([["dr lease-liability 1000", "cr cash 1000"]]);
     expect(read('lease "Van" payment 500\n').diagnostics.map((d) => d.message)).toEqual(['This line isn\'t part of an entry. Start an entry with a date or "-".']);
+  });
+});
+
+/** A pack whose directive can write a changed value back to its line. */
+const dialPack: Pack = {
+  id: "dial",
+  directives: [
+    {
+      keyword: "dial",
+      read: (line) => {
+        const m = /^dial (\w+) (\d+)$/.exec(line.text.slice(line.start, line.end));
+        if (!m) return undefined;
+        const at = line.from + line.start + `dial ${m[1]} `.length;
+        return { name: m[1], value: Number(m[2]), valueSource: { from: at, to: at + m[2]!.length } };
+      },
+      rewrite: (_text, was, next) => {
+        const w = was as { value: number; valueSource: { from: number; to: number } };
+        const n = next as { value: number };
+        return w.value === n.value ? [] : [{ ...w.valueSource, insert: String(n.value) }];
+      },
+    },
+  ],
+};
+
+describe("bookChanges with a pack directive", () => {
+  beforeEach(() => registerPack(dialPack));
+  afterEach(() => unregisterPack("dial"));
+
+  const text = `book "Dials"\n\ndial volume 3\ndial bass 10\n\n1/2 Start\n  Cash 100\n    Common Stock\n`;
+
+  it("rewrites only the changed value of a directive line, through the reader's hook", () => {
+    const { book } = parse(text);
+    const dials = book.directives!.dial as { value: number }[];
+    const after = { ...book, directives: { dial: [dials[0], { ...dials[1]!, value: 12 }] } };
+    const changes = bookChanges(text, book, after);
+    expect(changes).toHaveLength(1);
+    expect(applyChanges(text, changes)).toBe(text.replace("dial bass 10", "dial bass 12"));
+  });
+
+  it("leaves the text alone when nothing changed, or when a value is added", () => {
+    const { book } = parse(text);
+    expect(bookChanges(text, book, { ...book })).toEqual([]);
+    const dials = book.directives!.dial!;
+    expect(bookChanges(text, book, { ...book, directives: { dial: [...dials, dials[0]] } })).toEqual([]);
   });
 });
 

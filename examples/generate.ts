@@ -199,9 +199,14 @@ function bakery(): Business {
  * The bakery's whole first year. January is the one-month book exactly;
  * each later month repeats the bakery's routine with seeded figures, sales
  * following the seasons. A mixer is bought on account in June and paid for
- * later that month, the note's interest is paid each quarter (the last
- * quarter's stays owed), a dividend is declared and paid in December, and
- * the year's income tax is accrued at 21% of income before taxes, to the dollar.
+ * later that month, a dividend is declared and paid in December, and the
+ * year's income tax is accrued at 21% of income before taxes, to the dollar.
+ *
+ * The note on the ovens is a bank loan repaid monthly (see LOANS): each
+ * month end accrues the interest of the payment due on the 3rd of the next
+ * month (January's 30 is the first), and on the 3rd the bank takes the
+ * payment, recorded as two entries, one for the interest and one for the
+ * principal. December's accrual stays owed at the year end.
  */
 function bakeryYear(): Business {
   const january = bakery();
@@ -213,7 +218,8 @@ function bakeryYear(): Business {
   let supplierOwed = $(2_350) - $(1_500);
   let supplies = $(2_350) - $(1_640);
   let electricityOwed = 41_075;
-  let interestOwed = $(30);
+  const loan = loanRows(LOANS["sunrise-bakery-2026"]![0]!);
+  if (loan[0]!.interest !== $(30)) throw new Error("The loan's first interest should be January's accrual of 30");
 
   for (let m = 2; m <= 12; m++) {
     const last = lastDay(2026, m);
@@ -223,10 +229,10 @@ function bakeryYear(): Business {
 
     add({ day: 1, memo: `Pay ${name} rent`, activity: "operating", dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true });
     if (m === 12) add({ day: 3, memo: "Declare a dividend", activity: "financing", dr: [["Dividends", $(2_000)]], cr: [["Dividends Payable", $(2_000)]] });
-    if (m === 4 || m === 7 || m === 10) {
-      add({ day: 2, memo: "Pay the quarter's interest on the note", activity: "operating", dr: [["Interest Payable", interestOwed]], cr: [["Cash", interestOwed]] });
-      interestOwed = 0;
-    }
+    // Payment m - 1 falls on the 3rd of month m: the interest is operating, the principal financing.
+    const due = loan[m - 2]!;
+    add({ day: 3, memo: "Loan payment, interest", activity: "operating", dr: [["Interest Payable", due.interest]], cr: [["Cash", due.interest]] });
+    add({ day: 3, memo: "Loan payment, principal", activity: "financing", dr: [["Notes Payable", due.principal]], cr: [["Cash", due.principal]] });
     const bought = $(rand(1_800, 2_600));
     add({ day: 4, memo: "Flour, sugar and boxes on account", activity: "operating", dr: [["Supplies", bought]], cr: [["A/P", bought]] });
     supplies += bought;
@@ -264,8 +270,9 @@ function bakeryYear(): Business {
     if (m >= 6) {
       add({ day: last, memo: "Depreciate the mixer", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] });
     }
-    add({ day: last, memo: "Interest owed on the note", activity: "operating", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] });
-    interestOwed += $(30);
+    // The interest of the payment due next month, payment m.
+    const accrued = loan[m - 1]!.interest;
+    add({ day: last, memo: "Interest owed on the note", activity: "operating", tags: ["adjusting"], dr: [["Interest Expense", accrued]], cr: [["Interest Payable", accrued]] });
     electricityOwed = rand(35_000, 52_000);
     add({
       day: last,
@@ -299,7 +306,7 @@ function bakeryYear(): Business {
     month: 1,
     lastMonth: 12,
     intro:
-      "The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.",
+      "The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, monthly payments on the bank loan, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.",
     accounts: ['account "Dividends Payable" liability'],
     txns,
     shows: ["show cash-flow", "show statement-flow"],
@@ -464,6 +471,7 @@ function writeShorthand(b: Business): string {
     `book "${b.name}" period ${period.start}..${period.end}`,
     ...(b.accounts ?? []),
     ...assetLines(b),
+    ...loanLines(b),
     "",
   ];
   if (b.opening) {
@@ -549,6 +557,8 @@ export interface Expected {
   };
   /** Depreciation schedules of the book's assets: the months of the book's period, and every year of each asset's life. */
   schedules?: ExpectedSchedule[];
+  /** Loan schedules: every payment of each loan in the book. */
+  loans?: ExpectedLoan[];
 }
 
 type Section = "operating" | "investing" | "financing";
@@ -824,6 +834,119 @@ function schedulesFor(b: Business): { schedules?: ExpectedSchedule[] } {
   return { schedules };
 }
 
+/**
+ * Loans, worked out by hand. Only the full-year bakery has one: the 6,000
+ * note it signed for the ovens on 3 January 2026, at 6% a year over three
+ * years, repaid monthly from 3 February.
+ */
+interface LoanSpec {
+  name: string;
+  account: string;
+  principal: number;
+  /** The annual rate in whole percent. */
+  percent: number;
+  years: number;
+  /** ISO date the loan is taken out. */
+  from: string;
+}
+
+const LOANS: Record<string, LoanSpec[]> = {
+  "sunrise-bakery-2026": [{ name: "Bank loan", account: "Notes Payable", principal: $(6_000), percent: 6, years: 3, from: "2026-01-03" }],
+};
+
+function loanLines(b: Business): string[] {
+  return (LOANS[b.slug] ?? []).map(
+    (l) => `loan "${l.name}" account ${l.account} principal ${money(l.principal)} rate ${l.percent}% term ${l.years} years payments monthly from ${l.from}`,
+  );
+}
+
+interface LoanPayment {
+  number: number;
+  date: string;
+  opening: number;
+  payment: number;
+  interest: number;
+  principal: number;
+  closing: number;
+}
+
+/**
+ * A monthly loan's payments in integer cents. With a monthly rate of
+ * p / 1200 = 1 / q (q = 1200 / p), the payment P / (1 - (1 + 1/q)^-n) / q
+ * is P × (q + 1)^n / (q × ((q + 1)^n - q^n)), rounded half up once.
+ * Each month's interest is the balance over q, rounded half up; the last
+ * payment clears the balance. Payments fall on the same day of each month.
+ */
+function loanRows(l: LoanSpec): LoanPayment[] {
+  if (1200 % l.percent !== 0) throw new Error("The generator's loans need a monthly rate of 1/q");
+  const q = BigInt(1200 / l.percent);
+  const n = l.years * 12;
+  const half = (num: bigint, den: bigint) => Number((2n * num + den) / (2n * den));
+  const grown = (q + 1n) ** BigInt(n);
+  const payment = half(BigInt(l.principal) * grown, q * (grown - q ** BigInt(n)));
+  const out: LoanPayment[] = [];
+  let balance = l.principal;
+  const [year, month, day] = l.from.split("-").map(Number) as [number, number, number];
+  for (let k = 1; k <= n; k++) {
+    const interest = half(BigInt(balance), q);
+    const principal = k === n ? balance : payment - interest;
+    const index = month - 1 + k;
+    const y = year + Math.floor(index / 12);
+    const m = (index % 12) + 1;
+    out.push({
+      number: k,
+      date: `${y}-${pad2(m)}-${pad2(Math.min(day, lastDay(y, m)))}`,
+      opening: balance,
+      payment: principal + interest,
+      interest,
+      principal,
+      closing: balance - principal,
+    });
+    balance -= principal;
+  }
+  return out;
+}
+
+interface ExpectedLoan {
+  name: string;
+  account: string;
+  principal: string;
+  rate: string;
+  periods: number;
+  /** The level payment; the last may differ by the rounding. */
+  payment: string;
+  totalInterest: string;
+  rows: { number: number; date: string; opening: string; payment: string; interest: string; principal: string; closing: string }[];
+}
+
+function loansFor(b: Business): { loans?: ExpectedLoan[] } {
+  const specs = LOANS[b.slug];
+  if (!specs?.length) return {};
+  return {
+    loans: specs.map((l) => {
+      const rows = loanRows(l);
+      return {
+        name: l.name,
+        account: l.account,
+        principal: dollars(l.principal),
+        rate: `${l.percent}%`,
+        periods: rows.length,
+        payment: dollars(rows[0]!.payment),
+        totalInterest: dollars(rows.reduce((s, r) => s + r.interest, 0)),
+        rows: rows.map((r) => ({
+          number: r.number,
+          date: r.date,
+          opening: dollars(r.opening),
+          payment: dollars(r.payment),
+          interest: dollars(r.interest),
+          principal: dollars(r.principal),
+          closing: dollars(r.closing),
+        })),
+      };
+    }),
+  };
+}
+
 export interface Sample {
   slug: string;
   text: string;
@@ -831,7 +954,7 @@ export interface Sample {
 }
 
 export function samples(): Sample[] {
-  return [bakery(), bikeShop(), consulting(), bakeryYear()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b) } }));
+  return [bakery(), bikeShop(), consulting(), bakeryYear()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b), ...loansFor(b) } }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

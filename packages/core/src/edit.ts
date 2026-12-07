@@ -1,5 +1,6 @@
 import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatOpenLine, formatPostings, postingText, quoteName } from "./format.js";
 import type { EntryContext, PostingText } from "./format.js";
+import { packDirectiveReaders } from "./packs.js";
 import { parseAmount } from "./parse/amount.js";
 import { assetValueSpans } from "./parse/asset.js";
 import { classifyLine } from "./parse/classify.js";
@@ -964,7 +965,9 @@ function assetChanges(r: Reading, assets: readonly Asset[]): TextChange[] {
  * The changes that turn the text for `before` into text for `after`,
  * touching only the entries and `asset` lines that differ. A visual reports
  * a drag as a new book; this is how the editor writes it back. Entries and
- * assets are matched by id.
+ * assets are matched by id. A pack directive whose reader has a `rewrite`
+ * hook is matched by its place among the values of its keyword, and
+ * rewritten when it changed; one added or removed isn't written.
  *
  * - An entry that exists is edited in place: only the lines, or the values
  *   within lines, that changed are rewritten (see `rewriteEntry`). Comment
@@ -1001,11 +1004,23 @@ export function bookChanges(
       const was = oldAssets.get(a.id);
       return !was || assetMeaning(was) !== assetMeaning(a);
     });
-  if (!changed.length && !deleted.length && !assetsChanged) return [];
+  const changes: TextChange[] = [];
+  if (changed.length || deleted.length || assetsChanged) {
+    const r = reading(text, settings, options);
+    if (changed.length || deleted.length) changes.push(...entriesWithYears(r, before, after));
+    if (assetsChanged) changes.push(...assetChanges(r, newAssets));
+  }
 
-  const r = reading(text, settings, options);
-  const changes = changed.length || deleted.length ? entriesWithYears(r, before, after) : [];
-  if (assetsChanged) changes.push(...assetChanges(r, newAssets));
+  // Pack directives whose reader can write a changed value back, matched by place.
+  for (const [keyword, { reader }] of packDirectiveReaders()) {
+    if (!reader.rewrite) continue;
+    const was = before.directives?.[keyword] ?? [];
+    const next = after.directives?.[keyword] ?? [];
+    if (was.length !== next.length) continue;
+    next.forEach((value, i) => {
+      if (JSON.stringify(value) !== JSON.stringify(was[i])) changes.push(...reader.rewrite!(text, was[i], value, { book: before }));
+    });
+  }
   return changes;
 }
 

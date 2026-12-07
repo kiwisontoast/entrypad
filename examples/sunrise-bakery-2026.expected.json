@@ -4,20 +4,20 @@
     "start": "2026-01-01",
     "end": "2026-12-31"
   },
-  "entries": 226,
+  "entries": 245,
   "balances": {
-    "Cash": "77,157.17",
+    "Cash": "75,419.34",
     "Accounts Receivable": "0.00",
     "Supplies": "4,822.00",
     "Prepaid Insurance": "0.00",
     "Equipment": "15,600.00",
     "Accumulated Depreciation, Equipment": "3,100.00",
     "Accounts Payable": "2,442.00",
-    "Notes Payable": "6,000.00",
-    "Interest Payable": "90.00",
+    "Notes Payable": "4,279.60",
+    "Interest Payable": "21.40",
     "Dividends Payable": "0.00",
     "Utilities Payable": "466.17",
-    "Income Taxes Payable": "13,121.00",
+    "Income Taxes Payable": "13,132.00",
     "Common Stock": "25,000.00",
     "Dividends": "2,000.00",
     "Sales Revenue": "199,391.89",
@@ -28,15 +28,15 @@
     "Utilities Expense": "5,223.89",
     "Depreciation Expense": "3,100.00",
     "Advertising Expense": "1,600.00",
-    "Interest Expense": "360.00",
-    "Income Tax Expense": "13,121.00"
+    "Interest Expense": "308.83",
+    "Income Tax Expense": "13,132.00"
   },
   "trialBalance": {
-    "debits": "249,611.06",
-    "credits": "249,611.06",
+    "debits": "247,833.06",
+    "credits": "247,833.06",
     "rows": {
       "Cash": {
-        "debit": "77,157.17"
+        "debit": "75,419.34"
       },
       "Supplies": {
         "debit": "4,822.00"
@@ -51,16 +51,16 @@
         "credit": "2,442.00"
       },
       "Notes Payable": {
-        "credit": "6,000.00"
+        "credit": "4,279.60"
       },
       "Interest Payable": {
-        "credit": "90.00"
+        "credit": "21.40"
       },
       "Utilities Payable": {
         "credit": "466.17"
       },
       "Income Taxes Payable": {
-        "credit": "13,121.00"
+        "credit": "13,132.00"
       },
       "Common Stock": {
         "credit": "25,000.00"
@@ -93,18 +93,18 @@
         "debit": "1,600.00"
       },
       "Interest Expense": {
-        "debit": "360.00"
+        "debit": "308.83"
       },
       "Income Tax Expense": {
-        "debit": "13,121.00"
+        "debit": "13,132.00"
       }
     }
   },
   "equation": {
-    "assets": "94,479.17",
-    "liabilities": "22,119.17",
-    "equity": "72,360.00",
-    "netIncome": "49,360.00"
+    "assets": "92,741.34",
+    "liabilities": "20,341.17",
+    "equity": "72,400.17",
+    "netIncome": "49,400.17"
   },
   "incomeStatement": {
     "revenue": "199,391.89",
@@ -112,48 +112,48 @@
     "grossProfit": "199,391.89",
     "operatingExpenses": "136,550.89",
     "operatingIncome": "62,841.00",
-    "otherExpenses": "360.00",
-    "incomeBeforeTaxes": "62,481.00",
-    "incomeTaxes": "13,121.00",
-    "netIncome": "49,360.00"
+    "otherExpenses": "308.83",
+    "incomeBeforeTaxes": "62,532.17",
+    "incomeTaxes": "13,132.00",
+    "netIncome": "49,400.17"
   },
   "retainedEarnings": {
     "beginning": "0.00",
-    "netIncome": "49,360.00",
+    "netIncome": "49,400.17",
     "dividends": "2,000.00",
-    "ending": "47,360.00"
+    "ending": "47,400.17"
   },
   "balanceSheet": {
-    "currentAssets": "81,979.17",
+    "currentAssets": "80,241.34",
     "propertyPlantEquipment": "12,500.00",
-    "totalAssets": "94,479.17",
-    "currentLiabilities": "22,119.17",
-    "totalLiabilities": "22,119.17",
+    "totalAssets": "92,741.34",
+    "currentLiabilities": "20,341.17",
+    "totalLiabilities": "20,341.17",
     "contributedCapital": "25,000.00",
-    "retainedEarnings": "47,360.00",
-    "totalEquity": "72,360.00",
-    "totalLiabilitiesAndEquity": "94,479.17"
+    "retainedEarnings": "47,400.17",
+    "totalEquity": "72,400.17",
+    "totalLiabilitiesAndEquity": "92,741.34"
   },
   "cashFlow": {
-    "operating": "63,757.17",
+    "operating": "63,739.74",
     "investing": "-9,600.00",
-    "financing": "23,000.00",
-    "netChange": "77,157.17",
+    "financing": "21,279.60",
+    "netChange": "75,419.34",
     "beginningCash": "0.00",
-    "endingCash": "77,157.17",
+    "endingCash": "75,419.34",
     "indirect": {
-      "netIncome": "49,360.00",
+      "netIncome": "49,400.17",
       "depreciation": "3,100.00",
       "currentAssets": {
         "Supplies": "-4,822.00"
       },
       "currentLiabilities": {
         "Accounts Payable": "2,442.00",
-        "Interest Payable": "90.00",
+        "Interest Payable": "21.40",
         "Utilities Payable": "466.17",
-        "Income Taxes Payable": "13,121.00"
+        "Income Taxes Payable": "13,132.00"
       },
-      "operating": "63,757.17"
+      "operating": "63,739.74"
     },
     "nonCash": [
       {
@@ -394,6 +394,343 @@
           "opening": "1,200.00",
           "depreciation": "1,200.00",
           "accumulated": "3,600.00",
+          "closing": "0.00"
+        }
+      ]
+    }
+  ],
+  "loans": [
+    {
+      "name": "Bank loan",
+      "account": "Notes Payable",
+      "principal": "6,000.00",
+      "rate": "6%",
+      "periods": 36,
+      "payment": "182.53",
+      "totalInterest": "571.14",
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-02-03",
+          "opening": "6,000.00",
+          "payment": "182.53",
+          "interest": "30.00",
+          "principal": "152.53",
+          "closing": "5,847.47"
+        },
+        {
+          "number": 2,
+          "date": "2026-03-03",
+          "opening": "5,847.47",
+          "payment": "182.53",
+          "interest": "29.24",
+          "principal": "153.29",
+          "closing": "5,694.18"
+        },
+        {
+          "number": 3,
+          "date": "2026-04-03",
+          "opening": "5,694.18",
+          "payment": "182.53",
+          "interest": "28.47",
+          "principal": "154.06",
+          "closing": "5,540.12"
+        },
+        {
+          "number": 4,
+          "date": "2026-05-03",
+          "opening": "5,540.12",
+          "payment": "182.53",
+          "interest": "27.70",
+          "principal": "154.83",
+          "closing": "5,385.29"
+        },
+        {
+          "number": 5,
+          "date": "2026-06-03",
+          "opening": "5,385.29",
+          "payment": "182.53",
+          "interest": "26.93",
+          "principal": "155.60",
+          "closing": "5,229.69"
+        },
+        {
+          "number": 6,
+          "date": "2026-07-03",
+          "opening": "5,229.69",
+          "payment": "182.53",
+          "interest": "26.15",
+          "principal": "156.38",
+          "closing": "5,073.31"
+        },
+        {
+          "number": 7,
+          "date": "2026-08-03",
+          "opening": "5,073.31",
+          "payment": "182.53",
+          "interest": "25.37",
+          "principal": "157.16",
+          "closing": "4,916.15"
+        },
+        {
+          "number": 8,
+          "date": "2026-09-03",
+          "opening": "4,916.15",
+          "payment": "182.53",
+          "interest": "24.58",
+          "principal": "157.95",
+          "closing": "4,758.20"
+        },
+        {
+          "number": 9,
+          "date": "2026-10-03",
+          "opening": "4,758.20",
+          "payment": "182.53",
+          "interest": "23.79",
+          "principal": "158.74",
+          "closing": "4,599.46"
+        },
+        {
+          "number": 10,
+          "date": "2026-11-03",
+          "opening": "4,599.46",
+          "payment": "182.53",
+          "interest": "23.00",
+          "principal": "159.53",
+          "closing": "4,439.93"
+        },
+        {
+          "number": 11,
+          "date": "2026-12-03",
+          "opening": "4,439.93",
+          "payment": "182.53",
+          "interest": "22.20",
+          "principal": "160.33",
+          "closing": "4,279.60"
+        },
+        {
+          "number": 12,
+          "date": "2027-01-03",
+          "opening": "4,279.60",
+          "payment": "182.53",
+          "interest": "21.40",
+          "principal": "161.13",
+          "closing": "4,118.47"
+        },
+        {
+          "number": 13,
+          "date": "2027-02-03",
+          "opening": "4,118.47",
+          "payment": "182.53",
+          "interest": "20.59",
+          "principal": "161.94",
+          "closing": "3,956.53"
+        },
+        {
+          "number": 14,
+          "date": "2027-03-03",
+          "opening": "3,956.53",
+          "payment": "182.53",
+          "interest": "19.78",
+          "principal": "162.75",
+          "closing": "3,793.78"
+        },
+        {
+          "number": 15,
+          "date": "2027-04-03",
+          "opening": "3,793.78",
+          "payment": "182.53",
+          "interest": "18.97",
+          "principal": "163.56",
+          "closing": "3,630.22"
+        },
+        {
+          "number": 16,
+          "date": "2027-05-03",
+          "opening": "3,630.22",
+          "payment": "182.53",
+          "interest": "18.15",
+          "principal": "164.38",
+          "closing": "3,465.84"
+        },
+        {
+          "number": 17,
+          "date": "2027-06-03",
+          "opening": "3,465.84",
+          "payment": "182.53",
+          "interest": "17.33",
+          "principal": "165.20",
+          "closing": "3,300.64"
+        },
+        {
+          "number": 18,
+          "date": "2027-07-03",
+          "opening": "3,300.64",
+          "payment": "182.53",
+          "interest": "16.50",
+          "principal": "166.03",
+          "closing": "3,134.61"
+        },
+        {
+          "number": 19,
+          "date": "2027-08-03",
+          "opening": "3,134.61",
+          "payment": "182.53",
+          "interest": "15.67",
+          "principal": "166.86",
+          "closing": "2,967.75"
+        },
+        {
+          "number": 20,
+          "date": "2027-09-03",
+          "opening": "2,967.75",
+          "payment": "182.53",
+          "interest": "14.84",
+          "principal": "167.69",
+          "closing": "2,800.06"
+        },
+        {
+          "number": 21,
+          "date": "2027-10-03",
+          "opening": "2,800.06",
+          "payment": "182.53",
+          "interest": "14.00",
+          "principal": "168.53",
+          "closing": "2,631.53"
+        },
+        {
+          "number": 22,
+          "date": "2027-11-03",
+          "opening": "2,631.53",
+          "payment": "182.53",
+          "interest": "13.16",
+          "principal": "169.37",
+          "closing": "2,462.16"
+        },
+        {
+          "number": 23,
+          "date": "2027-12-03",
+          "opening": "2,462.16",
+          "payment": "182.53",
+          "interest": "12.31",
+          "principal": "170.22",
+          "closing": "2,291.94"
+        },
+        {
+          "number": 24,
+          "date": "2028-01-03",
+          "opening": "2,291.94",
+          "payment": "182.53",
+          "interest": "11.46",
+          "principal": "171.07",
+          "closing": "2,120.87"
+        },
+        {
+          "number": 25,
+          "date": "2028-02-03",
+          "opening": "2,120.87",
+          "payment": "182.53",
+          "interest": "10.60",
+          "principal": "171.93",
+          "closing": "1,948.94"
+        },
+        {
+          "number": 26,
+          "date": "2028-03-03",
+          "opening": "1,948.94",
+          "payment": "182.53",
+          "interest": "9.74",
+          "principal": "172.79",
+          "closing": "1,776.15"
+        },
+        {
+          "number": 27,
+          "date": "2028-04-03",
+          "opening": "1,776.15",
+          "payment": "182.53",
+          "interest": "8.88",
+          "principal": "173.65",
+          "closing": "1,602.50"
+        },
+        {
+          "number": 28,
+          "date": "2028-05-03",
+          "opening": "1,602.50",
+          "payment": "182.53",
+          "interest": "8.01",
+          "principal": "174.52",
+          "closing": "1,427.98"
+        },
+        {
+          "number": 29,
+          "date": "2028-06-03",
+          "opening": "1,427.98",
+          "payment": "182.53",
+          "interest": "7.14",
+          "principal": "175.39",
+          "closing": "1,252.59"
+        },
+        {
+          "number": 30,
+          "date": "2028-07-03",
+          "opening": "1,252.59",
+          "payment": "182.53",
+          "interest": "6.26",
+          "principal": "176.27",
+          "closing": "1,076.32"
+        },
+        {
+          "number": 31,
+          "date": "2028-08-03",
+          "opening": "1,076.32",
+          "payment": "182.53",
+          "interest": "5.38",
+          "principal": "177.15",
+          "closing": "899.17"
+        },
+        {
+          "number": 32,
+          "date": "2028-09-03",
+          "opening": "899.17",
+          "payment": "182.53",
+          "interest": "4.50",
+          "principal": "178.03",
+          "closing": "721.14"
+        },
+        {
+          "number": 33,
+          "date": "2028-10-03",
+          "opening": "721.14",
+          "payment": "182.53",
+          "interest": "3.61",
+          "principal": "178.92",
+          "closing": "542.22"
+        },
+        {
+          "number": 34,
+          "date": "2028-11-03",
+          "opening": "542.22",
+          "payment": "182.53",
+          "interest": "2.71",
+          "principal": "179.82",
+          "closing": "362.40"
+        },
+        {
+          "number": 35,
+          "date": "2028-12-03",
+          "opening": "362.40",
+          "payment": "182.53",
+          "interest": "1.81",
+          "principal": "180.72",
+          "closing": "181.68"
+        },
+        {
+          "number": 36,
+          "date": "2029-01-03",
+          "opening": "181.68",
+          "payment": "182.59",
+          "interest": "0.91",
+          "principal": "181.68",
           "closing": "0.00"
         }
       ]

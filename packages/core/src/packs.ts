@@ -10,6 +10,7 @@
  * `registerPack` once, before it reads any text.
  */
 import type { Diagnostic, Severity } from "./diagnostics.js";
+import type { TextChange } from "./edit.js";
 import type { Rule } from "./rules.js";
 import type { EntrypadSettings, SettingSpec, SettingValue } from "./settings.js";
 import type { Book, Model, SourceRange } from "./types.js";
@@ -97,6 +98,15 @@ export interface BlockReader extends KeywordReader {
 export interface DirectiveReader extends KeywordReader {
   /** Returns what the line says, which goes in `book.directives[keyword]`, or undefined after reporting why not. */
   read: (line: PackLine, context: ReadContext) => unknown;
+  /**
+   * Optional: writes a changed value back to its line, so that `bookChanges`
+   * can carry a visual's edit into the text. `was` is a value this reader
+   * returned when reading `text` (so it can carry where its line is), and
+   * `next` is that value as a visual changed it; values are matched by their
+   * place in `book.directives[keyword]`. Returns the changes to make, ideally
+   * to the changed values alone; an empty list leaves the line as it is.
+   */
+  rewrite?: (text: string, was: unknown, next: unknown, context: { book: Book }) => TextChange[];
 }
 
 /** What a model rule checks: one model, with the book and the other models in its file. */

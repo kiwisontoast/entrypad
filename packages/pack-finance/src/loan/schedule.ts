@@ -1,0 +1,157 @@
+/**
+ * Loan schedules: level payments, worked out exactly.
+ *
+ * The loan is taken out on its `from` date and the first payment falls one
+ * period later, on the same day of the month (the month's last day when
+ * it is shorter). The periodic rate is the annual rate over 12 for monthly
+ * payments, as `PMT(rate/12, n, pv)` uses it, and the annual rate for annual
+ * ones. The level payment is PMT as an exact fraction, rounded once to the
+ * cent, half up. Each period's interest is the opening balance times the
+ * periodic rate, rounded half up to the cent; the principal repaid is the
+ * payment less that interest. The final payment pays off what is left plus
+ * that period's interest, so it absorbs the rounding. At a zero rate each
+ * payment is the principal over the number of payments, rounded half up,
+ * with the last taking what is left.
+ *
+ * To cross-check a schedule in Excel or Google Sheets, for a loan of P at
+ * an annual rate R (as a decimal) over n monthly payments:
+ *
+ *     Payment:              =ROUND(PMT(R/12, n, -P), 2)
+ *     Interest, period k:   =ROUND(IPMT(R/12, k, n, -P), 2)
+ *     Principal, period k:  =ROUND(PPMT(R/12, k, n, -P), 2)
+ *
+ * IPMT and PPMT work from an unrounded payment, so they can differ from
+ * this schedule by a cent or two after many periods; the balances here are
+ * what a lender's statement shows, with each period's interest rounded on
+ * the balance actually owed.
+ */
+import { daysInMonth } from "@entrypad/core";
+import { fraction, roundHalfUp } from "../rates.js";
+import type { Fraction } from "../rates.js";
+import type { Loan } from "./loan.js";
+
+/** One payment. Amounts are integer cents. */
+export interface LoanRow {
+  /** 1 for the first payment. */
+  number: number;
+  /** ISO date of the payment. */
+  date: string;
+  /** Balance owed before the payment. */
+  opening: number;
+  payment: number;
+  interest: number;
+  principal: number;
+  /** Balance owed after the payment. */
+  closing: number;
+}
+
+export interface LoanSchedule {
+  loan: Loan;
+  /** The number of payments. */
+  periods: number;
+  /** The periodic rate as an exact fraction: 6% paid monthly is 1/200. */
+  periodicRate: Fraction;
+  /** The level payment, in cents; the final payment may differ by the rounding. */
+  payment: number;
+  rows: LoanRow[];
+  totalPayments: number;
+  totalInterest: number;
+}
+
+/** Basis points in a whole, and periods a year. */
+const WHOLE = 10_000n;
+const perYear = (loan: Pick<Loan, "payments">) => (loan.payments === "monthly" ? 12 : 1);
+
+/** The number of payments a loan's term makes. */
+export const periodsOf = (loan: Pick<Loan, "term" | "payments">) => (loan.payments === "monthly" ? loan.term : loan.term / 12);
+
+/**
+ * The date `k` periods after `from`: the same day of the month, or the
+ * month's last day when it is shorter.
+ */
+export function paymentDate(from: string, k: number, payments: Loan["payments"]): string {
+  const year = +from.slice(0, 4);
+  const month = +from.slice(5, 7) - 1 + k * (payments === "monthly" ? 1 : 12);
+  const y = year + Math.floor(month / 12);
+  const m = (month % 12) + 1;
+  const d = Math.min(+from.slice(8, 10), daysInMonth(y, m));
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/**
+ * The level payment as an exact fraction, before rounding:
+ * P × r × (1 + r)^n / ((1 + r)^n − 1), with r = bp / D for D = 10,000 × periods a year,
+ * which is P × bp × (D + bp)^n / (D × ((D + bp)^n − D^n)). At a zero rate, P / n.
+ */
+export function exactPayment(principal: number, bp: number, periods: number, payments: Loan["payments"]): Fraction {
+  const n = BigInt(periods);
+  if (bp === 0) return fraction(BigInt(principal), n);
+  const d = WHOLE * BigInt(payments === "monthly" ? 12 : 1);
+  const b = BigInt(bp);
+  const grown = (d + b) ** n;
+  return fraction(BigInt(principal) * b * grown, d * (grown - d ** n));
+}
+
+/** The loan's schedule, every payment from the first to the last. This is a view: it posts nothing. */
+export function loanSchedule(loan: Loan): LoanSchedule {
+  const periods = periodsOf(loan);
+  const d = WHOLE * BigInt(perYear(loan));
+  const b = BigInt(loan.rate);
+  const payment = roundHalfUp(exactPayment(loan.principal, loan.rate, periods, loan.payments));
+  const rows: LoanRow[] = [];
+  let balance = loan.principal;
+  for (let k = 1; k <= periods && balance > 0; k++) {
+    const interest = roundHalfUp(fraction(BigInt(balance) * b, d));
+    // The last payment, or one that would repay more than is owed, clears the balance.
+    let principal = payment - interest;
+    if (k === periods || principal >= balance) principal = balance;
+    rows.push({
+      number: k,
+      date: paymentDate(loan.from, k, loan.payments),
+      opening: balance,
+      payment: principal + interest,
+      interest,
+      principal,
+      closing: balance - principal,
+    });
+    balance -= principal;
+  }
+  return {
+    loan,
+    periods,
+    periodicRate: fraction(b, d),
+    payment,
+    rows,
+    totalPayments: rows.reduce((s, r) => s + r.payment, 0),
+    totalInterest: rows.reduce((s, r) => s + r.interest, 0),
+  };
+}
+
+/** A calendar year of a schedule: the payments that fall in it. */
+export interface LoanYear {
+  year: number;
+  /** How many payments fall in the year. */
+  count: number;
+  /** Balance owed before the year's first payment, and after its last. */
+  opening: number;
+  closing: number;
+  payments: number;
+  interest: number;
+  principal: number;
+}
+
+/** The schedule's payments grouped by the calendar year they fall in. */
+export function loanYears(schedule: LoanSchedule): LoanYear[] {
+  const years: LoanYear[] = [];
+  for (const r of schedule.rows) {
+    const year = +r.date.slice(0, 4);
+    let y = years[years.length - 1];
+    if (!y || y.year !== year) years.push((y = { year, count: 0, opening: r.opening, closing: r.opening, payments: 0, interest: 0, principal: 0 }));
+    y.count++;
+    y.closing = r.closing;
+    y.payments += r.payment;
+    y.interest += r.interest;
+    y.principal += r.principal;
+  }
+  return years;
+}

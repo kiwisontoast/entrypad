@@ -1,6 +1,6 @@
 # The corporate finance pack
 
-The finance pack (`@entrypad/pack-finance`) adds two things to the shorthand: discounted cash flow models, and single projects with their NPV and IRR. Register it once before reading any text:
+The finance pack (`@entrypad/pack-finance`) adds three things to the shorthand: discounted cash flow models, single projects with their NPV and IRR, and loans in a book. Register it once before reading any text:
 
 ```ts
 import { registerPack } from "@entrypad/core";
@@ -9,13 +9,13 @@ import { financePack } from "@entrypad/pack-finance";
 registerPack(financePack);
 ```
 
-A model or a project is a block: a keyword line, then lines of assumptions below it, up to the next blank line or directive. It sits in the same `.entrypad` file as a book and posts nothing to it.
+A model or a project is a block: a keyword line, then lines of assumptions below it, up to the next blank line or directive. It sits in the same `.entrypad` file as a book and posts nothing to it. A loan is a directive in the book, like `asset`.
 
 The keyword starts a block only when the name follows it in double quotes, so a posting such as `Project Costs 500`, written as a debit at the first column, is still a posting. A keyword line that leaves out the quotes is still read as the block, and flagged with how to write it, when it doesn't end in an amount and the block's other word follows in lower case (`years` for a model, `rate` for a project).
 
 Every figure is worked out exactly. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
 
-The editor and the embed player read models and projects, and the editor underlines what the checks below find in them. The pack's visuals are still to come, so a `show dcf` or `show npv` line is accepted without a warning but draws nothing yet.
+The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. The pack's visuals are still to come, so a `show dcf`, `show npv` or `show loan` line is accepted without a warning but draws nothing yet.
 
 ## Discounted cash flow models
 
@@ -163,6 +163,102 @@ The quarry's restoration costs at the end make NPV negative at -99.99% and at 1,
 
 A `show npv` line refers to the project above it, or to the one its option names, as in `show npv: Second oven`. Nothing draws it yet, since the project visual is still to come.
 
+## Loans
+
+A `loan` line describes a loan the book carries, with level payments. Like `asset`, it posts nothing: the loan's schedule is a view worked out from the line, and a hint flags a payment whose interest or principal in the book differs from it.
+
+```
+book "Sunrise Bakery" period 2026-01-01..2026-12-31
+loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-03
+```
+
+| Part | What it says |
+| --- | --- |
+| `"Bank loan"` | The loan's name, in double quotes. It names the loan in the schedule and in hints. |
+| `account Notes Payable` | The liability account the loan is carried in. An account name that contains one of the loan line's words (`account`, `principal`, `rate`, `term`, `payments`, `from`) goes in double quotes, such as `account "Term Loan"`. |
+| `principal 6,000` | The amount borrowed. |
+| `rate 6%` | The annual interest rate, to a hundredth of a percent at most. It can be `0%`. |
+| `term 3 years` | The term, in years or months (`term 36 months`); at most 50 years. With annual payments it must be a whole number of years. |
+| `payments monthly` | `monthly` or `annually`. |
+| `from 2026-01-03` | The date the loan is taken out. |
+
+Every part is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it.
+
+### The schedule
+
+The first payment falls one period after the loan is taken out, on the same day of the month, or on the month's last day when it is shorter: a loan from 31 January pays on 28 February (29 in a leap year), then 31 March. The periodic rate is the annual rate over 12 for monthly payments, as `PMT(rate/12, n, pv)` uses it, and the annual rate itself for annual payments.
+
+- **The payment** is the level payment that repays the principal over the term, P × r ÷ (1 - (1 + r)^-n), worked out as an exact fraction and rounded once to the cent, half up.
+- **Each period's interest** is the balance owed before the payment times the periodic rate, rounded half up to the cent.
+- **The principal repaid** is the payment less that interest.
+- **The final payment** repays whatever is left plus that period's interest, so it takes up the rounding of all the periods before it.
+- **At a zero rate** each payment is the principal divided by the number of payments, rounded half up, and the last takes what is left.
+
+The bakery's loan above pays $182.53 a month from 3 February 2026:
+
+| Payment | Date | Opening balance | Payment | Interest | Principal | Closing balance |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3 Feb 2026 | 6,000.00 | 182.53 | 30.00 | 152.53 | 5,847.47 |
+| 2 | 3 Mar 2026 | 5,847.47 | 182.53 | 29.24 | 153.29 | 5,694.18 |
+| 3 | 3 Apr 2026 | 5,694.18 | 182.53 | 28.47 | 154.06 | 5,540.12 |
+| 35 | 3 Dec 2028 | 362.40 | 182.53 | 1.81 | 180.72 | 181.68 |
+| 36 | 3 Jan 2029 | 181.68 | 182.59 | 0.91 | 181.68 | 0.00 |
+
+Annual payments work the same way, a year apart:
+
+```
+book "Northfield Advisory" period 2026-04-01..2026-04-30
+loan "Equipment loan" account Notes Payable principal 10,000 rate 5% term 4 years payments annually from 2026-04-20
+```
+
+That loan pays $2,820.12 on 20 April each year from 2027, the last payment $2,820.11.
+
+To cross-check a monthly schedule in Excel or Google Sheets, with the principal in B1, the annual rate in B2 and the number of payments in B3:
+
+| Figure | Formula |
+| --- | --- |
+| Payment | `=ROUND(PMT(B2/12, B3, -B1), 2)` |
+| Interest in payment k | `=ROUND(IPMT(B2/12, k, B3, -B1), 2)` |
+| Principal in payment k | `=ROUND(PPMT(B2/12, k, B3, -B1), 2)` |
+
+For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent. IPMT and PPMT work from the unrounded payment and an unrounded balance, so after many periods they can drift from the schedule by a few cents, which the final payment settles; the schedule rounds each period's interest on the balance actually owed, as a lender's statement does.
+
+### Matching the book
+
+`loan-mismatch` compares each payment with the entries for its period, which runs from the day after the previous payment (or after the loan was taken out) to the payment date itself:
+
+- **Principal** recorded is the debits to the loan's account in the period.
+- **Interest** recorded is the debits to Interest Expense in the period. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
+
+Only payments whose periods start within the book's period and end by its latest entry are compared, and closing entries are left out. When two loans share an account their principal isn't compared, and when a book has more than one loan their interest isn't, since one Interest Expense account can't tell them apart.
+
+The bakery's full-year book follows the schedule: at each month end it accrues the interest of the payment due on the 3rd of the next month, and on the 3rd it records the payment as two entries, one for the interest and one for the principal. The cash flow statement shows the interest under operating activities and the principal under financing. Where an entry differs, the hint says by how much, and its fix changes the entry to the scheduled amount (moving the entry's one credit line with it). Where nothing is recorded, the fix adds an entry paying the amount in cash on the payment date.
+
+```
+book "Sunrise Bakery" period 2026-01-01..2026-02-28
+loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-03
+
+Jan 3  Borrow from the bank
+  Cash                6,000
+    Notes Payable
+
+Jan 31 Interest owed on the loan   [adjusting]
+  Interest Expense       30
+    Interest Payable
+
+Feb 3  Loan payment, interest
+  Interest Payable       30
+    Cash
+
+Feb 3  Loan payment, principal
+  Notes Payable         150
+    Cash
+```
+
+Here the hint flags the principal: the schedule repays $152.53 with the payment on February 3, 2026, and the book debits Notes Payable with $150.00.
+
+A `show loan` line refers to the book's first loan, or to the one its option names, as in `show loan: Bank loan`. Nothing draws it yet, since the loan visual is still to come.
+
 ## Settings
 
 These settings can be written in a file with `set`, like the core settings in the [shorthand reference](shorthand.md).
@@ -193,5 +289,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | `project-multiple-irr` | hint | A project's NPV is zero at more than one rate, so it has more than one IRR |
 | `project-no-irr` | hint | A project's NPV is never zero from -99.99% to 1,000%, so it shows no IRR |
 | `project-too-large` | error | A project's NPV or a present value at its rate is more than $90,071,992,547,409.91, too large to show |
+| `loan-mismatch` | hint | A loan payment whose interest or principal in the book differs from the loan's schedule, or isn't recorded |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

@@ -9,6 +9,11 @@ import { balanceSheet, incomeStatement, retainedEarnings, trialBalance } from ".
 import { depreciationSchedule } from "./schedules.js";
 import type { ScheduleRow } from "./schedules.js";
 import { equation, ledger } from "./views.js";
+// The full-year bakery has a loan line, which the finance pack reads. A test-only import: core never depends on the pack.
+import { financePack } from "../../pack-finance/src/index.ts";
+import { registerPack } from "./register.js";
+
+registerPack(financePack);
 
 const dir = new URL("../../../examples/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, dir), "utf8").replace(/\r\n/g, "\n");
