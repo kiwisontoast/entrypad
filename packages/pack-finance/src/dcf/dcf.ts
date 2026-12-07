@@ -204,11 +204,17 @@ export function bookBase(book: Book, year: number, settings: EntrypadSettings = 
   };
 }
 
-/** Projects every year's free cash flow, exactly. Needs the book when the model links to it. */
-export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettings = defaultSettings()): Projection {
+/**
+ * Projects every year's free cash flow, exactly. Needs the book when the
+ * model links to it. `linkedBase` is the book's base year when it has been
+ * read already (by `bookBase`), so a visual redrawing every frame of a drag
+ * doesn't read the book's statements again.
+ */
+export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettings = defaultSettings(), linkedBase?: DcfBase): Projection {
   const baseYear = inputs.firstYear - 1;
   let base: DcfBase;
-  if (inputs.baseYearBook !== undefined && book) base = bookBase(book, baseYear, settings);
+  if (inputs.baseYearBook !== undefined && linkedBase?.book && linkedBase.year === baseYear) base = linkedBase;
+  else if (inputs.baseYearBook !== undefined && book) base = bookBase(book, baseYear, settings);
   else {
     const revenue = cents(inputs.revenue ?? 0);
     base = { year: baseYear, revenue, nwc: mul(revenue, rate(inputs.workingCapital)) };

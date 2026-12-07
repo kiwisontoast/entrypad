@@ -13,6 +13,7 @@ export const financePack: Pack = joinParts("finance", [dcfPart, projectPart, loa
 
 export { bookBase, dcf, dcfGrid, project, valueProjection } from "./dcf/dcf.js";
 export type { DcfBase, DcfGrid, DcfOverrides, DcfResult, DcfTerminal, DcfTooLarge, DcfValuation, DcfYear, ExactYear, Projection, TerminalMethod } from "./dcf/dcf.js";
+export { editModel, modelChanges, withYearRate } from "./dcf/edit.js";
 export { formatMultiple, parseMultiple } from "./dcf/read.js";
 export type { DcfInputs } from "./dcf/read.js";
 export { dcfSettings } from "./dcf/settings.js";
