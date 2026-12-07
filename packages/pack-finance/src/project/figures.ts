@@ -4,9 +4,10 @@
  * basis points, every discount factor an exact fraction of BigInts, and
  * each figure is rounded once at the end. Floating point decides nothing.
  */
-import { add, discountFactor, div, formatDecimal, fraction, mul, neg, roundHalfUp, ZERO } from "../rates.js";
+import { add, compare, discountFactor, div, formatDecimal, fraction, mul, neg, roundHalfUp, sub, sum, ZERO } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { ProjectInputs } from "./read.js";
+import { allRoots } from "./roots.js";
 
 /** A cash flow at a time: `t` whole years after the first listed year. */
 export interface TimedFlow {
@@ -37,24 +38,6 @@ export function npv(flows: readonly TimedFlow[], bp: number): number {
   return roundHalfUp(npvExact(flows, bp));
 }
 
-/**
- * The sign of the NPV at a rate given as a fraction of one: 1 + r = n / d.
- * Multiplying the NPV by n^T (T the last time) leaves its sign alone and
- * clears every denominator, so this is a sum of BigInts:
- * the sum of CF_t * n^(T - t) * d^t.
- */
-function npvSign(flows: readonly TimedFlow[], n: bigint, d: bigint): -1 | 0 | 1 {
-  const last = flows.reduce((m, f) => Math.max(m, f.t), 0);
-  let total = 0n;
-  for (const f of flows) total += BigInt(f.amount) * n ** BigInt(last - f.t) * d ** BigInt(f.t);
-  return total < 0n ? -1 : total > 0n ? 1 : 0;
-}
-
-/** The sign of the NPV at a whole number of basis points. */
-const signAt = (flows: readonly TimedFlow[], bp: number) => npvSign(flows, BigInt(10_000 + bp), 10_000n);
-/** The sign of the NPV at a half basis point above `bp`: 1 + r = (20000 + 2bp + 1) / 20000. */
-const signAtHalf = (flows: readonly TimedFlow[], bp: number) => npvSign(flows, BigInt(20_000 + 2 * bp + 1), 20_000n);
-
 /** How often the cash flows change sign, in time order, skipping zeros. */
 export function signChanges(flows: readonly TimedFlow[]): number {
   let changes = 0;
@@ -69,48 +52,22 @@ export function signChanges(flows: readonly TimedFlow[]): number {
 }
 
 /**
- * IRR in basis points (decision 11), or undefined when there is none.
- *
- * Bisection on the exact NPV over whole basis points between -99.99% and
- * 1,000%, which brackets the rate where NPV changes sign between two
- * neighbouring basis points k and k + 1. The NPV's sign at k + 0.5 then
- * says which side of the half the zero lies, so the IRR is rounded to the
- * nearest basis point without ever being written as a decimal. A zero that
- * falls exactly on the half rounds away from zero, as `roundHalfUp` does.
- *
- * When the NPV has the same sign at both ends of the range, there is no
- * IRR, even if the NPV crosses zero twice in between (as it can when the
- * flows change sign more than once; the `project-sign-changes` hint says
- * so). Flows that never change sign have no IRR.
+ * Every IRR in basis points (decision 19), ascending: each distinct rate from
+ * -99.99% to 1,000% at which NPV is exactly zero, to the nearest basis point
+ * (half away from zero). Empty when there is none. See roots.ts for how
+ * Sturm's theorem finds them all, a repeated root included.
  */
-export function irr(flows: readonly TimedFlow[]): number | undefined {
-  if (signChanges(flows) === 0) return undefined;
-  let lo = IRR_LOW;
-  let hi = IRR_HIGH;
-  const sLo = signAt(flows, lo);
-  const sHi = signAt(flows, hi);
-  if (sLo === 0) return lo;
-  if (sHi === 0) return hi;
-  if (sLo === sHi) return undefined;
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    const s = signAt(flows, mid);
-    if (s === 0) return mid;
-    if (s === sLo) lo = mid;
-    else hi = mid;
-  }
-  const half = signAtHalf(flows, lo);
-  if (half === 0) return lo + 0.5 > 0 ? hi : lo;
-  // Still on the low end's side at the half: the zero lies above it.
-  return half === sLo ? hi : lo;
+export function irrs(flows: readonly TimedFlow[]): number[] {
+  return allRoots(flows, IRR_LOW, IRR_HIGH);
 }
 
 /**
- * Payback, interpolated within the year it is reached (decision 11): with
- * C the cumulative flow, k the first time C turns non-negative, it is
- * (k - 1) + (-C before k) / (flow at k), as an exact fraction of years.
- * A missing year adds nothing to C. Undefined when C never turns
- * non-negative; 0 when it never goes negative.
+ * Payback, interpolated within the year it is reached (decisions 11 and
+ * 20): with C the cumulative flow, k is the last time C turns non-negative,
+ * after which it stays non-negative to the end. Payback is
+ * (k - 1) + (-C before k) / (flow at k), as an exact fraction of years. A
+ * missing year adds nothing to C. It is 0 when C is never negative, and
+ * undefined when C ends negative.
  */
 export function paybackOf(values: readonly { t: number; value: Fraction }[]): Fraction | undefined {
   if (!values.length) return undefined;
@@ -118,16 +75,20 @@ export function paybackOf(values: readonly { t: number; value: Fraction }[]): Fr
   for (const v of values) byTime.set(v.t, add(byTime.get(v.t) ?? ZERO, v.value));
   const last = Math.max(0, ...values.map((v) => v.t));
   let before = ZERO;
+  let crossing: Fraction | undefined;
+  let negative = false;
   for (let k = 0; k <= last; k++) {
     const flow = byTime.get(k) ?? ZERO;
     const after = add(before, flow);
-    if (after.num >= 0n) {
-      if (k === 0) return ZERO;
-      return add(fraction(k - 1), div(neg(before), flow));
+    // Before the first year C is 0, not negative, so a crossing needs C negative first.
+    if (before.num < 0n && after.num >= 0n) crossing = add(fraction(k - 1), div(neg(before), flow));
+    if (after.num < 0n) {
+      negative = true;
+      crossing = undefined;
     }
     before = after;
   }
-  return undefined;
+  return negative ? crossing : ZERO;
 }
 
 /** Payback in years, as an exact fraction. See `paybackOf`. */
@@ -144,12 +105,15 @@ export function discountedPayback(flows: readonly TimedFlow[], bp: number): Frac
 export interface ProjectFigures {
   /** Cents, rounded once, half up. */
   npv: number;
-  /** Basis points, or undefined when there is no IRR. */
-  irr: number | undefined;
+  /** Every IRR in basis points, ascending; empty when there is none. */
+  irrs: number[];
   /** Years, exact. */
   payback: Fraction | undefined;
   discountedPayback: Fraction | undefined;
-  /** Present value of each flow, in cents, each rounded on its own. */
+  /**
+   * Present value of each flow, in cents, footed so the column adds up to
+   * NPV as shown (decision 5; see `footCents`).
+   */
   presentValues: number[];
   /** How often the flows change sign. */
   signChanges: number;
@@ -159,13 +123,43 @@ export function projectFigures(inputs: ProjectInputs, bp: number = inputs.rate):
   const flows = timedFlows(inputs);
   return {
     npv: npv(flows, bp),
-    irr: irr(flows),
+    irrs: irrs(flows),
     payback: payback(flows),
     discountedPayback: discountedPayback(flows, bp),
-    presentValues: flows.map((f) => roundHalfUp(mul(fraction(f.amount), discountFactor(bp, f.t)))),
+    presentValues: footCents(flows.map((f) => mul(fraction(f.amount), discountFactor(bp, f.t)))).parts,
     signChanges: signChanges(flows),
   };
 }
+
+/**
+ * Rounds parts to cents so they add up exactly to their total rounded once:
+ * each part is rounded half up, then any difference is spread a cent at a
+ * time over the parts whose rounding went furthest the other way (the
+ * largest remainder method). On a tie the larger part goes first, then the
+ * earlier.
+ *
+ * The same rule as `footCents` in rates.ts on the main line, which this
+ * branch predates; once both are merged, this should give way to that one.
+ */
+export function footCents(parts: readonly Fraction[], total: number = roundHalfUp(sum(parts))): { parts: number[]; total: number } {
+  const rounded = parts.map(roundHalfUp);
+  let diff = total - rounded.reduce((a, b) => a + b, 0);
+  if (diff !== 0) {
+    const step = diff > 0 ? 1 : -1;
+    // What rounding took away from each part: positive when it rounded down.
+    const lost = parts.map((p, i) => sub(p, fraction(rounded[i]!)));
+    const order = parts
+      .map((_, i) => i)
+      .sort((i, j) => compare(lost[j]!, lost[i]!) * step || compare(absolute(parts[j]!), absolute(parts[i]!)) || i - j);
+    for (let k = 0; diff !== 0; k = (k + 1) % order.length) {
+      rounded[order[k]!]! += step;
+      diff -= step;
+    }
+  }
+  return { parts: rounded, total };
+}
+
+const absolute = (a: Fraction): Fraction => (a.num < 0n ? neg(a) : a);
 
 /** NPV in cents at each rate given (basis points), for the NPV profile chart. */
 export function npvProfile(flows: readonly TimedFlow[], rates: readonly number[]): { rate: number; npv: number }[] {
@@ -175,6 +169,11 @@ export function npvProfile(flows: readonly TimedFlow[], rates: readonly number[]
 /** A payback in years to a number of decimal places, rounded half up: "2.4". */
 export function formatYears(years: Fraction, places: number): string {
   return formatDecimal(years, places);
+}
+
+/** IRRs to two places, joined: "-58.32%, 18.98%", or "None". */
+export function formatIrrs(bps: readonly number[]): string {
+  return bps.length ? bps.map(formatIrr).join(", ") : "None";
 }
 
 /** An IRR in basis points to two places: 1723 is "17.23%". */

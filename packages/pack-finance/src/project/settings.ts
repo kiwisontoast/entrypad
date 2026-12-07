@@ -1,7 +1,7 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, Model, PackCheck, PackSetting, Rule, ModelSubject } from "@entrypad/core";
 import { parsePercent } from "../rates.js";
-import { irr, signChanges, timedFlows } from "./figures.js";
+import { formatIrrs, irrs, signChanges, timedFlows } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 
 const GROUP = "Projects";
@@ -35,8 +35,8 @@ export const projectSettingSpecs: readonly PackSetting[] = [
 ];
 
 export const projectChecks: readonly PackCheck[] = [
-  { code: "project-sign-changes", severity: "hint", label: "A project's cash flows change sign more than once, so IRR can have several answers" },
-  { code: "project-no-irr", severity: "hint", label: "A project's NPV keeps one sign from -99.99% to 1,000%, so it shows no IRR" },
+  { code: "project-multiple-irr", severity: "hint", label: "A project's NPV is zero at more than one rate, so it has more than one IRR" },
+  { code: "project-no-irr", severity: "hint", label: "A project's NPV is never zero from -99.99% to 1,000%, so it shows no IRR" },
 ];
 
 /** The project settings as numbers: decimal places, and the rate step in basis points. */
@@ -50,15 +50,15 @@ const isProject = (m: Model): m is Model<ProjectInputs> => m.kind === "project";
 
 export const projectRules: readonly Rule<ModelSubject>[] = [
   {
-    code: "project-sign-changes",
+    code: "project-multiple-irr",
     severity: "hint",
     check: ({ model }) => {
       if (!isProject(model)) return [];
-      const n = signChanges(timedFlows(model.data));
-      if (n < 2) return [];
+      const found = irrs(timedFlows(model.data));
+      if (found.length < 2) return [];
       return [
         {
-          message: `The cash flows change sign ${n} times, so more than one rate can make NPV zero. Read IRR with care, or rely on NPV.`,
+          message: `NPV is zero at ${found.length} rates (${formatIrrs(found)}), since the cash flows change sign more than once. Read the IRRs with care, or rely on NPV.`,
           target: { source: model.data.sources.header },
         },
       ];
@@ -70,10 +70,10 @@ export const projectRules: readonly Rule<ModelSubject>[] = [
     check: ({ model }) => {
       if (!isProject(model)) return [];
       const flows = timedFlows(model.data);
-      if (signChanges(flows) === 0 || irr(flows) !== undefined) return [];
+      if (signChanges(flows) === 0 || irrs(flows).length) return [];
       return [
         {
-          message: "NPV has the same sign at -99.99% and at 1,000%, so no IRR is shown",
+          message: "NPV is never zero from -99.99% to 1,000%, so no IRR is shown",
           target: { source: model.data.sources.header },
         },
       ];

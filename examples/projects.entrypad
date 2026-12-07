@@ -26,14 +26,14 @@ project "Cafe fit-out" rate 10%
   2029   10,000
 show npv
 
-# Two sign changes. NPV is zero at about 4.8% and again at about 1,045%, outside the search range, so one IRR is shown.
+# Two sign changes. NPV is zero at about 4.8% and again at about 1,045%, outside the range, so one IRR is shown. The running total ends negative, so there is no payback.
 project "Market stall" rate 6%
   2026   -2,000
   2027   25,000
   2028  -24,000
 show npv
 
-# Two sign changes, with restoration costs at the end. NPV is negative at both -99.99% and 1,000%, so no IRR is shown (decision 11), though NPV is zero at two rates in between; Excel's IRR returns one of them.
+# Two sign changes, with restoration costs at the end: NPV is zero at two rates, so two IRRs are shown.
 project "Quarry extension" rate 8%
   2026  -50,000
   2027   40,000
@@ -45,4 +45,25 @@ show npv
 project "Recipe license" rate 12%
   2026  -1,000
   2027  20,000
+show npv
+
+# Nothing in the first year: the running total is zero, then negative, and pays back in the third.
+project "Deferred start" rate 5%
+  2026        0
+  2027  -10,000
+  2028   20,000
+show npv
+
+# A deposit first: the running total starts positive, goes negative, and pays back in the third year.
+project "Advance deposit" rate 7%
+  2026   10,000
+  2027  -50,000
+  2028   60,000
+show npv
+
+# NPV touches zero at 10% without changing sign (a repeated root), so 10% is the one IRR.
+project "Break-even refit" rate 10%
+  2026  -10,000
+  2027   22,000
+  2028  -12,100
 show npv
