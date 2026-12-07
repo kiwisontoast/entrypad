@@ -36,7 +36,7 @@ The plugin works offline. It makes no network requests, collects nothing and rea
 
 ## Building
 
-From the root of the Entrypad repository:
+The plugin's source lives in `apps/obsidian` of the [Entrypad repository](https://github.com/kiwisontoast/entrypad). From the root of that repository:
 
 ```sh
 pnpm install
