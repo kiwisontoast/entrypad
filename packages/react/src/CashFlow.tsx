@@ -424,7 +424,7 @@ function makeDraggable(
 
     const drawRow = (row: Row): Svgx => {
       const draggable = editable && row.entryId !== undefined;
-      const lit = row.entryId !== undefined && state.highlight?.entry === row.entryId;
+      const lit = (row.entryId !== undefined && state.highlight?.entry === row.entryId) || (state.highlight?.rows?.includes(row.id) ?? false);
       const picked = row.entryId !== undefined && state.picking === row.entryId;
       const strong = row.style === "heading" || row.style === "total" || row.style === "grand";
       const amountRight = row.column === "outer" ? g.outerRight : g.innerRight;

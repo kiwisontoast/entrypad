@@ -1,10 +1,16 @@
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-/** What the reader is pointing at: an entry, and optionally one of its lines. */
+/**
+ * What the reader is pointing at: an entry, and optionally one of its lines;
+ * or, from a visual that isn't about entries (a DCF's base year, say), the
+ * statement rows it stands for, by their element ids.
+ */
 export interface Highlight {
-  entry: string;
+  entry?: string;
   line?: number;
+  /** Ids of statement rows to light, such as the cash flow statement's `cf-adj-depreciation-expense`. */
+  rows?: readonly string[];
 }
 
 export interface HighlightStore {
@@ -18,7 +24,7 @@ export interface HighlightStore {
 
 const HighlightContext = createContext<HighlightStore | null>(null);
 
-const same = (a: Highlight | null, b: Highlight | null) => a?.entry === b?.entry && a?.line === b?.line;
+const same = (a: Highlight | null, b: Highlight | null) => a?.entry === b?.entry && a?.line === b?.line && (a?.rows ?? []).join() === (b?.rows ?? []).join();
 
 function useStore(): HighlightStore {
   const [value, setValue] = useState<Highlight | null>(null);
