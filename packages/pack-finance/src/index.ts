@@ -45,3 +45,26 @@ export {
   ZERO,
 } from "./rates.js";
 export type { Fraction, PercentResult } from "./rates.js";
+
+export {
+  discountedPayback,
+  formatIrr,
+  formatYears,
+  IRR_HIGH,
+  IRR_LOW,
+  irr,
+  npv,
+  npvExact,
+  npvProfile,
+  payback,
+  paybackOf,
+  projectFigures,
+  signChanges,
+  timedFlows,
+} from "./project/figures.js";
+export type { ProjectFigures, TimedFlow } from "./project/figures.js";
+export { projectChanges } from "./project/edit.js";
+export { MAX_PROJECT_YEARS, projectReader } from "./project/read.js";
+export type { ProjectFlow, ProjectInputs } from "./project/read.js";
+export { projectSettings } from "./project/settings.js";
+export { projectForShow } from "./project/show.js";

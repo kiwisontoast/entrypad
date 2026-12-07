@@ -1,0 +1,82 @@
+import { getSetting } from "@entrypad/core";
+import type { EntrypadSettings, Model, PackCheck, PackSetting, Rule, ModelSubject } from "@entrypad/core";
+import { parsePercent } from "../rates.js";
+import { irr, signChanges, timedFlows } from "./figures.js";
+import type { ProjectInputs } from "./read.js";
+
+const GROUP = "Projects";
+
+/** Steps the rate handle can move by, written as a set line spells them. */
+const RATE_STEPS = ["0.01%", "0.05%", "0.1%", "0.25%", "0.5%", "1%"] as const;
+
+export const projectSettingSpecs: readonly PackSetting[] = [
+  {
+    key: "project.paybackDecimals",
+    group: GROUP,
+    label: "Payback decimal places",
+    description: "How many decimal places payback and discounted payback are shown to, in years. They are rounded half up.",
+    scope: "file",
+    type: "number",
+    min: 0,
+    max: 4,
+    step: 1,
+    default: 1,
+  },
+  {
+    key: "project.rateStep",
+    group: GROUP,
+    label: "Rate handle step",
+    description: "How far the discount rate moves for each arrow key press, and the steps a drag of the rate handle snaps to.",
+    scope: "file",
+    type: "choice",
+    choices: RATE_STEPS.map((v) => ({ value: v, label: v })),
+    default: "0.25%",
+  },
+];
+
+export const projectChecks: readonly PackCheck[] = [
+  { code: "project-sign-changes", severity: "hint", label: "A project's cash flows change sign more than once, so IRR can have several answers" },
+  { code: "project-no-irr", severity: "hint", label: "A project's NPV keeps one sign from -99.99% to 1,000%, so it shows no IRR" },
+];
+
+/** The project settings as numbers: decimal places, and the rate step in basis points. */
+export function projectSettings(settings: EntrypadSettings): { paybackDecimals: number; rateStep: number } {
+  const places = getSetting(settings, "project.paybackDecimals");
+  const step = parsePercent(String(getSetting(settings, "project.rateStep") ?? "0.25%"));
+  return { paybackDecimals: typeof places === "number" ? places : 1, rateStep: step.ok && step.bp > 0 ? step.bp : 25 };
+}
+
+const isProject = (m: Model): m is Model<ProjectInputs> => m.kind === "project";
+
+export const projectRules: readonly Rule<ModelSubject>[] = [
+  {
+    code: "project-sign-changes",
+    severity: "hint",
+    check: ({ model }) => {
+      if (!isProject(model)) return [];
+      const n = signChanges(timedFlows(model.data));
+      if (n < 2) return [];
+      return [
+        {
+          message: `The cash flows change sign ${n} times, so more than one rate can make NPV zero. Read IRR with care, or rely on NPV.`,
+          target: { source: model.data.sources.header },
+        },
+      ];
+    },
+  },
+  {
+    code: "project-no-irr",
+    severity: "hint",
+    check: ({ model }) => {
+      if (!isProject(model)) return [];
+      const flows = timedFlows(model.data);
+      if (signChanges(flows) === 0 || irr(flows) !== undefined) return [];
+      return [
+        {
+          message: "NPV has the same sign at -99.99% and at 1,000%, so no IRR is shown",
+          target: { source: model.data.sources.header },
+        },
+      ];
+    },
+  },
+];

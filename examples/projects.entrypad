@@ -1,0 +1,48 @@
+# Single projects for the finance pack: NPV, IRR, payback and discounted payback.
+
+# The spec's example: one outlay, then four years of savings.
+project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+
+# No line for 2029 (the van is off the road for a refit), so that year has no cash flow; one amount has cents.
+project "Delivery van" rate 8.5%
+  2026   -30,000
+  2027  9,250.75
+  2028     9,500
+  2030    10,000
+  2031     8,000
+show npv
+
+# Never pays back: a negative NPV, a negative IRR, and no payback of either kind.
+project "Cafe fit-out" rate 10%
+  2026  -60,000
+  2027   10,000
+  2028   10,000
+  2029   10,000
+show npv
+
+# Two sign changes. NPV is zero at about 4.8% and again at about 1,045%, outside the search range, so one IRR is shown.
+project "Market stall" rate 6%
+  2026   -2,000
+  2027   25,000
+  2028  -24,000
+show npv
+
+# Two sign changes, with restoration costs at the end. NPV is negative at both -99.99% and 1,000%, so no IRR is shown (decision 11), though NPV is zero at two rates in between; Excel's IRR returns one of them.
+project "Quarry extension" rate 8%
+  2026  -50,000
+  2027   40,000
+  2028   40,000
+  2029  -20,000
+show npv
+
+# IRR is 1,900%, above the 1,000% the search goes to, so no IRR is shown.
+project "Recipe license" rate 12%
+  2026  -1,000
+  2027  20,000
+show npv

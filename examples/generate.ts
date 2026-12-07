@@ -12,6 +12,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { projectSamples } from "./projects.ts";
 
 type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 type Normal = "debit" | "credit";
@@ -790,5 +791,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     writeFileSync(new URL(`${s.slug}.entrypad`, dir), s.text);
     writeFileSync(new URL(`${s.slug}.expected.json`, dir), JSON.stringify(s.expected, null, 2) + "\n");
     console.log(`Wrote ${s.slug}: ${s.expected.entries} entries`);
+  }
+  for (const s of projectSamples()) {
+    writeFileSync(new URL(`${s.slug}.entrypad`, dir), s.text);
+    writeFileSync(new URL(`${s.slug}.expected.json`, dir), JSON.stringify(s.expected, null, 2) + "\n");
+    console.log(`Wrote ${s.slug}: ${s.expected.projects.length} projects`);
   }
 }

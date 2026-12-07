@@ -97,6 +97,58 @@ A book shorter than a year still links. Its figures are used as they stand, neve
 
 ## Projects: NPV and IRR
 
+A `project` block lists one investment's cash flows by year, with the rate to discount them at:
+
+```
+project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+```
+
+The project line gives a name in double quotes and the discount rate, written to a hundredth of a percent at most and above -100%. Each line below it is a year written in full and that year's net cash flow. Amounts are read as in entries (commas, cents, `$`, and `k` when `parsing.thousandsSuffix` is on), except that here a negative amount means money going out: a minus sign or parentheses mark an outflow. Lining the amounts up is optional.
+
+The first year listed is time 0, the outlay. Every later year is discounted for the number of years after the first, so the years must be in order and each listed once. A year can be left out, and then has no cash flow:
+
+```
+project "Delivery van" rate 8.5%
+  2026   -30,000
+  2027  9,250.75
+  2028     9,500
+  2030    10,000
+  2031     8,000
+```
+
+Here 2030 is discounted for four years. A project needs at least two years, and can span at most 100.
+
+A project reports four figures:
+
+- **NPV**: each year's cash flow divided by (1 + rate) to the power of its time, added up. Every discount factor is an exact fraction, and the total is rounded to the cent once, half up. For the second oven it is 711.32.
+- **IRR**: the rate at which NPV is zero, to the nearest basis point (0.01%). It is found by bisection on the exact NPV between -99.99% and 1,000%. Once two neighbouring basis points bracket the zero, the sign of NPV halfway between them decides which way it rounds, so no decimal approximation is involved. When NPV has the same sign at both ends of that range there is no IRR, and the project says so. For the second oven it is 9.68%.
+- **Payback**: how long the cumulative cash flow takes to stop being negative. In the year k where that first happens, the year is split evenly: payback is (k - 1) plus the cumulative flow still to recover at the start of that year, divided by the year's flow. The second oven's cumulative flow reaches exactly zero at the end of 2029, so its payback is 3.0 years. A missing year adds nothing. If the cumulative flow never stops being negative there is no payback; if it is never negative, payback is 0.
+- **Discounted payback**: the same, on each year's present value instead of its cash flow. For the second oven it is 3.9 years.
+
+Paybacks are shown to one decimal place, rounded half up; `project.paybackDecimals` changes that. The figures are counted from the first time the cumulative flow stops being negative, even if a later outflow takes it negative again.
+
+To check a project in Excel, put the cash flows for every year in A1 to An (0 for a missing year) and the rate in B1. Then `=A1 + NPV(B1, A2:An)` gives NPV, since Excel's `NPV` discounts its first value by one year, and `=IRR(A1:An)` gives IRR. Rounded with `ROUND(..., 2)` and `ROUND(..., 4)`, they match Entrypad's figures, apart from the cases with no IRR below.
+
+When the cash flows change sign more than once, more than one rate can make NPV zero, and a `project-sign-changes` hint says so:
+
+```
+project "Quarry extension" rate 8%
+  2026  -50,000
+  2027   40,000
+  2028   40,000
+  2029  -20,000
+```
+
+The quarry's NPV is negative at -99.99% and at 1,000%, but positive at 0%, so it is zero at two rates in between. Entrypad shows no IRR here and a `project-no-irr` hint explains why; Excel's `IRR` returns one of the two rates, depending on its starting guess. NPV is the figure to rely on for such a project. The same hint appears when a project's IRR lies above 1,000%.
+
+`show npv` draws the `ProjectCashFlows` visual for the project above it, or for a project named in its option, as in `show npv: Second oven`. The visual has a bar for each year to drag up or down, a handle for the rate, the four figures, and the NPV profile: NPV against the rate, crossing zero at the IRR. Every drag has a keyboard equivalent, and the rate handle moves in steps of `project.rateStep`. A drag rewrites only the value it changes in the block's text.
+
 ## Loans
 
 ## Settings
@@ -113,6 +165,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | `dcf.waccStep` | `1%` | WACC step between rows of the grid: `0.25%`, `0.5%`, `1%` or `2%` |
 | `dcf.growthStep` | `0.5%` | Terminal growth step between columns: `0.25%`, `0.5%` or `1%` |
 | `dcf.multipleStep` | `0.5x` | Exit multiple step between columns, when the terminal value is a multiple: `0.5x`, `1x` or `2x` |
+| `project.paybackDecimals` | 1 | Decimal places for payback and discounted payback, 0 to 4 |
+| `project.rateStep` | 0.25% | How far the rate handle moves per arrow key press, and the steps a drag snaps to: 0.01%, 0.05%, 0.1%, 0.25%, 0.5% or 1% |
 
 ## Checks
 
@@ -123,5 +177,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `terminal-value-share` | hint | A terminal value worth more than `dcf.terminalShareHint` of enterprise value |
 | `short-base-year` | hint | A linked book that covers less than a year |
 | `base-year-gap` | warning | A model whose first year isn't the year after its linked book's period |
+| `project-sign-changes` | hint | A project's cash flows change sign more than once, so IRR can have several answers |
+| `project-no-irr` | hint | A project's NPV has the same sign at -99.99% and at 1,000%, so it shows no IRR |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

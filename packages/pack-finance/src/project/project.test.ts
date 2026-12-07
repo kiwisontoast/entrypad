@@ -1,0 +1,344 @@
+import { readFileSync } from "node:fs";
+import { applyChanges, defaultSettings, diagnoseModels, parse, registerPack, unregisterPack } from "@entrypad/core";
+import type { Model, ParseResult } from "@entrypad/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { projectSamples } from "../../../../examples/projects.ts";
+import { financePack } from "../index.js";
+import { fraction } from "../rates.js";
+import { projectChanges } from "./edit.js";
+import { discountedPayback, formatIrr, formatYears, irr, npv, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
+import type { TimedFlow } from "./figures.js";
+import type { ProjectInputs } from "./read.js";
+import { projectSettings } from "./settings.js";
+import { projectForShow } from "./show.js";
+
+const doc = readFileSync(new URL("../../../../docs/finance.md", import.meta.url), "utf8");
+const goldenText = readFileSync(new URL("../../../../examples/projects.entrypad", import.meta.url), "utf8");
+const golden = JSON.parse(readFileSync(new URL("../../../../examples/projects.expected.json", import.meta.url), "utf8")) as ReturnType<
+  typeof projectSamples
+>[0]["expected"];
+
+beforeAll(() => registerPack(financePack));
+afterAll(() => unregisterPack(financePack.id));
+
+const projects = (r: ParseResult) => r.models.filter((m): m is Model<ProjectInputs> => m.kind === "project");
+const flows = (...pairs: [number, number][]): TimedFlow[] => pairs.map(([t, amount]) => ({ t, amount }));
+/** Dollars as integer cents. */
+const $ = (d: number) => Math.round(d * 100);
+const dollars = (cents: number) =>
+  `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(cents) / 100).toLocaleString("en-US")}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;
+
+describe("docs/finance.md, projects section", () => {
+  const section = doc.slice(doc.indexOf("## Projects: NPV and IRR"), doc.indexOf("## Loans"));
+  const blocks = [...section.matchAll(/^```(\w*)\r?\n([\s\S]*?)^```/gm)].map((m) => m[2]!);
+
+  const expectations: ((r: ParseResult) => void)[] = [
+    (r) => {
+      const [p] = projects(r);
+      expect(p).toMatchObject({ name: "Second oven", data: { rate: 900 } });
+      expect(r.shows.map((s) => s.visual)).toEqual(["npv"]);
+      const f = projectFigures(p!.data);
+      expect([dollars(f.npv), formatIrr(f.irr!), formatYears(f.payback!, 1), formatYears(f.discountedPayback!, 1)]).toEqual([
+        "711.32",
+        "9.68%",
+        "3.0",
+        "3.9",
+      ]);
+      expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+    },
+    (r) => {
+      const [p] = projects(r);
+      expect(timedFlows(p!.data).map((f) => [f.t, f.amount])).toEqual([
+        [0, -3_000_000],
+        [1, 925_075],
+        [2, 950_000],
+        [4, 1_000_000],
+        [5, 800_000],
+      ]);
+    },
+    (r) => {
+      const [p] = projects(r);
+      expect(projectFigures(p!.data).irr).toBeUndefined();
+      expect(diagnoseModels(r.models, r.book, r.resolved).map((d) => [d.code, d.severity])).toEqual([
+        ["project-sign-changes", "hint"],
+        ["project-no-irr", "hint"],
+      ]);
+    },
+  ];
+
+  it("has an expectation for every code block", () => expect(blocks).toHaveLength(expectations.length));
+  blocks.forEach((text, i) => {
+    it(`block ${i + 1}: ${text.split("\n")[0]}`, () => {
+      const r = parse(text);
+      expect(r.diagnostics).toEqual([]);
+      expectations[i]!(r);
+    });
+  });
+});
+
+describe("the project goldens in examples/projects.entrypad", () => {
+  it("is what the generator writes", () => {
+    expect(goldenText.replace(/\r\n/g, "\n")).toBe(projectSamples()[0]!.text);
+  });
+
+  let r: ParseResult;
+  beforeAll(() => {
+    r = parse(goldenText);
+  });
+
+  it("reads every project without a problem", () => {
+    expect(r.diagnostics).toEqual([]);
+    expect(projects(r).map((p) => p.name)).toEqual(golden.projects.map((p) => p.name));
+  });
+
+  for (const [i, want] of golden.projects.entries()) {
+    it(`agrees with the independent figures for ${want.name}`, () => {
+      const p = projects(r)[i]!;
+      const f = projectFigures(p.data);
+      const years = (v: ReturnType<typeof payback>, places: number) => (v === undefined ? null : formatYears(v, places));
+      expect({
+        npv: dollars(f.npv),
+        irr: f.irr === undefined ? null : formatIrr(f.irr),
+        payback: years(f.payback, 1),
+        discountedPayback: years(f.discountedPayback, 1),
+        paybackFine: years(f.payback, 4),
+        discountedPaybackFine: years(f.discountedPayback, 4),
+        presentValues: f.presentValues.map(dollars),
+        signChanges: f.signChanges,
+      }).toEqual({
+        npv: want.npv,
+        irr: want.irr,
+        payback: want.payback,
+        discountedPayback: want.discountedPayback,
+        paybackFine: want.paybackFine,
+        discountedPaybackFine: want.discountedPaybackFine,
+        presentValues: want.presentValues,
+        signChanges: want.signChanges,
+      });
+    });
+  }
+
+  it("each show npv line draws the project above it", () => {
+    expect(r.shows.map((s) => projectForShow(r.models, s)?.name)).toEqual(golden.projects.map((p) => p.name));
+  });
+});
+
+describe("reading a project block", () => {
+  const read = (text: string) => parse(text);
+  const at = (text: string, r: ParseResult) => r.diagnostics.map((d) => [d.code, d.message, text.slice(d.target.source!.from, d.target.source!.to)]);
+
+  it("reads parentheses, dollar signs and cents, with negative amounts as outflows", () => {
+    const r = read('project "Kiosk" rate 7.25%\n  2026 ($12,000.50)\n  2027 $5,000\n  2028 8k\n');
+    expect(r.diagnostics).toEqual([]);
+    expect(projects(r)[0]!.data.flows.map((f) => f.amount)).toEqual([-1_200_050, 500_000, 800_000]);
+    expect(projects(r)[0]!.data.rate).toBe(725);
+  });
+
+  it("keeps the exact places of every value, for squiggles and write-back", () => {
+    const text = 'project "Oven" rate 9%\n  2026  -48,000\n  2027   14,000\n';
+    const p = projects(read(text))[0]!;
+    expect(text.slice(p.data.sources.rate.from, p.data.sources.rate.to)).toBe("9%");
+    expect(text.slice(p.data.sources.header.from, p.data.sources.header.to)).toBe('project "Oven" rate 9%');
+    expect(p.data.flows.map((f) => [text.slice(f.sources.year.from, f.sources.year.to), text.slice(f.sources.amount.from, f.sources.amount.to)])).toEqual([
+      ["2026", "-48,000"],
+      ["2027", "14,000"],
+    ]);
+  });
+
+  it("flags a project line it can't read", () => {
+    for (const header of ['project "Oven"', "project Oven rate 9%", 'project "Oven" at 9%', 'project "Oven" rate 9% extra']) {
+      const text = `${header}\n  2026 -100\n  2027 120\n`;
+      const r = read(text);
+      expect(at(text, r)).toEqual([["unreadable-line", 'Write the project line as: project "Name" rate 9%', header]]);
+      expect(r.models).toEqual([]);
+    }
+  });
+
+  it("flags a rate it can't read, or one at -100% or below", () => {
+    let text = 'project "Oven" rate 9.125%\n  2026 -100\n  2027 120\n';
+    expect(at(text, read(text))).toEqual([
+      ["invalid-amount", '"9.125%" goes beyond a hundredth of a percent; write it to two places at most, e.g. 8.25%', "9.125%"],
+    ]);
+    text = 'project "Oven" rate -100%\n  2026 -100\n  2027 120\n';
+    expect(at(text, read(text))).toEqual([["invalid-amount", "A discount rate must be above -100%", "-100%"]]);
+  });
+
+  it("flags cash flow lines it can't read, underlining just the part at fault", () => {
+    const text = [
+      'project "Oven" rate 9%',
+      "  2026 -100",
+      "  27 50",
+      "  2027 12x",
+      "  2028",
+      "  2028 10",
+      "  2028 10",
+      "  2027 5",
+      "  2200 5",
+    ].join("\n");
+    const r = read(text);
+    expect(at(text, r)).toEqual([
+      ["unreadable-line", '"27" isn\'t a year. Write it in full, e.g. 2027.', "27"],
+      ["invalid-amount", '"12x" isn\'t a number', "12x"],
+      ["unreadable-line", "Write each year on its own line as: 2027 14,000 (negative for an outflow)", "2028"],
+      ["unreadable-line", "2028 is listed more than once", "2028"],
+      ["unreadable-line", "2027 is listed after 2028. List the years in order.", "2027"],
+      ["unreadable-line", "A project can span at most 100 years from its first year", "2200"],
+    ]);
+    expect(r.models).toEqual([]);
+  });
+
+  it("needs at least two years", () => {
+    const text = 'project "Oven" rate 9%\n  2026 -100\n';
+    expect(at(text, read(text))).toEqual([
+      ["unreadable-line", "A project needs at least two years of cash flows below its project line, the first of them the outlay", 'project "Oven" rate 9%'],
+    ]);
+  });
+
+  it("ends at a blank line, leaving what follows to the book", () => {
+    const r = read('project "Oven" rate 9%\n  2026 -100\n  2027 120\n\n1/2 Sale\n  Cash 50\n    Sales Revenue\n');
+    expect(projects(r)).toHaveLength(1);
+    expect(r.book.entries).toHaveLength(1);
+  });
+});
+
+describe("NPV", () => {
+  it("discounts each flow by its time from the first year, and rounds once", () => {
+    // 100 a year for three years at 10%: 90.909... + 82.644... + 75.131... = 248.685..., rounded once to 248.69.
+    expect(npv(flows([0, 0], [1, 10_000], [2, 10_000], [3, 10_000]), 1000)).toBe(24_869);
+    // Each present value rounded on its own would add up to 248.68.
+    expect(projectFigures({ rate: 1000, flows: [2026, 2027, 2028, 2029].map((year, i) => ({ year, amount: i ? 10_000 : 0, sources: undefined! })), sources: undefined! }).presentValues).toEqual([
+      0, 9_091, 8_264, 7_513,
+    ]);
+  });
+
+  it("is the plain sum at 0%", () => {
+    expect(npv(flows([0, -$(48_000)], [1, $(14_000)], [2, $(16_000)], [3, $(18_000)], [4, $(12_000)]), 0)).toBe($(12_000));
+  });
+});
+
+describe("IRR", () => {
+  it("is exact where the zero falls on a whole basis point", () => {
+    expect(irr(flows([0, -10_000], [1, 11_000]))).toBe(1000);
+    expect(irr(flows([0, -10_000], [1, 10_050]))).toBe(50);
+    expect(irr(flows([0, -10_000], [1, 10_000]))).toBe(0);
+  });
+
+  it("rounds a zero exactly on the half basis point away from zero, as roundHalfUp does", () => {
+    // 20,001 / 20,000 - 1 is 0.005%, half a basis point.
+    expect(irr(flows([0, -20_000], [1, 20_001]))).toBe(1);
+    expect(irr(flows([0, -20_000], [1, 19_999]))).toBe(-1);
+  });
+
+  it("rounds to the nearer basis point either side of the half", () => {
+    // 0.0049% and 0.0051%.
+    expect(irr(flows([0, -1_000_000], [1, 1_000_049]))).toBe(0);
+    expect(irr(flows([0, -1_000_000], [1, 1_000_051]))).toBe(1);
+  });
+
+  it("finds the ends of the range, and nothing beyond them", () => {
+    expect(irr(flows([0, -10_000], [1, 1]))).toBe(-9_999);
+    expect(irr(flows([0, -10_000], [1, 110_000]))).toBe(100_000);
+    expect(irr(flows([0, -10_000], [1, 110_001]))).toBeUndefined();
+  });
+
+  it("has no answer when the flows never change sign", () => {
+    expect(irr(flows([0, 10_000], [1, 10_000]))).toBeUndefined();
+    expect(irr(flows([0, -10_000], [1, 0]))).toBeUndefined();
+    expect(irr(flows([0, 0], [1, 0]))).toBeUndefined();
+  });
+
+  it("counts sign changes, skipping zeros", () => {
+    expect(signChanges(flows([0, -1], [1, 0], [2, -1], [3, 2], [4, 0], [5, -3]))).toBe(2);
+  });
+});
+
+describe("payback", () => {
+  it("interpolates within the year it is reached", () => {
+    // Cumulative -1,000, -600, -100, then 300 in year 3: 2 + 100 / 400 = 2.25.
+    const f = flows([0, -1_000], [1, 400], [2, 500], [3, 400]);
+    expect(payback(f)).toEqual(fraction(9, 4));
+    expect(formatYears(payback(f)!, 1)).toBe("2.3");
+    expect(formatYears(payback(f)!, 0)).toBe("2");
+  });
+
+  it("counts a missing year as no cash flow", () => {
+    // Year 2 is missing: cumulative stays at -200 through it, then 400 arrives in year 3: 2 + 200 / 400.
+    expect(payback(flows([0, -1_000], [1, 800], [3, 400]))).toEqual(fraction(5, 2));
+  });
+
+  it("is reached the first time, even if a later outflow undoes it", () => {
+    expect(payback(flows([0, -100], [1, 200], [2, -300]))).toEqual(fraction(1, 2));
+  });
+
+  it("is 0 with no outlay, and missing when never reached", () => {
+    expect(payback(flows([0, 100], [1, 100]))).toEqual(fraction(0));
+    expect(payback(flows([0, -100], [1, 50]))).toBeUndefined();
+    expect(paybackOf([])).toBeUndefined();
+  });
+
+  it("discounts each flow first for discounted payback", () => {
+    // At 100%: -100, then 100/2 = 50, then 200/4 = 50: cumulative reaches 0 at the end of year 2.
+    expect(discountedPayback(flows([0, -100], [1, 100], [2, 200]), 10_000)).toEqual(fraction(2));
+  });
+});
+
+describe("settings", () => {
+  it("reads the payback places and the rate step from set lines", () => {
+    const r = parse('set project.paybackDecimals 3\nset project.rateStep 0.1%\n\nproject "Oven" rate 9%\n  2026 -100\n  2027 120\n');
+    expect(r.diagnostics).toEqual([]);
+    expect(projectSettings(r.resolved)).toEqual({ paybackDecimals: 3, rateStep: 10 });
+    expect(projectSettings(defaultSettings())).toEqual({ paybackDecimals: 1, rateStep: 25 });
+    expect(parse("set project.rateStep 0.3%").diagnostics.map((d) => d.code)).toEqual(["unknown-setting"]);
+  });
+
+  it("turns the checks off", () => {
+    const r = parse('set diagnostics.project-sign-changes off\n\nproject "Q" rate 8%\n  2026 -500\n  2027 400\n  2028 400\n  2029 -200\n');
+    expect(diagnoseModels(r.models, r.book, r.resolved).map((d) => d.code)).toEqual(["project-no-irr"]);
+  });
+
+  it("hints when the IRR lies above 1,000%, and underlines the project line", () => {
+    const text = 'project "License" rate 12%\n  2026 -1,000\n  2027 20,000\n';
+    const r = parse(text);
+    const [d] = diagnoseModels(r.models, r.book, r.resolved);
+    expect(d!.code).toBe("project-no-irr");
+    expect(text.slice(d!.target.source!.from, d!.target.source!.to)).toBe('project "License" rate 12%');
+  });
+});
+
+describe("projectChanges", () => {
+  const text = '# Oven\nproject "Second oven" rate 9%\n  2026  -48,000\n  2027   14,000\n  2028   16,000\nshow npv\n';
+  const model = () => projects(parse(text))[0]!;
+  const withData = (change: (d: ProjectInputs) => ProjectInputs) => {
+    const m = model();
+    return applyChanges(text, projectChanges(text, m, change(m.data)));
+  };
+
+  it("rewrites only a changed rate", () => {
+    expect(withData((d) => ({ ...d, rate: 1075 }))).toBe(text.replace("rate 9%", "rate 10.75%"));
+  });
+
+  it("rewrites a changed amount, keeping the column's right edge", () => {
+    const next = withData((d) => ({ ...d, flows: d.flows.map((f, i) => (i === 1 ? { ...f, amount: 914_000 } : f)) }));
+    expect(next).toBe(text.replace("2027   14,000", "2027    9,140"));
+    const longer = withData((d) => ({ ...d, flows: d.flows.map((f, i) => (i === 1 ? { ...f, amount: -12_345_678 } : f)) }));
+    expect(longer).toBe(text.replace("2027   14,000", "2027 -123,456.78"));
+  });
+
+  it("writes the lines afresh when the years change", () => {
+    const next = withData((d) => ({ ...d, flows: [...d.flows, { year: 2030, amount: 500_000, sources: d.flows[0]!.sources }] }));
+    expect(next).toBe(text.replace("  2028   16,000\n", "  2028   16,000\n  2030    5,000\n"));
+  });
+
+  it("round-trips through the parser", () => {
+    const next = withData((d) => ({ ...d, rate: 1250, flows: d.flows.map((f) => ({ ...f, amount: f.amount * 2 })) }));
+    const again = projects(parse(next))[0]!.data;
+    expect([again.rate, again.flows.map((f) => f.amount)]).toEqual([1250, [-9_600_000, 2_800_000, 3_200_000]]);
+  });
+
+  it("keeps Windows line endings", () => {
+    const crlf = text.replace(/\n/g, "\r\n");
+    const m = projects(parse(crlf))[0]!;
+    const next = applyChanges(crlf, projectChanges(crlf, m, { ...m.data, flows: [...m.data.flows, { year: 2029, amount: 100, sources: m.data.flows[0]!.sources }] }));
+    expect(next).toContain("16,000\r\n  2029        1\r\nshow");
+  });
+});
