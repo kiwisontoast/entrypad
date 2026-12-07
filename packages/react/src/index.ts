@@ -7,6 +7,8 @@ export type { Highlight, HighlightStore } from "./highlight.js";
 export { TAccount, postingId, reclassify, tAccountId } from "./TAccount.js";
 export type { TAccountProps } from "./TAccount.js";
 export { staticSvg } from "./visual.js";
+// Building blocks for packs' visuals, which follow the same Dragology rules.
+export { amountStep, money, useFindings, viewBook } from "./visual.js";
 export type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 export { PostingBoard } from "./PostingBoard.js";
 export type { BoardValue, DraftCard, PostingBoardProps } from "./PostingBoard.js";

@@ -2,12 +2,13 @@ import { applyChanges, diagnose, diagnoseModels, parse, registerPack, resolveSet
 import type { Book, Model } from "@entrypad/core";
 import { financePack, projectChanges } from "@entrypad/pack-finance";
 import type { ProjectInputs } from "@entrypad/pack-finance";
-import { ProjectCashFlows } from "@entrypad/pack-finance/react";
+import { LoanSchedule, ProjectCashFlows } from "@entrypad/pack-finance/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
+import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import { createPerf } from "../spike/perf.js";
 import { thirtyAccounts } from "../spike/sample.js";
 import "../typography.js";
@@ -17,8 +18,9 @@ import "./visuals.css";
  * A development page for the Phase 1 visuals, with the bakery sample book.
  * `?accounts=30` draws the same 30 T-accounts as the spike, for the perf tests.
  * `?foot=off` turns off footing (`display.footColumns`), so each figure is rounded on its own.
- * The finance pack is registered for the project section, which draws the
- * projects in examples/projects.entrypad and writes drags back into that text.
+ * The finance pack is registered for two sections: the project section draws
+ * the projects in examples/projects.entrypad and writes drags back into that
+ * text, and the loan schedule draws the full-year bakery, whose note is a loan.
  */
 
 registerPack(financePack);
@@ -27,6 +29,7 @@ const params = new URLSearchParams(location.search);
 const footColumns = params.get("foot") !== "off";
 const settings = resolveSettings({ display: { footColumns } }).settings;
 const initial = (): Book => parse(bakery).book;
+const initialYear = (): Book => parse(bakeryYear).book;
 const accounts = params.get("accounts") === "30" ? thirtyAccounts : undefined;
 const perf = createPerf();
 const countRender = () => {
@@ -38,6 +41,8 @@ declare global {
     __visuals: {
       book: () => Book;
       setBook: (book: Book) => void;
+      /** The full-year bakery, which the loan schedule draws. */
+      yearBook: () => Book;
       at: () => number | undefined;
       status: () => "idle" | "dragging";
       perf: typeof perf.log;
@@ -52,6 +57,9 @@ declare global {
 
 function App() {
   const [book, setBook] = useState<Book>(initial);
+  const [yearBook, setYearBook] = useState<Book>(initialYear);
+  const yearRef = useRef(yearBook);
+  yearRef.current = yearBook;
   const [at, setAt] = useState<number | undefined>(() => (params.has("at") ? Number(params.get("at")) : undefined));
   const [width, setWidth] = useState(() => Math.min(window.innerWidth, 1240));
   const [projectText, setProjectText] = useState(() => projectsText.replace(/\r\n/g, "\n"));
@@ -69,6 +77,7 @@ function App() {
     window.__visuals = {
       book: () => bookRef.current,
       setBook,
+      yearBook: () => yearRef.current,
       at: () => atRef.current,
       status: () => perf.status,
       perf: perf.log,
@@ -107,7 +116,14 @@ function App() {
               Show all
             </button>
             <span id="position">{at === undefined ? `All ${count} entries` : `After ${at} of ${count}`}</span>
-            <button type="button" id="reset" onClick={() => setBook(initial())}>
+            <button
+              type="button"
+              id="reset"
+              onClick={() => {
+                setBook(initial());
+                setYearBook(initialYear());
+              }}
+            >
               Reset
             </button>
           </div>
@@ -177,6 +193,9 @@ function App() {
               onDragStatus={perf.onStatus}
             />
           )}
+        </section>
+        <section id="loan">
+          <LoanSchedule book={yearBook} onBookChange={setYearBook} showDiagnostics maxWidth={width} />
         </section>
       </main>
     </HighlightProvider>

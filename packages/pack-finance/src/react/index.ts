@@ -4,3 +4,5 @@
  */
 export { ProjectCashFlows } from "./ProjectCashFlows.js";
 export type { ProjectCashFlowsProps } from "./ProjectCashFlows.js";
+export { LoanSchedule, nudgeLoan } from "./LoanSchedule.js";
+export type { LoanGrain, LoanScheduleProps } from "./LoanSchedule.js";
