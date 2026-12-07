@@ -1,7 +1,11 @@
-import { bookChanges, diagnose, parse } from "@entrypad/core";
+import { bookChanges, diagnose, diagnoseModels, parse, registerPack } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, ParseResult, TextChange } from "@entrypad/core";
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
+import { financePack } from "@entrypad/pack-finance";
+
+// Models, projects and loans in a file are read and checked like the book.
+registerPack(financePack);
 
 export interface Analysis extends ParseResult {
   text: string;
@@ -18,7 +22,7 @@ let last: { text: string; settings: EntrypadSettings; analysis: Analysis } | und
 export function analyse(text: string, settings: EntrypadSettings): Analysis {
   if (last && last.text === text && last.settings === settings) return last.analysis;
   const result = parse(text, settings);
-  const findings = [...result.diagnostics, ...diagnose(result.book, result.resolved)].sort(
+  const findings = [...result.diagnostics, ...diagnose(result.book, result.resolved), ...diagnoseModels(result.models, result.book, result.resolved)].sort(
     (a, b) => (a.target.source?.from ?? Infinity) - (b.target.source?.from ?? Infinity),
   );
   const analysis = { ...result, text, findings };

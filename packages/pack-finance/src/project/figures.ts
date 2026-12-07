@@ -4,7 +4,7 @@
  * basis points, every discount factor an exact fraction of BigInts, and
  * each figure is rounded once at the end. Floating point decides nothing.
  */
-import { add, compare, discountFactor, div, formatDecimal, fraction, mul, neg, roundHalfUp, sub, sum, ZERO } from "../rates.js";
+import { add, discountFactor, div, footCents, formatDecimal, fraction, mul, neg, roundHalfUp, sum, ZERO } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { ProjectInputs } from "./read.js";
 import { allRoots } from "./roots.js";
@@ -130,36 +130,6 @@ export function projectFigures(inputs: ProjectInputs, bp: number = inputs.rate):
     signChanges: signChanges(flows),
   };
 }
-
-/**
- * Rounds parts to cents so they add up exactly to their total rounded once:
- * each part is rounded half up, then any difference is spread a cent at a
- * time over the parts whose rounding went furthest the other way (the
- * largest remainder method). On a tie the larger part goes first, then the
- * earlier.
- *
- * The same rule as `footCents` in rates.ts on the main line, which this
- * branch predates; once both are merged, this should give way to that one.
- */
-export function footCents(parts: readonly Fraction[], total: number = roundHalfUp(sum(parts))): { parts: number[]; total: number } {
-  const rounded = parts.map(roundHalfUp);
-  let diff = total - rounded.reduce((a, b) => a + b, 0);
-  if (diff !== 0) {
-    const step = diff > 0 ? 1 : -1;
-    // What rounding took away from each part: positive when it rounded down.
-    const lost = parts.map((p, i) => sub(p, fraction(rounded[i]!)));
-    const order = parts
-      .map((_, i) => i)
-      .sort((i, j) => compare(lost[j]!, lost[i]!) * step || compare(absolute(parts[j]!), absolute(parts[i]!)) || i - j);
-    for (let k = 0; diff !== 0; k = (k + 1) % order.length) {
-      rounded[order[k]!]! += step;
-      diff -= step;
-    }
-  }
-  return { parts: rounded, total };
-}
-
-const absolute = (a: Fraction): Fraction => (a.num < 0n ? neg(a) : a);
 
 /** NPV in cents at each rate given (basis points), for the NPV profile chart. */
 export function npvProfile(flows: readonly TimedFlow[], rates: readonly number[]): { rate: number; npv: number }[] {

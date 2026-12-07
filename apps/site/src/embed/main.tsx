@@ -1,4 +1,4 @@
-import { matchAccount, parse } from "@entrypad/core";
+import { matchAccount, parse, registerPack } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
@@ -7,6 +7,10 @@ import { createRoot } from "react-dom/client";
 import { decodeBook } from "../share.js";
 import "../typography.js";
 import "./embed.css";
+import { financePack } from "@entrypad/pack-finance";
+
+// Books with models, projects or loans read without errors.
+registerPack(financePack);
 
 /**
  * The embed player: one visual, full-bleed, in present mode. No squiggles
