@@ -9,6 +9,7 @@ import type { PackLine, ReadContext } from "../packs.js";
 import type { Account, AccountType, Book, Entry, EntryTag, Line, Model, Side, SourceRange } from "../types.js";
 import { looksLikeAmount, parseAmount } from "./amount.js";
 import { readAssetLines } from "./asset.js";
+import { readBookLine } from "./bookLine.js";
 import { splitHeader } from "./header.js";
 import { classifyLine } from "./classify.js";
 import type { ClassifiedLine } from "./classify.js";
@@ -109,8 +110,6 @@ function readSetLines(lines: ClassifiedLine[], base: EntrypadSettings, report: R
   return { settings, own };
 }
 
-const BOOK_LINE = /^book[ \t]+"([^"]*)"(?:[ \t]+period[ \t]+(.+?)[ \t]*\.\.[ \t]*(.+?))?[ \t]*$/i;
-
 /** Reads the `book` line, or the one that counts when there are several. */
 function readBookLines(lines: ClassifiedLine[], book: Book, settings: EntrypadSettings, report: Report) {
   const bookLines = lines.filter((l) => l.kind === "directive" && l.keyword === "book");
@@ -127,7 +126,7 @@ function readBookLines(lines: ClassifiedLine[], book: Book, settings: EntrypadSe
   }
 
   const line = counted;
-  const m = BOOK_LINE.exec(line.text.slice(0, line.end));
+  const m = readBookLine(line.text.slice(0, line.end));
   if (!m) {
     report({
       code: "unreadable-line",
@@ -136,11 +135,11 @@ function readBookLines(lines: ClassifiedLine[], book: Book, settings: EntrypadSe
     });
     return;
   }
-  book.name = m[1]!;
-  if (m[2] === undefined) return;
-  const start = readFullDate(m[2], settings);
-  const end = readFullDate(m[3]!, settings);
-  const periodRange = abs(line, { from: line.text.indexOf(m[2], 4), to: line.end });
+  book.name = m.name;
+  if (m.start === undefined) return;
+  const start = readFullDate(m.start, settings);
+  const end = readFullDate(m.end!, settings);
+  const periodRange = abs(line, { from: line.text.indexOf(m.start, 4), to: line.end });
   if (!start || !end || !isRealDate(start.year, start.month, start.day) || !isRealDate(end.year, end.month, end.day)) {
     report({
       code: "invalid-date",

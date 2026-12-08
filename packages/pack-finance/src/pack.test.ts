@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { defaultSettings, getSetting, isValidSetting, registerPack, settingSpecs, unregisterPack } from "@entrypad/core";
+import { defaultSettings, diagnoseModels, getSetting, isValidSetting, parse, registerPack, settingSpecs, unregisterPack } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "./index.js";
 
@@ -45,5 +45,35 @@ describe("docs/finance.md", () => {
 
   it("uses no dashes the project style rules out", () => {
     expect(doc).not.toMatch(DASHES);
+  });
+});
+
+describe("reading time of the pack's lines", () => {
+  beforeAll(() => registerPack(financePack));
+  afterAll(() => unregisterPack(financePack.id));
+
+  /** Milliseconds to read and check the text. The bound is generous: a quadratic reader takes over a second on these lines. */
+  const time = (text: string) => {
+    const t = performance.now();
+    const r = parse(text);
+    diagnoseModels(r.models, r.book, r.resolved);
+    return performance.now() - t;
+  };
+  const spaces = " ".repeat(40_000);
+
+  it("reads every long line in linear time", () => {
+    const shapes: Record<string, string> = {
+      "model line": `model "X"${spaces}years 2027..2031\n`,
+      "model years": `model "X" years 2027${spaces}..2031\n`,
+      "unclosed model name": `model "${spaces}\n`,
+      "model assumption": `model "X" years 2027..2031\nrevenue 1,200,000${spaces}growth 8%\n`,
+      "model percent": `model "X" years 2027..2031\nwacc ${"9".repeat(40_000)}%\n`,
+      "model words": `model "X" years 2027..2031\n${"tax ".repeat(10_000)}\n`,
+      "project line": `project "X"${spaces}rate 9%\n`,
+      "project rate": `project "X" rate ${"9.".repeat(20_000)}%\n`,
+      "project year": `project "X" rate 9%\n  2026${spaces}-48,000\n`,
+      "project amount": `project "X" rate 9%\n  2026 ${"1,".repeat(20_000)}0\n`,
+    };
+    for (const [shape, text] of Object.entries(shapes)) expect(time(text), shape).toBeLessThan(250);
   });
 });
