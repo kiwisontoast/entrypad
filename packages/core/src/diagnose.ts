@@ -203,6 +203,10 @@ const oddSide: Rule<Book> = {
         if (!account || account.eitherSide || (account.type !== "revenue" && account.type !== "expense")) return;
         const normal = account.normal === "debit" ? "dr" : "cr";
         if (line.side === normal) return;
+        // Clearing an account that can fall on either side into the income statement, as when
+        // overapplied overhead or a favourable variance is closed to Cost of Goods Sold.
+        const other = line.side === "dr" ? "cr" : "dr";
+        if (entry.lines.some((l) => l.side === other && chart.get(l.account)?.eitherSide)) return;
         const verb = line.side === "dr" ? "debited" : "credited";
         const kind = account.type === "revenue" ? "Revenue accounts are" : "Expense accounts are";
         out.push({

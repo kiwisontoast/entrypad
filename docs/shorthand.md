@@ -579,7 +579,7 @@ Diagnostics from the book rules (see `diagnose()`):
 | `inferred-cash-section` | hint | An entry moves cash but has no `operating`, `investing` or `financing` tag, so its cash flow section was inferred |
 | `depreciation-mismatch` | hint | The depreciation credited to an accumulated depreciation account differs from the schedules of its assets, or scheduled depreciation isn't recorded (see [Checking depreciation entries](#checking-depreciation-entries)) |
 
-An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]`. Neither `odd-side` nor `abnormal-balance` looks at an account a pack marks as able to fall on either side, such as a cost variance.
+An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]`. Neither `odd-side` nor `abnormal-balance` looks at an account a pack marks as able to fall on either side, such as a cost variance. `odd-side` also accepts a revenue or expense account posted against its normal side when such an account sits on the other side of the same entry, as when overapplied overhead or a favourable variance is closed to Cost of Goods Sold.
 
 Diagnostics from the parser itself:
 

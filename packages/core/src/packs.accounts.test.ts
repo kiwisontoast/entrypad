@@ -122,3 +122,41 @@ describe("accounts a pack adds to the default chart", () => {
     }
   });
 });
+
+/** A made-up costing pack: an asset and an expense that can each fall on either side. */
+const costingPack: Pack = {
+  id: "costing-test",
+  accounts: [
+    { id: "manufacturing-overhead", name: "Manufacturing Overhead", type: "asset", normal: "debit", group: "current-assets", eitherSide: true },
+    { id: "materials-price-variance", name: "Materials Price Variance", type: "expense", normal: "debit", group: "cost-of-sales", eitherSide: true },
+  ],
+};
+
+describe("odd-side on entries that clear an either-side account into the income statement", () => {
+  beforeEach(() => registerPack(costingPack));
+  afterEach(() => unregisterPack("costing-test"));
+
+  const chart = 'account "Work in Process" asset\naccount "Finished Goods" asset\n\n';
+  const oddSides = (entry: string) =>
+    diagnose(read(chart + entry).book)
+      .filter((d) => d.code === "odd-side")
+      .map((d) => d.message);
+
+  it("accepts closing overapplied overhead to Cost of Goods Sold", () => {
+    expect(oddSides("Jan 31 Close overapplied overhead [adjusting]: Manufacturing Overhead 550 / Cost of Goods Sold 550\n")).toEqual([]);
+  });
+
+  it("accepts prorating overapplied overhead across Work in Process, Finished Goods and Cost of Goods Sold", () => {
+    expect(oddSides("Jan 31 Prorate overapplied overhead [adjusting]\n  Manufacturing Overhead 550\n      Work in Process 100\n      Finished Goods 150\n      Cost of Goods Sold 300\n")).toEqual([]);
+  });
+
+  it("accepts closing a favourable price variance to Cost of Goods Sold", () => {
+    expect(oddSides("Jan 31 Close the price variance [adjusting]: Materials Price Variance 1,250 / Cost of Goods Sold 1,250\n")).toEqual([]);
+  });
+
+  it("still flags an expense credited against cash, or beside an either-side account on its own side", () => {
+    const flagged = ["Rent Expense is credited here. Expense accounts are usually only credited when closing the books."];
+    expect(oddSides("Jan 31 Rent refund: Cash 300 / Rent Expense 300\n")).toEqual(flagged);
+    expect(oddSides("Jan 31 Refunds: Cash 300 / Rent Expense 200, Materials Price Variance 100\n")).toEqual(flagged);
+  });
+});
