@@ -230,6 +230,33 @@ test.describe("share links that can't be read", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a second link opened in the same tab opens its book, and undo brings back the text before", async ({ page }) => {
+    await openEditor(page);
+    const before = `${bakery}\n# an edit\n`;
+    await page.evaluate((t) => window.__editor.setText(t), before);
+    const other = 'book "Second" period 2026-01-01..2026-01-31\n';
+    await page.evaluate((hash) => (location.hash = hash), encodeBook(other));
+    await expect.poll(() => text(page)).toBe(other);
+    await expect(page.locator("#example")).toHaveValue("shared");
+    await expect(page.locator("#share-status")).toHaveText("Opened the shared book. Undo brings back the text you had before.");
+    await page.locator(".cm-content").focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => text(page)).toBe(before);
+  });
+
+  test("a malformed link opened in the same tab leaves the book as it was", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openEditor(page);
+    const before = `${bakery}\n# an edit\n`;
+    await page.evaluate((t) => window.__editor.setText(t), before);
+    await page.evaluate(() => (location.hash = "v1:z"));
+    await expect(page.locator("#link-note")).toContainText("The book you had open is unchanged.");
+    expect(await text(page)).toBe(before);
+    expect(await page.evaluate(() => location.hash)).toBe("");
+    expect(errors).toEqual([]);
+  });
+
   test("a link that was cut off says so too", async ({ page }) => {
     const hash = encodeBook("book \"Cut\" period 2026-01-01..2026-01-31\n\nJan 5 Rent\n  Rent Expense 500\n      Cash 500\n");
     await openEditor(page, `/editor/#${hash.slice(0, -3)}`);

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
@@ -215,7 +215,7 @@ function App() {
     restored && (restored.example === "file" || EXAMPLES[restored.example]) ? restored.example : EXAMPLES[firstExample] ? firstExample : "bakery",
   );
   // After a link that can't be read: which book is open instead.
-  const [linkNote, setLinkNote] = useState<"example" | undefined>(shared.kind === "broken" ? "example" : undefined);
+  const [linkNote, setLinkNote] = useState<"example" | "kept" | undefined>(shared.kind === "broken" ? "example" : undefined);
   kept.example = example;
   kept.on = settings.editor.keepTextInTab;
   const [at, setAt] = useState<number | undefined>(undefined);
@@ -320,6 +320,37 @@ function App() {
     writeKept();
   }, [settings]);
 
+  // Another share link opened in this tab changes only the hash, which
+  // doesn't load the page again, so its book is opened here. Replacing the
+  // text is one step in the editor's history: undo brings back the text that
+  // was there.
+  useEffect(() => {
+    const onHashChange = () => {
+      const view = viewRef.current;
+      const next = decodeBook(location.hash);
+      if (!view || next.kind === "none") return;
+      if (next.kind === "broken") {
+        window.history.replaceState(window.history.state, "", location.pathname + location.search);
+        // The text stays, and is kept for the address as it now is, so a reload still opens it.
+        kept.address = location.pathname + location.search;
+        writeKept();
+        setLinkNote("kept");
+        return;
+      }
+      EXAMPLES.shared = { label: "Shared book", text: next.text };
+      kept.address = location.pathname + location.search + location.hash;
+      kept.example = "shared";
+      setExample("shared");
+      setLinkNote(undefined);
+      setAt(undefined);
+      const had = view.state.doc.toString();
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text }, annotations: isolateHistory.of("full") });
+      if (view.state.doc.toString() !== had) setShareStatus("Opened the shared book. Undo brings back the text you had before.");
+    };
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
+  }, []);
+
   const updateSettings = (next: EntrypadSettings) => {
     setSettings(next);
     kept.on = next.editor.keepTextInTab;
@@ -409,7 +440,7 @@ function App() {
       {linkNote && (
         <p id="link-note" className="page-note" role="alert">
           This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file.{" "}
-          {`The ${EXAMPLES[example]?.label ?? "Sunrise Bakery"} example is open instead.`}{" "}
+          {linkNote === "example" ? `The ${EXAMPLES[example]?.label ?? "Sunrise Bakery"} example is open instead.` : "The book you had open is unchanged."}{" "}
           <button type="button" onClick={() => setLinkNote(undefined)}>
             Dismiss
           </button>
