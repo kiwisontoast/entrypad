@@ -28,6 +28,7 @@ import {
   staticSvg,
   useDragReporter,
   useLatest,
+  useRedrawKey,
   useFindings,
   useFocusKeeper,
   useVisibleAccounts,
@@ -411,6 +412,7 @@ export function TAccount(props: TAccountProps) {
     at,
     maxWidth = 1200,
     staticPartsAsComponents = true,
+    animateChanges = true,
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
@@ -527,6 +529,7 @@ export function TAccount(props: TAccountProps) {
     if (s.book !== book) onBookChange?.(s.book);
   });
   const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([book, at], animateChanges);
 
   if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, "T-accounts");
 
@@ -545,7 +548,7 @@ export function TAccount(props: TAccountProps) {
       {(epoch) => (
         <div {...(!editable && { "aria-hidden": "true" })}>
           <DraggableRenderer<TState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={layout.width}

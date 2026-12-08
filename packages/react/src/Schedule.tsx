@@ -21,6 +21,7 @@ import {
   staticSvg,
   useDragReporter,
   useLatest,
+  useRedrawKey,
   useFindings,
   useFocusKeeper,
   viewBook,
@@ -586,7 +587,7 @@ function ScheduleTable({ book, asset, grain, settings }: { book: Book; asset: As
  * `display.footColumns` is off in `settings`.
  */
 export function Schedule(props: ScheduleProps) {
-  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const assets = book.assets ?? [];
@@ -636,6 +637,13 @@ export function Schedule(props: ScheduleProps) {
   );
   const state = useMemo<SState | undefined>(() => (asset ? { book, assetId: asset.id, grain, axis } : undefined), [book, asset, grain, axis]);
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: SState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([book, at], animateChanges);
+
   if (!asset || !state || !g) {
     return (
       <div role="note" style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0" }}>
@@ -655,12 +663,6 @@ export function Schedule(props: ScheduleProps) {
     borderRadius: 6,
     cursor: "pointer",
   });
-
-  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
-  const dropped = useLatest((s: SState) => {
-    if (s.book !== book) onBookChange?.(s.book);
-  });
-  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, `Depreciation schedule, ${asset.name}`);
 
@@ -717,7 +719,7 @@ export function Schedule(props: ScheduleProps) {
             </div>
           )}
           <DraggableRenderer<SState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

@@ -45,6 +45,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
   withAmount,
 } from "./visual.js";
@@ -785,6 +786,7 @@ export function StatementFlow(props: StatementFlowProps) {
     at,
     maxWidth = 1200,
     staticPartsAsComponents = true,
+    animateChanges = true,
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
@@ -844,6 +846,7 @@ export function StatementFlow(props: StatementFlowProps) {
     if (s.book !== book) onBookChange?.(s.book);
   });
   const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([book, at], animateChanges);
 
   if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, summary);
 
@@ -861,7 +864,7 @@ export function StatementFlow(props: StatementFlowProps) {
       {(epoch) => (
         <>
           <DraggableRenderer<FlowState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={layout.width}

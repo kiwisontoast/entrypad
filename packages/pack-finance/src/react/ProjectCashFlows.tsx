@@ -14,6 +14,7 @@ import {
   useFocusKeeper,
   useHighlight,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -616,7 +617,7 @@ function ProjectTables({ name, inputs, paybackDecimals }: { name: string; inputs
  * new inputs, for `projectChanges` to write back.
  */
 export function ProjectCashFlows(props: ProjectCashFlowsProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const inputs = model.data;
@@ -680,6 +681,7 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
     if (s.inputs !== inputs) onChange?.(s.inputs);
   });
   const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([model], animateChanges);
 
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
@@ -697,7 +699,7 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
           <DraggableRenderer<PState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

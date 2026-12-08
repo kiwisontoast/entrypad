@@ -21,6 +21,7 @@ import {
   staticSvg,
   useDragReporter,
   useLatest,
+  useRedrawKey,
   useFindings,
   viewBook,
   VisualShell,
@@ -380,6 +381,7 @@ export function EntryCards(props: EntryCardsProps) {
     at,
     maxWidth = 1200,
     staticPartsAsComponents = true,
+    animateChanges = true,
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
@@ -479,6 +481,7 @@ export function EntryCards(props: EntryCardsProps) {
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((s: CState) => apply(s.book));
   const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([book, at, month], animateChanges);
 
   if (props.staticRender) {
     const svg = staticSvg(draggable, state, layout.width, layout.height, theme, label);
@@ -500,7 +503,7 @@ export function EntryCards(props: EntryCardsProps) {
         <div ref={wrapper}>
           {index !== -1 && <MonthPicker months={months} index={index} theme={theme} onPick={pick} />}
           <DraggableRenderer<CState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={layout.width}

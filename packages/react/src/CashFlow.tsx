@@ -24,6 +24,7 @@ import {
   staticSvg,
   useDragReporter,
   useLatest,
+  useRedrawKey,
   useFindings,
   useFocusKeeper,
   VisualShell,
@@ -618,6 +619,7 @@ export function CashFlow(props: CashFlowProps) {
     maxWidth = 1200,
     controls = true,
     staticPartsAsComponents = true,
+    animateChanges = true,
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
@@ -749,6 +751,7 @@ export function CashFlow(props: CashFlowProps) {
     if (s.book !== book) onBookChange?.(s.book);
   });
   const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+  const redraw = useRedrawKey([book, at], animateChanges);
 
   if (props.staticRender) return staticSvg(draggable, state, g.width, built.height, theme, `Statement of cash flows, ${method} method`);
 
@@ -808,7 +811,7 @@ export function CashFlow(props: CashFlowProps) {
             </div>
           )}
           <DraggableRenderer<CState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

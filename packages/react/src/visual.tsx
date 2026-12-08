@@ -78,6 +78,13 @@ export interface InteractionProps {
   singlePointerDrags?: boolean;
   /** A finger on an empty part scrolls the page (`display.touchScroll`). */
   touchScroll?: boolean;
+  /**
+   * Animate the drawing from one state to the next when the props change it
+   * (default true). Off, a change redraws the visual afresh: the editor turns
+   * it off for visuals scrolled out of sight, where nobody would see the
+   * animation and drawing it would take several frames.
+   */
+  animateChanges?: boolean;
   /** Instrumentation: called whenever a drag starts or ends. */
   onDragStatus?: (status: "idle" | "dragging") => void;
   /** Instrumentation: called each time the visual draws a state, including the previews drawn mid-drag. */
@@ -348,6 +355,22 @@ export function useLatest<A extends unknown[], R>(fn: (...args: A) => R): (...ar
     ref.current = fn;
   });
   return useCallback((...args: A) => ref.current(...args), []);
+}
+
+/**
+ * A key for the drag renderer that changes when any of `inputs` (the props
+ * that set what the visual draws, such as the book) changes while `animate`
+ * is off, so Dragology starts afresh from the new state instead of animating
+ * to it (see `animateChanges`). Changes from inside the visual (a highlight,
+ * a picked-up amount) keep the key, so the element with focus stays.
+ */
+export function useRedrawKey(inputs: readonly unknown[], animate: boolean): number {
+  const last = useRef({ inputs, key: 0 });
+  const was = last.current;
+  if (was.inputs.length !== inputs.length || was.inputs.some((v, i) => !Object.is(v, inputs[i]))) {
+    last.current = { inputs, key: animate ? was.key : was.key + 1 };
+  }
+  return last.current.key;
 }
 
 /** Reports a renderer's drags to the shared highlight and to an optional listener. */

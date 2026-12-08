@@ -8,6 +8,7 @@ import type { Point } from "./helpers.js";
 interface Timing {
   __t0: number;
   __longEnds: number[];
+  __events: { start: number; duration: number }[];
 }
 
 interface Stats {
@@ -205,22 +206,29 @@ test.describe("drag performance", () => {
         }));
         const pageElements = await page.evaluate(() => document.querySelectorAll("*").length);
 
-        // Each keystroke is timed from the key going down: until the main thread
-        // is free after the next frame (what the reader feels while typing), and
-        // until the page is idle again with every visual redrawn (settled).
+        // Each keystroke is timed from the key going down: until the browser
+        // paints the next frame (the Event Timing API's duration, what the reader
+        // feels while typing; at least 16 ms), until the main thread is free after
+        // the next frame, and until the page is idle again with every visual
+        // redrawn (settled). Visuals out of sight redraw in the background, so
+        // the second can include some of that work.
         await page.evaluate(() => {
           const w = window as unknown as Timing;
           w.__longEnds = [];
+          w.__events = [];
           new PerformanceObserver((list) => {
             for (const e of list.getEntries()) w.__longEnds.push(e.startTime + e.duration);
           }).observe({ type: "longtask" });
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) w.__events.push({ start: e.startTime, duration: e.duration });
+          }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
           document.addEventListener("keydown", () => (w.__t0 = performance.now()), true);
         });
         const timeKey = async (key: string) => {
           await page.keyboard.press(key);
           return page.evaluate(
             () =>
-              new Promise<{ frame: number; settled: number }>((resolve) =>
+              new Promise<{ paint: number; frame: number; settled: number }>((resolve) =>
                 requestAnimationFrame(() =>
                   setTimeout(() => {
                     const w = window as unknown as Timing;
@@ -228,8 +236,11 @@ test.describe("drag performance", () => {
                     // Idle once no long task has ended for half a second.
                     const check = () => {
                       const last = Math.max(w.__t0 + frame, ...w.__longEnds);
-                      if (performance.now() - last >= 500) resolve({ frame, settled: last - w.__t0 });
-                      else setTimeout(check, 100);
+                      if (performance.now() - last < 500) return void setTimeout(check, 100);
+                      // The key's own events (keydown, beforeinput, input, keyup): the page was idle for half a
+                      // second before it, and an event's time can be a little before its handler runs.
+                      const own = w.__events.filter((e) => e.start >= w.__t0 - 300 && e.start <= w.__t0 + 100);
+                      resolve({ paint: Math.max(16, ...own.map((e) => e.duration)), frame, settled: last - w.__t0 });
                     };
                     check();
                   }),
@@ -238,9 +249,9 @@ test.describe("drag performance", () => {
           );
         };
         const keys = async (list: string[]) => {
-          const out: { frame: number; settled: number }[] = [];
+          const out: { paint: number; frame: number; settled: number }[] = [];
           for (const key of list) out.push(await timeKey(key));
-          return { frame: out.map((t) => Math.round(t.frame)), settled: out.map((t) => Math.round(t.settled)) };
+          return { paint: out.map((t) => Math.round(t.paint)), frame: out.map((t) => Math.round(t.frame)), settled: out.map((t) => Math.round(t.settled)) };
         };
 
         // A space at the end of the text and back: the book itself doesn't change.
@@ -259,7 +270,7 @@ test.describe("drag performance", () => {
         const inAmount = await keys(["1", "Backspace"]);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 
-        const row = { component: "editor, full-year book", byMonth, cpu, loadMs: Math.round(loadMs), ...cards, pageElements, keystrokeMs: atEnd.frame, settledMs: atEnd.settled, editMs: inAmount.frame, editSettledMs: inAmount.settled };
+        const row = { component: "editor, full-year book", byMonth, cpu, loadMs: Math.round(loadMs), ...cards, pageElements, paintMs: atEnd.paint, keystrokeMs: atEnd.frame, settledMs: atEnd.settled, editPaintMs: inAmount.paint, editMs: inAmount.frame, editSettledMs: inAmount.settled };
         results.push(row);
         console.log(`[perf] ${JSON.stringify(row)}`);
         await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });

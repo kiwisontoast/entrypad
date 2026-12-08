@@ -18,6 +18,7 @@ import { fault } from "../faults.js";
 import "../typography.js";
 import { analyse, forVisuals, lintDiagnostics, writeBook } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
+import { useLagging } from "./offscreen.js";
 import { ImportDialog } from "./importDialog.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
@@ -165,6 +166,9 @@ function cursorMonth(state: EditorState, settings: EntrypadSettings): string | u
   const entry = book.entries.find((e) => e.source && e.source.from <= pos && pos <= e.source.to);
   return entry && monthOfEntry(book.entries, entry.id);
 }
+
+/** Numbers each new set of inputs for the visuals, so the newer of two can be told apart (see useLagging). */
+let inputsVersion = 0;
 
 const editorTheme = EditorView.theme({
   "&": { height: "100%", fontSize: "13.5px", backgroundColor: theme.surface },
@@ -505,9 +509,14 @@ function App() {
    * A drag in any visual: write the changed entries back into the text. The
    * same function on every render, so the visuals see no new props.
    */
-  const onBookChange = useCallback((next: Book) => {
+  const onBookChange = useCallback((base: Book, next: Book) => {
     const view = viewRef.current;
-    if (view) writeBook(view, analyse(view.state.doc.toString(), settingsRef.current), next, settingsRef.current);
+    if (!view) return;
+    const current = analyse(view.state.doc.toString(), settingsRef.current);
+    // A visual still drawing an older book (one out of sight while the text
+    // changed) must not write it back over the newer text.
+    if (base !== forVisuals(current).book) return;
+    writeBook(view, current, next, settingsRef.current);
   }, []);
 
   // `show t-accounts: ...` lines pick the T-accounts; otherwise every account in use.
@@ -543,6 +552,34 @@ function App() {
     singlePointerDrags: display.singlePointerDrags,
     touchScroll: display.touchScroll,
   };
+  // Everything the visuals draw from. Each section draws the latest of these
+  // while it is in view; out of view it catches up in the background.
+  const inputs = useMemo(
+    () => ({
+      version: ++inputsVersion,
+      book: visual.book,
+      findings: visual.findings,
+      resolved: visual.resolved,
+      tAccounts,
+      tbAccounts,
+      at: shownAt,
+      month: cardsMonth,
+      width,
+      display,
+      cashFlowMethod: shownCashFlowMethod,
+      grain: shownGrain,
+      asset: shownAsset,
+    }),
+    [visual.book, visual.findings, visual.resolved, tAccounts, tbAccounts, shownAt, cardsMonth, width, display, shownCashFlowMethod, shownGrain, shownAsset],
+  );
+  const { inputs: eq } = useLagging(equationEl, inputs);
+  const { inputs: ta, animate: taAnimate } = useLagging(tAccountsEl, inputs);
+  const { inputs: ec, animate: ecAnimate } = useLagging(cardsEl, inputs);
+  const { inputs: tb } = useLagging(trialBalanceEl, inputs);
+  const { inputs: sf, animate: sfAnimate } = useLagging(statementFlowEl, inputs);
+  const { inputs: cf, animate: cfAnimate } = useLagging(cashFlowEl, inputs);
+  const { inputs: sc, animate: scAnimate } = useLagging(scheduleEl, inputs);
+
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.filter((f) => f.severity === "warning").length;
   // A visual that failed to draw tries again when anything it draws from changes.
@@ -669,7 +706,7 @@ function App() {
         <div className="visuals" ref={visualsEl}>
           <section id="equation" ref={equationEl} aria-label="Accounting equation">
             <Guarded part="equation" text={text} resetKeys={redraw}>
-              <Equation book={visual.book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
+              <Equation book={eq.book} {...(eq.at !== undefined && { at: eq.at })} showDiagnostics={eq.display.showDiagnostics} maxWidth={eq.width} />
               <ExportMenu
                 section={equationEl}
                 name="the accounting equation"
@@ -685,14 +722,15 @@ function App() {
           <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
             <Guarded part="t-accounts" text={text} resetKeys={redraw}>
               <TAccount
-                book={visual.book}
-                onBookChange={onBookChange}
-                {...(shownAt !== undefined && { at: shownAt })}
-                {...(tAccounts && { accounts: tAccounts })}
-                showDiagnostics={display.showDiagnostics}
-                diagnostics={visual.findings}
-                maxWidth={width}
+                book={ta.book}
+                onBookChange={(next) => onBookChange(ta.book, next)}
+                {...(ta.at !== undefined && { at: ta.at })}
+                {...(ta.tAccounts && { accounts: ta.tAccounts })}
+                showDiagnostics={ta.display.showDiagnostics}
+                diagnostics={ta.findings}
+                maxWidth={ta.width}
                 {...interaction}
+                animateChanges={taAnimate}
               />
               <ExportMenu
                 section={tAccountsEl}
@@ -709,16 +747,17 @@ function App() {
           <section id="cards" ref={cardsEl} aria-label="Journal entries">
             <Guarded part="cards" text={text} resetKeys={redraw}>
               <EntryCards
-                book={visual.book}
-                onBookChange={onBookChange}
-                {...(shownAt !== undefined && { at: shownAt })}
-                byMonth={display.cardsByMonth}
-                {...(cardsMonth !== undefined && { month: cardsMonth })}
+                book={ec.book}
+                onBookChange={(next) => onBookChange(ec.book, next)}
+                {...(ec.at !== undefined && { at: ec.at })}
+                byMonth={ec.display.cardsByMonth}
+                {...(ec.month !== undefined && { month: ec.month })}
                 onMonthChange={setCardsMonth}
-                showDiagnostics={display.showDiagnostics}
-                diagnostics={visual.findings}
-                maxWidth={width}
+                showDiagnostics={ec.display.showDiagnostics}
+                diagnostics={ec.findings}
+                maxWidth={ec.width}
                 {...interaction}
+                animateChanges={ecAnimate}
               />
               <ExportMenu
                 section={cardsEl}
@@ -735,12 +774,12 @@ function App() {
           <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
             <Guarded part="trial-balance" text={text} resetKeys={redraw}>
               <TrialBalance
-                book={visual.book}
-                {...(shownAt !== undefined && { at: shownAt })}
-                {...(tbAccounts && { accounts: tbAccounts })}
-                showDiagnostics={display.showDiagnostics}
-                footColumns={display.footColumns}
-                maxWidth={width}
+                book={tb.book}
+                {...(tb.at !== undefined && { at: tb.at })}
+                {...(tb.tbAccounts && { accounts: tb.tbAccounts })}
+                showDiagnostics={tb.display.showDiagnostics}
+                footColumns={tb.display.footColumns}
+                maxWidth={tb.width}
               />
               <ExportMenu
                 section={trialBalanceEl}
@@ -757,13 +796,14 @@ function App() {
           <section id="statement-flow" ref={statementFlowEl} aria-label="Financial statements">
             <Guarded part="statement-flow" text={text} resetKeys={redraw}>
               <StatementFlow
-                book={visual.book}
-                onBookChange={onBookChange}
-                {...(shownAt !== undefined && { at: shownAt })}
-                showDiagnostics={display.showDiagnostics}
-                footColumns={display.footColumns}
-                maxWidth={width}
+                book={sf.book}
+                onBookChange={(next) => onBookChange(sf.book, next)}
+                {...(sf.at !== undefined && { at: sf.at })}
+                showDiagnostics={sf.display.showDiagnostics}
+                footColumns={sf.display.footColumns}
+                maxWidth={sf.width}
                 {...interaction}
+                animateChanges={sfAnimate}
               />
               <ExportMenu
                 section={statementFlowEl}
@@ -780,16 +820,17 @@ function App() {
           <section id="cash-flow" ref={cashFlowEl} aria-label="Statement of cash flows">
             <Guarded part="cash-flow" text={text} resetKeys={redraw}>
               <CashFlow
-                book={visual.book}
-                onBookChange={onBookChange}
-                {...(shownAt !== undefined && { at: shownAt })}
-                method={shownCashFlowMethod}
+                book={cf.book}
+                onBookChange={(next) => onBookChange(cf.book, next)}
+                {...(cf.at !== undefined && { at: cf.at })}
+                method={cf.cashFlowMethod}
                 onMethodChange={showCashFlowMethod}
-                settings={visual.resolved}
-                showDiagnostics={display.showDiagnostics}
-                diagnostics={visual.findings}
-                maxWidth={width}
+                settings={cf.resolved}
+                showDiagnostics={cf.display.showDiagnostics}
+                diagnostics={cf.findings}
+                maxWidth={cf.width}
                 {...interaction}
+                animateChanges={cfAnimate}
               />
               <ExportMenu
                 section={cashFlowEl}
@@ -807,18 +848,19 @@ function App() {
             <section id="schedule" ref={scheduleEl} aria-label="Depreciation schedule">
               <Guarded part="schedule" text={text} resetKeys={redraw}>
                 <Schedule
-                  book={visual.book}
-                  onBookChange={onBookChange}
-                  {...(shownAt !== undefined && { at: shownAt })}
-                  {...assetProp}
+                  book={sc.book}
+                  onBookChange={(next) => onBookChange(sc.book, next)}
+                  {...(sc.at !== undefined && { at: sc.at })}
+                  {...(sc.asset !== undefined && { asset: sc.asset })}
                   onAssetChange={showAsset}
-                  grain={shownGrain}
+                  grain={sc.grain}
                   onGrainChange={showGrain}
-                  settings={visual.resolved}
-                  showDiagnostics={display.showDiagnostics}
-                  diagnostics={visual.findings}
-                  maxWidth={width}
+                  settings={sc.resolved}
+                  showDiagnostics={sc.display.showDiagnostics}
+                  diagnostics={sc.findings}
+                  maxWidth={sc.width}
                   {...interaction}
+                  animateChanges={scAnimate}
                 />
                 <ExportMenu
                   section={scheduleEl}

@@ -37,6 +37,7 @@ export {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "./visual.js";
 export { SR_ONLY } from "./statementParts.js";

@@ -79,6 +79,32 @@ test.describe("editor", () => {
     await expect(page.locator("#status")).toHaveText("No problems");
   });
 
+  // Visuals out of sight catch up in the background rather than on each
+  // keystroke; they must still end up showing the text as it now stands.
+  test("visuals out of sight catch up after typing, and come into view up to date", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openEditor(page);
+    const row = page.locator("#tb-row-supplies");
+    const before = (await row.textContent())!;
+    const balance = Number(before.match(/[\d,]+$/)![0].replace(/,/g, ""));
+    await expect(row).not.toBeInViewport();
+    await page.evaluate(() => {
+      const t = window.__editor.text();
+      window.__editor.select(t.indexOf("2,350", t.indexOf("Jan 4  Flour")));
+    });
+    await page.keyboard.type("1");
+    // Supplies 2,350 is now 12,350: the balance rises by 10,000.
+    const after = (balance + 10_000).toLocaleString("en-US");
+    await expect(row).toContainText(after);
+    await expect(row).not.toBeInViewport();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toContainText(after);
+    await page.keyboard.press("Backspace");
+    await expect(row).toHaveText(before);
+    expect(errors).toEqual([]);
+  });
+
   test("a drag rewrites only the entry it changed", async ({ page }) => {
     await openEditor(page);
     const before = await text(page);
