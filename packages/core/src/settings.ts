@@ -122,6 +122,8 @@ export interface EntrypadSettings {
   sharing: {
     /** Suggest a file instead of a link above this many characters. */
     linkWarningLength: number;
+    /** Refuse a shared link's book, an opened file or pasted rows larger than this many megabytes. */
+    sizeLimit: number;
   };
   editor: {
     /** Keep a copy of the text in the browser tab, so a reload or a failure in the page doesn't lose it. */
@@ -210,7 +212,7 @@ function coreDefaults(): EntrypadSettings {
       footColumns: true,
     },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
-    sharing: { linkWarningLength: 8000 },
+    sharing: { linkWarningLength: 8000, sizeLimit: 2 },
     editor: { keepTextInTab: true },
   };
 }
@@ -693,6 +695,17 @@ export const settingsSpec: readonly SettingSpec[] = [
     min: 1000,
     max: 64000,
     step: 500,
+  },
+  {
+    key: "sharing.sizeLimit",
+    group: "Sharing",
+    label: "Largest book to open from a link, file or paste, in MB",
+    description: "Anything larger is refused, so a very large link or file can't freeze the page.",
+    scope: "app",
+    type: "number",
+    min: 1,
+    max: 20,
+    step: 1,
   },
   {
     key: "editor.keepTextInTab",

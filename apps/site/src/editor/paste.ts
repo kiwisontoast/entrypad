@@ -6,6 +6,7 @@ import { StateEffect, StateField } from "@codemirror/state";
 import type { Extension, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { analyse } from "./analyse.js";
+import { fileTooLarge, pasteTooLarge, tooLarge } from "../limits.js";
 
 /**
  * Bringing rows and journals into the editor: spreadsheet rows pasted from
@@ -217,8 +218,12 @@ export function bookFindings(doc: Text, from: number, to: number, shorthand: str
     .sort((a, b) => a.target.source!.from - b.target.source!.from);
 }
 
-/** Reads a file that was dropped or opened, and imports, previews or opens it. */
+/** Reads a file that was dropped or opened, and imports, previews or opens it. A file over the size limit isn't read at all. */
 export async function takeFile(file: File, view: EditorView, hooks: ImportHooks, at: number): Promise<void> {
+  if (tooLarge(file.size, hooks.settings())) {
+    hooks.status(fileTooLarge(file.name, file.size, hooks.settings()));
+    return;
+  }
   const text = (await file.text()).replace(/^﻿/, "");
   const ctx = importContext(view.state.doc.toString(), hooks.settings());
   const kind = fileKind(file.name, text, ctx);
@@ -236,6 +241,11 @@ export function importInput(hooks: ImportHooks): Extension {
       paste(event, view) {
         const mode = hooks.settings().spreadsheet.pasteRows;
         const text = event.clipboardData?.getData("text/plain");
+        if (text && tooLarge(text.length, hooks.settings())) {
+          event.preventDefault();
+          hooks.status(pasteTooLarge(text.length, hooks.settings()));
+          return true;
+        }
         if (mode === "off" || !text) return false;
         const ctx = importContext(view.state.doc.toString(), hooks.settings());
         const rows = pastedRows(text, ctx);

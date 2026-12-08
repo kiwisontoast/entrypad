@@ -1,4 +1,4 @@
-import { matchAccount, parse, registerPack } from "@entrypad/core";
+import { defaultSettings, matchAccount, parse, registerPack } from "@entrypad/core";
 import type { Book, ParseResult } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import { decodeBook } from "../share.js";
+import { embedTooLarge, tooLarge } from "../limits.js";
 import "../typography.js";
 import "./embed.css";
 import { financePack } from "@entrypad/pack-finance";
@@ -42,11 +43,14 @@ const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.incl
 
 const params = new URLSearchParams(location.search);
 const shared = decodeBook(location.hash);
-const text = shared.kind === "book" ? shared.text : "";
+// The embed has no settings of its own, so the default size limit applies.
+const defaults = defaultSettings();
+const refusal = shared.kind === "book" && tooLarge(shared.text.length, defaults) ? embedTooLarge(shared.text.length, defaults) : undefined;
+const text = shared.kind === "book" && !refusal ? shared.text : "";
 /** The book, read once. Reading runs before anything is drawn, so a failure in it is caught here rather than blanking the page. */
 let parsed: ParseResult | undefined;
 let unreadable = false;
-if (shared.kind === "book") {
+if (shared.kind === "book" && !refusal) {
   try {
     fault("reading", text);
     parsed = parse(text);
@@ -198,6 +202,7 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
 
 function Page() {
   if (parsed) return <Player initial={parsed.book} />;
+  if (refusal) return <Message title="This book is too large to show">{refusal}</Message>;
   if (shared.kind === "broken") {
     return (
       <Message title="This link couldn't be read">
@@ -216,7 +221,15 @@ function Page() {
 }
 
 // A title that says what the embed shows, for the tab and for a host page's frame.
-const pageTitle = parsed ? heading(parsed.book) : shared.kind === "broken" ? "This link couldn't be read" : unreadable ? "This book couldn't be shown" : "No book to show";
+const pageTitle = parsed
+  ? heading(parsed.book)
+  : refusal
+    ? "This book is too large to show"
+    : shared.kind === "broken"
+      ? "This link couldn't be read"
+      : unreadable
+        ? "This book couldn't be shown"
+        : "No book to show";
 document.title = `${pageTitle} | Entrypad`;
 
 createRoot(document.getElementById("root")!).render(

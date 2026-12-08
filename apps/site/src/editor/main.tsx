@@ -21,6 +21,7 @@ import { ImportDialog } from "./importDialog.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
+import { linkTooLarge, tooLarge } from "../limits.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
 import "./editor.css";
@@ -40,14 +41,17 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
 };
 
 const params = new URLSearchParams(location.search);
+const STORAGE_KEY = "entrypad.editor.settings";
 // A share link carries the book in the hash; otherwise start from an example.
 const shared = decodeBook(location.hash);
-if (shared.kind === "book") EXAMPLES.shared = { label: "Shared book", text: shared.text };
+const reader = loadSettings();
+/** Why the link's book wasn't opened, when it is over the size limit; the editor then starts as if there were no link. */
+const sharedRefusal = shared.kind === "book" && tooLarge(shared.text.length, reader) ? linkTooLarge(shared.text.length, reader) : undefined;
+if (shared.kind === "book" && !sharedRefusal) EXAMPLES.shared = { label: "Shared book", text: shared.text };
 // A link that can't be read opens an example instead, with a message. The
 // hash goes, so that a reload opens the editor as usual.
 if (shared.kind === "broken") window.history.replaceState(window.history.state, "", location.pathname + location.search);
-const firstExample = shared.kind === "book" ? "shared" : (params.get("example") ?? "bakery");
-const STORAGE_KEY = "entrypad.editor.settings";
+const firstExample = EXAMPLES.shared ? "shared" : (params.get("example") ?? "bakery");
 
 /**
  * The copy of the text kept in the browser tab (`editor.keepTextInTab`), so
@@ -254,7 +258,7 @@ function App() {
   const scheduleEl = useRef<HTMLElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [shareStatus, setShareStatus] = useState("");
+  const [shareStatus, setShareStatus] = useState(sharedRefusal ?? "");
   const [importRequest, setImportRequest] = useState<ImportRequest | undefined>(undefined);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -364,6 +368,14 @@ function App() {
         kept.address = location.pathname + location.search;
         writeKept();
         setLinkNote("kept");
+        return;
+      }
+      const limits = settingsRef.current;
+      if (tooLarge(next.text.length, limits)) {
+        // The text stays, and is kept for the address as it now is, so a reload still opens it.
+        kept.address = location.pathname + location.search + location.hash;
+        writeKept();
+        setShareStatus(linkTooLarge(next.text.length, limits));
         return;
       }
       EXAMPLES.shared = { label: "Shared book", text: next.text };
