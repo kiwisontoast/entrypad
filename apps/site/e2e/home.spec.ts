@@ -55,6 +55,16 @@ test.describe("landing page", () => {
     await expect(step.locator("#t-cash")).toContainText("22,664");
   });
 
+  test("the sample books read with no problems and balance, in Try it and in the editor", async ({ page }) => {
+    await page.goto("/");
+    const tryIt = page.locator("#try");
+    await tryIt.scrollIntoViewIfNeeded();
+    await expect(tryIt.locator("#t-accumulated-depreciation-equipment")).toContainText("200");
+    const href = await tryIt.locator("a.open").getAttribute("href");
+    await page.goto(href!);
+    await expect(page.locator("#status")).toHaveText("No problems");
+  });
+
   test("Try it redraws the books as the text changes, and links to the editor", async ({ page }) => {
     await page.goto("/");
     await page.locator("#try").scrollIntoViewIfNeeded();

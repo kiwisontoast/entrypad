@@ -19,20 +19,20 @@ const SAMPLE = `book "Sunrise Bakery" period 2026-01-01..2026-01-31
 
 Jan 1  Owner invests cash
   Cash                25,000
-      Common Stock              25,000
+      Common Stock                      25,000
 
 Jan 3  Buy ovens, half cash, half note   [investing]
   Equipment           12,000
-      Cash                       6,000
-      Notes Payable              6,000
+      Cash                               6,000
+      Notes Payable                      6,000
 
 Jan 9  Cash sales for the week
   Cash                 3,654
-      Sales Revenue              3,654
+      Sales Revenue                      3,654
 
 Jan 31 Depreciation on the ovens   [adjusting]
   Depreciation Expense   200
-      Accumulated Depreciation     200
+      Accumulated Depreciation, Equipment  200
 `;
 
 const DEV_EXAMPLE = `import { parse, TAccount } from "entrypad";
