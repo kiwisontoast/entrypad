@@ -36,19 +36,23 @@ export function applyChanges(text: string, changes: readonly TextChange[]): stri
   return out + text.slice(at);
 }
 
-const lineStart = (text: string, at: number) => text.lastIndexOf("\n", at - 1) + 1;
-/** Offset of the start of the next line, or the end of the text. */
-const nextLineStart = (text: string, at: number) => {
-  const nl = text.indexOf("\n", at);
-  return nl === -1 ? text.length : nl + 1;
-};
+// A line break is LF, CRLF or a lone CR, as the parser reads it (see splitLines).
+const lineStart = (text: string, at: number) => Math.max(text.lastIndexOf("\n", at - 1), text.lastIndexOf("\r", at - 1)) + 1;
 /** Offset of the end of the line holding `at`, before its line break. */
 const lineEnd = (text: string, at: number) => {
   const nl = text.indexOf("\n", at);
-  if (nl === -1) return text.length;
-  return text[nl - 1] === "\r" ? nl - 1 : nl;
+  const cr = text.indexOf("\r", at);
+  if (cr === -1) return nl === -1 ? text.length : nl;
+  return nl === -1 ? cr : Math.min(cr, nl);
 };
-const isBlankLine = (text: string, from: number) => /^[ \t   ]*(\r?\n|$)/.test(text.slice(from, nextLineStart(text, from)));
+/** Offset of the start of the next line, or the end of the text. */
+const nextLineStart = (text: string, at: number) => {
+  const end = lineEnd(text, at);
+  if (end === text.length) return end;
+  return text[end] === "\r" && text[end + 1] === "\n" ? end + 2 : end + 1;
+};
+const endsWithLineBreak = (text: string) => /[\r\n]$/.test(text);
+const isBlankLine = (text: string, from: number) => /^[ \t   ]*(\r\n?|\n|$)/.test(text.slice(from, nextLineStart(text, from)));
 
 /**
  * Text as the parser reads it: with `parsing.normalizeSpaces` on, a
@@ -100,10 +104,13 @@ interface Reading {
   classified: (ClassifiedLine | undefined)[];
 }
 
+/** The line break a text uses: CRLF, a lone CR (as older Mac files do) or LF. */
+const lineBreak = (text: string) => (text.includes("\r\n") ? "\r\n" : text.includes("\r") && !text.includes("\n") ? "\r" : "\n");
+
 function reading(text: string, settings: EntrypadSettings, options: ParseOptions): Reading {
   const { book, resolved } = parse(text, settings, options);
   const lines = splitLines(text);
-  return { text, book, settings, resolved, options, nl: text.includes("\r\n") ? "\r\n" : "\n", lines, classified: [] };
+  return { text, book, settings, resolved, options, nl: lineBreak(text), lines, classified: [] };
 }
 
 /** The index of the line holding an offset. */
@@ -670,7 +677,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
     const block = formatOpening(entry, book.chart, nl, r.resolved);
     const first = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source);
     const at = first ? lineStart(text, first.source!.from) : text.length;
-    const before = at === text.length && text.length && !text.endsWith("\n") ? nl : "";
+    const before = at === text.length && text.length && !endsWithLineBreak(text) ? nl : "";
     return [{ from: at, to: at, insert: before + block + nl + (first ? nl : "") }];
   }
 
@@ -784,7 +791,7 @@ function addedEntries(r: Reading, entries: readonly Entry[], inText: ReadonlyMap
       const at = lineStart(text, after.source!.from);
       out.push({ from: at, to: at, insert: block + nl + nl });
     } else {
-      const gap = !text.length ? "" : text.endsWith(nl + nl) || text === nl ? "" : text.endsWith("\n") ? nl : nl + nl;
+      const gap = !text.length ? "" : text.endsWith(nl + nl) || text === nl ? "" : endsWithLineBreak(text) ? nl : nl + nl;
       out.push({ from: text.length, to: text.length, insert: gap + block + nl });
     }
   }
@@ -946,7 +953,7 @@ function assetChanges(r: Reading, assets: readonly Asset[]): TextChange[] {
       const at = lineStart(text, first.source!.from);
       changes.push({ from: at, to: at, insert: added.join(nl) + nl + nl });
     } else {
-      const before = text.length && !text.endsWith("\n") ? nl : "";
+      const before = text.length && !endsWithLineBreak(text) ? nl : "";
       changes.push({ from: text.length, to: text.length, insert: before + added.join(nl) + nl });
     }
   }

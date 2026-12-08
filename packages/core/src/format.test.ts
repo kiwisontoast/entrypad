@@ -463,7 +463,10 @@ describe("names with a carriage return in them", () => {
   it("quotes a name ending in a carriage return, and reads a quoted one trimmed of spaces and tabs only", () => {
     expect(quoteName("Petty Cash 12,000\r")).toBe('"Petty Cash 12,000\r"');
     expect(quoteName("\rdr AR")).toBe("\rdr AR");
-    const text = 'Jan 5 x\n  " Widget\r " 5\n      Common Stock 5\n';
-    expect(read(text).book.entries[0]!.lines[0]!.account).toBe("Widget\r");
+    // A carriage return ends a line even inside quotes, so the name is flagged rather than misread.
+    const split = read('Jan 5 x\n  " Widget\r " 5\n      Common Stock 5\n');
+    expect(split.diagnostics.map((d) => d.code)).toContain("unreadable-line");
+    const text = 'Jan 5 x\n  " Widget\f " 5\n      Common Stock 5\n';
+    expect(read(text).book.entries[0]!.lines[0]!.account).toBe("Widget\f");
   });
 });

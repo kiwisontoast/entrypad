@@ -371,3 +371,18 @@ describe("bookChanges keeps lines from joining the entry above", () => {
     expect(read(out).entries[0]!.lines).toHaveLength(2);
   });
 });
+
+describe("bookChanges in a file whose lines end in a lone CR", () => {
+  const text = "Jan 5 Rent\r  Rent Expense 500\r      Cash 500\r\rJan 6 Sale\r  Cash 200\r      Sales Revenue 200\r";
+
+  it("deletes an entry without touching the next one, and adds one with the same line ending", () => {
+    const deleted = write(text, (b) => ({ ...b, entries: b.entries.filter((e) => e.memo !== "Rent") }));
+    expect(deleted).toBe("Jan 6 Sale\r  Cash 200\r      Sales Revenue 200\r");
+    const added = write(text, (b) => ({
+      ...b,
+      entries: [...b.entries, { id: "new", date: "2026-01-07", memo: "Fee", lines: [{ account: "cash", side: "dr", amount: 100 }, { account: "service-revenue", side: "cr", amount: 100 }] }],
+    }));
+    expect(added).not.toContain("\n");
+    expect(read(added).entries.map((e) => e.memo)).toEqual(["Rent", "Sale", "Fee"]);
+  });
+});

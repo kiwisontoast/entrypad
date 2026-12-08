@@ -48,13 +48,16 @@ function tally() {
   };
 }
 
-const lineStart = (text: string, at: number) => text.lastIndexOf("\n", at - 1) + 1;
+// A line break is LF, CRLF or a lone CR, as the parser reads it.
+const lineStart = (text: string, at: number) => Math.max(text.lastIndexOf("\n", at - 1), text.lastIndexOf("\r", at - 1)) + 1;
 const nextLineStart = (text: string, at: number) => {
-  const nl = text.indexOf("\n", at);
-  return nl === -1 ? text.length : nl + 1;
+  const m = /\r\n?|\n/g;
+  m.lastIndex = at;
+  const found = m.exec(text);
+  return found ? found.index + found[0].length : text.length;
 };
 /** A blank line as the parser reads it, non-breaking spaces counting as spaces. */
-const isBlank = (text: string, from: number) => /^[ \t   ]*(\r?\n|$)/.test(text.slice(from, nextLineStart(text, from)));
+const isBlank = (text: string, from: number) => /^[ \t   ]*(\r\n?|\n|$)/.test(text.slice(from, nextLineStart(text, from)));
 
 /** Writing a year into a later entry's date, so deleting or adding an entry doesn't change the year that entry is read in. */
 const isYearKept = (c: TextChange) => c.from === c.to && /^(, |\/)[0-9]{4}$/.test(c.insert);
@@ -162,7 +165,7 @@ describe("writing a book back into its text", () => {
 
       if (next) {
         // Comment lines survive an edit that doesn't delete the entry.
-        const comments = (s: string) => s.split(/\r?\n/).filter((l) => /^[ \t]*[#;]/.test(l)).length;
+        const comments = (s: string) => s.split(/\r\n?|\n/).filter((l) => /^[ \t]*[#;]/.test(l)).length;
         t.check("comments survive", comments(edited) >= comments(text), () => ({ seed, text, detail: detail() }));
         // A file with CRLF line endings gets no bare LF.
         const crlf = /\r\n/.test(text) && !/(^|[^\r])\n/.test(text);
