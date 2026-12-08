@@ -2,10 +2,11 @@ import { diagnose, formatCents, footTree } from "@entrypad/core";
 import type { Account, Book, Diagnostic, FootNode } from "@entrypad/core";
 import { renderStateReadOnly } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx } from "dragology";
-import { Children, createElement, isValidElement, useCallback, useMemo, useRef } from "react";
-import type { HTMLAttributes, ReactElement, ReactNode } from "react";
+import { Children, createElement, isValidElement, useCallback, useEffect, useMemo, useRef } from "react";
+import type { HTMLAttributes, ReactElement, ReactNode, RefObject } from "react";
 import type { Highlight, HighlightStore } from "./highlight.js";
 import { usePointerGuard } from "./pointerGuard.js";
+import { SR_ONLY } from "./statementParts.js";
 import { theme as defaultTheme } from "./theme.js";
 import type { Theme } from "./theme.js";
 import { DRAG_HANDLE_ATTR, TOUCH_SCROLL_CSS, useTouchScroll } from "./touchScroll.js";
@@ -104,6 +105,96 @@ export function useVisibleAccounts(book: Book, ids: readonly string[] | undefine
 }
 
 export const money = (cents: number, book: Book) => formatCents(cents, book.settings.decimals);
+
+/**
+ * A figure as a screen reader should say it. A negative figure is drawn in
+ * parentheses, which screen readers skip or read as punctuation, so it
+ * becomes "negative 1,200".
+ */
+export const spokenMoney = (cents: number, book: Book) => (cents < 0 ? `negative ${money(-cents, book)}` : money(cents, book));
+
+/** An amount with its currency, for a slider's or spin button's value text: "$12,000", or "negative $500". */
+export function amountText(cents: number, book: Book): string {
+  const figure = money(Math.abs(cents), book);
+  const text = book.settings.currency === "USD" ? `$${figure}` : `${figure} ${book.settings.currency}`;
+  return cents < 0 ? `negative ${text}` : text;
+}
+
+/**
+ * ARIA attributes whose value is a string that changes with the state, such
+ * as a slider's `aria-valuetext`, a toggle's `aria-expanded`, or the name of
+ * an amount that moves to another account. Dragology blends every attribute
+ * between two renders and throws on two different strings, but it never
+ * blends `data-` attributes, so a visual sets `data-entrypad-aria-<name>`
+ * instead and its shell copies the value across (see useAriaMirror). Input
+ * roles such as a spin button need a real `aria-label`: checkers don't take
+ * their name from an SVG <title>.
+ */
+const MIRRORED = ["valuetext", "expanded", "label"] as const;
+export const mirroredAria = (name: (typeof MIRRORED)[number], value: string) => ({ [`data-entrypad-aria-${name}`]: value });
+
+function useAriaMirror(container: RefObject<Element | null>): void {
+  useEffect(() => {
+    const root = container.current;
+    if (!root) return;
+    const sync = () => {
+      for (const name of MIRRORED) {
+        for (const el of root.querySelectorAll(`[data-entrypad-aria-${name}]`)) {
+          const value = el.getAttribute(`data-entrypad-aria-${name}`)!;
+          if (el.getAttribute(`aria-${name}`) !== value) el.setAttribute(`aria-${name}`, value);
+        }
+      }
+    };
+    sync();
+    // Dragology replaces elements while it animates, so new ones are caught as they arrive.
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: MIRRORED.map((n) => `data-entrypad-aria-${n}`) });
+    return () => observer.disconnect();
+  }, [container]);
+}
+
+/**
+ * Dragology draws a component (a memoised static part, Phase 0 rule 2)
+ * through a React portal into a bare <g> it creates. React listens for focus
+ * events on every portal container, and Chrome makes an SVG element with
+ * focus listeners focusable, so each static part became an empty Tab stop.
+ * Given as the ref of a static part's outer <g>, this takes the container
+ * out of the Tab order. Only a bare <g> is touched, so a part drawn as plain
+ * SVG inside one of the visual's own groups is left alone.
+ */
+export function outOfTabOrder(el: Element | null): void {
+  const container = el?.parentElement;
+  if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
+}
+
+/**
+ * Moves the focus to an element of a visual once a change has drawn, and
+ * keeps it there while the change animates: Dragology may replace the
+ * element mid-animation, which drops the focus to the page. For a second
+ * afterwards a lost focus is put back on the element; a deliberate move
+ * elsewhere (Tab, a click on another control) is left alone.
+ */
+export function useFocusKeeper(container: RefObject<Element | null>): (selector: string) => void {
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return useCallback(
+    (selector: string) => {
+      cancelAnimationFrame(frame.current);
+      const until = performance.now() + 1000;
+      let placed = false;
+      const tick = () => {
+        const el = container.current?.querySelector<HTMLElement | SVGElement>(selector);
+        const active = document.activeElement;
+        const lost = active === null || active === document.body || !active.isConnected;
+        if (el && el !== active && (!placed || lost)) el.focus();
+        if (el && document.activeElement === el) placed = true;
+        if (performance.now() < until) frame.current = requestAnimationFrame(tick);
+      };
+      frame.current = requestAnimationFrame(tick);
+    },
+    [container],
+  );
+}
 
 /**
  * The figure to show for every node of a statement, by id. With footing on
@@ -233,6 +324,13 @@ export function scrubAmount<T extends object>(
   });
 }
 
+/**
+ * An invisible target that makes a small control at least 24 px tall to
+ * point at (WCAG 2.5.8), in the control's own coordinates. A <path> rather
+ * than a <rect>, so the control's own rect (its highlight) stays its only one.
+ */
+export const hitArea = (x: number, y: number, width: number, height: number) => <path d={`M${x} ${y}h${width}v${height}h${-width}z`} fill="transparent" />;
+
 /** Marks drag handles so a finger on them drags instead of scrolling (see useTouchScroll). */
 export const DRAG_HANDLE = { [DRAG_HANDLE_ATTR]: "" };
 
@@ -305,6 +403,12 @@ interface ShellProps {
   touchScroll: boolean;
   onAbort: () => void;
   handlers?: ContainerHandlers;
+  /** The container, for a visual that moves the focus inside it (see useFocusKeeper). */
+  containerRef?: RefObject<HTMLDivElement | null>;
+  /** Read only by screen readers, after the drawing: a table of the figures, say. */
+  screenReader?: ReactNode;
+  /** A status message for screen readers, such as a changed balance. Give it (even empty) to have the region at all. */
+  announce?: string;
   children: (epoch: number) => ReactNode;
 }
 
@@ -313,23 +417,33 @@ interface ShellProps {
  * visual needs with Dragology: the pointer guard on every renderer (a new epoch remounts it to
  * drop a cancelled drag), touch scrolling on the empty parts, and the font
  * set outside the SVG, since Dragology lifts elements out of their groups
- * and nothing inside could inherit it.
+ * and nothing inside could inherit it. It also copies the ARIA states
+ * Dragology can't blend from their data attributes (see mirroredAria).
  */
-export function VisualShell({ label, theme, singlePointerDrags, touchScroll, onAbort, handlers, children }: ShellProps) {
-  const container = useRef<HTMLDivElement>(null);
+export function VisualShell({ label, theme, singlePointerDrags, touchScroll, onAbort, handlers, containerRef, screenReader, announce, children }: ShellProps) {
+  const own = useRef<HTMLDivElement>(null);
+  const container = containerRef ?? own;
   const epoch = usePointerGuard(container, onAbort, singlePointerDrags);
   useTouchScroll(container, touchScroll);
+  useAriaMirror(container);
   return (
     <div
       ref={container}
       role="group"
       aria-label={label}
       className={touchScroll ? "entrypad-board" : undefined}
-      style={{ display: "inline-block", maxWidth: "100%", fontFamily: theme.font }}
+      style={{ display: "inline-block", position: "relative", maxWidth: "100%", fontFamily: theme.font }}
       {...handlers}
     >
       {touchScroll && <style>{TOUCH_SCROLL_CSS}</style>}
       {children(epoch)}
+      {/* Hidden from sight on a wrapper: a table ignores a 1px width and would widen the page. */}
+      {screenReader !== undefined && <div style={SR_ONLY}>{screenReader}</div>}
+      {announce !== undefined && (
+        <p role="status" style={SR_ONLY}>
+          {announce}
+        </p>
+      )}
     </div>
   );
 }

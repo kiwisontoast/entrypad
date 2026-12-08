@@ -23,4 +23,17 @@ export type { CashFlowProps } from "./CashFlow.js";
 export { Schedule, nudgeAsset, withAsset } from "./Schedule.js";
 export type { ScheduleProps } from "./Schedule.js";
 /** Building blocks for packs' visuals, such as the finance pack's. */
-export { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, useDragReporter, VisualShell } from "./visual.js";
+export {
+  closestWith,
+  DRAG_HANDLE,
+  hitArea,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  squiggle,
+  useDragReporter,
+  useFocusKeeper,
+  VisualShell,
+} from "./visual.js";
+export { SR_ONLY } from "./statementParts.js";
