@@ -1,13 +1,11 @@
-import { applyChanges, parse, registerPack } from "@entrypad/core";
+import { applyChanges, parse } from "@entrypad/core";
 import type { Book, Model } from "@entrypad/core";
-import { financePack, modelChanges } from "@entrypad/pack-finance";
+import { modelChanges } from "@entrypad/pack-finance";
 import type { DcfInputs } from "@entrypad/pack-finance";
 import { Dcf } from "@entrypad/pack-finance/react";
 import { CashFlow, HighlightProvider } from "@entrypad/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import yearBook from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
-
-registerPack(financePack);
 
 /**
  * The DCF section of the visuals page: the full-year bakery with a model
