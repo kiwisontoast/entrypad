@@ -87,7 +87,8 @@ test.describe("cash flow statement", () => {
 
   test("steps through the adjustments with the buttons and the arrow keys", async ({ page }) => {
     await openVisuals(page);
-    const status = page.locator('#cash-flow [role="status"]');
+    // The step counter; the visual's own status message for screen readers is a <p>.
+    const status = page.locator('#cash-flow span[role="status"]');
     const total = page.locator("#cf-total-operating");
     await page.locator("#cash-flow [data-entrypad-step=start]").click();
     await expect(status).toHaveText("Net income");

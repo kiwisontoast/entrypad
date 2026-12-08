@@ -12,14 +12,19 @@ import {
   DRAG_HANDLE,
   entryAttrs,
   highlightHandlers,
+  hitArea,
   KEEP_CLICKS,
   lazyDropTarget,
+  mirroredAria,
   money,
+  outOfTabOrder,
   resolveTheme,
   shownFigures,
+  spokenMoney,
   staticSvg,
   useDragReporter,
   useFindings,
+  useFocusKeeper,
   VisualShell,
 } from "./visual.js";
 import type { Box, InteractionProps, StaticProps, VisualProps } from "./visual.js";
@@ -227,7 +232,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
     const label = row.lines ?? wrap(row.text, max);
     const h = Math.max(1, label.length) * ROW_H;
     const { text, title, lines: _lines, ...rest } = row;
-    const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${money$(row.amount)}`) };
+    const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${spokenMoney(row.amount, book)}`) };
     rows.push(r);
     y += h;
     return r;
@@ -369,7 +374,7 @@ interface TitleProps {
 
 /** The heading, which never moves. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
@@ -389,6 +394,8 @@ function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
 }
 
 const PICK_W = 318;
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
 
 function makeDraggable(
   options: Omit<Options, "geometry">,
@@ -421,12 +428,14 @@ function makeDraggable(
       const picked = row.entryId !== undefined && state.picking === row.entryId;
       const strong = row.style === "heading" || row.style === "total" || row.style === "grand";
       const amountRight = row.column === "outer" ? g.outerRight : g.innerRight;
-      const fill = row.style === "note" ? theme.muted : theme.ink;
+      // Rows outside the current step are set back in the muted colour rather than faded, so they stay readable (4.5:1).
+      const fill = row.style === "note" || row.dim ? theme.muted : theme.ink;
+      const rule = row.dim ? theme.muted : theme.ink;
       return (
         <g
           id={row.id}
           transform={translate(0, row.y)}
-          opacity={row.hidden ? 0 : row.dim ? 0.35 : 1}
+          opacity={row.hidden ? 0 : 1}
           dragologyZIndex={z(row.id)}
           {...(row.hidden && { "aria-hidden": "true" })}
           {...(row.entryId !== undefined && entryAttrs(row.entryId))}
@@ -436,11 +445,14 @@ function makeDraggable(
             "data-entrypad-cash-item": row.entryId,
             tabIndex: 0,
             role: "button",
-            ...(picked && { "aria-expanded": "true" }),
+            // "true" or "false", two strings, so it goes through a data attribute (see mirroredAria).
+            ...mirroredAria("expanded", picked ? "true" : "false"),
             dragologyOnDrag: () => retagSpec(row),
           })}
         >
           <title>{draggable ? `${row.title}. Press Enter to move it to another section.` : row.title}</title>
+          {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next row, which covers it there. */}
+          {draggable && hitArea(PAD - 8, 0, width - 2 * PAD + 16, Math.max(row.h, TARGET))}
           <rect
             transform={translate(PAD - 8, 0)}
             width={width - 2 * PAD + 16}
@@ -474,7 +486,7 @@ function makeDraggable(
               textAnchor="end"
               fontSize={12}
               fontWeight={strong ? 600 : 400}
-              fill={theme.ink}
+              fill={row.dim ? theme.muted : theme.ink}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {money(row.amount, book)}
@@ -486,14 +498,14 @@ function makeDraggable(
               x2={row.ruleAbove === "outer" ? g.outerRight : g.innerRight}
               y1={1}
               y2={1}
-              stroke={theme.ink}
+              stroke={rule}
               strokeWidth={0.75}
             />
           )}
           {row.doubleBelow && (
             <path
               d={`M${g.outerRight - g.amountWidth + 18} ${row.h - 1}H${g.outerRight}M${g.outerRight - g.amountWidth + 18} ${row.h + 1.5}H${g.outerRight}`}
-              stroke={theme.ink}
+              stroke={rule}
               strokeWidth={0.75}
               fill="none"
             />
@@ -551,6 +563,7 @@ function makeDraggable(
               {...(current && { "aria-pressed": "true" })}
             >
               <title>{current && !pickedRow.inferred ? `Keep in ${s} activities` : `Move to ${s} activities`}</title>
+              {hitArea(0, -1, 76, TARGET)}
               <rect width={76} height={22} rx={11} fill={current ? theme.accentSoft : theme.canvas} stroke={current ? theme.accent : theme.border} />
               <text transform={translate(38, 15)} textAnchor="middle" fontSize={12} fill={theme.ink}>
                 {SECTION_NAMES[s]}
@@ -615,15 +628,18 @@ export function CashFlow(props: CashFlowProps) {
     if (props.method) setMethod(props.method);
   }, [props.method]);
   const [step, setStep] = useState<number | null>(props.step ?? null);
-  const [picking, setPicking] = useState<string | null>(null);
+  // An open picker belongs to the book it was opened on: once the book
+  // changes, the entry it names may be another one, so it closes.
+  const [pick, setPick] = useState<{ entryId: string; book: Book } | null>(null);
+  const picking = pick?.book === book ? pick.entryId : null;
+  const setPicking = (entryId: string | null) => setPick(entryId === null ? null : { entryId, book });
   const findings = useFindings(book, props.diagnostics, showDiagnostics);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
-  const pickingRef = useRef(picking);
-  pickingRef.current = picking;
+  const focus = useFocusKeeper(wrapper);
+  const [announcement, setAnnouncement] = useState("");
 
   const g = geometry(maxWidth);
   const shownStep = method === "indirect" ? step : null;
@@ -631,41 +647,34 @@ export function CashFlow(props: CashFlowProps) {
   const built = useMemo(() => layout(book, { ...options, geometry: g }), [book, method, at, settings, shownStep, g.width]); // eslint-disable-line react-hooks/exhaustive-deps
   const steps = built.steps;
 
-  // Puts the focus back where a key press left it, once the change has drawn.
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
-
   const placedSection = (entryId: string) => built.rows.find((r) => r.entryId === entryId);
+  const itemSelector = (entryId: string) => `[data-entrypad-cash-item="${entryId}"]`;
 
   const open = (entryId: string) => {
-    if (pickingRef.current === entryId) return setPicking(null);
+    if (picking === entryId) return setPicking(null);
     const row = placedSection(entryId);
     const first = cashFlowSections.find((s) => s !== row?.section) ?? "operating";
-    focusNext.current = `[data-entrypad-section="${first}"]`;
+    focus(`[data-entrypad-section="${first}"]`);
     setPicking(entryId);
   };
   const close = () => {
-    const id = pickingRef.current;
     setPicking(null);
     // The entry's first line, when its cash is split between sections.
-    if (id) focusNext.current = `[data-entrypad-cash-item="${id}"]`;
+    if (picking) focus(itemSelector(picking));
   };
   const choose = (section: CashFlowSection) => {
-    const id = pickingRef.current;
-    close();
+    const id = picking;
     const row = id ? placedSection(id) : undefined;
-    if (!id || !row || (row.section === section && !row.inferred)) return;
+    if (!id || !row || (row.section === section && !row.inferred)) return close();
+    setPicking(null);
+    // The indirect method doesn't list operating cash line by line, so a line
+    // moved there goes, and the focus moves on to the next line instead.
+    // Otherwise the focus follows the line to its new section, where Dragology may draw it anew.
+    const listed = !(method === "indirect" && section === "operating");
+    const others = built.rows.filter((r) => r.entryId !== undefined && r.entryId !== id);
+    const next = listed ? row : (others.find((r) => r.y > row.y) ?? others.at(-1));
+    focus(next ? itemSelector(next.entryId!) : '[data-entrypad-method="indirect"]');
+    setAnnouncement(`Moved to ${section} activities.${listed ? "" : " The indirect method reports it within net income and its adjustments."}`);
     onBookChange?.(retag(book, id, section));
   };
   const moveStep = (by: number) => {
@@ -675,6 +684,15 @@ export function CashFlow(props: CashFlowProps) {
       return Math.max(0, Math.min(steps, next));
     });
   };
+  /** Starts or ends the step-through. The button pressed goes away, so the focus moves to the one that takes its place. */
+  const startStepping = () => {
+    setStep(0);
+    focus('[data-entrypad-step="next"]');
+  };
+  const showAll = () => {
+    setStep(null);
+    focus('[data-entrypad-step="start"]');
+  };
 
   const handlers = {
     ...highlightHandlers(store),
@@ -683,7 +701,7 @@ export function CashFlow(props: CashFlowProps) {
       if (section) return choose(section as CashFlowSection);
       const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
       if (item && editable) return open(item);
-      if (pickingRef.current) setPicking(null);
+      if (picking) setPicking(null);
     },
     onKeyDown: (e: KeyboardEvent) => {
       const chip = closestWith(e.target, "entrypad-section");
@@ -698,7 +716,7 @@ export function CashFlow(props: CashFlowProps) {
           wrapper.current?.querySelector<SVGElement>(`[data-entrypad-section="${cashFlowSections[i]}"]`)?.focus();
         } else return;
       } else if (item && isActivation(e) && editable) open(item);
-      else if (e.key === "Escape" && pickingRef.current) close();
+      else if (e.key === "Escape" && picking) close();
       else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && method === "indirect" && steps && !(e.target instanceof HTMLSelectElement)) {
         moveStep(e.key === "ArrowRight" ? 1 : -1);
       } else return;
@@ -715,14 +733,14 @@ export function CashFlow(props: CashFlowProps) {
   const state = useMemo<CState>(() => ({ book, highlight: store.value, picking }), [book, store.value, picking]);
 
   const stepping = method === "indirect" && step !== null;
-  const button = (pressed?: boolean): CSSProperties => ({
+  const button = (pressed?: boolean, unavailable?: boolean): CSSProperties => ({
     font: `13px/1.3 ${theme.font}`,
     padding: "4px 11px",
     border: `1px solid ${pressed ? theme.accent : theme.border}`,
     background: pressed ? theme.accentSoft : theme.surface,
-    color: theme.ink,
+    color: unavailable ? theme.muted : theme.ink,
     borderRadius: 6,
-    cursor: "pointer",
+    cursor: unavailable ? "default" : "pointer",
   });
 
   if (props.staticRender) return staticSvg(draggable, state, g.width, built.height, theme, `Statement of cash flows, ${method} method`);
@@ -735,6 +753,7 @@ export function CashFlow(props: CashFlowProps) {
       touchScroll={touchScroll}
       onAbort={() => report("idle")}
       handlers={handlers}
+      {...(editable && { announce: announcement })}
     >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
@@ -758,22 +777,23 @@ export function CashFlow(props: CashFlowProps) {
                 ))}
               </div>
               {method === "indirect" && steps > 0 && !stepping && (
-                <button type="button" data-entrypad-step="start" style={button()} onClick={() => setStep(0)}>
+                <button type="button" data-entrypad-step="start" style={button()} onClick={startStepping}>
                   Step through adjustments
                 </button>
               )}
               {stepping && (
                 <div role="group" aria-label="Step through adjustments" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <button type="button" data-entrypad-step="previous" style={button()} disabled={step === 0} onClick={() => moveStep(-1)}>
+                  {/* aria-disabled rather than disabled at either end: a disabled button would drop the focus to the page. */}
+                  <button type="button" data-entrypad-step="previous" style={button(false, step === 0)} aria-disabled={step === 0 || undefined} onClick={() => moveStep(-1)}>
                     Previous
                   </button>
                   <span role="status" style={{ font: `13px/1.3 ${theme.font}`, color: theme.muted, minWidth: 112, textAlign: "center" }}>
                     {step === 0 ? "Net income" : `Adjustment ${step} of ${steps}`}
                   </span>
-                  <button type="button" data-entrypad-step="next" style={button()} disabled={step! >= steps} onClick={() => moveStep(1)}>
+                  <button type="button" data-entrypad-step="next" style={button(false, step! >= steps)} aria-disabled={step! >= steps || undefined} onClick={() => moveStep(1)}>
                     Next
                   </button>
-                  <button type="button" data-entrypad-step="all" style={button()} onClick={() => setStep(null)}>
+                  <button type="button" data-entrypad-step="all" style={button()} onClick={showAll}>
                     Show all
                   </button>
                 </div>
