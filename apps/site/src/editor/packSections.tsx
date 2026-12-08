@@ -2,6 +2,7 @@ import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import type { InteractionProps, PackFile, PackVisual } from "@entrypad/react";
 import { useRef, useState } from "react";
+import { forVisuals } from "./analyse.js";
 import type { Analysis } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
 
@@ -12,8 +13,16 @@ import { ExportMenu, slug } from "./exportMenu.js";
  */
 export const PACK_VISUALS: Readonly<Record<string, PackVisual>> = financeVisuals;
 
-/** What a file gives the pack visuals: its book, its model blocks and the settings it was read with. */
-export const packFile = (analysis: Analysis): PackFile => ({ book: analysis.book, models: analysis.models, settings: analysis.resolved });
+/**
+ * What a file gives the pack visuals: its book, its model blocks and the
+ * settings it was read with. The book and settings are the ones the core
+ * visuals draw (see `forVisuals`), kept the same objects while unchanged, so
+ * a keystroke that changes nothing a pack visual draws doesn't redraw it.
+ */
+export function packFile(analysis: Analysis): PackFile {
+  const kept = forVisuals(analysis);
+  return { book: kept.book, models: analysis.models, settings: kept.resolved };
+}
 
 /**
  * The pack visuals the editor draws for a file, like the asset schedule:
@@ -82,7 +91,7 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
         onBookChange,
         ...stepAt,
         showDiagnostics: display.showDiagnostics,
-        diagnostics: analysis.findings,
+        diagnostics: forVisuals(analysis).findings,
         maxWidth: width,
         ...interaction,
       })}

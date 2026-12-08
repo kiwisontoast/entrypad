@@ -11,6 +11,7 @@ import {
   useDragReporter,
   useFindings,
   useHighlight,
+  useLatest,
   viewBook,
   VisualShell,
 } from "@entrypad/react";
@@ -521,6 +522,11 @@ export function LoanSchedule(props: LoanScheduleProps) {
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<LState | undefined>(() => (loan ? { book, loanId: loan.id, grain, axis } : undefined), [book, loan, grain, axis]);
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: LState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
   if (!loan || !state) {
     return (
@@ -578,10 +584,8 @@ export function LoanSchedule(props: LoanScheduleProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={dragStatus}
           />
         </div>
       )}
