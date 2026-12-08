@@ -153,7 +153,14 @@
         "Income Taxes Payable": "13,121.00"
       },
       "operating": "63,757.17"
-    }
+    },
+    "nonCash": [
+      {
+        "date": "2026-01-03",
+        "memo": "Buy ovens, half cash, half note",
+        "amount": "6,000.00"
+      }
+    ]
   },
   "schedules": [
     {

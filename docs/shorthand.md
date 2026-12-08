@@ -362,7 +362,13 @@ The direct method lists each entry's cash under its section, with a line in each
 - Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off.
 - Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
 
-Both methods give the same operating total, and so the same net change in cash. An entry that doesn't move cash and doesn't affect net income, but involves an investing or financing account, such as land bought by issuing stock, is listed separately as a non-cash investing and financing activity.
+Both methods give the same operating total, and so the same net change in cash. Investing and financing activities settled without cash are listed separately as noncash investing and financing activities, each with the amount settled without cash:
+
+- Investing items exchanged for financing items, in whole or in part: land bought by issuing stock, or the note given for half the price of an oven.
+- Debt settled with stock, such as bonds converted to stock, and a current balance settled with an investing or financing item, such as a supplier paid with a note.
+- An investing or financing activity left owing in a current account, such as equipment bought on account or a dividend declared, for the part still owed at the end of the period. A payment within the period is shown in its section instead.
+
+Moving an amount within one section isn't listed: reclassifying the current portion of a long-term note, scrapping a fully depreciated asset, a stock dividend, or trading in one asset for another.
 
 ## Depreciation schedules
 

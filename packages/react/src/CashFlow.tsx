@@ -325,7 +325,16 @@ function layout(book: Book, o: Options): CashFlowLayout {
     add({ id: "cf-head-noncash", style: "heading", text: "Noncash investing and financing activities", labelX: PAD, ...dim });
     y += HEAD_H - ROW_H;
     for (const a of flow.nonCashActivities) {
-      add({ id: `cf-noncash-${a.entryId}`, style: "note", text: a.memo ?? "No memo", labelX: PAD + INDENT + DATE_W, date: shortDate(a.date), ...dim });
+      add({
+        id: `cf-noncash-${a.entryId}`,
+        style: "note",
+        text: a.memo ?? "No memo",
+        labelX: PAD + INDENT + DATE_W,
+        date: shortDate(a.date),
+        amount: a.amount,
+        column: "inner",
+        ...dim,
+      });
     }
   }
   return { rows, sections, steps, height: y + PAD, geometry: g };

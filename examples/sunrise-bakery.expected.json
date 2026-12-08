@@ -144,7 +144,14 @@
         "Utilities Payable": "410.75"
       },
       "operating": "5,747.41"
-    }
+    },
+    "nonCash": [
+      {
+        "date": "2026-01-03",
+        "memo": "Buy ovens, half cash, half note",
+        "amount": "6,000.00"
+      }
+    ]
   },
   "schedules": [
     {

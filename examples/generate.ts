@@ -88,6 +88,12 @@ interface Txn {
   oneLine?: boolean;
   /** Leave the last credit's amount blank for Entrypad to fill in. */
   blankLastCredit?: boolean;
+  /**
+   * The part of an investing or financing transaction settled without cash,
+   * and still unsettled at the end of the book: a note given for equipment,
+   * say. The statement of cash flows discloses it separately.
+   */
+  noncash?: number;
 }
 
 interface Business {
@@ -135,6 +141,7 @@ function bakery(): Business {
         day: 3,
         memo: "Buy ovens, half cash, half note",
         tags: ["investing"],
+        noncash: $(6_000),
         dr: [["Equipment", $(12_000)]],
         cr: [
           ["Cash", $(6_000)],
@@ -499,6 +506,8 @@ export interface Expected {
       currentLiabilities: Record<string, string>;
       operating: string;
     };
+    /** Investing and financing activities settled without cash, and the part settled without it. */
+    nonCash: { date: string; memo: string; amount: string }[];
   };
   /** Depreciation schedules of the book's assets: the months of the book's period, and every year of each asset's life. */
   schedules?: ExpectedSchedule[];
@@ -668,6 +677,9 @@ function expectedFor(b: Business): Expected {
         currentLiabilities: cl.out,
         operating: dollars(indirectOperating),
       },
+      nonCash: b.txns
+        .filter((t) => t.noncash)
+        .map((t) => ({ date: `${b.year}-${pad2(t.month ?? b.month)}-${pad2(t.day)}`, memo: t.memo, amount: dollars(t.noncash!) })),
     },
   };
 }

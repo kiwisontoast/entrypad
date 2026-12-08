@@ -76,11 +76,17 @@ export interface IndirectOperating {
   total: number;
 }
 
-/** An entry with no cash in it that exchanges investing or financing items, e.g. equipment bought with a note. */
+/**
+ * An entry with an investing or financing activity that was settled without
+ * cash, in whole or in part: equipment bought with a note, land for stock,
+ * bonds converted to stock, or equipment bought on account and not yet paid for.
+ */
 export interface NonCashActivity {
   entryId: string;
   date?: string;
   memo?: string;
+  /** The part settled without cash, in integer cents. */
+  amount: number;
 }
 
 interface CashFlowBase {
@@ -178,6 +184,8 @@ interface Lot {
   basis?: Account;
   /** The entry that added it to the balance. */
   entryId: string;
+  /** Part of an investing or financing activity, so disclosed as noncash while it stays unpaid. */
+  noncash?: boolean;
 }
 
 /**
@@ -257,6 +265,9 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const currentAssets = adder(book);
   const currentLiabilities = adder(book);
   const lots = new Map<string, Lot[]>();
+  /** The part of each entry settled without cash, by entry id. */
+  const noncash = new Map<string, number>();
+  const refs = new Map<string, NonCashActivity>();
   let beginningCash = 0;
 
   /** Adds to a current account's balance, first using up any lots on the other side. */
@@ -275,6 +286,8 @@ function compute(book: Book, at: At, o: Options): Analysis {
   for (const entry of entriesUpTo(book, at)) {
     if (isClosing(entry)) continue;
     const ref = { entryId: entry.id, ...(entry.date !== undefined && { date: entry.date }), ...(entry.memo !== undefined && { memo: entry.memo }) };
+    refs.set(entry.id, { ...ref, amount: 0 });
+    let exchanged = 0;
     // Lines on accounts outside the chart are left out, as the ledger leaves them out.
     const known = entry.lines.filter((l) => info.has(l.account));
     const cash = known.reduce((sum, l) => (info.get(l.account)!.role === "cash" ? sum + signed(l) : sum), 0);
@@ -374,6 +387,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
     pairUp(anchored("investing"), anchored("financing"), (x, y, a) => {
       note(x, "investing", a);
       note(y, "financing", a);
+      exchanged += a;
     });
     // Additions to current balances with what they pay for or come from:
     // equipment bought on account, a dividend declared, wages owed.
@@ -385,12 +399,20 @@ function compute(book: Book, at: At, o: Options): Analysis {
     }
     // Other operating lines with investing or financing lines go with them:
     // depreciation with the accumulated depreciation, a selling cost with the sale.
+    // Revenue and expenses set against them are non-cash charges or credits;
+    // anything else, such as a payable settled with a note, is an exchange.
     for (const s of ["investing", "financing"] as const) {
       pairUp(anchored("operating"), anchored(s), (x, y, a) => {
         note(x, s, a);
         note(y, s, a);
+        if (x.info.role !== "income") exchanged += a;
       });
     }
+    // Debt settled with stock, or stock with debt: bonds converted to stock.
+    const debt = total(anchored("financing").filter((p) => p.info.account.type === "liability").map((p) => ({ amount: p.n })));
+    const equity = total(anchored("financing").filter((p) => p.info.account.type === "equity").map((p) => ({ amount: p.n })));
+    if (Math.sign(debt) === -Math.sign(equity)) exchanged += Math.min(Math.abs(debt), Math.abs(equity));
+    if (exchanged) noncash.set(entry.id, exchanged);
     // Additions to current balances with each other: supplies bought on account.
     pairUp(flexible, flexible, (x, y, a) => {
       note(x, "operating", a);
@@ -452,16 +474,27 @@ function compute(book: Book, at: At, o: Options): Analysis {
           if (c.amount === 0) continue;
           const section = forced ?? c.section;
           const basis = "basis" in c && section === c.section ? c.basis : undefined;
-          addLot(id, { amount: Math.abs(c.amount), side, section, ...(basis && { basis }), entryId: entry.id });
+          addLot(id, {
+            amount: Math.abs(c.amount),
+            side,
+            section,
+            ...(basis && { basis }),
+            entryId: entry.id,
+            ...(c.section !== "operating" && { noncash: true }),
+          });
         }
       }
     }
+  }
 
-    // No cash and no effect on net income: an exchange of investing or financing items, disclosed separately.
-    if (cash === 0) {
-      const income = known.reduce((sum, l) => (info.get(l.account)!.role === "income" ? sum + signed(l) : sum), 0);
-      if (income === 0 && (investing || financing)) nonCashActivities.push(ref);
-    }
+  // Investing and financing amounts still owed or due at the end, such as
+  // equipment bought on account and not yet paid for, were settled without cash so far.
+  for (const queue of lots.values()) {
+    for (const lot of queue) if (lot.noncash) noncash.set(lot.entryId, (noncash.get(lot.entryId) ?? 0) + lot.amount);
+  }
+  for (const [id, ref] of refs) {
+    const amount = noncash.get(id);
+    if (amount) nonCashActivities.push({ ...ref, amount });
   }
 
   const activity = (section: CashFlowSection): CashActivity => ({ items: activities[section], total: total(activities[section]) });

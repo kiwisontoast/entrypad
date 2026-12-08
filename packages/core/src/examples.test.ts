@@ -143,7 +143,9 @@ describe.each(samples().map((s) => [s.slug, s] as const))("sample book %s", (slu
       beginningCash: cf.beginningCash,
       endingCash: cf.endingCash,
     }).toEqual(allCents({ operating: want.operating, investing: want.investing, financing: want.financing, netChange: want.netChange, beginningCash: want.beginningCash, endingCash: want.endingCash }));
-    expect(cf.nonCashActivities).toEqual([]);
+    expect(cf.nonCashActivities.map((a) => ({ date: a.date, memo: a.memo, amount: a.amount }))).toEqual(
+      want.nonCash.map((a) => ({ ...a, amount: cents(a.amount) })),
+    );
   });
 
   it("has the expected cash flow statement by the indirect method", () => {

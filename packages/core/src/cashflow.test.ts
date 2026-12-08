@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cashFlow, cashSections } from "./cashflow.js";
 import { diagnose } from "./diagnose.js";
@@ -119,8 +120,11 @@ describe("cashFlow, direct method", () => {
     expect(cf.endingCash).toBe(ledger(book).get("cash")!.balance);
   });
 
-  it("lists entries that exchange investing or financing items without cash", () => {
-    expect(cf.nonCashActivities).toEqual([{ entryId: "e8", date: "2026-01-22", memo: "Issue stock for land" }]);
+  it("lists the part of each investing or financing activity settled without cash, with its amount", () => {
+    expect(cf.nonCashActivities).toEqual([
+      { entryId: "e1", date: "2026-01-02", memo: "Buy a van, part on a note", amount: 10_000_00 },
+      { entryId: "e8", date: "2026-01-22", memo: "Issue stock for land", amount: 8_000_00 },
+    ]);
   });
 });
 
@@ -160,7 +164,9 @@ describe("cashFlow, indirect method", () => {
     const cf = cashFlow(b, "indirect");
     expect(cf.operating.currentLiabilities).toEqual([]);
     expect(cf.investing.total).toBe(-600_00);
-    expect(cf.nonCashActivities.map((a) => a.entryId)).toEqual(["e1"]);
+    // Paid for within the period, so it isn't a noncash activity.
+    expect(cf.nonCashActivities).toEqual([]);
+    expect(cashFlow(b, "direct", 2).nonCashActivities).toEqual([{ entryId: "e1", date: "2026-01-01", memo: "Oven on account", amount: 600_00 }]);
   });
 
   it("shows a dividend debited straight to Retained Earnings under financing activities", () => {
@@ -446,6 +452,95 @@ Jun 1 Collect the note: Cash 2,000 / Notes Receivable 2,000
     const flow = cashFlow(book, "indirect", undefined, off);
     expect(sections(flow)).toEqual([-4_000_00, 0, 0]);
     expect(amounts(flow.operating.currentLiabilities)).toEqual([["accounts-payable", -4_000_00]]);
+  });
+});
+
+describe("noncash investing and financing activities", () => {
+  const noncash = (text: string, at?: number) => cashFlow(read(text), "direct", at).nonCashActivities.map((a) => [a.memo, a.amount]);
+
+  it("discloses the note given for half of the ovens in the year book", () => {
+    const year = read(readFileSync(new URL("../../../examples/sunrise-bakery-2026.entrypad", import.meta.url), "utf8"));
+    expect(cashFlow(year, "direct").nonCashActivities.map((a) => [a.memo, a.amount])).toEqual([["Buy ovens, half cash, half note", 6_000_00]]);
+  });
+
+  it("doesn't list a reclassification or a retirement", () => {
+    const text = `book "B" period 2026-01-01..2026-12-31
+account "Long-term Notes Payable" liability group long-term-liabilities
+open Cash 10,000
+open Equipment 3,000
+open Accumulated Depreciation, Equipment 3,000
+open Long-term Notes Payable 6,000
+open Common Stock 4,000
+
+Dec 31 Current portion of the note
+  Long-term Notes Payable 2,000
+      Notes Payable 2,000
+
+Dec 31 Scrap a fully depreciated oven
+  Accumulated Depreciation, Equipment 3,000
+      Equipment 3,000
+`;
+    expect(noncash(text)).toEqual([]);
+  });
+
+  it("lists equipment bought on account only while some of it is still owed, and only that part", () => {
+    const text = `open Cash 9,000
+open Common Stock 9,000
+
+Mar 1 Oven on account: Equipment 4,000 / Accounts Payable 4,000
+
+Mar 20 Pay part of the bill: Accounts Payable 1,500 / Cash 1,500
+
+Apr 20 Pay the rest: Accounts Payable 2,500 / Cash 2,500
+`;
+    // The opening balances are the first entry.
+    expect(noncash(text, 2)).toEqual([["Oven on account", 4_000_00]]);
+    expect(noncash(text, 3)).toEqual([["Oven on account", 2_500_00]]);
+    expect(noncash(text)).toEqual([]);
+  });
+
+  it("lists a dividend declared and not yet paid", () => {
+    const text = `account "Dividends Payable" liability
+open Cash 5,000
+open Retained Earnings 5,000
+
+Dec 15 Declare a dividend: Dividends 1,000 / Dividends Payable 1,000
+`;
+    expect(noncash(text)).toEqual([["Declare a dividend", 1_000_00]]);
+  });
+
+  it("lists bonds converted to stock and a payable settled with a note, but not a stock dividend", () => {
+    const text = `open Cash 1,000
+open Accounts Payable 500
+open Bonds Payable 10,000
+open Retained Earnings -9,500
+
+Jun 30 Convert bonds to stock: Bonds Payable 10,000 / Common Stock 10,000
+
+Jul 1 Give the supplier a note: Accounts Payable 500 / Notes Payable 500
+
+Jul 2 Stock dividend: Retained Earnings 2,000 / Common Stock 2,000
+`;
+    expect(noncash(text)).toEqual([
+      ["Convert bonds to stock", 10_000_00],
+      ["Give the supplier a note", 500_00],
+    ]);
+  });
+
+  it("doesn't list depreciation, a gain on a sale for cash, or a loan's interest", () => {
+    const text = `account "Gain on Sale of Equipment" revenue group other-revenue
+open Cash 5,000
+open Equipment 6,000
+open Notes Payable 3,000
+open Common Stock 8,000
+
+Jan 31 Depreciation: Depreciation Expense 100 / Accumulated Depreciation, Equipment 100
+
+Feb 1 Sell the old oven: Cash 2,500 / Equipment 2,000, Gain on Sale of Equipment 500
+
+Feb 2 Loan payment: Notes Payable 900, Interest Expense 100 / Cash 1,000
+`;
+    expect(noncash(text)).toEqual([]);
   });
 });
 
