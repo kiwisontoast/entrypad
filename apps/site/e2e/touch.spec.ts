@@ -269,6 +269,31 @@ test.describe("touch", () => {
     });
   });
 
+  test.describe("the editor on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true });
+
+    test("scrolling the page from a visual doesn't redraw it from scratch", async ({ page }) => {
+      await page.goto("/editor/");
+      await page.locator(".cm-content").waitFor();
+      await page.waitForFunction(() => window.__editor !== undefined);
+      const svg = page.locator("#t-accounts svg").first();
+      await svg.scrollIntoViewIfNeeded();
+      // A remounted renderer draws a new <svg>, which wouldn't carry this mark.
+      await svg.evaluate((el) => el.setAttribute("data-mark", ""));
+      const box = (await svg.boundingBox())!;
+      const scrolled = await page.evaluate(() => window.scrollY);
+      const finger = await Finger.on(page);
+      // The left edge of the T-accounts, where nothing can be dragged.
+      const from = { x: box.x + 4, y: box.y + 40 };
+      await finger.down(from);
+      await finger.glide(from, { x: from.x, y: from.y - 250 }, 20);
+      await finger.up();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled);
+      await expect(page.locator("#t-accounts svg[data-mark]")).toHaveCount(1);
+    });
+  });
+
   test("a cancelled touch abandons the drag and leaves the books alone", async ({ page }) => {
     // Dragology 0.2.0 ignores pointercancel on its own; usePointerGuard handles it.
     await openSpike(page);

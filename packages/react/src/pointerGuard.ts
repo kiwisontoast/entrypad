@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { DRAG_HANDLE_ATTR } from "./touchScroll.js";
 
 /**
  * Makes a drag follow one pointer from start to finish. Dragology 0.2.0
@@ -9,11 +10,17 @@ import type { RefObject } from "react";
  * browser cancels (a system gesture, an incoming call) stays stuck.
  *
  * This hook listens in the capture phase, before Dragology's own listeners:
- * - Once a pointer goes down inside `container`, events from every other
- *   pointer are stopped until that pointer is released.
- * - If the browser cancels the active pointer, the returned epoch changes.
- *   Use it as the renderer's `key`: remounting a controlled renderer drops
- *   the drag and leaves the state as it was before the gesture.
+ * - Once a pointer goes down on a drag handle inside `container` (an element
+ *   marked with `data-entrypad-drag`), events from every other pointer are
+ *   stopped until that pointer is released.
+ * - If the browser cancels that pointer, the returned epoch changes. Use it
+ *   as the renderer's `key`: remounting a controlled renderer drops the drag
+ *   and leaves the state as it was before the gesture.
+ *
+ * A pointer that goes down anywhere else can't start a drag, so it is left
+ * alone. That matters on a touchscreen: a finger on an empty part of a
+ * visual scrolls the page, the browser cancels the pointer as the scroll
+ * starts, and remounting then would redraw the whole visual for nothing.
  */
 export function usePointerGuard(
   container: RefObject<Element | null>,
@@ -30,7 +37,8 @@ export function usePointerGuard(
 
     const onDown = (e: PointerEvent) => {
       if (active === null) {
-        if (container.current?.contains(e.target as Node)) active = e.pointerId;
+        const target = e.target instanceof Element ? e.target : null;
+        if (target && container.current?.contains(target) && target.closest(`[${DRAG_HANDLE_ATTR}]`)) active = e.pointerId;
       } else if (e.pointerId !== active) {
         e.stopImmediatePropagation();
       }
