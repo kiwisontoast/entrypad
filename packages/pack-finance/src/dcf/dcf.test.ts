@@ -4,7 +4,7 @@ import type { Model } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { dcfCases, expectedDcf, linkedBase } from "../../../../examples/dcf.ts";
 import { financePack } from "../index.js";
-import { formatDecimal } from "../rates.js";
+import { applyRate, formatDecimal, roundHalfUp } from "../rates.js";
 import { dcf, dcfGrid, valueProjection } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
@@ -80,6 +80,52 @@ describe("the plan's example by hand", () => {
     expect(got.years[0]).toMatchObject({ revenue: 129_600_000, ebit: 19_440_000, nopat: 14_580_000, da: 5_184_000, capex: 6_480_000, deltaNwc: 960_000, fcf: 12_324_000 });
     expect(formatDecimal(got.years[0]!.factor, 4)).toBe("0.9174");
     expect(formatDecimal(got.years[4]!.factor, 4)).toBe("0.6499");
+  });
+});
+
+describe("value per share", () => {
+  /** Revenue of a cent, so every figure sits on a half cent. */
+  const tiny = (netDebt: number, shares: number): DcfInputs => ({
+    firstYear: 2027,
+    lastYear: 2028,
+    revenue: 1,
+    growth: [0],
+    margin: [5_000],
+    tax: 0,
+    da: 0,
+    capex: 0,
+    workingCapital: 0,
+    wacc: 0,
+    multiple: 100,
+    netDebt,
+    shares,
+    sources: {},
+  });
+
+  it("comes from the equity value shown, so the two never disagree in sign", () => {
+    // Enterprise value is exactly 1.5 cents, shown as 2; less net debt of 2 cents, equity is 0.
+    const got = dcf(tiny(2, 1));
+    expect([got.enterpriseValue, got.equityValue, got.perShare]).toEqual([2, 0, 0]);
+    expect(dcfGrid(got.projection).cells[2]![2]).toBe(0);
+  });
+
+  it("rounds the equity value shown over the shares once more", () => {
+    // Equity shown is 1 cent over 2 shares: half a cent, which rounds up.
+    const got = dcf(tiny(1, 2));
+    expect([got.equityValue, got.perShare]).toEqual([1, 1]);
+    expect(dcfGrid(got.projection).cells[2]![2]).toBe(1);
+  });
+});
+
+describe("the tax line", () => {
+  it("is EBIT less NOPAT as shown, so it can be a cent from tax rounded on its own, as docs/finance.md explains", () => {
+    const r = parse('model "Tax" years 2027..2027\nrevenue 1,000,000.10 growth 8%\noperating-margin 15%\ntax 21%\nwacc 9%\nterminal growth 2%\n');
+    expect(r.diagnostics).toEqual([]);
+    const got = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
+    expect(got.years[0]).toMatchObject({ ebit: 16_200_002, nopat: 12_798_001, tax: 3_402_001 });
+    expect(roundHalfUp(applyRate(got.projection.years[0]!.ebit, 2_100))).toBe(3_402_000);
+    const section = readFileSync(new URL("../../../../docs/finance.md", import.meta.url), "utf8");
+    for (const figure of ["162,000.02", "127,980.01", "34,020.01", "34,020.00"]) expect(section).toContain(figure);
   });
 });
 

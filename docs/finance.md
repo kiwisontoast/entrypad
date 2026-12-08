@@ -73,6 +73,10 @@ For the model above, 2027's revenue is 1,296,000 and its free cash flow 123,240 
 
 Each figure is rounded to the cent once, from the exact value. The lines that build up free cash flow add up to it, and the present values of the cash flows and of the terminal value add up to enterprise value: where rounding would leave them a cent apart, the line whose rounding went furthest takes the difference.
 
+Three figures are worked out from figures already shown, so that what is on the page adds up. Equity value is enterprise value as shown less net debt, and value per share is that equity value divided by the shares and rounded to the cent again. The two can't disagree, even in sign, though value per share can be a cent from the exact equity value divided by the shares when there are very few shares.
+
+The third is the tax line. EBIT, tax and NOPAT can't all be rounded once and still add up, so tax is shown as EBIT as shown less NOPAT as shown. EBIT and NOPAT are each rounded once (NOPAT may take the footing cent above), so tax can be a cent from the tax rate applied to EBIT and rounded on its own. With revenue of 1,000,000.10 growing 8%, a 15% margin and 21% tax, 2027's EBIT is 162,000.02, its NOPAT 127,980.01 and its tax 34,020.01, where 21% of EBIT (34,020.0034) would round to 34,020.00.
+
 A figure can be at most $90,071,992,547,409.91, the largest number of cents Entrypad holds exactly. A larger one is never shown rounded or cut short; a `model-too-large` error names it instead. If it is in a projected year, or is the present value of the cash flows together, none of the model's figures are shown. If it is the terminal value, its present value, enterprise value or equity value, the years are shown but the value is not, as when terminal growth reaches the WACC.
 
 The sensitivity grid (`dcfGrid`) values the model at several WACCs, one per row, and several terminal growth rates or exit multiples, one per column, centred on the model's own. Each cell is the value per share, or the equity value when the model gives no shares. `dcf.gridSize` sets the number of rows and columns, and the step settings how far apart they are.

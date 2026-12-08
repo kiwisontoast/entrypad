@@ -147,14 +147,16 @@ export function expectedDcf(c: DcfCase, base?: { revenue: number; nwc: number })
   }
   const pvTv = over(tv, tvGrowth);
   const ev = pvTotal + pvTv;
-  const equity = ev - fromCents(BigInt(m.netDebt));
+  // Equity value is enterprise value as shown less net debt, and value per
+  // share is that over the shares, rounded again (proposed decision 171).
+  const equity = toCents(ev) - m.netDebt;
   return {
     name: c.name,
     years,
     terminalValue: toCents(tv),
     enterpriseValue: toCents(ev),
-    equityValue: toCents(equity),
-    ...(m.shares && { perShare: toCents(equity / BigInt(m.shares)) }),
+    equityValue: equity,
+    ...(m.shares && { perShare: toCents(fromCents(BigInt(equity)) / BigInt(m.shares)) }),
     terminalShare: toCents(over(pvTv * BP, ev)),
   };
 }

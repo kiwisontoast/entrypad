@@ -363,7 +363,9 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   if (!bridge) return noValue(roundIfSafe(t.pv) === undefined ? "present value of the terminal value" : "enterprise value");
   const equityValue = bridge.total - netDebt;
   if (!Number.isSafeInteger(equityValue)) return noValue("equity value");
-  const perShare = shares ? roundIfSafe(div(sub(v.ev, cents(netDebt)), fraction(shares))) : undefined;
+  // Value per share is the equity value shown over the shares, rounded once
+  // more (proposed decision 171), so the two never disagree, even in sign.
+  const perShare = shares ? roundIfSafe(fraction(equityValue, shares)) : undefined;
   const terminalShare = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
   Object.assign(terminal, figures, { pv: bridge.parts[1]! });
   return withPresentValues(bridge.parts[0]!, {
@@ -435,9 +437,13 @@ export function dcfGrid(projection: Projection, settings: EntrypadSettings = def
       if (w <= -10_000 || (axis === "multiple" && c <= 0)) return undefined;
       const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, midYear);
       if (!v.ev) return undefined;
-      const equity = sub(v.ev, cents(inputs.netDebt));
-      // A value too large to show leaves the cell empty.
-      return roundIfSafe(inputs.shares ? div(equity, fraction(inputs.shares)) : equity);
+      // As the value bridge works it out: enterprise value rounded once, less
+      // net debt, then per share from that. A value too large to show leaves
+      // the cell empty.
+      const ev = roundIfSafe(v.ev);
+      const equity = ev === undefined ? undefined : ev - inputs.netDebt;
+      if (equity === undefined || !Number.isSafeInteger(equity)) return undefined;
+      return inputs.shares ? roundIfSafe(fraction(equity, inputs.shares)) : equity;
     }),
   );
   return { waccs, axis, columns, cells, measure, current: { row: centre, column: centre } };
