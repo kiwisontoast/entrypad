@@ -27,6 +27,8 @@ import type { Box, InteractionProps, StaticProps, VisualProps } from "./visual.j
 export interface CashFlowProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The method the statement opens with: the indirect method (the default) or the direct method. The on-screen switch changes it. */
   method?: CashFlowMethod;
+  /** Called when the on-screen switch changes the method, so a page can keep track of what is shown (to export it, say). */
+  onMethodChange?: (method: CashFlowMethod) => void;
   /** Settings the statement follows (`cashFlow.inferSections`, and `display.footColumns` for rounding). Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Show the method switch and the step-through buttons above the statement. On by default; exports leave them out. */
@@ -740,7 +742,17 @@ export function CashFlow(props: CashFlowProps) {
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", margin: "0 0 8px" }}>
               <div role="group" aria-label="Method" style={{ display: "inline-flex", gap: 4 }}>
                 {(["indirect", "direct"] as const).map((m) => (
-                  <button key={m} type="button" data-entrypad-method={m} aria-pressed={method === m} style={button(method === m)} onClick={() => setMethod(m)}>
+                  <button
+                    key={m}
+                    type="button"
+                    data-entrypad-method={m}
+                    aria-pressed={method === m}
+                    style={button(method === m)}
+                    onClick={() => {
+                      setMethod(m);
+                      props.onMethodChange?.(m);
+                    }}
+                  >
                     {m === "indirect" ? "Indirect" : "Direct"}
                   </button>
                 ))}

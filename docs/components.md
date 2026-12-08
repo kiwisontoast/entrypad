@@ -80,6 +80,7 @@ The statement of cash flows: operating, investing and financing activities, with
 - Drag a cash entry's line to another section to change its tag, which the editor writes into the entry's header. Or press Enter on the line and choose the section.
 - With `showDiagnostics`, a dotted underline marks an entry whose section was inferred from its accounts rather than tagged.
 - `controls={false}` hides the method switch and step buttons, for exports.
+- `onMethodChange` is called when the switch changes the method, so a page can export the method on screen.
 - In a whole-dollar book its columns add up as shown, as on `StatementFlow`, unless `display.footColumns` is off in `settings`.
 
 ## Schedule
@@ -88,6 +89,7 @@ A depreciation schedule for one of the book's assets (`asset`, its id or name; t
 
 - Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle. Shift moves cost and salvage value ten steps; life always moves one year, or one month for a life written in months. The change goes back into the asset's line in the text.
 - It takes no `accounts`. When the book has no assets, it says so.
+- `onAssetChange` and `onGrainChange` are called when the menu picks another asset or the switch changes the rows, so a page can export what is on screen.
 - In a whole-dollar book the depreciation column adds up to its total as shown, unless `display.footColumns` is off in `settings`.
 
 ## PostingBoard

@@ -76,4 +76,57 @@ test.describe("editor export", () => {
     // The live visual wasn't touched by the step-through.
     await expect(page.locator("#position")).toHaveText(`All ${count} entries`);
   });
+
+  test("captures each entry card frame once the cards have settled", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openEditor(page);
+    const svgs = await recordSvgs(page);
+    await exportFile(page, "cards", "export-gif");
+    const frames = await svgs();
+    // A card still fading in carries an opacity; frame n is the first to show entry n.
+    for (let n = 2; n < 6; n++) expect(frames[n], `frame ${n}`).not.toMatch(new RegExp(`<g[^>]*id="frame-e${n}"[^>]*opacity=`));
+  });
+
+  test("the cash flow GIF uses the method chosen on screen", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openEditor(page);
+    await page.locator('#cash-flow [data-entrypad-method="direct"]').click();
+    const svgs = await recordSvgs(page);
+    await exportFile(page, "cash-flow", "export-gif");
+    const last = (await svgs()).at(-1)!;
+    expect(last).not.toContain("Adjustments to reconcile");
+    expect(last).not.toContain('id="cf-net-income"');
+  });
+
+  test("the schedule GIF shows the asset and the rows chosen on screen", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openEditor(page);
+    await page.evaluate(() =>
+      window.__editor.setText(
+        'book "Two assets" period 2026-01-01..2026-01-31\nasset "Ovens" account Equipment cost 12,000 salvage 0 life 5 years method straight-line from 2026-01-03\nasset "Mixer" account Equipment cost 3,600 salvage 0 life 3 years method straight-line from 2026-01-08\n\nJan 3  Buy ovens: Equipment 12,000 / Cash 12,000\nJan 8  Buy a mixer: Equipment 3,600 / Cash 3,600\n',
+      ),
+    );
+    await page.locator("#schedule select").selectOption({ label: "Mixer" });
+    await page.locator('#schedule [data-entrypad-grain="month"]').click();
+    const svgs = await recordSvgs(page);
+    await exportFile(page, "schedule", "export-gif");
+    const first = (await svgs())[0]!;
+    expect(first).toContain("Mixer: depreciation schedule");
+    expect(first).toContain(">Month<");
+  });
 });
+
+/** Records every SVG the export serialises, in order. */
+async function recordSvgs(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __svgs: string[] };
+    w.__svgs = [];
+    const serialize = XMLSerializer.prototype.serializeToString;
+    XMLSerializer.prototype.serializeToString = function (node: Node) {
+      const s = serialize.call(this, node);
+      w.__svgs.push(s);
+      return s;
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __svgs: string[] }).__svgs);
+}

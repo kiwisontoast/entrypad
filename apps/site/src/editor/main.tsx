@@ -120,6 +120,17 @@ function download(blob: Blob, name: string): void {
 /** The visual an embed link shows, from the book's first show line it can draw. */
 const EMBEDDABLE = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
 
+/**
+ * A view that a visual's own controls can change, such as the cash flow
+ * method or the schedule's rows, kept here so an export shows what is on
+ * screen. Like the visual, it goes back to `base` whenever `base` changes.
+ */
+function useShownView<T>(base: T): [T, (shown: T) => void] {
+  const [view, setView] = useState({ base, shown: base });
+  if (view.base !== base) setView({ base, shown: base });
+  return [view.base === base ? view.shown : base, (shown: T) => setView({ base, shown })];
+}
+
 /** Accounts the book's `show` lines for one visual name, as ids; undefined when they name none. */
 function namedAccounts({ shows, book, resolved }: Analysis, visual: string): string[] | undefined {
   const named = shows.filter((s) => s.visual === visual).flatMap((s) => s.options);
@@ -416,6 +427,11 @@ function App() {
     const named = analysis.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase()));
     return named.includes("direct") ? "direct" : named.includes("indirect") ? "indirect" : settings.display.cashFlowMethod;
   }, [analysis, settings.display.cashFlowMethod]);
+  // What the cash flow's switch and the schedule's menu and switch show, for the exports.
+  const [shownCashFlowMethod, showCashFlowMethod] = useShownView(cashFlowMethod);
+  const [shownGrain, showGrain] = useShownView(settings.display.scheduleGrain);
+  const [shownAsset, showAsset] = useState<string | undefined>(undefined);
+  const assetProp = shownAsset !== undefined && { asset: shownAsset };
 
   const count = book.entries.length;
   const shownAt = at === undefined || at >= count ? undefined : at;
@@ -625,7 +641,8 @@ function App() {
                 book={book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
-                method={cashFlowMethod}
+                method={shownCashFlowMethod}
+                onMethodChange={showCashFlowMethod}
                 settings={resolved}
                 showDiagnostics={display.showDiagnostics}
                 diagnostics={findings}
@@ -638,7 +655,7 @@ function App() {
                 settings={settings}
                 count={count}
                 shareLink={shareLink}
-                renderAt={(n) => <CashFlow book={book} at={n} method={cashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
+                renderAt={(n) => <CashFlow book={book} at={n} method={shownCashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
               />
             </Guarded>
           </section>
@@ -649,7 +666,10 @@ function App() {
                   book={book}
                   onBookChange={onBookChange}
                   {...(shownAt !== undefined && { at: shownAt })}
-                  grain={display.scheduleGrain}
+                  {...assetProp}
+                  onAssetChange={showAsset}
+                  grain={shownGrain}
+                  onGrainChange={showGrain}
                   settings={resolved}
                   showDiagnostics={display.showDiagnostics}
                   diagnostics={findings}
@@ -662,7 +682,7 @@ function App() {
                   settings={settings}
                   count={count}
                   shareLink={shareLink}
-                  renderAt={(n) => <Schedule book={book} at={n} grain={display.scheduleGrain} settings={resolved} controls={false} maxWidth={width} />}
+                  renderAt={(n) => <Schedule book={book} at={n} {...assetProp} grain={shownGrain} settings={resolved} controls={false} maxWidth={width} />}
                 />
               </Guarded>
             </section>

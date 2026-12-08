@@ -2,7 +2,7 @@ import type { EntrypadSettings } from "@entrypad/core";
 import { copyPng, encodeGif, gifBlob, serializeSvgWithFonts, svgBlob, svgSize, svgToCanvas, svgToPng } from "@entrypad/export";
 import type { Fetcher, GifFrame } from "@entrypad/export";
 import { theme } from "@entrypad/react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -69,7 +69,10 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => req
 /**
  * Renders the visual after 0, 1, ... `count` entries in a hidden container
  * and returns one standalone SVG per step. The live visual on the page is
- * left alone.
+ * left alone. Each step is drawn afresh rather than as a change from the
+ * one before, since the drag engine animates a change (new cards fade in
+ * over about 200 ms) and a frame taken mid-animation wouldn't match the
+ * screen.
  */
 async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: number, settings: EntrypadSettings): Promise<string[]> {
   const host = document.createElement("div");
@@ -81,7 +84,7 @@ async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: nu
   const svgs: string[] = [];
   try {
     for (let at = 0; at <= count; at++) {
-      flushSync(() => root.render(renderAt(at)));
+      flushSync(() => root.render(<Fragment key={at}>{renderAt(at)}</Fragment>));
       await nextFrame();
       const svg = host.querySelector("svg");
       if (!svg) throw new Error("The visual didn't draw");

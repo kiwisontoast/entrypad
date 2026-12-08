@@ -25,8 +25,12 @@ import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 export interface ScheduleProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The asset to show, by id or name. Defaults to the book's first asset; with several, a menu picks another. */
   asset?: string;
+  /** Called with the asset's id when the on-screen menu picks another, so a page can keep track of what is shown (to export it, say). */
+  onAssetChange?: (asset: string) => void;
   /** A row for each year of the asset's life (the default) or each month. The on-screen switch changes it. */
   grain?: ScheduleGrain;
+  /** Called when the on-screen switch changes the rows between yearly and monthly. */
+  onGrainChange?: (grain: ScheduleGrain) => void;
   /** Settings the schedule follows (`schedules.firstMonth`, and `display.footColumns` for rounding). Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Show the asset menu and the yearly/monthly switch above the schedule. On by default; exports leave them out. */
@@ -605,7 +609,14 @@ export function Schedule(props: ScheduleProps) {
               {assets.length > 1 && (
                 <label style={{ font: `13px/1.3 ${theme.font}`, color: theme.ink }}>
                   Asset{" "}
-                  <select value={asset.id} onChange={(e) => setChosen(e.target.value)} style={{ font: "inherit" }}>
+                  <select
+                    value={asset.id}
+                    onChange={(e) => {
+                      setChosen(e.target.value);
+                      props.onAssetChange?.(e.target.value);
+                    }}
+                    style={{ font: "inherit" }}
+                  >
                     {assets.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -616,7 +627,17 @@ export function Schedule(props: ScheduleProps) {
               )}
               <div role="group" aria-label="Rows" style={{ display: "inline-flex", gap: 4 }}>
                 {(["year", "month"] as const).map((v) => (
-                  <button key={v} type="button" data-entrypad-grain={v} aria-pressed={grain === v} style={button(grain === v)} onClick={() => setGrain(v)}>
+                  <button
+                    key={v}
+                    type="button"
+                    data-entrypad-grain={v}
+                    aria-pressed={grain === v}
+                    style={button(grain === v)}
+                    onClick={() => {
+                      setGrain(v);
+                      props.onGrainChange?.(v);
+                    }}
+                  >
                     {v === "year" ? "Yearly" : "Monthly"}
                   </button>
                 ))}
