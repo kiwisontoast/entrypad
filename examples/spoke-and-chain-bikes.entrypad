@@ -1,13 +1,14 @@
 # Spoke & Chain Bikes, March 2026
-# An established bike shop's March: opening balances, inventory bought on account, sales with their cost of goods sold, repairs, a customer deposit and a dividend.
+# An established bike shop's March: opening balances, inventory bought on account, sales with their cost of goods sold, repairs, a customer deposit, a loan installment and a dividend charged to retained earnings.
 book "Spoke & Chain Bikes" period 2026-03-01..2026-03-31
 asset "Workshop tools" account Equipment cost 6,000 salvage 0 life 5 years method straight-line from 2025-03-01
 
-open Cash 8,000
+open Cash 13,000
 open Inventory 22,000
 open Equipment 6,000
 open Accumulated Depreciation, Equipment 1,200
 open Accounts Payable 4,800
+open Notes Payable 5,000
 open Common Stock 20,000
 open Retained Earnings 10,000
 
@@ -45,6 +46,11 @@ Mar 15 Pay wages for the first half
   Wages Expense         2,600
       Cash                            2,600
 
+Mar 16 Pay the March installment on the bank loan
+  Notes Payable              400
+  Interest Expense            25
+      Cash                                 425
+
 Mar 20 Club pays part of its order
   Cash                        2,000
       Accounts Receivable                   2,000
@@ -59,9 +65,9 @@ Mar 24 Deposit on a custom build   [operating]
   Cash                     1,500
       Unearned Revenue                   1,500
 
-Mar 27 Pay a dividend   [financing]
-  Dividends         1,000
-      Cash                        1,000
+Mar 27 Pay a dividend
+  Retained Earnings         1,000
+      Cash                                1,000
 
 Mar 28 Bike sales, fourth week
   Cash                    3,381.38

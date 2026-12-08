@@ -9,6 +9,10 @@
  * so the golden tests compare the parser and the derived views against an
  * independent calculation. The figures are written as dollars so they can be
  * checked by hand.
+ *
+ * Each transaction's cash flow activity is written down with it, by its
+ * economic nature, rather than worked out from its accounts as Entrypad
+ * does, so the goldens check Entrypad's classification instead of repeating it.
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -51,6 +55,7 @@ const ACCOUNTS: Record<string, { kind: Kind; normal: Normal; place: Place }> = {
   "Notes Payable": { kind: "liability", normal: "credit", place: "borrowing" },
   "Wages Payable": { kind: "liability", normal: "credit", place: "current-liability" },
   "Interest Payable": { kind: "liability", normal: "credit", place: "current-liability" },
+  "Dividends Payable": { kind: "liability", normal: "credit", place: "current-liability" },
   "Utilities Payable": { kind: "liability", normal: "credit", place: "current-liability" },
   "Income Taxes Payable": { kind: "liability", normal: "credit", place: "current-liability" },
   "Unearned Revenue": { kind: "liability", normal: "credit", place: "current-liability" },
@@ -82,6 +87,16 @@ interface Txn {
   day: number;
   memo: string;
   tags?: string[];
+  /**
+   * Where the transaction belongs on the statement of cash flows, by its
+   * economic nature under ASC 230, written here for each transaction rather
+   * than worked out from its accounts: one activity, or for a payment that
+   * mixes them, the cash in each (signed cents), such as a loan payment's
+   * interest (operating) and principal (financing). A transaction without
+   * cash has one too, for the indirect method: an accrual is operating,
+   * equipment bought on account is investing, a dividend declared is financing.
+   */
+  activity: Section | Partial<Record<Section, number>>;
   dr: Posting[];
   cr: Posting[];
   /** Write it in the one-line form. */
@@ -105,6 +120,8 @@ interface Business {
   /** The book's last month, when it covers more than one. */
   lastMonth?: number;
   intro: string;
+  /** `account` lines for accounts outside the built-in chart. */
+  accounts?: string[];
   opening?: Posting[];
   txns: Txn[];
   shows: string[];
@@ -135,11 +152,12 @@ function bakery(): Business {
     month: 1,
     intro: "A bakery's first month: the owner's investment, ovens bought half on a note, weekly sales, a catering client and month-end adjustments.",
     txns: [
-      { day: 1, memo: "Owner invests cash", tags: ["financing"], dr: [["Cash", $(25_000)]], cr: [["Common Stock", $(25_000)]] },
-      { day: 2, memo: "Pay January rent", dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true },
+      { day: 1, memo: "Owner invests cash", activity: "financing", tags: ["financing"], dr: [["Cash", $(25_000)]], cr: [["Common Stock", $(25_000)]] },
+      { day: 2, memo: "Pay January rent", activity: "operating", dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true },
       {
         day: 3,
         memo: "Buy ovens, half cash, half note",
+        activity: "investing",
         tags: ["investing"],
         noncash: $(6_000),
         dr: [["Equipment", $(12_000)]],
@@ -148,29 +166,30 @@ function bakery(): Business {
           ["Notes Payable", $(6_000)],
         ],
       },
-      { day: 4, memo: "Flour, sugar and boxes on account", dr: [["Supplies", $(2_350)]], cr: [["A/P", $(2_350)]] },
-      { day: 5, memo: "Insure the shop for a year", dr: [["Prepaid Insurance", $(1_440)]], cr: [["Cash", $(1_440)]] },
-      ...weekly.slice(0, 1).map((w) => ({ day: w.day, memo: "Counter sales, first week", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
+      { day: 4, memo: "Flour, sugar and boxes on account", activity: "operating", dr: [["Supplies", $(2_350)]], cr: [["A/P", $(2_350)]] },
+      { day: 5, memo: "Insure the shop for a year", activity: "operating", dr: [["Prepaid Insurance", $(1_440)]], cr: [["Cash", $(1_440)]] },
+      ...weekly.slice(0, 1).map((w): Txn => ({ day: w.day, memo: "Counter sales, first week", activity: "operating", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
       {
         day: 10,
         memo: "Bill a catering order",
+        activity: "operating",
         dr: [["A/R", $(1_250)]],
         cr: [["Sales Revenue", $(1_250)]],
         blankLastCredit: true,
       },
-      ...weekly.slice(1, 2).map((w) => ({ day: w.day, memo: "Counter sales, second week", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
-      { day: 15, memo: "Pay wages for the first half", dr: [["Wages Expense", $(3_200)]], cr: [["Cash", $(3_200)]] },
-      { day: 18, memo: "Pay part of the supplier's bill", dr: [["Accounts Payable", $(1_500)]], cr: [["Cash", $(1_500)]] },
-      ...weekly.slice(2, 3).map((w) => ({ day: w.day, memo: "Counter sales, third week", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
-      { day: 22, memo: "Collect the catering invoice", dr: [["Cash", $(1_250)]], cr: [["Accounts Receivable", $(1_250)]] },
-      { day: 25, memo: "Flyers for the opening", dr: [["Advertising Expense", $(300)]], cr: [["Cash", $(300)]], oneLine: true },
-      ...weekly.slice(3).map((w) => ({ day: w.day, memo: "Counter sales, fourth week", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
-      { day: 29, memo: "Pay wages for the second half", dr: [["Wages Expense", $(3_200)]], cr: [["Cash", $(3_200)]] },
-      { day: 31, memo: "Supplies used in January", tags: ["adjusting"], dr: [["Supplies Expense", $(1_640)]], cr: [["Supplies", $(1_640)]] },
-      { day: 31, memo: "One month of insurance", tags: ["adjusting"], dr: [["Insurance Expense", $(120)]], cr: [["Prepaid Insurance", $(120)]] },
-      { day: 31, memo: "Depreciate the ovens", tags: ["adjusting"], dr: [["Depreciation Expense", $(200)]], cr: [["Accumulated Depreciation, Equipment", $(200)]] },
-      { day: 31, memo: "Interest owed on the note", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] },
-      { day: 31, memo: "January electricity, billed in February", tags: ["adjusting"], dr: [["Utilities Expense", 41_075]], cr: [["Utilities Payable", 41_075]] },
+      ...weekly.slice(1, 2).map((w): Txn => ({ day: w.day, memo: "Counter sales, second week", activity: "operating", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
+      { day: 15, memo: "Pay wages for the first half", activity: "operating", dr: [["Wages Expense", $(3_200)]], cr: [["Cash", $(3_200)]] },
+      { day: 18, memo: "Pay part of the supplier's bill", activity: "operating", dr: [["Accounts Payable", $(1_500)]], cr: [["Cash", $(1_500)]] },
+      ...weekly.slice(2, 3).map((w): Txn => ({ day: w.day, memo: "Counter sales, third week", activity: "operating", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
+      { day: 22, memo: "Collect the catering invoice", activity: "operating", dr: [["Cash", $(1_250)]], cr: [["Accounts Receivable", $(1_250)]] },
+      { day: 25, memo: "Flyers for the opening", activity: "operating", dr: [["Advertising Expense", $(300)]], cr: [["Cash", $(300)]], oneLine: true },
+      ...weekly.slice(3).map((w): Txn => ({ day: w.day, memo: "Counter sales, fourth week", activity: "operating", dr: [["Cash", w.cents]] as Posting[], cr: [["Sales Revenue", w.cents]] as Posting[] })),
+      { day: 29, memo: "Pay wages for the second half", activity: "operating", dr: [["Wages Expense", $(3_200)]], cr: [["Cash", $(3_200)]] },
+      { day: 31, memo: "Supplies used in January", activity: "operating", tags: ["adjusting"], dr: [["Supplies Expense", $(1_640)]], cr: [["Supplies", $(1_640)]] },
+      { day: 31, memo: "One month of insurance", activity: "operating", tags: ["adjusting"], dr: [["Insurance Expense", $(120)]], cr: [["Prepaid Insurance", $(120)]] },
+      { day: 31, memo: "Depreciate the ovens", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", $(200)]], cr: [["Accumulated Depreciation, Equipment", $(200)]] },
+      { day: 31, memo: "Interest owed on the note", activity: "operating", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] },
+      { day: 31, memo: "January electricity, billed in February", activity: "operating", tags: ["adjusting"], dr: [["Utilities Expense", 41_075]], cr: [["Utilities Payable", 41_075]] },
     ],
     shows: ["show t-accounts: Cash, Supplies, Equipment, Accounts Payable, Sales Revenue", "show equation"],
   };
@@ -179,10 +198,10 @@ function bakery(): Business {
 /**
  * The bakery's whole first year. January is the one-month book exactly;
  * each later month repeats the bakery's routine with seeded figures, sales
- * following the seasons. A mixer is bought in June, the note's interest is
- * paid each quarter (the last quarter's stays owed), a dividend is paid in
- * December, and the year's income tax is accrued at 21% of income before
- * taxes, to the dollar.
+ * following the seasons. A mixer is bought on account in June and paid for
+ * later that month, the note's interest is paid each quarter (the last
+ * quarter's stays owed), a dividend is declared and paid in December, and
+ * the year's income tax is accrued at 21% of income before taxes, to the dollar.
  */
 function bakeryYear(): Business {
   const january = bakery();
@@ -202,52 +221,55 @@ function bakeryYear(): Business {
     const monthTxns: Txn[] = [];
     const add = (t: Txn) => monthTxns.push({ month: m, ...t });
 
-    add({ day: 1, memo: `Pay ${name} rent`, dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true });
+    add({ day: 1, memo: `Pay ${name} rent`, activity: "operating", dr: [["Rent Expense", $(1_800)]], cr: [["Cash", $(1_800)]], oneLine: true });
+    if (m === 12) add({ day: 3, memo: "Declare a dividend", activity: "financing", dr: [["Dividends", $(2_000)]], cr: [["Dividends Payable", $(2_000)]] });
     if (m === 4 || m === 7 || m === 10) {
-      add({ day: 2, memo: "Pay the quarter's interest on the note", dr: [["Interest Payable", interestOwed]], cr: [["Cash", interestOwed]] });
+      add({ day: 2, memo: "Pay the quarter's interest on the note", activity: "operating", dr: [["Interest Payable", interestOwed]], cr: [["Cash", interestOwed]] });
       interestOwed = 0;
     }
     const bought = $(rand(1_800, 2_600));
-    add({ day: 4, memo: "Flour, sugar and boxes on account", dr: [["Supplies", bought]], cr: [["A/P", bought]] });
+    add({ day: 4, memo: "Flour, sugar and boxes on account", activity: "operating", dr: [["Supplies", bought]], cr: [["A/P", bought]] });
     supplies += bought;
     const sales = [7, 14, 21, 28].map((day) => ({ day, cents: Math.floor((rand(300_000, 450_000) * season[m - 1]! + 50) / 100) }));
     const week = ["first", "second", "third", "fourth"];
     const sale = (i: number) =>
-      add({ day: sales[i]!.day, memo: `Counter sales, ${week[i]} week`, dr: [["Cash", sales[i]!.cents]], cr: [["Sales Revenue", sales[i]!.cents]] });
+      add({ day: sales[i]!.day, memo: `Counter sales, ${week[i]} week`, activity: "operating", dr: [["Cash", sales[i]!.cents]], cr: [["Sales Revenue", sales[i]!.cents]] });
     sale(0);
-    if (m === 6) add({ day: 8, memo: "Buy a mixer", tags: ["investing"], dr: [["Equipment", $(3_600)]], cr: [["Cash", $(3_600)]] });
+    if (m === 6) add({ day: 8, memo: "Buy a mixer on account", activity: "investing", dr: [["Equipment", $(3_600)]], cr: [["A/P", $(3_600)]] });
     const catering = $(rand(600, 2_400));
-    add({ day: 10, memo: "Bill a catering order", dr: [["A/R", catering]], cr: [["Sales Revenue", catering]] });
-    add({ day: 12, memo: `Pay ${monthName(2026, m - 1)}'s electricity`, dr: [["Utilities Payable", electricityOwed]], cr: [["Cash", electricityOwed]] });
+    add({ day: 10, memo: "Bill a catering order", activity: "operating", dr: [["A/R", catering]], cr: [["Sales Revenue", catering]] });
+    add({ day: 12, memo: `Pay ${monthName(2026, m - 1)}'s electricity`, activity: "operating", dr: [["Utilities Payable", electricityOwed]], cr: [["Cash", electricityOwed]] });
     sale(1);
     const wages = m >= 6 && m <= 8 ? $(3_600) : m === 12 ? $(3_800) : $(3_200);
-    add({ day: 15, memo: "Pay wages for the first half", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
-    add({ day: 18, memo: "Pay last month's supplier bill", dr: [["Accounts Payable", supplierOwed]], cr: [["Cash", supplierOwed]] });
+    add({ day: 15, memo: "Pay wages for the first half", activity: "operating", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
+    add({ day: 18, memo: "Pay last month's supplier bill", activity: "operating", dr: [["Accounts Payable", supplierOwed]], cr: [["Cash", supplierOwed]] });
     supplierOwed = bought;
-    if (m === 12) add({ day: 20, memo: "Pay a dividend", tags: ["financing"], dr: [["Dividends", $(2_000)]], cr: [["Cash", $(2_000)]] });
+    if (m === 12) add({ day: 20, memo: "Pay the dividend", activity: "financing", dr: [["Dividends Payable", $(2_000)]], cr: [["Cash", $(2_000)]] });
     sale(2);
-    add({ day: 24, memo: "Collect the catering invoice", dr: [["Cash", catering]], cr: [["Accounts Receivable", catering]] });
+    add({ day: 24, memo: "Collect the catering invoice", activity: "operating", dr: [["Cash", catering]], cr: [["Accounts Receivable", catering]] });
     if (m === 3 || m === 6 || m === 9 || m === 11) {
       const ads = $(rand(250, 400));
-      add({ day: 25, memo: "Advertising", dr: [["Advertising Expense", ads]], cr: [["Cash", ads]], oneLine: true });
+      add({ day: 25, memo: "Advertising", activity: "operating", dr: [["Advertising Expense", ads]], cr: [["Cash", ads]], oneLine: true });
     }
+    // Paid for apart from the month's supplies, so the payment matches the mixer's bill.
+    if (m === 6) add({ day: 26, memo: "Pay for the mixer", activity: "investing", dr: [["Accounts Payable", $(3_600)]], cr: [["Cash", $(3_600)]] });
     sale(3);
-    add({ day: last - 1, memo: "Pay wages for the second half", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
+    add({ day: last - 1, memo: "Pay wages for the second half", activity: "operating", dr: [["Wages Expense", wages]], cr: [["Cash", wages]] });
 
     const used = Math.min($(rand(1_500, 2_300)), supplies - $(200));
     supplies -= used;
-    add({ day: last, memo: `Supplies used in ${name}`, tags: ["adjusting"], dr: [["Supplies Expense", used]], cr: [["Supplies", used]] });
-    add({ day: last, memo: "One month of insurance", tags: ["adjusting"], dr: [["Insurance Expense", $(120)]], cr: [["Prepaid Insurance", $(120)]] });
-    add({ day: last, memo: "Depreciate the ovens", tags: ["adjusting"], dr: [["Depreciation Expense", $(200)]], cr: [["Accumulated Depreciation, Equipment", $(200)]] });
+    add({ day: last, memo: `Supplies used in ${name}`, activity: "operating", tags: ["adjusting"], dr: [["Supplies Expense", used]], cr: [["Supplies", used]] });
+    add({ day: last, memo: "One month of insurance", activity: "operating", tags: ["adjusting"], dr: [["Insurance Expense", $(120)]], cr: [["Prepaid Insurance", $(120)]] });
+    add({ day: last, memo: "Depreciate the ovens", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", $(200)]], cr: [["Accumulated Depreciation, Equipment", $(200)]] });
     if (m >= 6) {
-      add({ day: last, memo: "Depreciate the mixer", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] });
+      add({ day: last, memo: "Depreciate the mixer", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] });
     }
-    add({ day: last, memo: "Interest owed on the note", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] });
+    add({ day: last, memo: "Interest owed on the note", activity: "operating", tags: ["adjusting"], dr: [["Interest Expense", $(30)]], cr: [["Interest Payable", $(30)]] });
     interestOwed += $(30);
     electricityOwed = rand(35_000, 52_000);
     add({
       day: last,
-      memo: `${name} electricity, billed in ${m === 12 ? "January" : monthName(2026, m + 1)}`,
+      memo: `${name} electricity, billed in ${m === 12 ? "January" : monthName(2026, m + 1)}`, activity: "operating",
       tags: ["adjusting"],
       dr: [["Utilities Expense", electricityOwed]],
       cr: [["Utilities Payable", electricityOwed]],
@@ -268,7 +290,7 @@ function bakeryYear(): Business {
     }, 0);
   const incomeBeforeTaxes = -signedTotal("revenue") - signedTotal("expense", ["Income Tax Expense"]);
   const tax = Math.floor((incomeBeforeTaxes * 21 + 5_000) / 10_000) * 100;
-  txns.push({ month: 12, day: 31, memo: "Income tax for the year", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] });
+  txns.push({ month: 12, day: 31, memo: "Income tax for the year", activity: "operating", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] });
 
   return {
     slug: "sunrise-bakery-2026",
@@ -277,7 +299,8 @@ function bakeryYear(): Business {
     month: 1,
     lastMonth: 12,
     intro:
-      "The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought in June, a December dividend and the year's income tax.",
+      "The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.",
+    accounts: ['account "Dividends Payable" liability'],
     txns,
     shows: ["show cash-flow", "show statement-flow"],
   };
@@ -293,6 +316,7 @@ function bikeShop(): Business {
   const sale = (s: (typeof sales)[number], memo: string): Txn => ({
     day: s.day,
     memo,
+    activity: "operating",
     dr: [
       ["Cash", s.price],
       ["Cost of Goods Sold", s.cost],
@@ -307,23 +331,25 @@ function bikeShop(): Business {
     name: "Spoke & Chain Bikes",
     year: 2026,
     month: 3,
-    intro: "An established bike shop's March: opening balances, inventory bought on account, sales with their cost of goods sold, repairs, a customer deposit and a dividend.",
+    intro:
+      "An established bike shop's March: opening balances, inventory bought on account, sales with their cost of goods sold, repairs, a customer deposit, a loan installment and a dividend charged to retained earnings.",
     opening: [
-      ["Cash", $(8_000)],
+      ["Cash", $(13_000)],
       ["Inventory", $(22_000)],
       ["Equipment", $(6_000)],
       ["Accumulated Depreciation, Equipment", $(1_200)],
       ["Accounts Payable", $(4_800)],
+      ["Notes Payable", $(5_000)],
       ["Common Stock", $(20_000)],
       ["Retained Earnings", $(10_000)],
     ],
     txns: [
-      { day: 2, memo: "Spring stock on account", dr: [["Inventory", $(9_600)]], cr: [["Accounts Payable", $(9_600)]] },
-      { day: 6, memo: "Repairs paid in cash", dr: [["Cash", $(640)]], cr: [["Service Revenue", $(640)]], oneLine: true },
+      { day: 2, memo: "Spring stock on account", activity: "operating", dr: [["Inventory", $(9_600)]], cr: [["Accounts Payable", $(9_600)]] },
+      { day: 6, memo: "Repairs paid in cash", activity: "operating", dr: [["Cash", $(640)]], cr: [["Service Revenue", $(640)]], oneLine: true },
       sale(sales[0]!, "Bike sales, first week"),
       {
         day: 10,
-        memo: "Club order on account",
+        memo: "Club order on account", activity: "operating",
         dr: [
           ["A/R", $(3_800)],
           ["Cost of Goods Sold", $(2_280)],
@@ -333,19 +359,30 @@ function bikeShop(): Business {
           ["Inventory", $(2_280)],
         ],
       },
-      { day: 12, memo: "Pay the bike supplier", dr: [["Accounts Payable", $(7_000)]], cr: [["Cash", $(7_000)]] },
+      { day: 12, memo: "Pay the bike supplier", activity: "operating", dr: [["Accounts Payable", $(7_000)]], cr: [["Cash", $(7_000)]] },
       sale(sales[1]!, "Bike sales, second week"),
-      { day: 15, memo: "Pay March rent", dr: [["Rent Expense", $(2_200)]], cr: [["Cash", $(2_200)]], oneLine: true },
-      { day: 15, memo: "Pay wages for the first half", dr: [["Wages Expense", $(2_600)]], cr: [["Cash", $(2_600)]] },
-      { day: 20, memo: "Club pays part of its order", dr: [["Cash", $(2_000)]], cr: [["Accounts Receivable", $(2_000)]] },
+      { day: 15, memo: "Pay March rent", activity: "operating", dr: [["Rent Expense", $(2_200)]], cr: [["Cash", $(2_200)]], oneLine: true },
+      { day: 15, memo: "Pay wages for the first half", activity: "operating", dr: [["Wages Expense", $(2_600)]], cr: [["Cash", $(2_600)]] },
+      {
+        day: 16,
+        memo: "Pay the March installment on the bank loan",
+        // Interest paid is operating and the principal repaid is financing: 6% a year on 5,000 is 25 a month.
+        activity: { operating: -$(25), financing: -$(400) },
+        dr: [
+          ["Notes Payable", $(400)],
+          ["Interest Expense", $(25)],
+        ],
+        cr: [["Cash", $(425)]],
+      },
+      { day: 20, memo: "Club pays part of its order", activity: "operating", dr: [["Cash", $(2_000)]], cr: [["Accounts Receivable", $(2_000)]] },
       sale(sales[2]!, "Bike sales, third week"),
-      { day: 24, memo: "Deposit on a custom build", tags: ["operating"], dr: [["Cash", $(1_500)]], cr: [["Unearned Revenue", $(1_500)]] },
-      { day: 27, memo: "Pay a dividend", tags: ["financing"], dr: [["Dividends", $(1_000)]], cr: [["Cash", $(1_000)]] },
+      { day: 24, memo: "Deposit on a custom build", activity: "operating", tags: ["operating"], dr: [["Cash", $(1_500)]], cr: [["Unearned Revenue", $(1_500)]] },
+      { day: 27, memo: "Pay a dividend", activity: "financing", dr: [["Retained Earnings", $(1_000)]], cr: [["Cash", $(1_000)]] },
       sale(sales[3]!, "Bike sales, fourth week"),
-      { day: 31, memo: "Pay the electricity bill", dr: [["Utilities Expense", 38_540]], cr: [["Cash", 38_540]], blankLastCredit: true },
-      { day: 31, memo: "Pay wages for the second half", dr: [["Wages Expense", $(2_600)]], cr: [["Cash", $(2_600)]] },
-      { day: 31, memo: "Depreciate the workshop tools", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] },
-      { day: 31, memo: "Wages earned but not yet paid", tags: ["adjusting"], dr: [["Wages Expense", $(520)]], cr: [["Wages Payable", $(520)]] },
+      { day: 31, memo: "Pay the electricity bill", activity: "operating", dr: [["Utilities Expense", 38_540]], cr: [["Cash", 38_540]], blankLastCredit: true },
+      { day: 31, memo: "Pay wages for the second half", activity: "operating", dr: [["Wages Expense", $(2_600)]], cr: [["Cash", $(2_600)]] },
+      { day: 31, memo: "Depreciate the workshop tools", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", $(100)]], cr: [["Accumulated Depreciation, Equipment", $(100)]] },
+      { day: 31, memo: "Wages earned but not yet paid", activity: "operating", tags: ["adjusting"], dr: [["Wages Expense", $(520)]], cr: [["Wages Payable", $(520)]] },
     ],
     shows: ["show t-accounts: Cash, Inventory, Accounts Receivable, Accounts Payable, Cost of Goods Sold", "show equation"],
   };
@@ -371,25 +408,25 @@ function consulting(): Business {
     month: 4,
     intro: "A consulting firm's first month: a quarterly retainer received in advance, client billing and collection, a bank loan, and accruals including income tax.",
     txns: [
-      { day: 1, memo: "Founders invest cash", tags: ["financing"], dr: [["Cash", $(15_000)]], cr: [["Common Stock", $(15_000)]] },
-      { day: 1, memo: "Second-quarter retainer received", tags: ["operating"], dr: [["Cash", $(9_000)]], cr: [["Unearned Revenue", $(9_000)]] },
-      { day: 2, memo: "Buy laptops", tags: ["investing"], dr: [["Equipment", $(4_800)]], cr: [["Cash", $(4_800)]], oneLine: true },
-      { day: 3, memo: "Prepay six months of rent", dr: [["Prepaid Rent", $(7_200)]], cr: [["Cash", $(7_200)]] },
-      { day: 6, memo: "Office supplies on account", dr: [["Supplies", $(480)]], cr: [["Accounts Payable", $(480)]] },
-      { day: 10, memo: "Bill clients for the first ten days", dr: [["A/R", firstBill]], cr: [["Service Revenue", firstBill]] },
-      { day: 14, memo: "Pay the analyst", dr: [["Wages Expense", $(2_750)]], cr: [["Cash", $(2_750)]] },
-      { day: 17, memo: "Clients pay most of the first bill", dr: [["Cash", collected]], cr: [["Accounts Receivable", collected]] },
-      { day: 20, memo: "Bank loan at 6%", tags: ["financing"], dr: [["Cash", $(10_000)]], cr: [["Notes Payable", $(10_000)]] },
-      { day: 22, memo: "Pay for the supplies", dr: [["Accounts Payable", $(480)]], cr: [["Cash", $(480)]], oneLine: true },
-      { day: 24, memo: "Bill clients for the next two weeks", dr: [["Accounts Receivable", secondBill]], cr: [["Service Revenue", secondBill]], blankLastCredit: true },
-      { day: 28, memo: "Pay the analyst", dr: [["Wages Expense", $(2_750)]], cr: [["Cash", $(2_750)]] },
-      { day: 30, memo: "One month of the retainer earned", tags: ["adjusting"], dr: [["Unearned Revenue", retainerEarned]], cr: [["Service Revenue", retainerEarned]] },
-      { day: 30, memo: "One month of rent used", tags: ["adjusting"], dr: [["Rent Expense", $(1_200)]], cr: [["Prepaid Rent", $(1_200)]] },
-      { day: 30, memo: "Supplies used", tags: ["adjusting"], dr: [["Supplies Expense", $(190)]], cr: [["Supplies", $(190)]] },
-      { day: 30, memo: "Depreciate the laptops", tags: ["adjusting"], dr: [["Depreciation Expense", depreciation]], cr: [["Accumulated Depreciation, Equipment", depreciation]] },
-      { day: 30, memo: "Interest on the loan to date", tags: ["adjusting"], dr: [["Interest Expense", interest]], cr: [["Interest Payable", interest]] },
-      { day: 30, memo: "Work done but not yet billed", tags: ["adjusting"], dr: [["Accounts Receivable", unbilled]], cr: [["Service Revenue", unbilled]] },
-      { day: 30, memo: "Income tax on April's profit at 21%", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] },
+      { day: 1, memo: "Founders invest cash", activity: "financing", tags: ["financing"], dr: [["Cash", $(15_000)]], cr: [["Common Stock", $(15_000)]] },
+      { day: 1, memo: "Second-quarter retainer received", activity: "operating", tags: ["operating"], dr: [["Cash", $(9_000)]], cr: [["Unearned Revenue", $(9_000)]] },
+      { day: 2, memo: "Buy laptops", activity: "investing", tags: ["investing"], dr: [["Equipment", $(4_800)]], cr: [["Cash", $(4_800)]], oneLine: true },
+      { day: 3, memo: "Prepay six months of rent", activity: "operating", dr: [["Prepaid Rent", $(7_200)]], cr: [["Cash", $(7_200)]] },
+      { day: 6, memo: "Office supplies on account", activity: "operating", dr: [["Supplies", $(480)]], cr: [["Accounts Payable", $(480)]] },
+      { day: 10, memo: "Bill clients for the first ten days", activity: "operating", dr: [["A/R", firstBill]], cr: [["Service Revenue", firstBill]] },
+      { day: 14, memo: "Pay the analyst", activity: "operating", dr: [["Wages Expense", $(2_750)]], cr: [["Cash", $(2_750)]] },
+      { day: 17, memo: "Clients pay most of the first bill", activity: "operating", dr: [["Cash", collected]], cr: [["Accounts Receivable", collected]] },
+      { day: 20, memo: "Bank loan at 6%", activity: "financing", tags: ["financing"], dr: [["Cash", $(10_000)]], cr: [["Notes Payable", $(10_000)]] },
+      { day: 22, memo: "Pay for the supplies", activity: "operating", dr: [["Accounts Payable", $(480)]], cr: [["Cash", $(480)]], oneLine: true },
+      { day: 24, memo: "Bill clients for the next two weeks", activity: "operating", dr: [["Accounts Receivable", secondBill]], cr: [["Service Revenue", secondBill]], blankLastCredit: true },
+      { day: 28, memo: "Pay the analyst", activity: "operating", dr: [["Wages Expense", $(2_750)]], cr: [["Cash", $(2_750)]] },
+      { day: 30, memo: "One month of the retainer earned", activity: "operating", tags: ["adjusting"], dr: [["Unearned Revenue", retainerEarned]], cr: [["Service Revenue", retainerEarned]] },
+      { day: 30, memo: "One month of rent used", activity: "operating", tags: ["adjusting"], dr: [["Rent Expense", $(1_200)]], cr: [["Prepaid Rent", $(1_200)]] },
+      { day: 30, memo: "Supplies used", activity: "operating", tags: ["adjusting"], dr: [["Supplies Expense", $(190)]], cr: [["Supplies", $(190)]] },
+      { day: 30, memo: "Depreciate the laptops", activity: "operating", tags: ["adjusting"], dr: [["Depreciation Expense", depreciation]], cr: [["Accumulated Depreciation, Equipment", depreciation]] },
+      { day: 30, memo: "Interest on the loan to date", activity: "operating", tags: ["adjusting"], dr: [["Interest Expense", interest]], cr: [["Interest Payable", interest]] },
+      { day: 30, memo: "Work done but not yet billed", activity: "operating", tags: ["adjusting"], dr: [["Accounts Receivable", unbilled]], cr: [["Service Revenue", unbilled]] },
+      { day: 30, memo: "Income tax on April's profit at 21%", activity: "operating", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] },
     ],
     shows: ["show t-accounts: Cash, Accounts Receivable, Unearned Revenue, Service Revenue", "show equation"],
   };
@@ -425,6 +462,7 @@ function writeShorthand(b: Business): string {
     b.lastMonth ? `# ${b.name}, ${b.year}` : `# ${b.name}, ${monthName(b.year, b.month)} ${b.year}`,
     `# ${b.intro}`,
     `book "${b.name}" period ${period.start}..${period.end}`,
+    ...(b.accounts ?? []),
     ...assetLines(b),
     "",
   ];
@@ -515,20 +553,6 @@ export interface Expected {
 
 type Section = "operating" | "investing" | "financing";
 
-/**
- * The cash flow section an accountant would give an entry: its tag, or else
- * the other side of the entry. Equipment makes it investing; borrowing,
- * stock and dividends make it financing; anything else is operating.
- */
-function sectionOf(t: Txn, name: (a: string) => string): Section {
-  const tagged = t.tags?.find((tag): tag is Section => tag === "operating" || tag === "investing" || tag === "financing");
-  if (tagged) return tagged;
-  const places = [...t.dr, ...t.cr].map(([a]) => ACCOUNTS[name(a)]!.place);
-  if (places.includes("fixed-asset")) return "investing";
-  if (places.some((p) => p === "borrowing" || p === "stock" || p === "dividends")) return "financing";
-  return "operating";
-}
-
 /** Works out the figures with plain sums, independently of Entrypad. */
 function expectedFor(b: Business): Expected {
   const debit = new Map<string, number>();
@@ -583,8 +607,12 @@ function expectedFor(b: Business): Expected {
   const incomeBeforeTaxes = operatingIncome - at("other-expense");
   if (incomeBeforeTaxes - at("income-tax") !== netIncome) throw new Error(`${b.name}: the income statement doesn't reach net income`);
   const beginningRE = (b.opening ?? []).filter(([a]) => name(a) === "Retained Earnings").reduce((sum, [, c]) => sum + c, 0);
+  // A dividend is declared with a debit to Dividends, or straight to Retained
+  // Earnings; nothing else in the samples posts to Retained Earnings.
+  if (b.txns.some((t) => t.cr.some(([a]) => name(a) === "Retained Earnings"))) throw new Error(`${b.name}: a credit to Retained Earnings isn't a dividend`);
+  const toRetainedEarnings = b.txns.reduce((sum, t) => sum + t.dr.filter(([a]) => name(a) === "Retained Earnings").reduce((s, [, c]) => s + c, 0), 0);
   // Dividends carry a debit balance, so their credit-minus-debit total is negative.
-  const dividends = -at("dividends");
+  const dividends = -at("dividends") + toRetainedEarnings;
   const endingRE = beginningRE + netIncome - dividends;
   const currentAssets = at("cash") + at("current-asset");
   const totalAssets = currentAssets + at("fixed-asset");
@@ -592,11 +620,16 @@ function expectedFor(b: Business): Expected {
   const totalEquity = at("stock") + endingRE;
   if (totalAssets !== currentLiabilities + totalEquity) throw new Error(`${b.name}: the balance sheet doesn't balance`);
 
-  // Cash flow, direct method: each entry's cash, in its section.
+  // Cash flow, direct method: each transaction's cash, in its activity.
   const flows: Record<Section, number> = { operating: 0, investing: 0, financing: 0 };
   for (const t of b.txns) {
     const cash = t.dr.filter(([a]) => name(a) === "Cash").reduce((sum, [, c]) => sum + c, 0) - t.cr.filter(([a]) => name(a) === "Cash").reduce((sum, [, c]) => sum + c, 0);
-    if (cash !== 0) flows[sectionOf(t, name)] += cash;
+    if (typeof t.activity === "string") flows[t.activity] += cash;
+    else {
+      const split = Object.entries(t.activity) as [Section, number][];
+      if (split.reduce((sum, [, c]) => sum + c, 0) !== cash) throw new Error(`${b.name}, ${t.memo}: the split doesn't add up to the cash`);
+      for (const [section, c] of split) flows[section] += c;
+    }
   }
   const beginningCash = (b.opening ?? []).filter(([a]) => name(a) === "Cash").reduce((sum, [, c]) => sum + c, 0);
   const netChange = flows.operating + flows.investing + flows.financing;
@@ -604,10 +637,14 @@ function expectedFor(b: Business): Expected {
   if (endingCash !== at("cash")) throw new Error(`${b.name}: the cash flows don't reach the cash balance`);
 
   // Indirect method, the textbook way: net income, depreciation added back,
-  // then the change in each working capital account over the month. No
-  // sample buys equipment on account, so every such change is operating.
+  // then the change in each working capital account from operating
+  // transactions. A payable for equipment, or a dividend declared and paid,
+  // belongs to investing or financing, so it isn't a working capital change.
   const change = new Map<string, number>();
   for (const t of b.txns) {
+    const current = [...t.dr, ...t.cr].some(([a]) => ACCOUNTS[name(a)]!.place === "current-asset" || ACCOUNTS[name(a)]!.place === "current-liability");
+    if (typeof t.activity !== "string" && current) throw new Error(`${b.name}, ${t.memo}: a split transaction can't post to working capital`);
+    if (t.activity !== "operating") continue;
     for (const [a, c] of t.dr) change.set(name(a), (change.get(name(a)) ?? 0) + c);
     for (const [a, c] of t.cr) change.set(name(a), (change.get(name(a)) ?? 0) - c);
   }

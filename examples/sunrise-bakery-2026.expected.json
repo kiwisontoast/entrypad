@@ -4,7 +4,7 @@
     "start": "2026-01-01",
     "end": "2026-12-31"
   },
-  "entries": 224,
+  "entries": 226,
   "balances": {
     "Cash": "77,157.17",
     "Accounts Receivable": "0.00",
@@ -15,6 +15,7 @@
     "Accounts Payable": "2,442.00",
     "Notes Payable": "6,000.00",
     "Interest Payable": "90.00",
+    "Dividends Payable": "0.00",
     "Utilities Payable": "466.17",
     "Income Taxes Payable": "13,121.00",
     "Common Stock": "25,000.00",

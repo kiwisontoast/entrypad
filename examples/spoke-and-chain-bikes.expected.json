@@ -4,33 +4,34 @@
     "start": "2026-03-01",
     "end": "2026-03-31"
   },
-  "entries": 18,
+  "entries": 19,
   "balances": {
-    "Cash": "8,079.57",
+    "Cash": "12,654.57",
     "Accounts Receivable": "1,800.00",
     "Inventory": "22,285.02",
     "Equipment": "6,000.00",
     "Accumulated Depreciation, Equipment": "1,300.00",
     "Accounts Payable": "7,400.00",
+    "Notes Payable": "4,600.00",
     "Wages Payable": "520.00",
     "Unearned Revenue": "1,500.00",
     "Common Stock": "20,000.00",
-    "Retained Earnings": "10,000.00",
-    "Dividends": "1,000.00",
+    "Retained Earnings": "9,000.00",
     "Sales Revenue": "15,524.97",
     "Service Revenue": "640.00",
     "Cost of Goods Sold": "9,314.98",
     "Wages Expense": "5,720.00",
     "Rent Expense": "2,200.00",
     "Utilities Expense": "385.40",
-    "Depreciation Expense": "100.00"
+    "Depreciation Expense": "100.00",
+    "Interest Expense": "25.00"
   },
   "trialBalance": {
-    "debits": "56,884.97",
-    "credits": "56,884.97",
+    "debits": "60,484.97",
+    "credits": "60,484.97",
     "rows": {
       "Cash": {
-        "debit": "8,079.57"
+        "debit": "12,654.57"
       },
       "Accounts Receivable": {
         "debit": "1,800.00"
@@ -47,6 +48,9 @@
       "Accounts Payable": {
         "credit": "7,400.00"
       },
+      "Notes Payable": {
+        "credit": "4,600.00"
+      },
       "Wages Payable": {
         "credit": "520.00"
       },
@@ -57,10 +61,7 @@
         "credit": "20,000.00"
       },
       "Retained Earnings": {
-        "credit": "10,000.00"
-      },
-      "Dividends": {
-        "debit": "1,000.00"
+        "credit": "9,000.00"
       },
       "Sales Revenue": {
         "credit": "15,524.97"
@@ -82,14 +83,17 @@
       },
       "Depreciation Expense": {
         "debit": "100.00"
+      },
+      "Interest Expense": {
+        "debit": "25.00"
       }
     }
   },
   "equation": {
-    "assets": "36,864.59",
-    "liabilities": "9,420.00",
-    "equity": "27,444.59",
-    "netIncome": "-1,555.41"
+    "assets": "41,439.59",
+    "liabilities": "14,020.00",
+    "equity": "27,419.59",
+    "netIncome": "-1,580.41"
   },
   "incomeStatement": {
     "revenue": "16,164.97",
@@ -97,37 +101,37 @@
     "grossProfit": "6,849.99",
     "operatingExpenses": "8,405.40",
     "operatingIncome": "-1,555.41",
-    "otherExpenses": "0.00",
-    "incomeBeforeTaxes": "-1,555.41",
+    "otherExpenses": "25.00",
+    "incomeBeforeTaxes": "-1,580.41",
     "incomeTaxes": "0.00",
-    "netIncome": "-1,555.41"
+    "netIncome": "-1,580.41"
   },
   "retainedEarnings": {
     "beginning": "10,000.00",
-    "netIncome": "-1,555.41",
+    "netIncome": "-1,580.41",
     "dividends": "1,000.00",
-    "ending": "7,444.59"
+    "ending": "7,419.59"
   },
   "balanceSheet": {
-    "currentAssets": "32,164.59",
+    "currentAssets": "36,739.59",
     "propertyPlantEquipment": "4,700.00",
-    "totalAssets": "36,864.59",
-    "currentLiabilities": "9,420.00",
-    "totalLiabilities": "9,420.00",
+    "totalAssets": "41,439.59",
+    "currentLiabilities": "14,020.00",
+    "totalLiabilities": "14,020.00",
     "contributedCapital": "20,000.00",
-    "retainedEarnings": "7,444.59",
-    "totalEquity": "27,444.59",
-    "totalLiabilitiesAndEquity": "36,864.59"
+    "retainedEarnings": "7,419.59",
+    "totalEquity": "27,419.59",
+    "totalLiabilitiesAndEquity": "41,439.59"
   },
   "cashFlow": {
-    "operating": "1,079.57",
+    "operating": "1,054.57",
     "investing": "0.00",
-    "financing": "-1,000.00",
-    "netChange": "79.57",
-    "beginningCash": "8,000.00",
-    "endingCash": "8,079.57",
+    "financing": "-1,400.00",
+    "netChange": "-345.43",
+    "beginningCash": "13,000.00",
+    "endingCash": "12,654.57",
     "indirect": {
-      "netIncome": "-1,555.41",
+      "netIncome": "-1,580.41",
       "depreciation": "100.00",
       "currentAssets": {
         "Accounts Receivable": "-1,800.00",
@@ -138,7 +142,7 @@
         "Wages Payable": "520.00",
         "Unearned Revenue": "1,500.00"
       },
-      "operating": "1,079.57"
+      "operating": "1,054.57"
     },
     "nonCash": []
   },

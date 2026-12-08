@@ -1,6 +1,7 @@
 # Sunrise Bakery, 2026
-# The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought in June, a December dividend and the year's income tax.
+# The bakery's first full year: January as in the one-month book, then eleven more months of sales, catering, supplies, wages and month-end adjustments, a mixer bought on account in June, a dividend declared and paid in December, and the year's income tax.
 book "Sunrise Bakery" period 2026-01-01..2026-12-31
+account "Dividends Payable" liability
 asset "Ovens" account Equipment cost 12,000 salvage 0 life 5 years method straight-line from 2026-01-03
 asset "Mixer" account Equipment cost 3,600 salvage 0 life 3 years method straight-line from 2026-06-08
 
@@ -361,9 +362,9 @@ Jun 7  Counter sales, first week
   Cash               3,420.71
       Sales Revenue                3,420.71
 
-Jun 8  Buy a mixer   [investing]
+Jun 8  Buy a mixer on account
   Equipment         3,600
-      Cash                        3,600
+      A/P                         3,600
 
 Jun 10 Bill a catering order
   A/R                   1,251
@@ -394,6 +395,10 @@ Jun 24 Collect the catering invoice
       Accounts Receivable                   1,251
 
 Jun 25 Advertising: Advertising Expense 332 / Cash 332
+
+Jun 26 Pay for the mixer
+  Accounts Payable         3,600
+      Cash                               3,600
 
 Jun 28 Counter sales, fourth week
   Cash               3,322.24
@@ -791,6 +796,10 @@ Nov 30 November electricity, billed in December   [adjusting]
 
 Dec 1  Pay December rent: Rent Expense 1,800 / Cash 1,800
 
+Dec 3  Declare a dividend
+  Dividends                 2,000
+      Dividends Payable                   2,000
+
 Dec 4  Flour, sugar and boxes on account
   Supplies         2,442
       A/P                        2,442
@@ -819,9 +828,9 @@ Dec 18 Pay last month's supplier bill
   Accounts Payable         2,339
       Cash                               2,339
 
-Dec 20 Pay a dividend   [financing]
-  Dividends         2,000
-      Cash                        2,000
+Dec 20 Pay the dividend
+  Dividends Payable         2,000
+      Cash                                2,000
 
 Dec 21 Counter sales, third week
   Cash               5,298.15
