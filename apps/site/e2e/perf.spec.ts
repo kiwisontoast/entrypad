@@ -175,6 +175,61 @@ test.describe("drag performance", () => {
     });
   }
 
+  // The editor on the full-year bakery book (224 entries): how many elements
+  // the entry cards draw, how long the page takes to load and to answer a
+  // keystroke, with the cards shown one month at a time and all at once
+  // (`display.cardsByMonth` off, as before the setting existed).
+  for (const byMonth of [true, false]) {
+    for (const cpu of full ? [1, 4] : [1]) {
+      test(`editor, full-year book, cards ${byMonth ? "by month" : "all at once"}, ${cpu}x CPU slowdown`, async ({ page }, testInfo) => {
+        test.setTimeout(480_000);
+        await page.goto("/");
+        await page.evaluate((on) => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ display: { cardsByMonth: on } })), byMonth);
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+        await page.goto("/editor/?example=bakery-2026", { timeout: 240_000 });
+        await page.locator("#cards svg [id^='frame-']").first().waitFor({ timeout: 240_000 });
+        // Once the main thread is free again after the first draw, measured from navigation start.
+        const loadMs = await page.evaluate(() => new Promise<number>((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now())))));
+
+        const cards = await page.locator("#cards svg").evaluate((svg) => ({
+          elements: svg.querySelectorAll("*").length,
+          cards: svg.querySelectorAll("[id^='frame-']").length,
+          height: Math.round(svg.getBoundingClientRect().height),
+        }));
+        const pageElements = await page.evaluate(() => document.querySelectorAll("*").length);
+
+        // A keystroke at the end of the text, timed from the key going down
+        // until the main thread is free after the redraw, twice.
+        await page.evaluate(() => {
+          document.addEventListener("keydown", () => ((window as unknown as { __t0: number }).__t0 = performance.now()), true);
+        });
+        await page.locator(".cm-content").click({ timeout: 120_000 });
+        await page.keyboard.press("Control+End");
+        await page.waitForTimeout(300);
+        const keystrokes: number[] = [];
+        for (const key of [" ", "Backspace"]) {
+          await page.keyboard.press(key);
+          keystrokes.push(
+            await page.evaluate(
+              () => new Promise<number>((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now() - (window as unknown as { __t0: number }).__t0)))),
+            ),
+          );
+        }
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+
+        const row = { component: "editor, full-year book", byMonth, cpu, loadMs: Math.round(loadMs), ...cards, pageElements, keystrokeMs: keystrokes.map(Math.round) };
+        results.push(row);
+        console.log(`[perf] ${JSON.stringify(row)}`);
+        await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
+
+        // A loose ceiling: one month of this book is about 20 cards, a year 224.
+        if (byMonth) expect(cards.cards).toBeLessThan(40);
+        else expect(cards.cards).toBeGreaterThan(200);
+      });
+    }
+  }
+
   test.afterAll(() => {
     if (!results.length) return;
     mkdirSync("test-results", { recursive: true });
