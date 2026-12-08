@@ -26,18 +26,24 @@ import {
 import type { Theme } from "./theme.js";
 import {
   amountStep,
+  amountText,
   closestWith,
   DRAG_HANDLE,
   entryAttrs,
   highlightHandlers,
+  hitArea,
   KEEP_CLICKS,
+  mirroredAria,
   money,
+  outOfTabOrder,
   resolveTheme,
   scrubAmount,
   shownFigures,
+  spokenMoney,
   squiggle,
   staticSvg,
   useDragReporter,
+  useFocusKeeper,
   VisualShell,
   withAmount,
 } from "./visual.js";
@@ -527,7 +533,7 @@ const TITLES: Record<CardId, string> = { is: "Income Statement", re: "Statement 
 
 /** A statement's frame, heading, labels, rules and fixed figures. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const StatementCard = memo(function StatementCard(props: CardProps) {
-  return statementCard(props, true);
+  return <g ref={outOfTabOrder}>{statementCard(props, true)}</g>;
 });
 
 /**
@@ -576,9 +582,10 @@ function statementCard({ card, book, lit, live, theme }: CardProps, keyed = fals
   });
   const frame = <rect width={card.width} height={card.height} rx={6} fill={theme.surface} stroke={theme.border} />;
   const heading = <StatementHeading lines={card.lines} named={card.named} width={card.width} theme={theme} />;
+  // Screen readers read the statements from the tables after the drawing (see StatementTables).
   if (keyed) {
     return (
-      <g>
+      <g aria-hidden="true">
         {frame}
         {heading}
         {parts}
@@ -586,7 +593,7 @@ function statementCard({ card, book, lit, live, theme }: CardProps, keyed = fals
     );
   }
   // Passed as separate children, the unkeyed parts need no keys.
-  return createElement("g", null, frame, heading, ...parts);
+  return createElement("g", { "aria-hidden": "true" }, frame, heading, ...parts);
 }
 
 interface ConnectorProps {
@@ -597,7 +604,7 @@ interface ConnectorProps {
 /** The lines that carry net income and ending retained earnings from one statement to the next. */
 const Connectors = memo(function Connectors({ connectors, theme }: ConnectorProps) {
   return (
-    <g>
+    <g ref={outOfTabOrder} aria-hidden="true">
       {connectors.map((c) => (
         <g key={c.id} data-entrypad-carry={c.id}>
           <path d={c.d} fill="none" stroke={theme.accent} strokeWidth={1.4} />
@@ -611,6 +618,34 @@ const Connectors = memo(function Connectors({ connectors, theme }: ConnectorProp
 
 export const statementAmountId = (accountId: string, entryId: string, lineIndex: number) => `sf-amount-${accountId}-${entryId}-${lineIndex}`;
 export const statementCardId = (id: CardId) => `sf-${id}`;
+
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
+
+/**
+ * The statements as tables, for screen readers: Dragology lifts each
+ * draggable figure out of its statement's group, so the drawing alone reads
+ * as loose numbers.
+ */
+function StatementTables({ layout, book }: { layout: FlowLayout; book: Book }) {
+  return (
+    <>
+      {layout.cards.map((card) => (
+        <table key={card.id}>
+          <caption>{card.lines.join(", ")}</caption>
+          <tbody>
+            {card.rows.map((r) => (
+              <tr key={r.key}>
+                <th scope="row">{r.label}</th>
+                <td>{r.shown === undefined ? "" : spokenMoney(r.shown, book)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </>
+  );
+}
 
 /** A box no pointer leaves, so a scrub keeps going wherever the pointer wanders. */
 const EVERYWHERE = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
@@ -660,13 +695,23 @@ function makeDraggable(
               ...DRAG_HANDLE,
               ...KEEP_CLICKS,
               tabIndex: 0,
-              role: "button",
+              // A spin button: the up and down arrows step the figure.
+              role: "spinbutton",
+              "aria-valuenow": (r.shown ?? r.amount) / 100,
+              "aria-valuemin": book.settings.decimals === 2 ? 0.01 : 1,
+              // A string that changes with the figure, so it goes through a data attribute (see mirroredAria).
+              ...mirroredAria("valuetext", amountText(r.shown ?? r.amount, book)),
+              ...mirroredAria("label", `${name}, income statement`),
               style: { cursor: "ns-resize" },
               dragologyOnDrag: () =>
                 scrubAmount(d, EVERYWHERE, Math.abs(r.amount!), step, (cents) => ({ ...state, book: withStatementAmount(state.book, target, cents) })),
             })}
           >
-            <title>{`${name}, ${shown}${editable ? `. Drag up or down, or press the up or down arrow, to change it. This changes the most recent posting: ${entry?.memo ?? target.entryId}.` : ""}`}</title>
+            {/* No fragments: Dragology walks every child, and refuses them. */}
+            <title>{editable ? `${name}, income statement` : `${name}, ${spokenMoney(r.shown ?? r.amount, book)}`}</title>
+            {editable && <desc>{`Press the up or down arrow, or drag up or down, to change it. This changes the most recent posting: ${entry?.memo ?? target.entryId}.`}</desc>}
+            {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next figure, which covers it there. */}
+            {hitArea(-card.colW - 4, -13, card.colW + 8, TARGET)}
             <rect x={-card.colW - 4} y={-13} width={card.colW + 8} height={ROW_H - 1} rx={3} fill={lit ? theme.accentSoft : "transparent"} />
             <text textAnchor="end" fontSize={12} fill={theme.ink} style={FIGURES}>
               {shown}
@@ -749,16 +794,8 @@ export function StatementFlow(props: StatementFlowProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
   const layout = cachedLayout(book, at, maxWidth, footColumns);
-  const refocus = useRef<{ container: HTMLElement; account: string } | null>(null);
-
-  // A key press redraws the figure as a new element; put the focus back on it.
-  useEffect(() => {
-    const pending = refocus.current;
-    if (!pending) return;
-    refocus.current = null;
-    const el = pending.container.querySelector<SVGElement>(`[data-entrypad-scrub="${pending.account}"]`);
-    el?.focus();
-  });
+  const container = useRef<HTMLDivElement>(null);
+  const focus = useFocusKeeper(container);
 
   /** The keyboard version of a scrub: one step per press, ten with Shift. */
   const nudge = (account: string, steps: number) => {
@@ -778,7 +815,8 @@ export function StatementFlow(props: StatementFlowProps) {
         const account = closestWith(e.target, "entrypad-scrub")?.getAttribute("data-entrypad-scrub");
         if (!account) return;
         e.preventDefault();
-        refocus.current = { container: e.currentTarget, account };
+        // A key press redraws the figure as a new element; the focus follows it.
+        focus(`[data-entrypad-scrub="${account}"]`);
         nudge(account, (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1));
       },
     }),
@@ -810,6 +848,8 @@ export function StatementFlow(props: StatementFlowProps) {
       touchScroll={touchScroll}
       onAbort={() => report("idle")}
       handlers={handlers}
+      containerRef={container}
+      screenReader={<StatementTables layout={layout} book={book} />}
     >
       {(epoch) => (
         <>

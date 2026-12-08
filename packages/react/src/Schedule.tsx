@@ -8,15 +8,20 @@ import { useHighlight } from "./highlight.js";
 import type { Theme } from "./theme.js";
 import {
   amountStep,
+  amountText,
   closestWith,
   DRAG_HANDLE,
+  hitArea,
   KEEP_CLICKS,
+  mirroredAria,
   money,
+  outOfTabOrder,
   resolveTheme,
   squiggle,
   staticSvg,
   useDragReporter,
   useFindings,
+  useFocusKeeper,
   viewBook,
   VisualShell,
 } from "./visual.js";
@@ -127,6 +132,8 @@ function geometry(maxWidth: number, titleLines: number): Geometry {
 
 const ROW_H = 20;
 const HEADER_H = 36;
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
 
 function periodLabel(row: ScheduleRow, grain: ScheduleGrain, narrow: boolean): string {
   const from = monthIndex(row.start);
@@ -159,7 +166,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the asset does. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, lines, width, theme }: TitleProps): Svgx {
@@ -289,7 +296,7 @@ function makeDraggable(
     // Above the grid, whose lines are nested layers and so would otherwise draw on top.
     const z = (id: string) => (draggedId === id ? "/1" : 4);
 
-    const handleAttrs = (handle: Handle, value: number, min: number, max: number) => ({
+    const handleAttrs = (handle: Handle, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
@@ -301,6 +308,8 @@ function makeDraggable(
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
+        // The value with its unit, "5 years" or "$12,000": a changing string, so through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
         dragologyOnDrag: () => dragHandle(d, state, asset, handle, g),
       }),
     });
@@ -352,9 +361,11 @@ function makeDraggable(
           </path>
         )}
 
-        <g id="sch-grid">
+        {/* The axes and the table are hidden from screen readers, which get the schedule as a table instead.
+            Each lifted element (one with an id) carries the marker itself: nothing inherits from a wrapper. */}
+        <g id="sch-grid" aria-hidden="true">
           {yTicks.map((v, i) => (
-            <g id={`sch-y-${i}`} transform={translate(0, yAt(v))}>
+            <g id={`sch-y-${i}`} transform={translate(0, yAt(v))} aria-hidden="true">
               <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={i === 0 ? theme.ink : theme.border} strokeWidth={i === 0 ? 1 : 0.75} />
               <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
                 {money$(v)}
@@ -367,7 +378,7 @@ function makeDraggable(
             // Keeps the last label inside the card; the anchor stays the same, since Dragology can't blend an attribute between two different strings.
             const room = width - 14 - xAt(m) - label.length * 3;
             return (
-              <g id={`sch-x-${i}`} transform={translate(xAt(m), base)}>
+              <g id={`sch-x-${i}`} transform={translate(xAt(m), base)} aria-hidden="true">
                 <line x1={0} x2={0} y1={0} y2={4} stroke={theme.ink} strokeWidth={1} />
                 <text transform={translate(Math.min(0, room), 30)} textAnchor="middle" fontSize={11} fill={theme.muted}>
                   {label}
@@ -418,7 +429,12 @@ function makeDraggable(
           </g>
         )}
 
-        <g id="sch-handle-cost" transform={translate(g.plotLeft, costY)} dragologyZIndex={z("sch-handle-cost")} {...handleAttrs("cost", asset.cost / 100, asset.salvage / 100, axis.top / 100)}>
+        <g
+          id="sch-handle-cost"
+          transform={translate(g.plotLeft, costY)}
+          dragologyZIndex={z("sch-handle-cost")}
+          {...handleAttrs("cost", asset.cost / 100, asset.salvage / 100, axis.top / 100, amountText(asset.cost, book))}
+        >
           <title>{`Cost, ${money$(asset.cost)}${hint("cost", "up or down")}`}</title>
           <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
           <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
@@ -430,7 +446,7 @@ function makeDraggable(
           id="sch-handle-salvage"
           transform={translate(g.plotLeft, salvageY)}
           dragologyZIndex={z("sch-handle-salvage")}
-          {...handleAttrs("salvage", asset.salvage / 100, 0, asset.cost / 100)}
+          {...handleAttrs("salvage", asset.salvage / 100, 0, asset.cost / 100, amountText(asset.salvage, book))}
         >
           <title>{`Salvage value, ${money$(asset.salvage)}${hint("salvage value", "up or down")}`}</title>
           <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
@@ -444,9 +460,11 @@ function makeDraggable(
             id="sch-handle-life"
             transform={translate(xAt(lifeEnd), base)}
             dragologyZIndex={z("sch-handle-life")}
-            {...handleAttrs("life", asset.life ?? 0, lifeUnit(asset), axis.months)}
+            {...handleAttrs("life", asset.life ?? 0, lifeUnit(asset), axis.months, formatLife(asset.life ?? 0))}
           >
             <title>{`Useful life, ${formatLife(asset.life ?? 0)}${hint("useful life", "left or right")}`}</title>
+            {/* At least 24 tall to point at (WCAG 2.5.8). */}
+            {hitArea(-36, -12, 72, TARGET)}
             <rect transform={translate(-34, -10)} width={68} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
             <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
               {formatLife(asset.life ?? 0)}
@@ -454,13 +472,13 @@ function makeDraggable(
           </g>
         )}
 
-        <g id="sch-head" transform={translate(0, tableTop)}>
+        <g id="sch-head" transform={translate(0, tableTop)} aria-hidden="true">
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={HEADER_H - 6} y2={HEADER_H - 6} stroke={theme.ink} strokeWidth={0.75} />
           <text transform={translate(g.pad + 8, HEADER_H - 12)} fontSize={11} fontWeight={600} fill={theme.muted}>
             {state.grain === "month" ? "Month" : "Year"}
           </text>
           {heads.map(([a, b], i) => (
-            <g id={`sch-head-${i}`} transform={translate(g.cols[i]!, 0)}>
+            <g id={`sch-head-${i}`} transform={translate(g.cols[i]!, 0)} aria-hidden="true">
               <text transform={translate(0, HEADER_H - 26)} textAnchor="end" fontSize={headSize} fontWeight={600} fill={theme.muted}>
                 {a}
               </text>
@@ -475,21 +493,29 @@ function makeDraggable(
           const label = periodLabel(r, state.grain, g.narrow);
           const values = [r.opening, depreciation[k]!, r.accumulated, r.closing];
           return (
-            <g id={`sch-row-${r.number}`} transform={translate(0, rowsTop + (r.number - 1) * ROW_H)}>
+            <g id={`sch-row-${r.number}`} transform={translate(0, rowsTop + (r.number - 1) * ROW_H)} aria-hidden="true">
               <title>{`${label}: opening book value ${money$(r.opening)}, depreciation ${money$(depreciation[k]!)}, accumulated depreciation ${money$(r.accumulated)}, closing book value ${money$(r.closing)}`}</title>
               <rect transform={translate(g.pad + 2, 0)} width={width - 2 * g.pad - 4} height={ROW_H} rx={3} fill={current ? theme.accentSoft : "transparent"} />
               <text transform={translate(g.pad + 8, 14)} fontSize={12} fill={theme.ink}>
                 {label}
               </text>
               {values.map((v, i) => (
-                <text id={`sch-row-${r.number}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+                <text
+                  id={`sch-row-${r.number}-${i}`}
+                  transform={translate(g.cols[i]!, 14)}
+                  textAnchor="end"
+                  fontSize={12}
+                  fill={theme.ink}
+                  aria-hidden="true"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
                   {money$(v)}
                 </text>
               ))}
             </g>
           );
         })}
-        <g id="sch-total" transform={translate(0, rowsTop + table.rows.length * ROW_H)}>
+        <g id="sch-total" transform={translate(0, rowsTop + table.rows.length * ROW_H)} aria-hidden="true">
           <line x1={g.cols[1] - g.colW + 16} x2={g.cols[1]} y1={1} y2={1} stroke={theme.ink} strokeWidth={0.75} />
           <text transform={translate(g.pad + 8, 15)} fontSize={12} fontWeight={600} fill={theme.ink}>
             Total
@@ -504,6 +530,50 @@ function makeDraggable(
 }
 
 const DEFAULTS = defaultSettings();
+
+/**
+ * The schedule as a table, for screen readers: Dragology lifts each figure
+ * out of its row's group, so the drawing alone reads as loose numbers.
+ */
+function ScheduleTable({ book, asset, grain, settings }: { book: Book; asset: Asset; grain: ScheduleGrain; settings: EntrypadSettings }) {
+  const table = depreciationSchedule(book, asset, { grain, settings });
+  if (!table) return null;
+  const total = table.rows.reduce((sum, r) => sum + r.depreciation, 0);
+  const depreciation =
+    settings.display?.footColumns !== false ? footColumn(table.rows.map((r) => r.depreciation), total, book.settings.decimals) : table.rows.map((r) => r.depreciation);
+  return (
+    <table>
+      <caption>{`${asset.name}: depreciation schedule. ${caption(asset)}.`}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{grain === "month" ? "Month" : "Year"}</th>
+          <th scope="col">Opening book value</th>
+          <th scope="col">Depreciation</th>
+          <th scope="col">Accumulated depreciation</th>
+          <th scope="col">Closing book value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((r, k) => (
+          <tr key={r.number}>
+            <th scope="row">{periodLabel(r, grain, false)}</th>
+            <td>{money(r.opening, book)}</td>
+            <td>{money(depreciation[k]!, book)}</td>
+            <td>{money(r.accumulated, book)}</td>
+            <td>{money(r.closing, book)}</td>
+          </tr>
+        ))}
+        <tr>
+          <th scope="row">Total</th>
+          <td />
+          <td>{money(total, book)}</td>
+          <td />
+          <td />
+        </tr>
+      </tbody>
+    </table>
+  );
+}
 
 /**
  * A depreciation schedule for one asset: book value over its life as a
@@ -531,26 +601,12 @@ export function Schedule(props: ScheduleProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focus = useFocusKeeper(wrapper);
 
   const months = useMemo(() => (asset ? (depreciationSchedule(book, asset, { grain: "month", settings })?.rows.length ?? 0) : 0), [book, asset, settings]);
   const axis = useMemo(() => (asset ? axisFor(asset, Math.max(months, asset.life ?? 0)) : { months: 12, top: 100 }), [asset, months]);
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const g = asset ? geometry(maxWidth, captionLines(asset, width)) : undefined;
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
 
   const handlers = {
     ...(editable && {
@@ -566,7 +622,8 @@ export function Schedule(props: ScheduleProps) {
         const next = nudgeAsset(asset, handle, steps, book.settings.decimals);
         if (handle === "life" && next.life! > axis.months) return;
         if (JSON.stringify(next) === JSON.stringify(asset)) return;
-        focusNext.current = `[data-entrypad-handle="${handle}"]`;
+        // Dragology may draw the handle anew while it animates the change; the focus follows it.
+        focus(`[data-entrypad-handle="${handle}"]`);
         onBookChange?.(withAsset(book, next));
       },
     }),
@@ -608,6 +665,7 @@ export function Schedule(props: ScheduleProps) {
       touchScroll={touchScroll}
       onAbort={() => report("idle")}
       handlers={handlers}
+      screenReader={<ScheduleTable book={book} asset={asset} grain={grain} settings={settings} />}
     >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>

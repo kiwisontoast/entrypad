@@ -1,10 +1,24 @@
 import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  hitArea,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { formatPercent } from "../rates.js";
 import { formatIrr, formatIrrs, formatYears, IRR_HIGH, npvProfile, projectFigures, timedFlows } from "../project/figures.js";
@@ -54,6 +68,15 @@ interface PState {
 const MAX_W = 720;
 const POINTS = 60;
 const ROW_H = 20;
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
+
+/** A figure as a screen reader should say it: "negative 48,000" rather than "(48,000)", or that it is too large to show. */
+const spoken = (cents: number | undefined, decimals: 0 | 2) =>
+  cents === undefined ? "too large to show" : cents < 0 ? `negative ${formatCents(-cents, decimals)}` : formatCents(cents, decimals);
+/** A cash flow with its currency, for a slider's value text: "$12,000", or "negative $48,000". */
+const dollars = (cents: number, decimals: 0 | 2) => `${cents < 0 ? "negative " : ""}$${formatCents(Math.abs(cents), decimals)}`;
+const decimalsOf = (inputs: ProjectInputs): 0 | 2 => (inputs.flows.some((f) => f.amount % 100 !== 0) ? 2 : 0);
 
 /** A figure in cents to two places, or what stands in for one too large to show. */
 const shownCents = (cents: number | undefined, tooLarge = "Too large") => (cents === undefined ? tooLarge : formatCents(cents, 2));
@@ -165,7 +188,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the project's years do. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
@@ -245,7 +268,7 @@ function makeDraggable(
     const width = g.width;
     const figures = projectFigures(inputs);
     const flows = timedFlows(inputs);
-    const decimals: 0 | 2 = inputs.flows.some((f) => f.amount % 100 !== 0) ? 2 : 0;
+    const decimals = decimalsOf(inputs);
     const money = (cents: number) => formatCents(cents, decimals);
     const first = inputs.flows[0]!.year;
     const last = inputs.flows[inputs.flows.length - 1]!.year;
@@ -291,7 +314,7 @@ function makeDraggable(
     const statW = (width - 2 * g.pad - 8 - (statCols - 1) * 8) / statCols;
 
     const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
-    const slider = (handle: string, label: string, value: number, min: number, max: number) => ({
+    const slider = (handle: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
@@ -303,8 +326,12 @@ function makeDraggable(
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
+        // The value with its unit: a changing string, so through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
       }),
     });
+    // The figures, the axes and the table are hidden from screen readers, which get a table and a status
+    // message instead. Each lifted element (one with an id) carries the marker itself.
 
     // The table: each listed year with its cash flow, present value and the running total of present values.
     // Present values too large to show leave their cells saying so.
@@ -349,13 +376,13 @@ function makeDraggable(
         )}
 
         {stats.map(([key, label, value], i) => (
-          <g id={`npv-stat-${key}`} transform={translate(g.pad + 4 + (i % statCols) * (statW + 8), g.statsTop + Math.floor(i / statCols) * 52)}>
+          <g id={`npv-stat-${key}`} transform={translate(g.pad + 4 + (i % statCols) * (statW + 8), g.statsTop + Math.floor(i / statCols) * 52)} aria-hidden="true">
             <title>{`${label}: ${value}`}</title>
             <rect width={statW} height={44} rx={6} fill={theme.canvas} stroke={theme.border} />
             <text transform={translate(10, 17)} fontSize={11} fontWeight={600} fill={theme.muted}>
               {label}
             </text>
-            <text id={`npv-value-${key}`} transform={translate(10, 36)} fontSize={15} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <text id={`npv-value-${key}`} transform={translate(10, 36)} fontSize={15} fontWeight={600} fill={theme.ink} aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
               {value}
             </text>
           </g>
@@ -374,9 +401,9 @@ function makeDraggable(
             Present value
           </text>
         </g>
-        <g id="npv-bars-grid">
+        <g id="npv-bars-grid" aria-hidden="true">
           {[axis.top, 0, -axis.bottom].map((v, i) => (
-            <g id={`npv-bars-y-${i}`} transform={translate(0, yFlow(v))}>
+            <g id={`npv-bars-y-${i}`} transform={translate(0, yFlow(v))} aria-hidden="true">
               <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
               <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
                 {formatCents(v, 0)}
@@ -384,7 +411,7 @@ function makeDraggable(
             </g>
           ))}
           {Array.from({ length: span }, (_, k) => (
-            <text id={`npv-year-${k}`} transform={translate(xYear(first + k), g.barsTop + g.barsH + 18)} textAnchor="middle" fontSize={11} fill={theme.muted}>
+            <text id={`npv-year-${k}`} transform={translate(xYear(first + k), g.barsTop + g.barsH + 18)} textAnchor="middle" fontSize={11} fill={theme.muted} aria-hidden="true">
               {k % yearLabelEvery ? "" : String(first + k)}
             </text>
           ))}
@@ -403,7 +430,7 @@ function makeDraggable(
               id={id}
               transform={translate(xYear(f.year), 0)}
               dragologyZIndex={z(id)}
-              {...slider(`flow-${i}`, `Cash flow, ${f.year}`, f.amount / 100, -axis.bottom / 100, axis.top / 100)}
+              {...slider(`flow-${i}`, `Cash flow, ${f.year}`, f.amount / 100, -axis.bottom / 100, axis.top / 100, dollars(f.amount, decimals))}
               {...(editable && { dragologyOnDrag: () => dragBar(d, state, i, perCent) })}
             >
               <title>{`${f.year}: cash flow ${money(f.amount)}, present value ${shownCents(pv, "too large to show")}${hint("up or down", "the cash flow")}`}</title>
@@ -422,9 +449,9 @@ function makeDraggable(
             NPV at each discount rate
           </text>
         </g>
-        <g id="npv-profile-grid">
+        <g id="npv-profile-grid" aria-hidden="true">
           {[axis.npvMax, 0, axis.npvMin].map((v, i) => (
-            <g id={`npv-prof-y-${i}`} transform={translate(0, yNpv(v))}>
+            <g id={`npv-prof-y-${i}`} transform={translate(0, yNpv(v))} aria-hidden="true">
               <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
               <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
                 {formatCents(v, 0)}
@@ -432,7 +459,7 @@ function makeDraggable(
             </g>
           ))}
           {rateTicks.map((r, i) => (
-            <g id={`npv-prof-x-${i}`} transform={translate(xRate(r), profBase)}>
+            <g id={`npv-prof-x-${i}`} transform={translate(xRate(r), profBase)} aria-hidden="true">
               <line x1={0} x2={0} y1={0} y2={4} stroke={theme.ink} strokeWidth={1} />
               <text transform={translate(0, 40)} textAnchor="middle" fontSize={11} fill={theme.muted}>
                 {formatPercent(r)}
@@ -459,23 +486,25 @@ function makeDraggable(
           id="npv-handle-rate"
           transform={translate(xRate(inputs.rate), profBase + 18)}
           dragologyZIndex={z("npv-handle-rate")}
-          {...slider("rate", "Discount rate", inputs.rate / 100, axis.rateMin / 100, axis.rateMax / 100)}
+          {...slider("rate", "Discount rate", inputs.rate / 100, axis.rateMin / 100, axis.rateMax / 100, formatPercent(inputs.rate))}
           {...(editable && { dragologyOnDrag: () => dragRate(d, state, perBp, rateStep) })}
         >
           <title>{`Discount rate, ${formatPercent(inputs.rate)}${hint("left or right", "the rate")}`}</title>
+          {/* At least 24 tall to point at (WCAG 2.5.8). */}
+          {hitArea(-34, -12, 68, TARGET)}
           <rect transform={translate(-32, -10)} width={64} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatPercent(inputs.rate)}
           </text>
         </g>
 
-        <g id="npv-table-head" transform={translate(0, g.tableTop)}>
+        <g id="npv-table-head" transform={translate(0, g.tableTop)} aria-hidden="true">
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={30} y2={30} stroke={theme.ink} strokeWidth={0.75} />
           <text transform={translate(g.pad + 8, 24)} fontSize={11} fontWeight={600} fill={theme.muted}>
             Year
           </text>
           {heads.map(([a, b], i) => (
-            <g id={`npv-table-head-${i}`} transform={translate(g.cols[i]!, 0)}>
+            <g id={`npv-table-head-${i}`} transform={translate(g.cols[i]!, 0)} aria-hidden="true">
               <text transform={translate(0, 10)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
                 {a}
               </text>
@@ -486,13 +515,21 @@ function makeDraggable(
           ))}
         </g>
         {rows.map((r, k) => (
-          <g id={`npv-row-${r.year}`} transform={translate(0, g.tableTop + 36 + k * ROW_H)}>
+          <g id={`npv-row-${r.year}`} transform={translate(0, g.tableTop + 36 + k * ROW_H)} aria-hidden="true">
             <title>{`${r.year}: cash flow ${money(r.amount)}, present value ${shownCents(r.pv, "too large to show")}, cumulative present value ${shownCents(r.cumulative, "too large to show")}`}</title>
             <text transform={translate(g.pad + 8, 14)} fontSize={12} fill={theme.ink}>
               {String(r.year)}
             </text>
             {[money(r.amount), shownCents(r.pv), shownCents(r.cumulative)].map((v, i) => (
-              <text id={`npv-row-${r.year}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+              <text
+                id={`npv-row-${r.year}-${i}`}
+                transform={translate(g.cols[i]!, 14)}
+                textAnchor="end"
+                fontSize={12}
+                fill={theme.ink}
+                aria-hidden="true"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
                 {v}
               </text>
             ))}
@@ -504,6 +541,69 @@ function makeDraggable(
 }
 
 const DEFAULTS = defaultSettings();
+
+/**
+ * The project's figures and years as tables, for screen readers: Dragology
+ * lifts each figure out of its group, so the drawing alone reads as loose
+ * numbers.
+ */
+function ProjectTables({ name, inputs, paybackDecimals }: { name: string; inputs: ProjectInputs; paybackDecimals: number }) {
+  const figures = projectFigures(inputs);
+  const decimals = decimalsOf(inputs);
+  const years = (y: ProjectFigures["payback"]) => (y === undefined ? "Never" : `${formatYears(y, paybackDecimals)} years`);
+  // Present values too large to show leave their cells saying so, as in the drawing.
+  let cumulative: number | undefined = 0;
+  return (
+    <>
+      <table>
+        <caption>{`${name}: net present value at ${formatPercent(inputs.rate)}`}</caption>
+        <tbody>
+          <tr>
+            <th scope="row">NPV</th>
+            <td>{spoken(figures.npv, 2)}</td>
+          </tr>
+          <tr>
+            <th scope="row">{figures.irrs.length > 1 ? "IRRs" : "IRR"}</th>
+            <td>{formatIrrs(figures.irrs)}</td>
+          </tr>
+          <tr>
+            <th scope="row">Payback</th>
+            <td>{years(figures.payback)}</td>
+          </tr>
+          <tr>
+            <th scope="row">Discounted payback</th>
+            <td>{years(figures.discountedPayback)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <table>
+        <caption>{`${name}: cash flows by year`}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Year</th>
+            <th scope="col">Cash flow</th>
+            <th scope="col">Present value</th>
+            <th scope="col">Cumulative present value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {inputs.flows.map((f, i) => {
+            const pv = figures.presentValues?.[i];
+            cumulative = pv === undefined || cumulative === undefined ? undefined : cumulative + pv;
+            return (
+              <tr key={f.year}>
+                <th scope="row">{f.year}</th>
+                <td>{spoken(f.amount, decimals)}</td>
+                <td>{spoken(pv, 2)}</td>
+                <td>{spoken(cumulative, 2)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+}
 
 /**
  * A single project's cash flows and what they are worth: NPV, IRR, payback
@@ -524,7 +624,7 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focus = useFocusKeeper(wrapper);
 
   const findings = useMemo(() => {
     if (!showDiagnostics) return [];
@@ -533,21 +633,10 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   }, [showDiagnostics, props.diagnostics, model, settings]);
   const axis = useMemo(() => axisFor(inputs, projectFigures(inputs)), [inputs]);
   const g = geometry(maxWidth, inputs.flows.length);
-  const { rateStep } = projectSettings(settings);
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
+  const { rateStep, paybackDecimals } = projectSettings(settings);
+  const figures = useMemo(() => projectFigures(inputs), [inputs]);
+  // Read out when a drag or a key press changes them.
+  const status = `NPV ${spoken(figures.npv, 2)}, ${figures.irrs.length > 1 ? "IRRs" : "IRR"} ${formatIrrs(figures.irrs)}`;
 
   const handlers = {
     ...(editable && {
@@ -571,7 +660,8 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
           if (!flow) return;
           next = withFlow(inputs, index, flow.amount + steps * axis.step);
         }
-        focusNext.current = `[data-entrypad-handle="${handle}"]`;
+        // Dragology may draw the handle anew while it animates the change; the focus follows it.
+        focus(`[data-entrypad-handle="${handle}"]`);
         onChange?.(next);
       },
     }),
@@ -587,7 +677,16 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell
+      label={label}
+      theme={theme}
+      singlePointerDrags={singlePointerDrags}
+      touchScroll={touchScroll}
+      onAbort={() => report("idle")}
+      handlers={handlers}
+      screenReader={<ProjectTables name={name} inputs={inputs} paybackDecimals={paybackDecimals} />}
+      announce={status}
+    >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
           <DraggableRenderer<PState>
