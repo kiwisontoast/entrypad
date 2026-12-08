@@ -373,7 +373,7 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   const equityValue = bridge.total - netDebt;
   if (!Number.isSafeInteger(equityValue)) return noValue("equity value");
   // Value per share is the equity value shown over the shares, rounded once
-  // more (proposed decision 171), so the two never disagree, even in sign.
+  // more, so the two never disagree, even in sign.
   const perShare = shares ? roundIfSafe(fraction(equityValue, shares)) : undefined;
   const terminalShare = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
   Object.assign(terminal, figures, { pv: bridge.parts[1]! });
