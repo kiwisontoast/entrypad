@@ -215,6 +215,44 @@ test.describe("cash flow statement in the editor and the embed", () => {
     await expect.poll(() => text(page)).toContain("Jan 5  Insure the shop for a year   [financing]\n  Prepaid Insurance         1,440\n");
   });
 
+  test("an entry whose cash is split has a line in each section, and moving one tags the whole entry", async ({ page }) => {
+    await openEditor(page);
+    const book = `book "Loan" period 2026-01-01..2026-12-31
+open Cash 10,000
+open Notes Payable 10,000
+
+Mar 31 Loan payment
+  Notes Payable      900
+  Interest Expense   100
+      Cash               1,000
+
+Apr 1  Oven, half on a note
+  Equipment       4,000
+      Cash              2,000
+      Notes Payable     2,000
+
+show cash-flow: direct
+`;
+    await page.evaluate((t) => window.__editor.setText(t), book);
+    await page.locator("#cash-flow [data-entrypad-method=direct]").click();
+    await expect(page.locator("#cf-item-e1-operating")).toContainText("(100)");
+    await expect(page.locator("#cf-item-e1-financing")).toContainText("(900)");
+    await expect(page.locator("#cf-item-e2")).toContainText("(2,000)");
+    // The note paid for the other half without cash.
+    await expect(page.locator("#cf-noncash-e2")).toContainText("Oven, half on a note");
+    await expect(page.locator("#cf-noncash-e2")).toContainText("2,000");
+
+    await page.locator("#cf-item-e1-operating").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-entrypad-section="investing"]')).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => text(page)).toMatch(/Mar 31 Loan payment\s+\[financing\]\n/);
+    await expect(page.locator("#cf-item-e1")).toContainText("(1,000)");
+    await expect(page.locator("#cf-item-e1-operating")).toHaveCount(0);
+    await expect(page.locator("#cf-item-e1")).toBeFocused();
+  });
+
   test("the embed player shows the statement", async ({ page }) => {
     await page.goto(`/embed/?visual=cash-flow#v1:${lz.compressToEncodedURIComponent(bakery)}`);
     await page.waitForFunction(() => window.__embed !== undefined);
