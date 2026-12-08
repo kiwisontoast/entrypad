@@ -134,13 +134,9 @@ test.describe("entry cards by month", () => {
     await page.keyboard.press("ArrowUp");
     await expect(monthSelect(page)).toHaveValue("2026-12");
     await page.keyboard.press("Control+Home");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
+    // Down past the book's header lines to the first posting of its first entry, in January.
+    const first = (await text(page)).split("\n").findIndex((l) => l.startsWith("Jan 1 "));
+    for (let i = 0; i <= first; i++) await page.keyboard.press("ArrowDown");
     await expect(monthSelect(page)).toHaveValue("2026-01");
   });
 
