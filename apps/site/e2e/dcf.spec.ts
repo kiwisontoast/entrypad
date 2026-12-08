@@ -266,9 +266,9 @@ ${window.__dcf.text()}`));
 
     // Working capital rises in 2027 but fell over the book's 2026, so each has its own line, labeled by its sign.
     await expect(page.locator("#dcf-st-nwc")).toContainText("Increase in working capital");
-    await expect(page.locator("#dcf-st-nwc")).toContainText("(14,646.95)");
+    await expect(page.locator("#dcf-st-nwc")).toContainText("(14,589.35)");
     await expect(page.locator("#dcf-st-nwc-base")).toContainText("Decrease in working capital");
-    await expect(page.locator("#dcf-st-nwc-base")).toContainText("11,297.17");
+    await expect(page.locator("#dcf-st-nwc-base")).toContainText("11,239.57");
 
     // Pointing to the base year's D&A lights the depreciation rows on the cash flow statement.
     const lit = page.locator('#dcf-cash-flow [id^="cf-adj-"] > rect[fill="#e3effb"]');
