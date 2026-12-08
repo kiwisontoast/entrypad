@@ -1,12 +1,41 @@
 import { matchAccount, parse } from "@entrypad/core";
 import type { Book, EntrypadSettings, ParseResult } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
+import type { PackVisual } from "@entrypad/react";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/** The visuals an `entrypad` block can show, by the names `show` lines use. */
+/** Core's visuals an `entrypad` block can show, by the names `show` lines use. Packs add theirs with `registerBlockVisuals`. */
 export const blockVisuals = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"] as const;
 export type BlockVisual = (typeof blockVisuals)[number];
+
+const packVisuals = new Map<string, PackVisual>();
+
+/**
+ * Lets blocks show a pack's visuals by their `show` names, such as the
+ * finance pack's `show npv`. Register the pack with core too, so its blocks
+ * are read, and do both wherever blocks are drawn: on the server for
+ * `renderBlock` and in the browser for `hydrateEntrypad`.
+ *
+ *     registerPack(financePack);
+ *     registerBlockVisuals(financeVisuals);
+ */
+export function registerBlockVisuals(visuals: Readonly<Record<string, PackVisual>>): void {
+  for (const [name, visual] of Object.entries(visuals)) {
+    if ((blockVisuals as readonly string[]).includes(name)) throw new Error(`"${name}" is one of core's visuals`);
+    packVisuals.set(name, visual);
+  }
+}
+
+/** Removes visuals `registerBlockVisuals` added, by name. */
+export function unregisterBlockVisuals(visuals: Readonly<Record<string, PackVisual>>): void {
+  for (const name of Object.keys(visuals)) packVisuals.delete(name);
+}
+
+/** Whether a block can show a visual of this name: core's, or a registered pack's. */
+export const isBlockVisual = (name: string | undefined): name is string =>
+  name !== undefined && ((blockVisuals as readonly string[]).includes(name) || packVisuals.has(name));
 
 export interface BlockOptions {
   /** The width the visuals fit inside, in pixels. They scale down on narrower screens. Default 720, also used for anything that isn't a positive number. */
@@ -15,9 +44,9 @@ export interface BlockOptions {
   settings?: EntrypadSettings;
 }
 
-/** What a block draws: the visuals its `show` lines name, in order, or T-accounts when it names none. */
-export function visualsFor(parsed: Pick<ParseResult, "shows">): BlockVisual[] {
-  const named = parsed.shows.map((s) => s.visual).filter((v): v is BlockVisual => (blockVisuals as readonly string[]).includes(v));
+/** What a block draws: the visuals its `show` lines name (core's and registered packs'), in order, or T-accounts when it names none. */
+export function visualsFor(parsed: Pick<ParseResult, "shows">): string[] {
+  const named = parsed.shows.map((s) => s.visual).filter(isBlockVisual);
   return named.length ? [...new Set(named)] : ["t-accounts"];
 }
 
@@ -34,13 +63,36 @@ function shownMethod(parsed: ParseResult): "direct" | "indirect" | undefined {
   return options.includes("direct") ? "direct" : options.includes("indirect") ? "indirect" : undefined;
 }
 
+/**
+ * A pack's visual in a block: the subject its first `show` line picks.
+ * Drags change the model's inputs or the book for this reader only.
+ */
+function PackBlock({ name, visual, parsed, book, width, onBookChange }: { name: string; visual: PackVisual; parsed: ParseResult; book: Book; width: number; onBookChange?: ((book: Book) => void) | undefined }) {
+  const [models, setModels] = useState(parsed.models);
+  const live = onBookChange !== undefined;
+  const file = { book, models, settings: parsed.resolved };
+  const subject = visual.pick(file, parsed.shows.find((s) => s.visual === name));
+  return visual.render({
+    file,
+    ...(subject !== undefined && { subject }),
+    maxWidth: width,
+    showDiagnostics: false,
+    controls: live,
+    ...(live
+      ? { onBookChange, onModelChange: (model, next) => setModels((ms) => ms.map((m) => (m === model ? { ...m, data: next } : m))) }
+      : { staticRender: true }),
+  });
+}
+
 /** One visual of a block, as a React element. Live when `onBookChange` is given, otherwise plain SVG. */
-export function blockVisual(visual: BlockVisual, parsed: ParseResult, book: Book, width: number, onBookChange?: (book: Book) => void): ReactElement {
+export function blockVisual(visual: BlockVisual | (string & {}), parsed: ParseResult, book: Book, width: number, onBookChange?: (book: Book) => void): ReactElement {
+  const pack = packVisuals.get(visual);
+  if (pack) return <PackBlock name={visual} visual={pack} parsed={parsed} book={book} width={width} onBookChange={onBookChange} />;
   const live = onBookChange !== undefined;
   const common = { book, maxWidth: width, showDiagnostics: false, ...(live ? { onBookChange } : { staticRender: true }) };
-  const accounts = shownAccounts(parsed, visual);
+  const accounts = shownAccounts(parsed, visual as BlockVisual);
   const method = shownMethod(parsed);
-  switch (visual) {
+  switch (visual as BlockVisual) {
     case "t-accounts":
       return <TAccount {...common} {...(accounts && { accounts })} />;
     case "entry-cards":
@@ -56,6 +108,9 @@ export function blockVisual(visual: BlockVisual, parsed: ParseResult, book: Book
       return <CashFlow {...common} settings={parsed.resolved} controls={live} {...(method && { method })} />;
     case "schedule":
       return <Schedule {...common} settings={parsed.resolved} controls={live} />;
+    default:
+      // A name no visual answers to draws nothing.
+      return <></>;
   }
 }
 

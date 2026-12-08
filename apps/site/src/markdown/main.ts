@@ -1,5 +1,8 @@
-import { markdownItEntrypad } from "@entrypad/markdown";
+import { registerPack } from "@entrypad/core";
+import { markdownItEntrypad, registerBlockVisuals } from "@entrypad/markdown";
 import { hydrateEntrypad } from "@entrypad/markdown/client";
+import { financePack } from "@entrypad/pack-finance";
+import { financeVisuals } from "@entrypad/pack-finance/react";
 import MarkdownIt from "markdown-it";
 import "../typography.js";
 import "./markdown.css";
@@ -8,8 +11,15 @@ import "./markdown.css";
  * A development page: a plain docs page written in Markdown, rendered with
  * markdown-it and the Entrypad plugin, then made live by the client script.
  * `?static` skips the client script, to see what readers without
- * JavaScript get.
+ * JavaScript get. `?finance` shows a page with the finance pack's visuals
+ * instead, registered for both the rendering and the client script, as a
+ * docs site would.
  */
+
+registerPack(financePack);
+registerBlockVisuals(financeVisuals);
+
+const params = new URLSearchParams(location.search);
 
 const page = `# Recording the purchase of equipment
 
@@ -41,8 +51,26 @@ An ordinary code block stays as it is.
 \`\`\`
 `;
 
+const financePage = `# Should the bakery buy a second oven?
+
+The oven costs 48,000 now and saves between 12,000 and 18,000 a year for
+four years. At the bakery's 9% cost of capital:
+
+\`\`\`entrypad
+project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+\`\`\`
+
+The NPV is positive, just: the IRR is a little above the rate.
+`;
+
 const md = new MarkdownIt().use(markdownItEntrypad, { width: 680 });
-document.getElementById("doc")!.innerHTML = md.render(page);
+document.getElementById("doc")!.innerHTML = md.render(params.has("finance") ? financePage : page);
 
 declare global {
   interface Window {
@@ -50,4 +78,4 @@ declare global {
   }
 }
 
-window.__markdown = { live: new URLSearchParams(location.search).has("static") ? 0 : hydrateEntrypad() };
+window.__markdown = { live: params.has("static") ? 0 : hydrateEntrypad() };

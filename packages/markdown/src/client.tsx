@@ -4,14 +4,15 @@ import { HighlightProvider } from "@entrypad/react";
 import { Component, StrictMode, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { blockVisual, blockVisuals } from "./render.js";
-import type { BlockVisual } from "./render.js";
+import { blockVisual, isBlockVisual } from "./render.js";
 
 /**
  * Makes the Entrypad figures on a page live: each `<figure class="entrypad">`
  * that `renderBlock` wrote is replaced by the same visuals, now draggable,
  * with the linked highlight across the visuals of one figure. Drags change
  * only what this reader sees. Returns the number of figures it took over.
+ * For a pack's visuals, register the pack and its visuals in this bundle
+ * too (see `registerBlockVisuals`).
  *
  * A visual that fails to come alive keeps its plain SVG, so the page reads
  * as it would with no script; the error goes to the console.
@@ -26,8 +27,8 @@ export function hydrateEntrypad(root: ParentNode = document): number {
     const source = figure.dataset.entrypadSource ?? "";
     const width = Number(figure.dataset.entrypadWidth) || 720;
     const visuals = Array.from(figure.querySelectorAll<HTMLElement>(".entrypad-visual"))
-      .filter((el): el is HTMLElement & { dataset: { visual: BlockVisual } } => (blockVisuals as readonly string[]).includes(el.dataset.visual ?? ""))
-      .map((el) => ({ visual: el.dataset.visual, html: el.innerHTML }));
+      .filter((el) => isBlockVisual(el.dataset.visual))
+      .map((el) => ({ visual: el.dataset.visual!, html: el.innerHTML }));
     figure.dataset.entrypadLive = "true";
     createRoot(figure).render(
       <StrictMode>
@@ -42,7 +43,7 @@ export function hydrateEntrypad(root: ParentNode = document): number {
 }
 
 interface FigureVisual {
-  visual: BlockVisual;
+  visual: string;
   /** The plain SVG `renderBlock` drew, kept in case the live visual fails. */
   html: string;
 }
@@ -72,7 +73,7 @@ function LiveFigure({ source, visuals, width }: { source: string; visuals: Figur
 }
 
 /** One live visual. Its own component, so that anything failing while it is drawn stays inside its `Fallback`. */
-function LiveVisual(props: { visual: BlockVisual; parsed: ParseResult; book: Book; width: number; onBookChange: (book: Book) => void }) {
+function LiveVisual(props: { visual: string; parsed: ParseResult; book: Book; width: number; onBookChange: (book: Book) => void }) {
   return (
     <div className="entrypad-visual" data-visual={props.visual}>
       {blockVisual(props.visual, props.parsed, props.book, props.width, props.onBookChange)}

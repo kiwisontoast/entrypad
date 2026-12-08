@@ -219,6 +219,9 @@ importers:
         specifier: workspace:*
         version: link:../react
     devDependencies:
+      '@entrypad/pack-finance':
+        specifier: workspace:*
+        version: link:../pack-finance
       '@marp-team/marp-core':
         specifier: 4.4.0
         version: 4.4.0
