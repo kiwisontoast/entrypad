@@ -23,10 +23,20 @@ test.describe("posting by drag", () => {
   test("dropping away from every account leaves the books unchanged", async ({ page }) => {
     await openSpike(page);
     const card = page.locator("#card-rent");
+    const home = await card.boundingBox();
     const start = await grabPoint(card);
     // Into the empty space to the right of the card tray.
-    await mouseDrag(page, start, { x: 1200, y: start.y + 10 });
-    await page.waitForTimeout(500);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 6, start.y + 6, { steps: 2 });
+    await page.mouse.move(1200, start.y + 10, { steps: 12 });
+    // The card has been picked up and follows the pointer, so letting go is a real drop.
+    expect(await page.evaluate(() => window.__spike.status())).toBe("dragging");
+    expect((await card.boundingBox())!.x).toBeGreaterThan(home!.x + 500);
+    await page.mouse.up();
+    // The drop is over once the drag has ended and the card is back in its place in the tray.
+    await expect.poll(() => page.evaluate(() => window.__spike.status())).toBe("idle");
+    await expect.poll(() => card.boundingBox()).toEqual(home);
     const { book, drafts } = await journal(page);
     expect(drafts.map((d) => d.id)).toContain("rent");
     expect(book.entries).toHaveLength(2);
