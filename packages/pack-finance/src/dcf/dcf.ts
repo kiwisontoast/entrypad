@@ -479,6 +479,7 @@ export function dcfGrid(projection: Projection, settings: EntrypadSettings = def
   const measure = inputs.shares ? "per-share" : "equity";
   const cells = waccs.map((w) =>
     columns.map((c) => {
+      // No value at a rate of -100% or below, and none for a multiple of zero or less: the cell stays empty.
       if (w <= -10_000 || (axis === "multiple" && c <= 0)) return undefined;
       const cell = (root: Fraction | undefined) => {
         const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, root);

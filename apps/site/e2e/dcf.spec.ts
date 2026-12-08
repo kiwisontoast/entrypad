@@ -76,8 +76,8 @@ test.describe("discounted cash flow", () => {
     await page.keyboard.press("Shift+ArrowDown");
     await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 10.35%");
     await expectOnlyLineChanged(page, before, "wacc");
-    // Every discount factor follows: year one is 1 / 1.1035.
-    await expect(page.locator("#dcf-bar-0")).toContainText("× 0.9062");
+    // Every discount follows: year one is divided by 1.1035.
+    await expect(page.locator("#dcf-bar-0")).toContainText("÷ 1.1035");
   });
 
   test("dragging the WACC up raises it in tenths of a percent and moves the bridge", async ({ page }) => {
@@ -156,6 +156,55 @@ ${window.__dcf.text()}`));
     await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 11.5%");
     await page.keyboard.press("Shift+ArrowDown");
     await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 9%");
+  });
+
+  test("terminal growth steps over values too large to show, by key and by drag, and never fails", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openDcf(page, "&dcf=plan");
+    // A $900 billion business: a few basis points of terminal growth under the WACC give values beyond the largest whole number of cents.
+    // Built from the page's own text each time, so each call starts afresh.
+    const plan = await text(page);
+    const huge = (growth: string) =>
+      page.evaluate(
+        (t) => window.__dcf.setText(t),
+        `set dcf.dragStep 0.01%\n\n${plan
+          .replace("revenue 1,200,000", "revenue 900,000,000,000")
+          .replace("shares 100,000\n", "")
+          .replace("terminal growth 2.5%", `terminal growth ${growth}`)}`,
+      );
+    const growth = async () => Number((await modelLine(page, "terminal growth"))!.replace(/^terminal growth |%$/g, ""));
+
+    await huge("8.8%");
+    await handle(page, "terminal-growth").focus();
+    const seen: number[] = [await growth()];
+    for (let i = 0; i < 20 && seen.at(-1)! < 9; i++) {
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(growth).not.toBe(seen.at(-1));
+      seen.push(await growth());
+      await expect(page.locator("#dcf svg")).toBeVisible();
+    }
+    // Somewhere below the WACC the steps jump a band of values too large to show, landing at the WACC, where there's no terminal value.
+    expect(seen.at(-1)).toBe(9);
+    expect(seen.some((g, i) => i > 0 && Math.round((g - seen[i - 1]!) * 100) > 1)).toBe(true);
+    await expect(page.locator("#dcf-tv")).toContainText("No value");
+
+    // A slow drag up through the same band holds or skips, and never fails.
+    await huge("8.8%");
+    await scrollTo(handle(page, "terminal-growth"));
+    const from = await center(handle(page, "terminal-growth"));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 4, { steps: 2 });
+    await page.mouse.move(from.x, from.y - 100, { steps: 50 });
+    await page.mouse.up();
+    await expect(page.locator("#dcf svg")).toBeVisible();
+    expect(await growth()).toBeGreaterThan(8.8);
+
+    // A model too large to show as written draws a notice instead.
+    await huge("8.95%");
+    await expect(page.locator('#dcf [role="note"]')).toContainText("too large to show");
+    expect(errors).toEqual([]);
   });
 
   test("the arrow keys move along the margin line and change a year", async ({ page }) => {

@@ -3,10 +3,13 @@ import { parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model } from "@entrypad/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bookBase, dcf, project } from "../dcf/dcf.js";
+import { bookBase, dcf, dcfGrid, project } from "../dcf/dcf.js";
 import type { DcfInputs } from "../dcf/read.js";
 import { financePack } from "../index.js";
 import { dcfSettings } from "../dcf/settings.js";
+import { dcfCases } from "../../../../examples/dcf.ts";
+import { cents, div, growthFactor, halfGrowthFactor, mul, roundHalfUp } from "../rates.js";
+import type { Fraction } from "../rates.js";
 import { Dcf, nudgeModel, statementLines } from "./Dcf.js";
 
 beforeAll(() => registerPack(financePack));
@@ -53,7 +56,9 @@ describe("Dcf, drawn statically", () => {
     for (const figure of ["2,273,444.81", "1,973,444.81", "Value per share: 19.73 on 100,000 shares", "2,643,974.24"]) expect(html).toContain(figure);
     // 2027's free cash flow and its discount factor, 1 / 1.09.
     expect(html).toContain("123,240.00");
-    expect(html).toContain("× 0.9174");
+    // The discount is written as the division it is, not as a rounded factor.
+    expect(html).toContain("÷ 1.09<tspan");
+    expect(html).not.toMatch(/× 0\.\d{4}/);
     // No drag engine props, handles or scripts in a static drawing.
     expect(html).not.toMatch(/dragology|data-entrypad-handle|tabindex/i);
   });
@@ -138,12 +143,12 @@ describe("the working capital line", () => {
   const label = (lines: ReturnType<typeof statementLines>) => lines.filter((l) => l.id.startsWith("nwc")).map((l) => [l.id, l.label, l.amount, l.base]);
 
   it("reads as an increase, taken away, when working capital rises", () => {
-    expect(label(statementLines(year(), false, 2500, undefined, false))).toEqual([["nwc", "Increase in working capital", -960_000, undefined]]);
+    expect(label(statementLines(year(), false, 2500, undefined, false, 900, 1))).toEqual([["nwc", "Increase in working capital", -960_000, undefined]]);
   });
 
   it("reads as a decrease, added as a source of cash, when it falls", () => {
     const falling = { ...year(), deltaNwc: -500_000 };
-    expect(label(statementLines(falling, false, 2500, undefined, false))).toEqual([["nwc", "Decrease in working capital", 500_000, undefined]]);
+    expect(label(statementLines(falling, false, 2500, undefined, false, 900, 1))).toEqual([["nwc", "Decrease in working capital", 500_000, undefined]]);
   });
 
   it("gives the projected year and the book's base year a line each when they move apart", () => {
@@ -154,7 +159,7 @@ ${LINKED}`);
     // The book's working capital fell over 2026; the model's rises in 2027.
     expect(bk.deltaNwc).toBeLessThan(0);
     expect(d.years[0]!.deltaNwc).toBeGreaterThan(0);
-    expect(label(statementLines(d.years[0]!, false, 2100, bk, false))).toEqual([
+    expect(label(statementLines(d.years[0]!, false, 2100, bk, false, 1125, 1))).toEqual([
       ["nwc", "Increase in working capital", -d.years[0]!.deltaNwc, undefined],
       ["nwc-base", "Decrease in working capital", undefined, -bk.deltaNwc],
     ]);
@@ -162,7 +167,7 @@ ${LINKED}`);
 
   it("shares one line when both moved the same way", () => {
     const bk = { name: "", revenue: 0, operatingIncome: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 100 };
-    expect(label(statementLines(year(), false, 2500, bk, false))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
+    expect(label(statementLines(year(), false, 2500, bk, false, 900, 1))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
   });
 });
 
@@ -172,5 +177,139 @@ describe("project with a base year already read", () => {
     const base = bookBase(result.book, 2026, result.resolved);
     expect(project(model.data, result.book, result.resolved, base)).toEqual(project(model.data, result.book, result.resolved));
     expect(dcf(model, result.book, result.resolved).enterpriseValue).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * What "÷ base^exp" divides by, as the pack works it: the base read as
+ * basis points, and a half power as the whole power over the square root
+ * carried to 30 places (decision 8).
+ */
+function divisor(base: string, exp: string): Fraction {
+  const [whole, frac = ""] = base.split(".");
+  const bp = (Number(whole) - 1) * 10_000 + Number(frac.padEnd(4, "0"));
+  const t = Math.ceil(Number(exp));
+  return exp.endsWith(".5") ? div(growthFactor(bp, t), halfGrowthFactor(bp)) : growthFactor(bp, t);
+}
+
+/** Every golden model, and 300 more with varied rates, revenue in cents and lengths, half of them mid-year. */
+function manyModels(): { text: string; book?: true }[] {
+  const out: { text: string; book?: true }[] = dcfCases.map((c) => ({ text: [...(c.set ?? []), "", c.text].join("\n"), ...(c.linked && { book: true as const }) }));
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 300; k++) {
+    const wacc = 500 + Math.round(rnd() * 1500);
+    out.push({
+      text: `${rnd() < 0.5 ? "set dcf.midYear on\n\n" : ""}model "R" years 2027..${2027 + Math.floor(rnd() * 9)}
+revenue ${(1000 + Math.round(rnd() * 9e7)).toLocaleString("en-US")}.${String(Math.floor(rnd() * 100)).padStart(2, "0")} growth ${(Math.round(rnd() * 2000) - 300) / 100}%
+operating-margin ${(500 + Math.round(rnd() * 3000)) / 100}%
+tax 21%
+d&a 3.5% of revenue
+capex 4.25% of revenue
+working-capital 7% of revenue
+wacc ${wacc / 100}%
+terminal growth ${Math.min(wacc - 100, 250) / 100}%
+`,
+    });
+  }
+  return out;
+}
+
+describe("the discount, written as a division", () => {
+  it("divides by exactly the factor each year and the terminal value use, and lands within a cent of the shown present value", () => {
+    let pairs = 0;
+    let exact = 0;
+    for (const m of manyModels()) {
+      const { model, result } = read(m.book ? `${yearBook}\n${m.text}` : m.text);
+      const d = dcf(model, result.book, result.resolved);
+      d.years.forEach((y, i) => {
+        const line = statementLines(y, d.midYear, model.data.tax, undefined, false, d.wacc, i + 1).find((l) => l.id === "factor")!;
+        const by = divisor(line.power!.base, line.power!.exp);
+        // The divisor shown is the factor exactly: no rounded intermediate.
+        expect(mul(y.factor, by)).toEqual({ num: 1n, den: 1n });
+        const shown = roundHalfUp(div(cents(y.fcf), by));
+        expect(Math.abs(shown - y.pv)).toBeLessThanOrEqual(1);
+        // The line says so when rounding leaves a cent between them.
+        const pv = statementLines(y, d.midYear, model.data.tax, undefined, false, d.wacc, i + 1).find((l) => l.id === "pv")!;
+        expect(pv.label).toBe(shown === y.pv ? "Present value" : "Present value (a cent of rounding)");
+        pairs++;
+        if (shown === y.pv) exact++;
+      });
+      if (d.terminal.value !== undefined) {
+        const n = d.years.length;
+        const midYear = d.midYear && d.terminal.method === "perpetuity";
+        const by = divisor(statementLines(d.years[n - 1]!, false, 0, undefined, false, d.wacc, n).find((l) => l.id === "factor")!.power!.base, midYear ? `${n - 1}.5` : String(n));
+        expect(mul(d.terminal.factor, by)).toEqual({ num: 1n, den: 1n });
+        expect(Math.abs(roundHalfUp(div(cents(d.terminal.value), by)) - d.terminal.pv!)).toBeLessThanOrEqual(1);
+        pairs++;
+        if (roundHalfUp(div(cents(d.terminal.value), by)) === d.terminal.pv) exact++;
+      }
+    }
+    // Most land on the cent; the rest are a cent of rounding, never more.
+    expect(pairs).toBeGreaterThan(1500);
+    expect(exact / pairs).toBeGreaterThan(0.7);
+  });
+
+  it("shows the plan's example as divisions, noting the two years a cent of rounding apart", () => {
+    const { model, result } = read(PLAN);
+    const d = dcf(model, result.book, result.resolved);
+    // 2029: 143,747.14 ÷ 1.09³ is 110,999.17, but the exact free cash flow gives 110,999.16.
+    // 2031: the present values are footed to the bridge, which moves this one up a cent.
+    const apart = d.years.map((y, i) => roundHalfUp(div(cents(y.fcf), divisor("1.09", String(i + 1)))) - y.pv);
+    expect(apart).toEqual([0, 0, 1, 0, -1]);
+    d.years.forEach((y, i) => {
+      const pv = statementLines(y, false, 2500, undefined, false, 900, i + 1).find((l) => l.id === "pv")!;
+      expect(pv.label).toBe(apart[i] ? "Present value (a cent of rounding)" : "Present value");
+    });
+    // The terminal value's present value is footed into enterprise value too: 2,643,974.24 ÷ 1.09⁵ is 1,718,401.84, shown as .85.
+    expect(roundHalfUp(div(cents(d.terminal.value!), divisor("1.09", "5"))) - d.terminal.pv!).toBe(-1);
+    const html = renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender />);
+    expect(html).toContain("divided by 1.09 to the power 1, is a present value of 113,064.22.");
+    expect(html).toContain("PV of terminal value = 2,643,974.24 ÷ 1.09 to the power 5 = 1,718,401.85");
+    expect(html).toContain("is a present value of 110,999.16 (a cent apart from the division, as each figure is rounded on its own).");
+    expect(html).toContain("= 1,718,401.85 (a cent apart from the division, as each figure is rounded on its own)");
+    expect(html).not.toContain("113,064.22 (a cent apart");
+  });
+
+  it("writes the mid-year powers with a half", () => {
+    const { model, result } = read(`set dcf.midYear on\n\n${PLAN}`);
+    const d = dcf(model, result.book, result.resolved);
+    const line = statementLines(d.years[1]!, true, 2500, undefined, false, 900, 2).find((l) => l.id === "factor")!;
+    expect(line.label).toBe("Divided by (1 + WACC), mid-year");
+    expect(line.power).toEqual({ base: "1.09", exp: "1.5" });
+    expect(mul(d.years[1]!.factor, divisor("1.09", "1.5"))).toEqual({ num: 1n, den: 1n });
+  });
+});
+
+describe("values the grid and the visual can't show", () => {
+  it("leaves grid cells empty for terminal growth at or below -100%", () => {
+    const { model, result } = read(`set dcf.growthStep 1%\n\n${PLAN.replace("terminal growth 2.5%", "terminal growth -99%")}`);
+    const grid = dcfGrid(project(model.data), result.resolved);
+    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700]);
+    for (const row of grid.cells) {
+      expect(row[0]).toBeUndefined();
+      expect(row[1]).toBeUndefined();
+      expect(row[2]).toBeTypeOf("number");
+    }
+    expect(() => renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender />)).not.toThrow();
+  });
+
+  // Revenue of $900 billion: free cash flow near $100 billion, so terminal growth a few basis points under the WACC is a value beyond the largest whole number of cents.
+  const HUGE = PLAN.replace("revenue 1,200,000", "revenue 900,000,000,000").replace("shares 100,000\n", "");
+
+  it("leaves a grid cell empty when its value is too large to show", () => {
+    const { model, result } = read(HUGE.replace("terminal growth 2.5%", "terminal growth 7.99%"));
+    const grid = dcfGrid(project(model.data), result.resolved);
+    // The 8% row is a basis point above 7.99% growth: too large. The model's own 9% row is not.
+    expect(grid.waccs[1]).toBe(800);
+    expect(grid.cells[1]![2]).toBeUndefined();
+    expect(grid.cells[2]![2]).toBeTypeOf("number");
+  });
+
+  it("draws a notice rather than failing for a model too large to show", () => {
+    const { model, result } = read(HUGE.replace("terminal growth 2.5%", "terminal growth 8.99%"));
+    expect(() => dcf(model, result.book, result.resolved)).toThrow(RangeError);
+    const html = renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender />);
+    expect(html).toContain("too large to show");
   });
 });

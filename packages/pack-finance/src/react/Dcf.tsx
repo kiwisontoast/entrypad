@@ -13,7 +13,9 @@ import { withYearRate } from "../dcf/edit.js";
 import { formatMultiple, yearValue } from "../dcf/read.js";
 import type { DcfInputs } from "../dcf/read.js";
 import { dcfSettings } from "../dcf/settings.js";
-import { formatDecimal, formatPercent } from "../rates.js";
+import { cents, mul, roundHalfUp } from "../rates.js";
+import type { Fraction } from "../rates.js";
+import { formatPercent } from "../rates.js";
 
 export interface DcfProps extends InteractionProps, StaticProps {
   /** The `model` block, as `parse` read it (with the finance pack registered). */
@@ -310,7 +312,61 @@ function frameFor(inputs: DcfInputs, v: DcfValuation): Frame {
 // ---------------------------------------------------------------------------
 // Figures.
 
-const money = (cents: number) => formatCents(cents, 2);
+const money = (amount: number) => formatCents(amount, 2);
+
+/**
+ * A discount written the way it is worked out: divided by one plus the
+ * WACC to the power of the years, "÷ 1.09⁵". Every shown present value is
+ * the exact amount divided by exactly this, rounded once, so it reads true;
+ * a discount factor rounded to a few places (0.6499) multiplied back would
+ * miss by dollars.
+ */
+interface Power {
+  /** One plus the rate, written exactly: 9% is 1.09, 11.25% is 1.1125. */
+  base: string;
+  /** The years: the year's number, less a half for mid-year discounting. */
+  exp: string;
+}
+
+function power(bp: number, years: number, midYear: boolean): Power {
+  const digits = String(10_000 + bp).padStart(5, "0");
+  const frac = digits.slice(-4).replace(/0+$/, "");
+  return { base: `${digits.slice(0, -4)}${frac ? `.${frac}` : ""}`, exp: midYear ? `${years - 1}.5` : String(years) };
+}
+
+/** Text with exponents in it, as the segments of a <text>: an exponent is raised and smaller, and the text after it comes back down. */
+type Seg = string | { sup: string };
+
+function segments(list: readonly Seg[], fontSize: number): ReactNode[] {
+  const out: ReactNode[] = [];
+  let raised = false;
+  for (const seg of list) {
+    if (typeof seg === "string") {
+      out.push(raised ? <tspan dy={fontSize * 0.38}>{seg}</tspan> : seg);
+      raised = false;
+    } else {
+      out.push(
+        <tspan dy={-fontSize * 0.38} fontSize={fontSize * 0.72}>
+          {seg.sup}
+        </tspan>,
+      );
+      raised = true;
+    }
+  }
+  return out;
+}
+
+/** The same text in words, for a <title> and screen readers. */
+const inWords = (list: readonly Seg[]) => list.map((seg) => (typeof seg === "string" ? seg : ` to the power ${seg.sup}`)).join("");
+
+/**
+ * A note for a present value that isn't the shown amount divided as shown,
+ * rounded: each figure is rounded once from its exact value, and the
+ * present values are footed to the bridge, so the two can be a cent apart.
+ */
+function centNote(shownAmount: number, factor: Fraction, shownPv: number): string {
+  return roundHalfUp(mul(cents(shownAmount), factor)) === shownPv ? "" : " (a cent apart from the division, as each figure is rounded on its own)";
+}
 
 /** The model's figures for one state, worked out by the pack's exact functions and kept while they are asked for again. */
 interface Figures {
@@ -342,7 +398,7 @@ function makeFigures(modelOf: () => Model<DcfInputs>, book: Book | undefined, se
   // reuses one projection and one grid (the grid is centred on the model's
   // own assumptions, not the drag's), and the parts drawn from them aren't
   // drawn again.
-  return (inputs: DcfInputs, method: TerminalMethod, centre: Frame["centre"]): Figures => {
+  const figures = (inputs: DcfInputs, method: TerminalMethod, centre: Frame["centre"]): Figures => {
     const pkey = projectionKey(inputs);
     const vkey = `${pkey}|${inputs.wacc}|${inputs.terminalGrowth}|${inputs.multiple}|${method}`;
     const gkey = `${pkey}|${method}|${centre.wacc}|${centre.growth}|${centre.multiple}`;
@@ -356,7 +412,7 @@ function makeFigures(modelOf: () => Model<DcfInputs>, book: Book | undefined, se
           ...(inputs.multiple !== undefined && { multiple: inputs.multiple }),
         }),
       );
-      const findings = findingsOn ? runRules({ model: { ...modelOf(), data: inputs }, book: book ?? EMPTY_BOOK, models: [] }, dcfRules, settings) : [];
+      const findings: readonly Diagnostic[] = findingsOn ? runRules({ model: { ...modelOf(), data: inputs }, book: book ?? EMPTY_BOOK, models: [] }, dcfRules, settings) : [];
       return {
         projection,
         valuation,
@@ -374,6 +430,14 @@ function makeFigures(modelOf: () => Model<DcfInputs>, book: Book | undefined, se
       };
     });
   };
+  /**
+   * Whether every figure of these assumptions can be shown: a figure beyond
+   * the largest whole number of cents can't (terminal growth a hair below the
+   * WACC, say, or a large business growing fast for many years), and the
+   * valuation reports it in `tooLarge`. Drags, keys and grid cells never go there.
+   */
+  const showable = (inputs: DcfInputs, method: TerminalMethod): boolean => !figures(inputs, method, { wacc: inputs.wacc }).valuation.tooLarge;
+  return Object.assign(figures, { showable });
 }
 
 const EMPTY_BOOK: Book = { chart: [], entries: [], settings: { decimals: 2 } } as unknown as Book;
@@ -464,15 +528,31 @@ interface DrawOptions {
  * following the pointer on a chart's fixed scale. Each value's preview is
  * drawn once and kept.
  */
-function valueDrag(d: DragSpecBuilder<DState>, state: DState, start: number, pxPerStep: number, step: number, lo: number, hi: number, apply: (value: number) => DcfInputs): DragSpec<DState> {
+function valueDrag(
+  d: DragSpecBuilder<DState>,
+  state: DState,
+  start: number,
+  pxPerStep: number,
+  step: number,
+  lo: number,
+  hi: number,
+  apply: (value: number) => DcfInputs,
+  showable: (inputs: DcfInputs) => boolean,
+): DragSpec<DState> {
   return d.custom((ctx) => {
     const previews = new Map<number, LayeredSvgx>();
     let originY: number | undefined;
     return (frame) => {
       const { y } = frame.pointer;
       originY ??= y;
-      const value = clamp(start + Math.round((originY - y) / pxPerStep) * step, lo, hi);
-      const dropState = value === start ? state : { ...state, inputs: apply(value), from: state.inputs };
+      let value = clamp(start + Math.round((originY - y) / pxPerStep) * step, lo, hi);
+      // Past a value whose figures are too large to show, the drag holds at the last one that can be shown.
+      let next = value === start ? undefined : apply(value);
+      while (next && !showable(next)) {
+        value += value > start ? -step : step;
+        next = value === start ? undefined : apply(value);
+      }
+      const dropState = next ? { ...state, inputs: next, from: state.inputs } : state;
       const preview = () => {
         let p = previews.get(value);
         if (!p) previews.set(value, (p = renderStateReadOnly(ctx, dropState)));
@@ -530,6 +610,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
     const frame = o.frameOf(anchor, state.method);
     const figures = o.figures(inputs, state.method, frame.centre);
     const { valuation: v, findings } = figures;
+    const ok = (next: DcfInputs) => o.figures.showable(next, state.method);
     // A drag that changes the projection (a growth, margin or other operating
     // assumption) would work out the 25 grid cells again for every value it
     // passes; the grid keeps the figures the drag started from, dimmed, and
@@ -583,7 +664,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
           id={id}
           transform={translate(x, y)}
           dragologyZIndex={z(id)}
-          {...handleAttrs(key, value, () => valueDrag(d, state, value, PX_PER_STEP, step, lo, hi, (next) => withChip(inputs, key, next)))}
+          {...handleAttrs(key, value, () => valueDrag(d, state, value, PX_PER_STEP, step, lo, hi, (next) => withChip(inputs, key, next), ok))}
         >
           <title>{`${CHIP_TITLES[key]}, ${showChip(key, value)}${hint}`}</title>
           <rect width={g.chips.w} height={CHIP_H} rx={6} fill={dragging ? theme.accentSoft : theme.canvas} stroke={o.editable ? theme.accent : theme.border} strokeWidth={1} />
@@ -659,7 +740,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               transform={translate(xAt(i), yAt(bp))}
               dragologyZIndex={z(id)}
               data-entrypad-point={key}
-              {...handleAttrs(key, bp, () => valueDrag(d, state, bp, step * pxPerBp, step, lo, frame.rates.hi, (next) => withYearRate(inputs, series, i, next)))}
+              {...handleAttrs(key, bp, () => valueDrag(d, state, bp, step * pxPerBp, step, lo, frame.rates.hi, (next) => withYearRate(inputs, series, i, next), ok))}
             >
               <title>{`${series === "growth" ? "Revenue growth" : "Operating margin"} in ${year}, ${formatPercent(bp)}${written ? "" : " (the last rate written, repeated)"}${hint}`}</title>
               <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
@@ -711,7 +792,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             const open = state.expanded === i;
             const fTop = Math.min(base, yAt(y.fcf));
             const pTop = Math.min(base, yAt(y.pv));
-            const factor = formatDecimal(y.factor, 4);
+            const by = power(v.wacc, i + 1, v.midYear);
             return (
               <g
                 id={`dcf-bar-${i}`}
@@ -720,7 +801,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                 {...(o.interactive && { tabIndex: 0, role: "button" })}
                 {...(open && o.interactive && { "aria-expanded": "true" })}
               >
-                <title>{`${y.year}: free cash flow ${money(y.fcf)}, times the discount factor ${factor}, is a present value of ${money(y.pv)}.${o.interactive ? (open ? " Press Enter to close its build-up." : " Press Enter to see its build-up.") : ""}`}</title>
+                <title>{`${y.year}: free cash flow ${money(y.fcf)}, divided by ${by.base} to the power ${by.exp}, is a present value of ${money(y.pv)}${centNote(y.fcf, y.factor, y.pv)}.${o.interactive ? (open ? " Press Enter to close its build-up." : " Press Enter to see its build-up.") : ""}`}</title>
                 {/* Below the heading, down to the figures under the bar. */}
                 <rect transform={translate(-slot / 2 + 2, f.top - 14)} width={slot - 4} height={f.bottom - f.top + 64} fill={open ? theme.accentSoft : "transparent"} rx={4} />
                 <rect transform={translate(-barW / 2, fTop)} width={barW} height={Math.abs(yAt(y.fcf) - base)} fill={mix(theme.surface, theme.accent, 0.18)} stroke={theme.accent} strokeWidth={1} />
@@ -732,7 +813,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                   {n > 12 && i % Math.ceil(n / 10) ? "" : String(y.year)}
                 </text>
                 <text transform={translate(0, f.bottom + 29)} textAnchor="middle" fontSize={10.5} fill={theme.muted} style={TABULAR}>
-                  {slot >= 40 ? `× ${factor}` : ""}
+                  {slot >= 48 ? segments([`÷ ${by.base}`, { sup: by.exp }], 10.5) : ""}
                 </text>
                 <text transform={translate(0, f.bottom + 43)} textAnchor="middle" fontSize={10.5} fill={theme.accent} style={TABULAR}>
                   {!narrow && slot >= 74 ? money(y.pv) : ""}
@@ -747,7 +828,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
     // The terminal value: its value at the end of the last year, and what it's worth today.
     flag("tv-share", ["terminal-value-share"], g.tv.x, g.tv.y + 20, 96);
     parts.push(
-      part("dcf-terminal", [g, frame.tv, v, state.method, inputs.lastYear], () => {
+      part("dcf-terminal", [g, frame.tv, v, state.method, inputs.lastYear, n], () => {
         const t = g.tv;
         const tvValue = v.terminal.value;
         const tvPv = v.terminal.pv;
@@ -756,16 +837,18 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         const over = (c: number | undefined) => c !== undefined && c > frame.tv;
         const tvBarW = Math.min(52, t.w / 4);
         const tvX = [t.x + t.w * 0.3, t.x + t.w * 0.72];
+        const by = power(v.wacc, n, v.midYear && state.method === "perpetuity");
+        const pvNote = tvValue !== undefined && tvPv !== undefined ? centNote(tvValue, v.terminal.factor, tvPv) : "";
         const methodText = state.method === "perpetuity" ? `Perpetuity growing at ${formatPercent(v.terminal.growth ?? 0)}` : `${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA`;
         const tvTitle =
           tvValue === undefined
             ? "No terminal value: terminal growth must be below the WACC"
             : state.method === "perpetuity"
-              ? `Terminal value ${money(tvValue)}: the ${inputs.lastYear} free cash flow grown once more, ${money(v.terminal.nextFcf ?? 0)}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? 0)}). Present value ${money(tvPv ?? 0)}, at the discount factor ${formatDecimal(v.terminal.factor, 4)}.`
-              : `Terminal value ${money(tvValue)}: ${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA of ${money(v.terminal.ebitda ?? 0)}. Present value ${money(tvPv ?? 0)}, at the discount factor ${formatDecimal(v.terminal.factor, 4)}.`;
-        const tvBars: [string, number | undefined, string, string][] = [
-          ["dcf-tv-value", tvValue, `In ${inputs.lastYear}`, ""],
-          ["dcf-tv-pv", tvPv, "Today", `× ${formatDecimal(v.terminal.factor, 4)}`],
+              ? `Terminal value ${money(tvValue)}: the ${inputs.lastYear} free cash flow grown once more, ${money(v.terminal.nextFcf ?? 0)}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? 0)}). Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`
+              : `Terminal value ${money(tvValue)}: ${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA of ${money(v.terminal.ebitda ?? 0)}. Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`;
+        const tvBars: [string, number | undefined, string, Seg[]][] = [
+          ["dcf-tv-value", tvValue, `In ${inputs.lastYear}`, []],
+          ["dcf-tv-pv", tvPv, "Today", [`÷ ${by.base}`, { sup: by.exp }]],
         ];
         return [
           <g id="dcf-tv-head">
@@ -796,7 +879,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                   {label}
                 </text>
                 <text transform={translate(0, t.bottom + 29)} textAnchor="middle" fontSize={10.5} fill={theme.muted} style={TABULAR}>
-                  {sub}
+                  {segments(sub, 10.5)}
                 </text>
               </g>
             );
@@ -814,7 +897,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
           const amountRight = linked ? g.right - (narrow ? 92 : 150) : g.right - 8;
           const baseRight = g.right - 8;
           const bk = o.base?.book;
-          const lines = statementLines(year, v.midYear, inputs.tax, bk, narrow);
+          const lines = statementLines(year, v.midYear, inputs.tax, bk, narrow, v.wacc, state.expanded! + 1);
           const top = s.y + 30 + (linked ? 18 : 0);
           return [
             <g id="dcf-statement-head">
@@ -829,8 +912,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             </g>,
             ...lines.map((l, k) => {
               const lit = l.link !== undefined && state.lit === l.link;
-              const shown = l.text ?? (l.amount === undefined ? "" : money(l.amount));
-              const titleText = `${l.label}: ${shown || "none projected"}${l.base !== undefined ? `; ${o.base!.year} from the book, ${money(l.base)}` : ""}${l.link ? ", from its cash flow statement" : ""}`;
+              const shown = l.power ? segments([l.power.base, { sup: l.power.exp }], 12) : l.amount === undefined ? "" : money(l.amount);
+              const titleText = `${l.label}: ${l.power ? `${l.power.base} to the power ${l.power.exp}` : shown || "none projected"}${l.base !== undefined ? `; ${o.base!.year} from the book, ${money(l.base)}` : ""}${l.link ? ", from its cash flow statement" : ""}`;
               return (
                 <g id={`dcf-st-${l.id}`} transform={translate(0, top + k * ROW_H)} {...(l.link && { "data-entrypad-dcf-link": l.link, ...(o.interactive && { tabIndex: 0 }) })}>
                   <title>{titleText}</title>
@@ -855,7 +938,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
 
     // The value bridge.
     parts.push(
-      part("dcf-bridge", [g, frame.bridge, v, state.hover, inputs.shares], () => {
+      part("dcf-bridge", [g, frame.bridge, v, state.hover, inputs.shares, state.method, n], () => {
         const b = g.bridge;
         const ev = v.enterpriseValue;
         const equity = v.equityValue;
@@ -865,13 +948,14 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         const per = (b.bottom - b.top) / (frame.bridge.hi - frame.bridge.lo);
         const yAt = (c: number) => b.bottom - (clamp(c, frame.bridge.lo, frame.bridge.hi) - frame.bridge.lo) * per;
         const netCash = v.netDebt < 0;
-        const steps: { key: BridgeKey; label: [string, string]; from: number; to: number; total?: boolean; formula: string }[] = [
+        const by = power(v.wacc, n, v.midYear && state.method === "perpetuity");
+        const steps: { key: BridgeKey; label: [string, string]; from: number; to: number; total?: boolean; formula: Seg[] }[] = [
           {
             key: "pv",
             label: narrow ? ["PV of", "FCF"] : ["PV of", "cash flows"],
             from: 0,
             to: v.pvCashFlows,
-            formula: `PV of cash flows = ${v.years.length <= 6 ? v.years.map((y) => money(y.pv)).join(" + ") : `the sum of ${v.years.length} years' present values`} = ${money(v.pvCashFlows)}`,
+            formula: [`PV of cash flows = ${v.years.length <= 6 ? v.years.map((y) => money(y.pv)).join(" + ") : `the sum of ${v.years.length} years' present values`} = ${money(v.pvCashFlows)}`],
           },
           {
             key: "tv",
@@ -880,8 +964,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             to: v.pvCashFlows + (v.terminal.pv ?? 0),
             formula:
               v.terminal.value === undefined
-                ? "No terminal value: terminal growth must be below the WACC"
-                : `PV of terminal value = ${money(v.terminal.value)} × ${formatDecimal(v.terminal.factor, 4)} = ${money(v.terminal.pv ?? 0)}`,
+                ? ["No terminal value: terminal growth must be below the WACC"]
+                : [`PV of terminal value = ${money(v.terminal.value)} ÷ ${by.base}`, { sup: by.exp }, ` = ${money(v.terminal.pv ?? 0)}${centNote(v.terminal.value, v.terminal.factor, v.terminal.pv ?? 0)}`],
           },
           {
             key: "ev",
@@ -889,14 +973,14 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             from: 0,
             to: ev ?? 0,
             total: true,
-            formula: ev === undefined ? "No enterprise value without a terminal value" : `Enterprise value = ${money(v.pvCashFlows)} + ${money(v.terminal.pv ?? 0)} = ${money(ev)}`,
+            formula: [ev === undefined ? "No enterprise value without a terminal value" : `Enterprise value = ${money(v.pvCashFlows)} + ${money(v.terminal.pv ?? 0)} = ${money(ev)}`],
           },
           {
             key: "debt",
             label: netCash ? ["Net", "cash"] : ["Net", "debt"],
             from: ev ?? 0,
             to: (ev ?? 0) - v.netDebt,
-            formula: netCash ? `Net cash of ${money(-v.netDebt)} adds to enterprise value` : `Net debt of ${money(v.netDebt)}: debt less cash, from the model`,
+            formula: [netCash ? `Net cash of ${money(-v.netDebt)} adds to enterprise value` : `Net debt of ${money(v.netDebt)}: debt less cash, from the model`],
           },
           {
             key: "equity",
@@ -904,10 +988,11 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             from: 0,
             to: equity ?? 0,
             total: true,
-            formula:
+            formula: [
               equity === undefined
                 ? "No equity value without a terminal value"
                 : `Equity value = ${money(ev ?? 0)} ${netCash ? "+" : "-"} ${money(Math.abs(v.netDebt))} = ${money(equity)}${v.perShare !== undefined && inputs.shares ? `; per share, ${money(equity)} / ${inputs.shares.toLocaleString("en-US")} = ${money(v.perShare)}` : ""}`,
+            ],
           },
         ];
         const hovered = steps.find((s) => s.key === state.hover);
@@ -937,7 +1022,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             const lit = state.hover === s.key;
             return (
               <g id={`dcf-bridge-${s.key}`} transform={translate(xAt(i), 0)} data-entrypad-bridge={s.key} {...(o.interactive && { tabIndex: 0 })}>
-                <title>{s.formula}</title>
+                <title>{inWords(s.formula)}</title>
                 <rect transform={translate(-slot / 2 + 2, b.top - 24)} width={slot - 4} height={b.bottom - b.top + 60} rx={4} fill={lit ? theme.accentSoft : "transparent"} />
                 <rect transform={translate(-barW / 2, top)} width={barW} height={h} fill={s.total ? theme.accent : s.key === "debt" ? mix(theme.surface, theme.ink, 0.35) : mix(theme.surface, theme.accent, 0.45)} />
                 {i < 4 && <line x1={barW / 2} x2={slot - barW / 2} y1={yAt(s.to)} y2={yAt(s.to)} stroke={theme.muted} strokeWidth={0.75} strokeDasharray="2 2" />}
@@ -958,7 +1043,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               {perShare}
             </text>
             <text transform={translate(g.left, b.bottom + 72)} fontSize={11.5} fill={theme.muted} style={TABULAR}>
-              {hovered ? hovered.formula : !o.interactive ? "" : narrow ? "Tap a bar to see how it's worked out." : "Point to a bar to see how it's worked out."}
+              {hovered ? segments(hovered.formula, 11.5) : !o.interactive ? "" : narrow ? "Tap a bar to see how it's worked out." : "Point to a bar to see how it's worked out."}
             </text>
           </g>,
         ];
@@ -1080,7 +1165,8 @@ export interface StatementLine {
   label: string;
   /** The projected year's figure; absent on a line only the base year has. */
   amount?: number;
-  text?: string;
+  /** The discount line: what the free cash flow is divided by. */
+  power?: Power;
   base?: number;
   link?: LinkKey;
   strong?: boolean;
@@ -1101,7 +1187,7 @@ function workingCapitalLabel(delta: number, narrow: boolean): string {
  * in opposite directions, each gets its own line, so every figure sits under
  * the label that describes it.
  */
-export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk: DcfBase["book"] | undefined, narrow: boolean): StatementLine[] {
+export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk: DcfBase["book"] | undefined, narrow: boolean, wacc: number, t: number): StatementLine[] {
   const projected = year.deltaNwc;
   const based = bk?.deltaNwc;
   const together = based === undefined || projected === 0 || based === 0 || Math.sign(projected) === Math.sign(based);
@@ -1120,8 +1206,8 @@ export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk:
     { id: "capex", label: "Capital spending", amount: -year.capex, ...(bk && { base: -bk.capex, link: "capex" as const }) },
     ...nwc,
     { id: "fcf", label: "Free cash flow", amount: year.fcf, strong: true, rule: true },
-    { id: "factor", label: midYear ? "Discount factor, mid-year" : "Discount factor", text: formatDecimal(year.factor, 4) },
-    { id: "pv", label: "Present value", amount: year.pv, strong: true },
+    { id: "factor", label: `Divided by (1 + WACC)${midYear ? ", mid-year" : ""}`, power: power(wacc, t, midYear) },
+    { id: "pv", label: centNote(year.fcf, year.factor, year.pv) ? "Present value (a cent of rounding)" : "Present value", amount: year.pv, strong: true },
   ];
 }
 
@@ -1186,7 +1272,8 @@ export function Dcf(props: DcfProps): ReactElement {
   const figures = useMemo(() => makeFigures(() => modelRef.current, book, settings, base, showDiagnostics), [book, settings, base, showDiagnostics]);
 
   // The model's own method: the one it gives, or `dcf.terminalMethod` when it gives both.
-  const ownMethod = useMemo(() => valueProjection(project(inputs, book, settings, base), settings).terminal.method, [inputs, book, settings, base]);
+  const ownMethod: TerminalMethod =
+    (inputs.terminalGrowth !== undefined) !== (inputs.multiple !== undefined) ? (inputs.terminalGrowth !== undefined ? "perpetuity" : "multiple") : dcfSettings(settings).terminalMethod;
   const [chosenMethod, setMethod] = useState<TerminalMethod | undefined>(props.method);
   useEffect(() => setMethod(props.method), [props.method]);
   const available = (m: TerminalMethod) => (m === "perpetuity" ? inputs.terminalGrowth !== undefined : inputs.multiple !== undefined);
@@ -1222,7 +1309,6 @@ export function Dcf(props: DcfProps): ReactElement {
       return f;
     };
   }, [figures]);
-  const frame = frameOf(inputs, method);
   // The state Dragology last dropped. When the host writes the change into
   // its text and hands the same assumptions back, this very object is the
   // state again, so Dragology sees nothing new and doesn't animate a second
@@ -1281,10 +1367,11 @@ export function Dcf(props: DcfProps): ReactElement {
   };
   const applyCell = (at: string) => {
     const [r, c] = at.split(",").map(Number) as [number, number];
-    const grid = figures(inputs, method, frame.centre).grid;
+    const grid = figures(inputs, method, frameOf(inputs, method).centre).grid;
     if (grid.cells[r]?.[c] === undefined) return;
     const column = grid.columns[c]!;
-    change({ ...inputs, wacc: grid.waccs[r]!, ...(grid.axis === "growth" ? { terminalGrowth: column } : { multiple: column }) });
+    const next = { ...inputs, wacc: grid.waccs[r]!, ...(grid.axis === "growth" ? { terminalGrowth: column } : { multiple: column }) };
+    if (figures.showable(next, method)) change(next);
   };
   const pointAt = (target: EventTarget | null) => {
     const link = closestWith(target, "entrypad-dcf-link")?.getAttribute("data-entrypad-dcf-link") as LinkKey | null | undefined;
@@ -1338,11 +1425,27 @@ export function Dcf(props: DcfProps): ReactElement {
       if (!up && !down) return;
       e.preventDefault();
       e.stopPropagation();
-      change(nudgeModel(inputs, handle, (up ? 1 : -1) * (e.shiftKey ? 10 : 1), dcfSettings(settings).dragStep), `[data-entrypad-handle="${handle}"]`);
+      // Steps over values whose figures are too large to show, to the next one that can be shown.
+      const steps = (up ? 1 : -1) * (e.shiftKey ? 10 : 1);
+      const dragStep = dcfSettings(settings).dragStep;
+      let next = nudgeModel(inputs, handle, steps, dragStep);
+      for (let k = 2; !figures.showable(next, method) && k <= 2_000; k++) {
+        const further = nudgeModel(inputs, handle, steps * k, dragStep);
+        if (meaning(further) === meaning(next)) break;
+        next = further;
+      }
+      if (figures.showable(next, method)) change(next, `[data-entrypad-handle="${handle}"]`);
     },
   };
 
   const label = `Discounted cash flow, ${model.name ?? "model"}`;
+  if (!figures.showable(inputs, method)) {
+    return (
+      <div role="note" aria-label={label} style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0", maxWidth: g.width }}>
+        This model&apos;s figures are too large to show. Lower the revenue or the growth rates, or keep terminal growth further below the WACC.
+      </div>
+    );
+  }
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   const button = (pressed: boolean, disabled: boolean): CSSProperties => ({
