@@ -1,8 +1,9 @@
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
+import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
-import { matchAccount, resolveSettings } from "@entrypad/core";
+import { matchAccount, monthOfEntry, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
@@ -150,6 +151,28 @@ const NARROW = "(max-width: 860px)";
 const wrapping = new Compartment();
 const wrapFor = (narrow: boolean) => (narrow ? EditorView.lineWrapping : []);
 
+/**
+ * Whether a change came from the reader working in the text (typing,
+ * deleting, moving the cursor, undo), as opposed to a drag in a visual or a
+ * new example. Only these move the entry cards to the cursor's month.
+ */
+const byReader = (tr: Transaction) =>
+  (tr.isUserEvent("input") && !tr.isUserEvent("input.entrypad")) ||
+  tr.isUserEvent("delete") ||
+  tr.isUserEvent("select") ||
+  tr.isUserEvent("move") ||
+  tr.isUserEvent("undo") ||
+  tr.isUserEvent("redo");
+
+/** The month (`YYYY-MM`) of the entry the cursor is in, if it is in one. */
+function cursorMonth(state: EditorState, settings: EntrypadSettings): string | undefined {
+  // The page reads the same text straight after, so this parse is reused (see analyse).
+  const { book } = analyse(state.doc.toString(), settings);
+  const pos = state.selection.main.head;
+  const entry = book.entries.find((e) => e.source && e.source.from <= pos && pos <= e.source.to);
+  return entry && monthOfEntry(book.entries, entry.id);
+}
+
 const editorTheme = EditorView.theme({
   "&": { height: "100%", fontSize: "13.5px", backgroundColor: theme.surface },
   ".cm-scroller": { fontFamily: theme.monoFont, lineHeight: "1.55" },
@@ -247,6 +270,8 @@ function App() {
   const [pendingExample, setPendingExample] = useState<string | undefined>(undefined);
   const exampleSelect = useRef<HTMLSelectElement>(null);
   const [at, setAt] = useState<number | undefined>(undefined);
+  // The month the entry cards show; undefined starts them on the first month.
+  const [cardsMonth, setCardsMonth] = useState<string | undefined>(undefined);
   // A first guess at the visuals column, from the layout in editor.css (62% beside the text, full width when
   // stacked), so the first draw is already the right size and nothing jumps when it is measured.
   const [width, setWidth] = useState(() => Math.max(320, Math.floor(window.innerWidth >= 860 ? window.innerWidth * 0.62 : window.innerWidth)));
@@ -305,11 +330,17 @@ function App() {
           lintGutter(),
           importInput(importHooks),
           EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return;
-            // Kept before the page draws the new text, in case drawing it fails.
-            kept.text = update.state.doc.toString();
-            keepSoon();
-            setText(kept.text);
+            if (update.docChanged) {
+              // Kept before the page draws the new text, in case drawing it fails.
+              kept.text = update.state.doc.toString();
+              keepSoon();
+              setText(kept.text);
+            }
+            // Typing in, or moving to, an entry of another month brings the cards to that month.
+            if ((update.docChanged || update.selectionSet) && update.transactions.some(byReader)) {
+              const month = cursorMonth(update.state, settingsRef.current);
+              if (month) setCardsMonth(month);
+            }
           }),
           EditorView.contentAttributes.of({ "aria-label": "Book text", spellcheck: "false" }),
           editorTheme,
@@ -387,6 +418,7 @@ function App() {
       setExample("shared");
       setLinkNote(undefined);
       setAt(undefined);
+      setCardsMonth(undefined);
       const had = view.state.doc.toString();
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text }, annotations: isolateHistory.of("full") });
       loadedText.current = view.state.doc.toString();
@@ -409,6 +441,7 @@ function App() {
     kept.example = key;
     setLinkNote(undefined);
     setAt(undefined);
+    setCardsMonth(undefined);
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text } });
     loadedText.current = view.state.doc.toString();
   };
@@ -436,6 +469,7 @@ function App() {
     const view = viewRef.current;
     if (!view) return;
     setAt(undefined);
+    setCardsMonth(undefined);
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
   };
 
@@ -491,7 +525,13 @@ function App() {
   // A GIF is "of the month" only when every dated entry falls in one month.
   const oneMonth = new Set(book.entries.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : []))).size <= 1;
   const shownAt = at === undefined || at >= count ? undefined : at;
-  const step = (by: number) => setAt((a) => Math.max(0, Math.min(count, (a ?? count) + by)));
+  const step = (by: number) => {
+    const next = Math.max(0, Math.min(count, (shownAt ?? count) + by));
+    setAt(next);
+    // The cards follow the step-through to the month of the latest entry shown.
+    const latest = book.entries[next - 1];
+    if (latest) setCardsMonth(monthOfEntry(book.entries, latest.id));
+  };
   const display = settings.display;
   const interaction = {
     staticPartsAsComponents: display.staticPartsAsComponents,
@@ -667,6 +707,9 @@ function App() {
                 book={book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
+                byMonth={display.cardsByMonth}
+                {...(cardsMonth !== undefined && { month: cardsMonth })}
+                onMonthChange={setCardsMonth}
                 showDiagnostics={display.showDiagnostics}
                 diagnostics={findings}
                 maxWidth={width}
@@ -680,7 +723,7 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <EntryCards book={book} at={n} maxWidth={width} />}
+                renderAt={(n) => <EntryCards book={book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
               />
             </Guarded>
           </section>

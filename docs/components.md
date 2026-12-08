@@ -58,6 +58,16 @@ A grid of T-accounts with every posting, a running total and the balance.
 
 Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or focus it and press Enter.
 
+When the book spans more than one month, the cards show one month at a time, with a month picker above them. The left and right arrow keys, or Page Up and Page Down, move to the previous or next month while a card or the picker has focus. A year of cards drawn at once runs to thousands of elements, which makes every change slow. A book within a single month shows all its cards, with no picker.
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `byMonth` | `true` | Show one month at a time; the editor follows the `display.cardsByMonth` setting. With `false`, every card is drawn. |
+| `month` | first month | The month to show, as `"2026-03"`. With `at`, the cards start on the month of the latest entry shown. |
+| `onMonthChange` | none | Called with the month the reader picks, so a page can keep it, for example to follow the editor's cursor. |
+
+With `staticRender`, the cards show `month` (or the first month) under a caption naming it, since a static page has no picker.
+
 ## Equation
 
 Assets against liabilities plus equity, as two stacked bars drawn to the same scale, so a balanced book always shows two bars of the same height. Net income stays a separate part of equity until it is closed. Read-only; it takes neither `onBookChange` nor `accounts`.

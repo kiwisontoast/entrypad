@@ -44,7 +44,7 @@ export function blockVisual(visual: BlockVisual, parsed: ParseResult, book: Book
     case "t-accounts":
       return <TAccount {...common} {...(accounts && { accounts })} />;
     case "entry-cards":
-      return <EntryCards {...common} />;
+      return <EntryCards {...common} byMonth={parsed.resolved.display.cardsByMonth} />;
     case "equation":
       return <Equation book={book} maxWidth={width} showDiagnostics={false} />;
     case "trial-balance":

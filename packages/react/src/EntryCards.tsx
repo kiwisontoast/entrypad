@@ -1,8 +1,9 @@
-import type { Book, Diagnostic, Entry, Line } from "@entrypad/core";
+import { entryMonths, monthOfEntry } from "@entrypad/core";
+import type { Book, Diagnostic, Entry, EntryMonth, Line } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, Svgx } from "dragology";
-import { memo, useMemo } from "react";
-import type { KeyboardEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
 import { useHighlight } from "./highlight.js";
 import type { Highlight } from "./highlight.js";
 import type { Theme } from "./theme.js";
@@ -25,7 +26,25 @@ import {
 } from "./visual.js";
 import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export type EntryCardsProps = VisualProps & InteractionProps & StaticProps;
+export interface MonthProps {
+  /**
+   * In a book that spans several months, show one month's cards at a time,
+   * with a month picker (`display.cardsByMonth`). On by default. A book
+   * within one month is drawn the same either way.
+   */
+  byMonth?: boolean;
+  /**
+   * The month to show, as `YYYY-MM`. Without it (or when the book has no
+   * entries that month) the cards start on the month of the last entry
+   * shown when `at` is set, otherwise on the first month, and the picker
+   * moves them from there.
+   */
+  month?: string;
+  /** Called with the month (`YYYY-MM`) the reader picks. */
+  onMonthChange?: (month: string) => void;
+}
+
+export type EntryCardsProps = VisualProps & InteractionProps & StaticProps & MonthProps;
 
 interface CState {
   book: Book;
@@ -57,7 +76,13 @@ function columns(cardW: number) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const showDate = (iso?: string) => (iso ? `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}` : "No date");
+/** "2026-03" as "March 2026". */
+const monthName = (key: string) => `${MONTH_NAMES[+key.slice(5, 7) - 1]} ${key.slice(0, 4)}`;
+
+/** Keys that move to the previous or next month while the cards have focus. */
+const MONTH_KEYS: Record<string, -1 | 1> = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 };
 
 export const cardId = (entryId: string) => `card-${entryId}`;
 export const cardLineId = (entryId: string, index: number) => `cl-${entryId}-${index}`;
@@ -229,16 +254,23 @@ function makeDraggable(
     // the account name for one about a line. Each carries the layer marker.
     const placedById = new Map(layout.placed.map((p) => [p.entry.id, p]));
     const squiggles: Svgx[] = [];
-    findings.forEach((f, i) => {
+    // Ids come from the finding, not its position in the list, so a squiggle
+    // never takes over another's id (and its different code and shape) when
+    // the cards change month: Dragology can't blend two different strings.
+    const seen = new Map<string, number>();
+    findings.forEach((f) => {
       const p = f.target.entry ? placedById.get(f.target.entry) : undefined;
       if (!p) return;
+      const base = `dx-card-${f.code}-${p.entry.id}-${f.target.line ?? "entry"}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
       const onLine = f.target.line !== undefined && f.target.line < p.entry.lines.length;
       const line = onLine ? p.entry.lines[f.target.line!] : undefined;
       const x = p.x + (line ? (line.side === "dr" ? DR_X : CR_X) : 14);
       const y = p.y + (line ? FIRST_LINE + f.target.line! * ROW_H + 4 : 40);
       squiggles.push(
         <path
-          id={`dx-card-${i}`}
+          id={n ? `${base}-${n}` : base}
           data-entrypad-layer="diagnostics"
           data-code={f.code}
           transform={translate(x, y)}
@@ -264,26 +296,153 @@ function makeDraggable(
   };
 }
 
+/** The month picker's look: small, quiet controls in the visual's own font. */
+function pickerStyles(theme: Theme) {
+  const control: CSSProperties = {
+    font: `13px/1.3 ${theme.font}`,
+    color: theme.ink,
+    background: theme.surface,
+    border: `1px solid ${theme.border}`,
+    borderRadius: 6,
+  };
+  return {
+    row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "0 0 8px" } satisfies CSSProperties,
+    button: (enabled: boolean): CSSProperties => ({
+      ...control,
+      padding: "4px 10px",
+      minWidth: 32,
+      cursor: enabled ? "pointer" : "default",
+      ...(!enabled && { color: theme.border }),
+    }),
+    select: { ...control, padding: "4px 6px", cursor: "pointer" } satisfies CSSProperties,
+    count: { font: `13px/1.3 ${theme.font}`, color: theme.muted, marginLeft: 4 } satisfies CSSProperties,
+  };
+}
+
+const entriesLabel = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
+
+interface PickerProps {
+  months: readonly EntryMonth[];
+  index: number;
+  theme: Theme;
+  onPick: (key: string) => void;
+}
+
+/**
+ * Previous and next buttons around a list of the book's months. The buttons
+ * stay focusable at either end (marked aria-disabled), so focus is never
+ * lost to the page when the last month is reached.
+ */
+function MonthPicker({ months, index, theme, onPick }: PickerProps): ReactElement {
+  const st = pickerStyles(theme);
+  const prev = months[index - 1];
+  const next = months[index + 1];
+  const current = months[index]!;
+  return (
+    <div role="group" aria-label="Month" data-entrypad-months="" style={st.row}>
+      <button type="button" data-entrypad-month-step="previous" aria-label="Previous month" {...(!prev && { "aria-disabled": true })} style={st.button(!!prev)} onClick={() => prev && onPick(prev.key)}>
+        ←
+      </button>
+      <select aria-label="Month to show" value={current.key} style={st.select} onChange={(e) => onPick(e.target.value)}>
+        {months.map((m) => (
+          <option key={m.key} value={m.key}>
+            {monthName(m.key)}
+          </option>
+        ))}
+      </select>
+      <button type="button" data-entrypad-month-step="next" aria-label="Next month" {...(!next && { "aria-disabled": true })} style={st.button(!!next)} onClick={() => next && onPick(next.key)}>
+        →
+      </button>
+      <span role="status" style={st.count}>
+        {entriesLabel(current.entries.length)}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Each entry as a card: date, memo, tags, then its debit and credit lines.
  * Drag a line across to the other amount column to flip its side, or focus
  * it and press Enter.
+ *
+ * When the book spans several months the cards show one month at a time
+ * (unless `byMonth` is off), with a month picker; the left and right arrow
+ * keys, or Page Up and Page Down, change the month while the cards or the
+ * picker have focus. A year of cards drawn at once is thousands of elements,
+ * which makes every keystroke in the editor slow.
  */
 export function EntryCards(props: EntryCardsProps) {
-  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, staticPartsAsComponents = true, singlePointerDrags = true, touchScroll = true, onDragStatus } = props;
+  const {
+    book,
+    onBookChange,
+    showDiagnostics = false,
+    at,
+    maxWidth = 1200,
+    staticPartsAsComponents = true,
+    singlePointerDrags = true,
+    touchScroll = true,
+    onDragStatus,
+    byMonth = true,
+  } = props;
   const theme = resolveTheme(props.theme);
   const view = useMemo(() => viewBook(book, at), [book, at]);
   const findings = useFindings(view, props.diagnostics, showDiagnostics);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
 
-  const layout = useMemo(() => place(view.entries, maxWidth), [view.entries, maxWidth]);
+  // The months to page through; none when the cards all fit in one.
+  const months = useMemo(() => {
+    const all = byMonth ? entryMonths(view.entries) : [];
+    return all.length > 1 ? all : [];
+  }, [byMonth, view.entries]);
+  // The reader's own pick, kept while the step-through position stays put.
+  const [own, setOwn] = useState<{ month: string; at: number | undefined } | null>(null);
+  const has = (key: string | undefined) => key !== undefined && months.some((m) => m.key === key);
+  const last = view.entries[view.entries.length - 1];
+  const fallback = at !== undefined && last ? monthOfEntry(view.entries, last.id) : months[0]?.key;
+  const month = !months.length
+    ? undefined
+    : has(props.month)
+      ? props.month
+      : own && own.at === at && has(own.month)
+        ? own.month
+        : has(fallback)
+          ? fallback
+          : months[0]!.key;
+  const index = months.findIndex((m) => m.key === month);
+  const shown = index === -1 ? view.entries : months[index]!.entries;
+
+  const wrapper = useRef<HTMLDivElement>(null);
+  // Set when a key changes the month while a card line has focus: the line
+  // is gone, so focus moves to the first line of the new month.
+  const focusFirstLine = useRef(false);
+  useEffect(() => {
+    if (!focusFirstLine.current) return;
+    focusFirstLine.current = false;
+    let tries = 0;
+    // Dragology may still be replacing elements while it draws the change, so try for a few frames.
+    const attempt = () => {
+      const el = wrapper.current?.querySelector<SVGElement>("[data-entrypad-line][tabindex]");
+      el?.focus();
+      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  });
+
+  const pick = (key: string) => {
+    if (key === month) return;
+    setOwn({ month: key, at });
+    props.onMonthChange?.(key);
+  };
+
+  const layout = useMemo(() => place(shown, maxWidth), [shown, maxWidth]);
   const editable = onBookChange !== undefined && !props.staticRender;
   const draggable = useMemo(
     () => makeDraggable(layout, findings, theme, staticPartsAsComponents, editable),
     [layout, findings, theme, staticPartsAsComponents, editable],
   );
-  // The renderer draws the view; changes are applied to the whole book.
+  // The renderer draws the view, though only the month's cards are placed;
+  // changes are applied to the whole book.
   const state = useMemo<CState>(() => ({ book: view, highlight: store.value }), [view, store.value]);
   const apply = (next: Book) => {
     if (next === view) return;
@@ -294,38 +453,57 @@ export function EntryCards(props: EntryCardsProps) {
   // Keys are handled on the container, from the line's data attributes (see entryAttrs).
   const handlers = {
     ...highlightHandlers(store),
-    ...(editable && {
-      onKeyDown: (e: KeyboardEvent) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
-        const el = closestWith(e.target, "entrypad-line");
-        if (!el) return;
+    onKeyDown: (e: KeyboardEvent) => {
+      const by = MONTH_KEYS[e.key];
+      if (by && months.length && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        // Keep the keys from also scrolling the page or stepping a page's entries.
         e.preventDefault();
-        apply(flipSide(view, el.getAttribute("data-entrypad-entry")!, Number(el.getAttribute("data-entrypad-line"))));
-      },
-    }),
+        e.stopPropagation();
+        const next = months[index + by];
+        if (!next) return;
+        if (closestWith(e.target, "entrypad-line")) focusFirstLine.current = true;
+        pick(next.key);
+        return;
+      }
+      if (!editable || (e.key !== "Enter" && e.key !== " ")) return;
+      const el = closestWith(e.target, "entrypad-line");
+      if (!el) return;
+      e.preventDefault();
+      apply(flipSide(view, el.getAttribute("data-entrypad-entry")!, Number(el.getAttribute("data-entrypad-line"))));
+    },
   };
 
-  if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, "Journal entries");
+  const label = month ? `Journal entries, ${monthName(month)}` : "Journal entries";
+
+  if (props.staticRender) {
+    const svg = staticSvg(draggable, state, layout.width, layout.height, theme, label);
+    if (!month) return svg;
+    // No picker on a static page: a caption says which month this is.
+    return (
+      <div style={{ display: "inline-block", maxWidth: "100%" }}>
+        <p style={{ ...pickerStyles(theme).count, margin: "0 0 8px", marginLeft: 0 }}>
+          {`${monthName(month)}, ${entriesLabel(shown.length)} (month ${index + 1} of ${months.length})`}
+        </p>
+        {svg}
+      </div>
+    );
+  }
 
   return (
-    <VisualShell
-      label="Journal entries"
-      theme={theme}
-      singlePointerDrags={singlePointerDrags}
-      touchScroll={touchScroll}
-      onAbort={() => report("idle")}
-      handlers={handlers}
-    >
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
-        <DraggableRenderer<CState>
-          key={epoch}
-          draggable={draggable}
-          state={state}
-          width={layout.width}
-          height={layout.height}
-          onDropState={(s) => apply(s.book)}
-          onDragStatus={(s) => report(s.type)}
-        />
+        <div ref={wrapper}>
+          {index !== -1 && <MonthPicker months={months} index={index} theme={theme} onPick={pick} />}
+          <DraggableRenderer<CState>
+            key={epoch}
+            draggable={draggable}
+            state={state}
+            width={layout.width}
+            height={layout.height}
+            onDropState={(s) => apply(s.book)}
+            onDragStatus={(s) => report(s.type)}
+          />
+        </div>
       )}
     </VisualShell>
   );
