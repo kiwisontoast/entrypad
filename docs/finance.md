@@ -15,7 +15,7 @@ The keyword starts a block or a loan only when the name follows it in double quo
 
 Every figure is worked out exactly. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
 
-The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. The editor, the embed player and Markdown don't draw the pack's visuals yet, so a `show dcf`, `show npv` or `show loan` line is accepted without a warning but draws nothing there.
+The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. Each has a visual: `show dcf` draws a model, `show npv` a project and `show loan` a loan. The editor draws every one the file has something for, in the order the `show` lines name them, and writes a drag back into the text. The embed player draws the one its link or the book's first `show` line names. `@entrypad/markdown`, once the visuals are registered with `registerBlockVisuals(financeVisuals)`, and the Obsidian plugin draw the ones the `show` lines name. A drag in any of these three changes only what the reader sees.
 
 ## Discounted cash flow models
 
@@ -109,7 +109,7 @@ A book shorter than a year still links. Its figures are used as they stand, neve
 
 ### The DCF visual
 
-The `Dcf` visual (from `@entrypad/pack-finance/react`) draws a model. The editor, embeds and Markdown don't draw it for a `show dcf` line yet. It runs top to bottom in the order the valuation does:
+`show dcf` draws the `Dcf` visual (from `@entrypad/pack-finance/react`) for the model above it, or for the one its option names. It runs top to bottom in the order the valuation does:
 
 1. **Assumptions.** A handle each for the tax rate, D&A, capital spending, working capital, the WACC, and terminal growth or the exit multiple.
 2. **Revenue growth and operating margin.** Two lines with a point for each projected year. A hollow point is a year that repeats the last rate written.
@@ -204,7 +204,7 @@ project "Quarry extension" rate 8%
 
 The quarry's restoration costs at the end make NPV negative at -99.99% and at 1,000%, but it is positive at 0%, so it is zero at two rates in between: its IRRs are -58.32% and 18.98%. A `project-multiple-irr` hint points this out, since neither rate is a sound hurdle on its own; NPV is the figure to rely on for such a project. When NPV is never zero in the range, as when a project's IRR lies above 1,000%, a `project-no-irr` hint says why no IRR is shown.
 
-A `show npv` line refers to the project above it, or to the one its option names, as in `show npv: Second oven`. Nothing draws it yet, since the project visual is still to come.
+`show npv` draws the `ProjectCashFlows` visual for the project above it, or for the one its option names, as in `show npv: Second oven`. The visual has a bar for each year to drag up or down, a handle for the rate, the four figures, and the NPV profile: NPV against the rate, with each IRR marked where it crosses zero. Every drag has a keyboard equivalent, and the rate handle moves in steps of `project.rateStep`. In the editor, a drag rewrites only the value it changes in the block's text.
 
 ## Loans
 
@@ -311,7 +311,7 @@ Feb 20 Counter sales
 
 Once the payment's window has closed (the 20 February entry shows the book has moved past it), the hint flags the principal: the schedule repays $152.53 with the payment due 3 February 2026, and the book records $150.00 in Notes Payable for it.
 
-A `show loan` line refers to the book's first loan, or to the one its option names, as in `show loan: Bank loan`. Nothing draws it yet, since the loan visual is still to come.
+`show loan` draws the `LoanSchedule` visual: the balance owed over the term, and the payments by calendar year or by payment, with handles to drag the principal, the rate and the term. It starts on the book's first loan, or on the one its option names, as in `show loan: Bank loan`, and with several loans a menu picks another. In the editor, a drag rewrites only the values it changes in the `loan` line.
 
 ### Current and long-term portions
 
