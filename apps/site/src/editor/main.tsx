@@ -39,8 +39,11 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
 const params = new URLSearchParams(location.search);
 // A share link carries the book in the hash; otherwise start from an example.
 const shared = decodeBook(location.hash);
-if (shared !== undefined) EXAMPLES.shared = { label: "Shared book", text: shared };
-const firstExample = shared !== undefined ? "shared" : (params.get("example") ?? "bakery");
+if (shared.kind === "book") EXAMPLES.shared = { label: "Shared book", text: shared.text };
+// A link that can't be read opens an example instead, with a message. The
+// hash goes, so that a reload opens the editor as usual.
+if (shared.kind === "broken") window.history.replaceState(window.history.state, "", location.pathname + location.search);
+const firstExample = shared.kind === "book" ? "shared" : (params.get("example") ?? "bakery");
 const STORAGE_KEY = "entrypad.editor.settings";
 
 function loadSettings(): EntrypadSettings {
@@ -108,6 +111,7 @@ function App() {
   // text kept here must match it exactly, or drags can't find their entries.
   const [text, setText] = useState(() => (EXAMPLES[firstExample]?.text ?? EXAMPLES.bakery!.text).replace(/\r\n?/g, "\n"));
   const [example, setExample] = useState(EXAMPLES[firstExample] ? firstExample : "bakery");
+  const [linkBroken, setLinkBroken] = useState(shared.kind === "broken");
   const [at, setAt] = useState<number | undefined>(undefined);
   // A first guess at the visuals column, from the layout in editor.css (62% beside the text, full width when
   // stacked), so the first draw is already the right size and nothing jumps when it is measured.
@@ -206,6 +210,7 @@ function App() {
     const next = EXAMPLES[key];
     if (!view || !next) return;
     setExample(key);
+    setLinkBroken(false);
     setAt(undefined);
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text } });
   };
@@ -278,6 +283,15 @@ function App() {
         Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
         change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
       </p>
+      {linkBroken && (
+        <p id="link-note" className="page-note" role="alert">
+          This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file. The{" "}
+          {EXAMPLES[example]?.label ?? "Sunrise Bakery"} example is open instead.{" "}
+          <button type="button" onClick={() => setLinkBroken(false)}>
+            Dismiss
+          </button>
+        </p>
+      )}
       <header>
         <h1>{book.name ?? "Untitled book"}</h1>
         <div className="controls">

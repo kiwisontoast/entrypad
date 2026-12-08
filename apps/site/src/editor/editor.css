@@ -189,3 +189,22 @@ select:hover {
 .dev-note a {
   color: var(--accent);
 }
+
+/* A message about the page itself: a link that couldn't be read, or a failure in Entrypad. */
+.page-note {
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #fdf3f2;
+  font-size: 13px;
+}
+
+.page-note a {
+  color: var(--accent);
+}
+
+.page-note button {
+  margin-left: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+}

@@ -74,7 +74,7 @@ test.describe("landing page", () => {
     await expect(tryIt.locator("#t-cash")).toContainText("5,000");
     await expect(tryIt.locator("#t-equipment")).toHaveCount(0);
     const href = await tryIt.locator("a.open").getAttribute("href");
-    expect(href).toMatch(/\/editor\/#v1:/);
+    expect(href).toMatch(/\/editor\/#v2:/);
   });
 
   test.describe("on a phone", () => {

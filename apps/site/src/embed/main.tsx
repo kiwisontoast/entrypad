@@ -2,7 +2,7 @@ import { matchAccount, parse, registerPack } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeBook } from "../share.js";
 import "../typography.js";
@@ -18,7 +18,7 @@ registerPack(financePack);
  * horizontal swipe step through the entries. Drags still work, but only
  * change what this viewer sees.
  *
- * URL: /embed/?visual=t-accounts#v1:<book>. `visual` is t-accounts,
+ * URL: /embed/?visual=t-accounts#v2:<check>.<book> (see share.ts). `visual` is t-accounts,
  * equation, entry-cards, trial-balance, statement-flow, cash-flow or schedule;
  * without it, the book's first show line that names one of them, else
  * t-accounts. `at=n` starts after n entries.
@@ -29,8 +29,8 @@ const VISUALS: readonly VisualName[] = ["t-accounts", "equation", "entry-cards",
 const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.includes(v as VisualName);
 
 const params = new URLSearchParams(location.search);
-const text = decodeBook(location.hash);
-const parsed = text === undefined ? undefined : parse(text);
+const shared = decodeBook(location.hash);
+const parsed = shared.kind === "book" ? parse(shared.text) : undefined;
 const visual: VisualName = isVisual(params.get("visual"))
   ? (params.get("visual") as VisualName)
   : (parsed?.shows.map((s) => s.visual).find(isVisual) ?? "t-accounts");
@@ -137,19 +137,34 @@ function Player({ initial }: { initial: Book }) {
   );
 }
 
-function Empty() {
+/** The page when there is no visual to show. */
+function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main>
-      <div className="empty">
-        <h1>No book to show</h1>
-        <p>This embed link has no book in it. Copy an embed link from the Entrypad editor and use that instead.</p>
+      <div className="empty" role={shared.kind === "none" ? undefined : "alert"}>
+        <h1>{title}</h1>
+        <p>{children}</p>
       </div>
     </main>
   );
 }
 
+function Page() {
+  if (parsed) return <Player initial={parsed.book} />;
+  if (shared.kind === "broken") {
+    return (
+      <Message title="This link couldn't be read">
+        It may have been cut off when it was copied. Copy the embed link from the Entrypad editor again and use that instead.
+      </Message>
+    );
+  }
+  return <Message title="No book to show">This embed link has no book in it. Copy an embed link from the Entrypad editor and use that instead.</Message>;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <HighlightProvider>{parsed ? <Player initial={parsed.book} /> : <Empty />}</HighlightProvider>
+    <HighlightProvider>
+      <Page />
+    </HighlightProvider>
   </StrictMode>,
 );

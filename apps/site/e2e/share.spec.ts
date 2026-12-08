@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import lz from "lz-string";
+import { crc32, decodeBook, encodeBook } from "../src/share.js";
 
 async function openEditor(page: Page, url = "/editor/"): Promise<void> {
   await page.goto(url);
@@ -18,7 +19,14 @@ async function copied(page: Page, button: string): Promise<string> {
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
-const bookIn = (link: string) => lz.decompressFromEncodedURIComponent(new URL(link).hash.replace(/^#v1:/, ""));
+/** The book in a link, read by hand from the format described in share.ts: `#v2:<check>.<book>`. */
+function bookIn(link: string): string {
+  const [, check, book] = /^#v2:([0-9a-f]{8})\.(.+)$/.exec(new URL(link).hash)!;
+  expect(crc32(book!)).toBe(check);
+  return lz.decompressFromEncodedURIComponent(book!);
+}
+
+const bakery = readFileSync(new URL("../../../examples/sunrise-bakery.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
 
 async function allowClipboard(context: BrowserContext) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -38,7 +46,7 @@ test.describe("sharing", () => {
     await page.evaluate(() => window.__editor.setText(window.__editor.text() + "\nJan 31 Owner draws cash\n  Dividends   500\n      Cash        500\n"));
     const before = await text(page);
     const link = await copied(page, "#copy-link");
-    expect(link).toMatch(/\/editor\/#v1:/);
+    expect(link).toMatch(/\/editor\/#v2:/);
     expect(bookIn(link)).toBe(before);
 
     const other = await context.newPage();
@@ -95,7 +103,7 @@ test.describe("embed", () => {
 
   test("shows one visual without squiggles and steps through by key and button", async ({ page, context }) => {
     const link = await embedLink(page, context);
-    expect(link).toContain("/embed/?visual=t-accounts#v1:");
+    expect(link).toContain("/embed/?visual=t-accounts#v2:");
     await openEmbed(page, link);
     await expect(page.locator("#t-cash")).toBeVisible();
     await expect(page.locator('[id^="dx-"]')).toHaveCount(0);
@@ -159,5 +167,81 @@ test.describe("embed", () => {
       await touch("touchEnd", 280, y);
       await expect(page.locator("#position")).toHaveText("19 of 20");
     });
+  });
+});
+
+test.describe("share links that can't be read", () => {
+  test("decodeBook doesn't throw on a malformed link (the editor reads the hash before it draws)", () => {
+    expect(() => decodeBook("#v1:z")).not.toThrow();
+    expect(decodeBook("#v1:z")).toEqual({ kind: "broken" });
+    expect(decodeBook("#v1:zz")).toEqual({ kind: "broken" });
+  });
+
+  test("decodeBook never throws, on 3,000 random hashes", () => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$.%";
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31);
+    for (let n = 0; n < 3000; n++) {
+      let hash = n % 2 ? "#v1:" : "#v2:";
+      for (let i = next() % 40; i > 0; i--) hash += alphabet[next() % alphabet.length];
+      expect(() => decodeBook(hash), hash).not.toThrow();
+    }
+  });
+
+  test("tells an ordinary address from a share link", () => {
+    for (const hash of ["", "#", "#top", "#v", "#version"]) expect(decodeBook(hash), hash).toEqual({ kind: "none" });
+    for (const hash of ["#v1", "#v1:", "#v2", "#v2:", "#v9:abc"]) expect(decodeBook(hash), hash).toEqual({ kind: "broken" });
+  });
+
+  test("writes a checked link and reads it back", () => {
+    const hash = encodeBook(bakery);
+    expect(hash).toMatch(/^v2:[0-9a-f]{8}\.[A-Za-z0-9+$-]+$/);
+    expect(decodeBook(`#${hash}`)).toEqual({ kind: "book", text: bakery });
+    // The check is the standard CRC-32.
+    expect(crc32("123456789")).toBe("cbf43926");
+  });
+
+  test("reports every cut of a link instead of opening part of the book", () => {
+    const hash = `#${encodeBook(bakery)}`;
+    for (let n = 1; n < hash.length; n++) expect(decodeBook(hash.slice(0, n)).kind, `cut to ${n}`).not.toBe("book");
+  });
+
+  test("still reads version 1 links", () => {
+    expect(decodeBook(`#v1:${lz.compressToEncodedURIComponent(bakery)}`)).toEqual({ kind: "book", text: bakery });
+  });
+
+  test("reads a link whose characters were percent-encoded on the way", () => {
+    const [version, rest] = encodeBook(bakery).split(":");
+    expect(decodeBook(`#${version}:${encodeURIComponent(rest!).replace(/\$/g, "%24")}`)).toEqual({ kind: "book", text: bakery });
+  });
+
+  test("a malformed link opens the editor, with a message and the default example", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openEditor(page, "/editor/#v1:z");
+    await expect(page.locator("#link-note")).toContainText("This link couldn't be read");
+    await expect(page.locator("#link-note")).toContainText("The Sunrise Bakery (January) example is open instead.");
+    await expect(page.locator("#example")).toHaveValue("bakery");
+    expect(await text(page)).toBe(bakery);
+    // The broken hash is gone, so a reload opens the editor as usual.
+    expect(await page.evaluate(() => location.hash)).toBe("");
+    await page.locator("#link-note button").click();
+    await expect(page.locator("#link-note")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("a link that was cut off says so too", async ({ page }) => {
+    const hash = encodeBook("book \"Cut\" period 2026-01-01..2026-01-31\n\nJan 5 Rent\n  Rent Expense 500\n      Cash 500\n");
+    await openEditor(page, `/editor/#${hash.slice(0, -3)}`);
+    await expect(page.locator("#link-note")).toContainText("This link couldn't be read");
+    await expect(page.locator("h1")).not.toHaveText("Cut");
+  });
+
+  test("an embed with a malformed link explains itself", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/embed/?visual=t-accounts#v1:z");
+    await expect(page.locator("h1")).toHaveText("This link couldn't be read");
+    expect(errors).toEqual([]);
   });
 });
