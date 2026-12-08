@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyChanges, bookChanges } from "./edit.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import { parse } from "./parse/parse.js";
-import type { Asset, Book, EntryTag, Line } from "./types.js";
+import type { Asset, Book, Entry, EntryTag, Line } from "./types.js";
 
 const today = new Date(2026, 5, 1);
 const read = (text: string) => parse(text, undefined, { today }).book;
@@ -317,5 +317,57 @@ describe("bookChanges with end-of-line comments on", () => {
     const out = applyChanges(text, bookChanges(text, before, after, settings, { today }));
     expect(out).toBe(`${head}open "Loan #2" 500\n\nJan 5 Borrow\n  Cash 500\n      "Loan #2" 500\n`);
     for (const e of parse(out, settings, { today }).book.entries) expect(e.lines.find((l) => l.account === "loan-2")).toMatchObject({ amount: 50_000 });
+  });
+});
+
+describe("bookChanges for added and deleted entries", () => {
+  const entry = (id: string, memo: string, date = "2026-01-06"): Entry => ({
+    id,
+    date,
+    memo,
+    lines: [
+      { account: "cash", side: "dr", amount: 100 },
+      { account: "service-revenue", side: "cr", amount: 100 },
+    ],
+  });
+
+  it("writes two new entries in the order given, a blank line apart", () => {
+    const text = "Jan 5 A\n  Cash 100\n      Service Revenue 100\n\n";
+    const out = write(text, (b) => ({ ...b, entries: [...b.entries, entry("e2", "Second"), entry("e3", "Third")] }));
+    expect(read(out).entries.map((e) => e.memo)).toEqual(["A", "Second", "Third"]);
+    expect(out).toMatch(/\n {2}Cash +1\n {6}Service Revenue +1\n\nJan 6  Third\n/);
+  });
+
+  it("writes a new entry after the entry before it, ahead of show lines and the entries after it", () => {
+    const text = "Jan 5 A\n  Cash 100\n      Service Revenue 100\n\n# Rent\nJan 9 B\n  Rent Expense 5\n      Cash 5\n\nshow equation\n";
+    const middle = write(text, (b) => ({ ...b, entries: [b.entries[0]!, entry("new", "Middle"), b.entries[1]!] }));
+    expect(read(middle).entries.map((e) => e.memo)).toEqual(["A", "Middle", "B"]);
+    expect(middle).toContain("\n\n# Rent\nJan 9 B");
+    const last = write(text, (b) => ({ ...b, entries: [...b.entries, entry("new", "Last", "2026-01-10")] }));
+    expect(last).toMatch(/\n {6}Cash 5\n\nJan 10 Last\n {2}Cash +1\n {6}Service Revenue +1\n\nshow equation\n$/);
+  });
+
+  it("keeps the inferred year of the entry below a deleted one", () => {
+    const text = "2027-03-01 Late\n  Cash 1\n      Service Revenue 1\n\nApr 1 Next\n  Cash 1\n      Service Revenue 1\n\n4/2 Then\n  Cash 1\n      Service Revenue 1\n";
+    expect(read(text).entries[1]!.date).toBe("2027-04-01");
+    const out = write(text, (b) => ({ ...b, entries: b.entries.slice(1) }));
+    expect(out).toBe("Apr 1, 2027 Next\n  Cash 1\n      Service Revenue 1\n\n4/2 Then\n  Cash 1\n      Service Revenue 1\n");
+    expect(read(out).entries.map((e) => e.date)).toEqual(["2027-04-01", "2027-04-02"]);
+  });
+
+  it("keeps the inferred year of the entries below an added one", () => {
+    const text = "2027-03-01 Late\n  Cash 1\n      Service Revenue 1\n\nApr 1 Next\n  Cash 1\n      Service Revenue 1\n";
+    const out = write(text, (b) => ({ ...b, entries: [b.entries[0]!, entry("new", "Earlier", "2025-03-15"), b.entries[1]!] }));
+    expect(read(out).entries.map((e) => e.date)).toEqual(["2027-03-01", "2025-03-15", "2027-04-01"]);
+    expect(out).toContain("Apr 1, 2027 Next");
+  });
+});
+
+describe("bookChanges keeps lines from joining the entry above", () => {
+  it("leaves a blank line where a removed open line separated an entry from postings below it", () => {
+    const text = "Jan 5 Rent\n  Rent Expense 5\n      Cash 5\nopen Cash 100\n# stray\n  Supplies 5\n";
+    const out = write(text, relines("opening", () => []));
+    expect(out).toBe("Jan 5 Rent\n  Rent Expense 5\n      Cash 5\n\n# stray\n  Supplies 5\n");
+    expect(read(out).entries[0]!.lines).toHaveLength(2);
   });
 });

@@ -91,6 +91,8 @@ const readBackKey = (entry: Entry) =>
 interface Reading {
   text: string;
   book: Book;
+  /** The settings the caller gave, and the settings the text was read with (the caller's, overridden by its `set` lines). */
+  settings: EntrypadSettings;
   resolved: EntrypadSettings;
   options: ParseOptions;
   nl: string;
@@ -101,7 +103,7 @@ interface Reading {
 function reading(text: string, settings: EntrypadSettings, options: ParseOptions): Reading {
   const { book, resolved } = parse(text, settings, options);
   const lines = splitLines(text);
-  return { text, book, resolved, options, nl: text.includes("\r\n") ? "\r\n" : "\n", lines, classified: [] };
+  return { text, book, settings, resolved, options, nl: text.includes("\r\n") ? "\r\n" : "\n", lines, classified: [] };
 }
 
 /** The index of the line holding an offset. */
@@ -295,6 +297,23 @@ interface EntryEdit {
   ctx: EntryContext;
   /** Write every posting with `dr` or `cr`, so no side depends on its indentation. */
   marked: boolean;
+  /** Write the date's year, so it doesn't depend on the entries above (see `bookChanges`). */
+  forceYear: boolean;
+}
+
+/** Context for writing a date with its year, whatever is above it. */
+const withYear = (ctx: EntryContext): EntryContext => ({ chart: ctx.chart, settings: ctx.settings });
+
+/**
+ * The change that writes the year into a header's date as written, when
+ * it has none: `Apr 1` becomes `Apr 1, 2027` and `4/1` becomes `4/1/2027`.
+ */
+function yearChange(header: ClassifiedLine, date: string | undefined): TextChange | undefined {
+  const mark = header.date;
+  if (!date || mark?.kind !== "date" || mark.year !== undefined) return undefined;
+  const at = header.from + mark.length;
+  const year = date.slice(0, 4);
+  return { from: at, to: at, insert: header.text.slice(0, mark.length).includes("/") ? `/${year}` : `, ${year}` };
 }
 
 /** The layout of a side, from the lines below the header that aren't rewritten. */
@@ -491,7 +510,11 @@ function headerChanges(e: EntryEdit): TextChange[] {
   const at = (from: number, to: number, insert: string): TextChange => ({ from: h.from + from, to: h.from + to, insert });
   const out: TextChange[] = [];
 
-  if (existing.date !== entry.date) out.push(at(0, p.markEnd, entry.date ? formatDate(entry.date, ctx) : "-"));
+  if (existing.date !== entry.date) out.push(at(0, p.markEnd, entry.date ? formatDate(entry.date, e.forceYear ? withYear(ctx) : ctx) : "-"));
+  else if (e.forceYear) {
+    const year = yearChange(h, entry.date);
+    if (year) out.push(year);
+  }
 
   const memoChanged = (existing.memo ?? "") !== (entry.memo ?? "");
   const tagsChanged = (existing.tags ?? []).join() !== (entry.tags ?? []).join();
@@ -601,14 +624,14 @@ function readsBack(e: EntryEdit, changes: readonly TextChange[]): boolean {
  * that decides sides), every posting is written with `dr` or `cr`, and
  * failing that the entry is written as the formatter writes it.
  */
-function rewriteEntry(r: Reading, existing: Entry, entry: Entry, ctx: EntryContext): TextChange[] {
+function rewriteEntry(r: Reading, existing: Entry, entry: Entry, ctx: EntryContext, forceYear = false): TextChange[] {
   const shape = shapeOf(r, existing);
   for (const marked of [false, true]) {
-    const e: EntryEdit = { r, existing, entry, shape, ctx, marked };
+    const e: EntryEdit = { r, existing, entry, shape, ctx, marked, forceYear };
     const changes = entryAttempt(e);
     if (changes && readsBack(e, changes)) return changes;
   }
-  return wholeEntry({ r, existing, entry, shape, ctx, marked: true });
+  return wholeEntry({ r, existing, entry, shape, ctx: forceYear ? withYear(ctx) : ctx, marked: true, forceYear });
 }
 
 /** The context for writing an entry: the chart, settings and period, and the year of the entry above it. */
@@ -642,7 +665,7 @@ function openReadsBack(r: Reading, text: string, line: Line, was: string): boole
 function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | null): TextChange[] {
   const { text, book, nl } = r;
   const old = existing?.lines.filter((l) => l.source) ?? [];
-  if (!entry?.lines.length) return old.map((l) => ({ from: lineStart(text, l.source!.line.from), to: nextLineStart(text, l.source!.line.to), insert: "" }));
+  if (!entry?.lines.length) return old.map((l) => deleteLine(r, l.source!.line.from));
   if (!old.length) {
     const block = formatOpening(entry, book.chart, nl, r.resolved);
     const first = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source);
@@ -658,7 +681,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
     const o = p.o === undefined ? undefined : old[p.o]!;
     const n = p.n === undefined ? undefined : next[p.n]!;
     if (o && !n) {
-      changes.push({ from: lineStart(text, o.source!.line.from), to: nextLineStart(text, o.source!.line.to), insert: "" });
+      changes.push(deleteLine(r, o.source!.line.from));
       continue;
     }
     if (!o) {
@@ -701,32 +724,140 @@ function deleteEntry(r: Reading, existing: Entry): TextChange {
   const { text } = r;
   const { from, to } = existing.source!;
   let end = nextLineStart(text, to);
-  if (end < text.length && isBlankLine(text, end)) end = nextLineStart(text, end);
+  // Keep the blank line when a posting line follows it, so that line doesn't join the entry above.
+  if (end < text.length && isBlankLine(text, end) && !postingAt(r, nextLineStart(text, end))) end = nextLineStart(text, end);
   return { from: lineStart(text, from), to: end, insert: "" };
 }
 
-/** The change that adds an entry at the end of the text. */
-function addEntry(r: Reading, entry: Entry, ctx: EntryContext): TextChange {
+/** True when the first line from `at` on that isn't a comment is a posting line (one that joins the entry above it). */
+function postingAt(r: Reading, at: number): boolean {
+  for (let i = lineIndex(r, at); at < r.text.length && i < r.lines.length; i++) {
+    const kind = classified(r, i).kind;
+    if (kind !== "comment") return kind === "posting";
+  }
+  return false;
+}
+
+/**
+ * The change that deletes a directive's line (an `open` line). When a
+ * posting line follows it, the line is left blank instead, so the posting
+ * doesn't join the entry above.
+ */
+function deleteLine(r: Reading, at: number): TextChange {
+  const from = lineStart(r.text, at);
+  const next = nextLineStart(r.text, at);
+  if (r.resolved.parsing.blankLineEndsEntry && postingAt(r, next)) return { from, to: lineEnd(r.text, at), insert: "" };
+  return { from, to: next, insert: "" };
+}
+
+/**
+ * The changes that add the entries of `entries` that aren't in the text, in
+ * their order: a run of new entries goes after the entry before it (so
+ * ahead of any `show` lines and comments that follow that entry), or
+ * before the first entry when it opens the book, or at the end of a text
+ * with no entries. A blank line separates each entry from the next.
+ */
+function addedEntries(r: Reading, entries: readonly Entry[], inText: ReadonlyMap<string, Entry>, forceYear: ReadonlySet<string>): TextChange[] {
   const { text, nl } = r;
-  const gap = !text.length ? "" : text.endsWith(nl + nl) || text === nl ? "" : text.endsWith("\n") ? nl : nl + nl;
-  return { from: text.length, to: text.length, insert: gap + formatEntry(entry, ctx, nl) + nl };
+  const out: TextChange[] = [];
+  const list = entries.filter((e) => e.id !== OPENING_ENTRY_ID);
+  for (let i = 0; i < list.length; ) {
+    if (inText.has(list[i]!.id)) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < list.length && !inText.has(list[i]!.id)) i++;
+    const block = list
+      .slice(start, i)
+      .map((e) => {
+        const ctx = contextFor(r, entries, entries.indexOf(e));
+        return formatEntry(e, forceYear.has(e.id) ? withYear(ctx) : ctx, nl);
+      })
+      .join(nl + nl);
+    const before = start > 0 ? inText.get(list[start - 1]!.id) : undefined;
+    const after = i < list.length ? inText.get(list[i]!.id) : undefined;
+    if (before) {
+      const at = lineEnd(text, before.source!.to);
+      out.push({ from: at, to: at, insert: nl + nl + block });
+    } else if (after) {
+      const at = lineStart(text, after.source!.from);
+      out.push({ from: at, to: at, insert: block + nl + nl });
+    } else {
+      const gap = !text.length ? "" : text.endsWith(nl + nl) || text === nl ? "" : text.endsWith("\n") ? nl : nl + nl;
+      out.push({ from: text.length, to: text.length, insert: gap + block + nl });
+    }
+  }
+  return out;
+}
+
+/**
+ * The changes for the entries, as `bookChanges` describes. Entries in
+ * `forceYear` have their year written out, whatever is above them.
+ */
+function entryEdits(r: Reading, before: Book, after: Book, forceYear: ReadonlySet<string>): TextChange[] {
+  const old = new Map(before.entries.map((e) => [e.id, e]));
+  const kept = new Set(after.entries.map((e) => e.id));
+  const inText = new Map(r.book.entries.filter((e) => e.source).map((e) => [e.id, e]));
+  const changes: TextChange[] = [];
+  after.entries.forEach((entry, i) => {
+    const was = old.get(entry.id);
+    const changed = !was || meaning(was) !== meaning(entry);
+    if (entry.id === OPENING_ENTRY_ID) {
+      if (changed) changes.push(...openingChanges(r, inText.get(entry.id), entry));
+      return;
+    }
+    const existing = inText.get(entry.id);
+    if (!existing) return;
+    if (changed) changes.push(...rewriteEntry(r, existing, entry, contextFor(r, after.entries, i), forceYear.has(entry.id)));
+    else if (forceYear.has(entry.id)) {
+      const year = yearChange(classified(r, lineIndex(r, existing.source!.from)), entry.date);
+      if (year) changes.push(year);
+    }
+  });
+  for (const entry of before.entries) {
+    if (kept.has(entry.id)) continue;
+    const existing = inText.get(entry.id);
+    if (entry.id === OPENING_ENTRY_ID) changes.push(...openingChanges(r, existing, null));
+    else if (existing) changes.push(deleteEntry(r, existing));
+  }
+  changes.push(...addedEntries(r, after.entries, inText, forceYear));
+  return changes;
+}
+
+/**
+ * The entries' changes, with each later entry kept in its year. Adding,
+ * removing or redating an entry can change the year a date written without
+ * one is read in (it takes the year of the entry above when the period
+ * doesn't decide it), so the first entry whose year would change gets its
+ * year written out, and the text is checked again.
+ */
+function entriesWithYears(r: Reading, before: Book, after: Book): TextChange[] {
+  let forceYear = new Set<string>();
+  let changes = entryEdits(r, before, after, forceYear);
+  const old = new Map(before.entries.map((e) => [e.id, e]));
+  const inText = new Set(r.book.entries.map((e) => e.id));
+  const moved =
+    before.entries.some((e) => e.id !== OPENING_ENTRY_ID && e.date && !after.entries.some((a) => a.id === e.id)) ||
+    after.entries.some((e) => e.id !== OPENING_ENTRY_ID && (!inText.has(e.id) || old.get(e.id)?.date !== e.date));
+  if (!moved) return changes;
+  const wanted = after.entries.filter((e) => e.id !== OPENING_ENTRY_ID);
+  for (let round = 0; round < 10; round++) {
+    const read = parse(applyChanges(r.text, changes), r.settings, r.options).book.entries.filter((e) => e.id !== OPENING_ENTRY_ID);
+    if (read.length !== wanted.length) break;
+    const k = wanted.findIndex((e, i) => (e.date ?? null) !== (read[i]!.date ?? null));
+    if (k === -1 || !wanted[k]!.date || forceYear.has(wanted[k]!.id)) break;
+    forceYear = new Set([...forceYear, wanted[k]!.id]);
+    changes = entryEdits(r, before, after, forceYear);
+  }
+  return changes;
 }
 
 /**
  * The changes that rewrite one entry in the text and touch nothing else, so
- * a drag in a visual never reformats the rest of the user's file.
- *
- * - An entry that exists is edited in place: only the lines, or the values
- *   within lines, that changed are rewritten. Comment lines, lines the
- *   parser couldn't read and amounts it couldn't read stay as written, and
- *   an entry in the one-line form stays on one line while it fits.
- * - `null` deletes the entry, with one blank line after it.
- * - An id that isn't in the text adds the entry at the end.
- * - The opening balances (`open` lines, which can be scattered) are written
- *   where the first `open` line was, and the other `open` lines removed.
- *
- * Changing an entry's year can change the year inferred for undated-year
- * entries below it; the visuals never change dates, so this rarely matters.
+ * a drag in a visual never reformats the rest of the user's file. See
+ * `bookChanges`: `null` deletes the entry, and an id that isn't in the text
+ * adds the entry after the last one.
  */
 export function entryChanges(
   text: string,
@@ -736,18 +867,13 @@ export function entryChanges(
   options: ParseOptions = {},
 ): TextChange[] {
   const r = reading(text, settings, options);
-  const index = r.book.entries.findIndex((e) => e.id === entryId);
-  return changesFor(r, entryId, entry, index === -1 ? r.book.entries.length : index);
-}
-
-/** The changes for one entry, which sits at `index` among the entries. */
-function changesFor(r: Reading, entryId: string, entry: Entry | null, index: number): TextChange[] {
-  const existing = r.book.entries.find((e) => e.id === entryId);
-  if (entryId === OPENING_ENTRY_ID) return openingChanges(r, existing, entry);
-  const ctx = contextFor(r, r.book.entries, index);
-  if (!existing?.source) return entry ? [addEntry(r, entry, ctx)] : [];
-  if (!entry) return [deleteEntry(r, existing)];
-  return rewriteEntry(r, existing, entry, ctx);
+  const { book } = r;
+  const entries = !entry
+    ? book.entries.filter((e) => e.id !== entryId)
+    : book.entries.some((e) => e.id === entryId)
+      ? book.entries.map((e) => (e.id === entryId ? entry : e))
+      : [...book.entries, entry];
+  return entriesWithYears(r, book, { ...book, entries });
 }
 
 /** An asset's meaning, without where it came from in the text. */
@@ -829,10 +955,21 @@ function assetChanges(r: Reading, assets: readonly Asset[]): TextChange[] {
 
 /**
  * The changes that turn the text for `before` into text for `after`,
- * touching only the entries and `asset` lines that differ, and within an
- * entry only what changed (see `entryChanges`). A visual reports a drag as
- * a new book; this is how the editor writes it back. Entries and assets
- * are matched by id.
+ * touching only the entries and `asset` lines that differ. A visual reports
+ * a drag as a new book; this is how the editor writes it back. Entries and
+ * assets are matched by id.
+ *
+ * - An entry that exists is edited in place: only the lines, or the values
+ *   within lines, that changed are rewritten (see `rewriteEntry`). Comment
+ *   lines, lines the parser couldn't read and amounts it couldn't read stay
+ *   as written, and an entry in the one-line form stays on one line while
+ *   it fits.
+ * - The opening balances are edited `open` line by `open` line (see
+ *   `openingChanges`).
+ * - A removed entry is deleted with one blank line after it.
+ * - New entries are added in the order given, after the entry before them.
+ * - When adding, removing or redating an entry would change the year a
+ *   later entry's date is read in, that entry gets its year written out.
  */
 export function bookChanges(
   text: string,
@@ -860,12 +997,7 @@ export function bookChanges(
   if (!changed.length && !deleted.length && !assetsChanged) return [];
 
   const r = reading(text, settings, options);
-  const changes: TextChange[] = [];
-  for (const entry of changed) {
-    const index = r.book.entries.findIndex((e) => e.id === entry.id);
-    changes.push(...changesFor(r, entry.id, entry, index === -1 ? r.book.entries.length : index));
-  }
-  for (const entry of deleted) changes.push(...changesFor(r, entry.id, null, 0));
+  const changes = changed.length || deleted.length ? entriesWithYears(r, before, after) : [];
   if (assetsChanged) changes.push(...assetChanges(r, newAssets));
   return changes;
 }
