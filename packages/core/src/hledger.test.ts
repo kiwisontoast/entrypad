@@ -3,6 +3,7 @@ import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import { diagnose } from "./diagnose.js";
 import { exportHledger, importHledger, matchHledgerAccount } from "./hledger.js";
 import { parse } from "./parse/parse.js";
+import { BYTE_ORDER_MARK } from "./parse/text.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import type { SettingValue } from "./settings.js";
 import type { Book, Line } from "./types.js";
@@ -165,6 +166,12 @@ describe("importHledger", () => {
     expect(r.book.entries).toHaveLength(1);
   });
 
+  it("reads the first transaction of a journal that starts with a byte order mark", () => {
+    const h = importHledger(`${BYTE_ORDER_MARK}2026-01-05 Rent\n    expenses:rent expense  $500\n    assets:cash\n`, s(), { today });
+    expect(h.book.entries).toHaveLength(1);
+    expect(h.diagnostics).toEqual([]);
+  });
+
   it("never throws on random input", () => {
     const pieces = ["2026-01-02", " ", "    ", "\t", "\n", "assets:cash", "$", "-", "100", "=", "@", ";", "(", "[", "~", "commodity", "comment", "end comment", "*", "!"];
     let seed = 3;
@@ -234,6 +241,15 @@ Jan 15 Bill a catering client
     const header = (journal: string) => journal.split("\n").find((l) => /^\d/.test(l));
     expect(header(exportHledger({ ...undated, period: { start: "2026-03-01", end: "2026-03-31" } }))).toBe("2026-03-01 a  ; undated in Entrypad");
     expect(header(exportHledger(undated, s(), { today }))).toBe("2026-06-01 a  ; undated in Entrypad");
+  });
+
+  it("writes a semicolon in a memo as a comma, so hledger doesn't read the rest as a comment and tags", () => {
+    const book = parse("Jan 5 Rent; March, note: paid late [adjusting]\n  Rent Expense 500\n      Cash 500\n", s(), { today }).book;
+    const journal = exportHledger(book, s(), { today });
+    expect(journal).toContain("2026-01-05 Rent, March, note: paid late  ; adjusting:\n");
+    const back = importHledger(journal, s(), { today }).book.entries[0]!;
+    expect(back.memo).toBe("Rent, March, note: paid late");
+    expect(back.tags).toEqual(["adjusting"]);
   });
 
   it("reads back as the same book", () => {

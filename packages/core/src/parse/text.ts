@@ -7,19 +7,26 @@ export interface SourceLine {
   to: number;
 }
 
-/** Splits text into lines, accepting LF and CRLF endings. */
+/** A byte order mark, which some editors on Windows put at the start of a file. */
+export const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
+
+const LINE_END = /\r\n?|\n/g;
+
+/**
+ * Splits text into lines, accepting LF, CRLF and lone CR endings (CR alone
+ * is how older Mac files end lines). A byte order mark at the start is
+ * skipped, and offsets still index the original text.
+ */
 export function splitLines(text: string): SourceLine[] {
   const lines: SourceLine[] = [];
-  let from = 0;
+  let from = text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
   let index = 0;
-  while (from <= text.length) {
-    const nl = text.indexOf("\n", from);
-    const end = nl === -1 ? text.length : nl;
-    const to = end > from && text[end - 1] === "\r" ? end - 1 : end;
-    lines.push({ index: index++, text: text.slice(from, to), from, to });
-    if (nl === -1) break;
-    from = nl + 1;
+  LINE_END.lastIndex = from;
+  for (let m = LINE_END.exec(text); m; m = LINE_END.exec(text)) {
+    lines.push({ index: index++, text: text.slice(from, m.index), from, to: m.index });
+    from = m.index + m[0].length;
   }
+  lines.push({ index, text: text.slice(from), from, to: text.length });
   return lines;
 }
 

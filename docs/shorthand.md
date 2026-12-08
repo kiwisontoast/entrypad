@@ -51,7 +51,7 @@ The parser reads the file one line at a time. Every line is one of these:
 
 Comments take up a whole line. There are no end-of-line comments, so a memo such as `Invoice #12` is read as written.
 
-Before parsing, tabs advance to the next multiple of 4 columns and non-breaking spaces become ordinary spaces. Text pasted from Word or a web page therefore lines up the same way it looks. Line endings can be LF or CRLF.
+Before parsing, tabs advance to the next multiple of 4 columns and non-breaking spaces become ordinary spaces. Text pasted from Word or a web page therefore lines up the same way it looks. Line endings can be LF, CRLF or a lone CR, and a byte order mark at the start of the file is ignored.
 
 ## Entries
 
@@ -549,7 +549,7 @@ setting-key    = word ;                         (* a key from the Settings table
 word           = char - ws , { char - ws } ;
 ws             = " " ;                          (* tabs are expanded before parsing *)
 ws1            = ws , { ws } ;
-eol            = "\n" | "\r\n" | end of file ;
+eol            = "\n" | "\r\n" | "\r" | end of file ;
 ```
 
 ## Errors and how the parser recovers
@@ -770,5 +770,6 @@ The journal is converted to shorthand text, which from then on is the book. A `.
 
 - Each entry is written as a dated hledger transaction. Debits are positive and credits negative, and amounts carry a `$` and always two decimal places (`$8,000.00`), so a reader can't mistake the comma for a decimal mark. Tags are written as hledger tags, e.g. `; adjusting:`.
 - Accounts are written as `<type>:<name>`, using hledger's top-level names: `assets`, `liabilities`, `equity`, `revenues`, `expenses`. The name is lowercased with spaces kept, e.g. `assets:accounts receivable`.
+- A semicolon in a memo is written as a comma. hledger reads a semicolon in a description as the start of a comment, and has no way to escape one.
 - Opening balances are exported as an ordinary entry dated the first day of the period.
 - hledger requires a date on every transaction. An undated entry takes the date of the nearest dated entry above it. If there is none, it takes the period start, and if the book has no period, the date of the export, with a comment noting the substitution.

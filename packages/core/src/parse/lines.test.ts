@@ -5,7 +5,7 @@ import { looksLikeAmount, parseAmount } from "./amount.js";
 import { classifyLine } from "./classify.js";
 import { inferYear, readDateMark, readFullDate } from "./date.js";
 import { parse } from "./parse.js";
-import { indentOf, splitLines } from "./text.js";
+import { BYTE_ORDER_MARK, indentOf, splitLines } from "./text.js";
 
 const s = (key?: string, value?: SettingValue) =>
   key === undefined ? defaultSettings() : setSetting(defaultSettings(), key, value!);
@@ -21,6 +21,42 @@ describe("splitLines", () => {
 
   it("gives an empty file one blank line", () => {
     expect(splitLines("")).toEqual([{ index: 0, text: "", from: 0, to: 0 }]);
+  });
+
+  it("takes a lone CR as a line ending, as older Mac files use", () => {
+    const text = "a\rbc\r\rd\r\ne";
+    const lines = splitLines(text);
+    expect(lines.map((l) => l.text)).toEqual(["a", "bc", "", "d", "e"]);
+    for (const l of lines) expect(text.slice(l.from, l.to)).toBe(l.text);
+  });
+
+  it("skips a byte order mark at the start and keeps offsets into the original text", () => {
+    const text = `${BYTE_ORDER_MARK}book "X"\nJan 5 Rent`;
+    const lines = splitLines(text);
+    expect(lines.map((l) => l.text)).toEqual(['book "X"', "Jan 5 Rent"]);
+    for (const l of lines) expect(text.slice(l.from, l.to)).toBe(l.text);
+  });
+});
+
+describe("a byte order mark", () => {
+  it("parse reads the first line of a file that starts with one", () => {
+    const r = parse(`${BYTE_ORDER_MARK}book "X" period 2026-01-01..2026-12-31\n`, s(), { today });
+    expect(r.book.name).toBe("X");
+    expect(r.diagnostics).toEqual([]);
+  });
+});
+
+describe("a file whose lines end in a lone CR", () => {
+  it("is read line by line", () => {
+    const text = 'book "X" period 2026-01-01..2026-12-31\rJan 5 Rent\r  Rent Expense 500\r      Cash 500\r';
+    const r = parse(text, s(), { today });
+    expect(r.book.name).toBe("X");
+    expect(r.book.entries).toHaveLength(1);
+    expect(r.book.entries[0]!.lines.map((l) => [l.account, l.side, l.amount])).toEqual([
+      ["rent-expense", "dr", 50_000],
+      ["cash", "cr", 50_000],
+    ]);
+    expect(r.diagnostics).toEqual([]);
   });
 });
 

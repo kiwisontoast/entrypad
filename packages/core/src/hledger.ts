@@ -356,7 +356,9 @@ export function exportHledger(book: Book, settings: EntrypadSettings = defaultSe
       note = "undated in Entrypad";
     }
     if (entry.date) previous = entry.date;
-    const memo = entry.memo ?? (entry.id === OPENING_ENTRY_ID ? "Opening balances" : "");
+    // hledger reads a semicolon in a description as the start of a comment, and the words after it
+    // ending in a colon as tags. It has no way to escape one, so a memo's semicolons are written as commas.
+    const memo = (entry.memo ?? (entry.id === OPENING_ENTRY_ID ? "Opening balances" : "")).replace(/;/g, ",");
     const comment = [note, ...(entry.tags ?? []).map((t) => `${t}:`)].filter(Boolean).join(", ");
     out.push(`${date}${memo ? ` ${memo}` : ""}${comment ? `  ; ${comment}` : ""}`);
 
