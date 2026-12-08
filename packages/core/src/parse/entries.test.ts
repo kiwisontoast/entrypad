@@ -314,6 +314,52 @@ account "Loan" liability group current-assets
     expect(book.chart.at(-1)!.id).toBe("cash-2");
   });
 
+  it("reads redefinitions and contras in any order, by name, alias or id, each contra seeing the ones before it", () => {
+    const { book, diagnostics } = read(`account "Vans" asset alias "Trucks"
+account "AD Vans" asset contra "trucks"
+account "Reversal" asset contra "AD Vans"
+account "Early" asset contra "Later"
+account "Later" liability
+account "Allowance" asset contra "accounts-receivable"
+account "Kept" asset contra "Vans" normal debit
+account "ad  VANS" asset group property-plant-equipment
+account "cash" asset alias "Till"
+account "Cash!" asset
+account "Cash?" asset
+account "Nowhere" asset contra "Missing"
+`);
+    expect(diagnostics.map((d) => d.code)).toEqual(["unknown-account"]);
+    const byId = (id: string) => book.chart.find((a) => a.id === id);
+    expect(book.chart.filter((a) => a.id === "cash")).toEqual([
+      { id: "cash", name: "cash", type: "asset", normal: "debit", group: "cash", aliases: ["Till"] },
+    ]);
+    expect(byId("vans")).toEqual({ id: "vans", name: "Vans", type: "asset", normal: "debit", aliases: ["Trucks"] });
+    // Redefined after its contra line, it keeps the contra.
+    expect(byId("ad-vans")).toEqual({
+      id: "ad-vans",
+      name: "ad  VANS",
+      type: "asset",
+      normal: "credit",
+      group: "property-plant-equipment",
+      contraOf: "vans",
+    });
+    expect(byId("reversal")).toMatchObject({ normal: "debit", contraOf: "ad-vans" });
+    expect(byId("early")).toMatchObject({ normal: "debit", contraOf: "later" });
+    expect(byId("allowance")).toMatchObject({ normal: "credit", contraOf: "accounts-receivable" });
+    expect(byId("kept")).toMatchObject({ normal: "debit", contraOf: "vans" });
+    expect(book.chart.slice(-3).map((a) => a.id)).toEqual(["cash-2", "cash-3", "nowhere"]);
+    expect(byId("nowhere")!.contraOf).toBeUndefined();
+  });
+
+  it("reads thousands of account lines in linear time", () => {
+    // Each line used to copy the chart and rebuild its lookup index.
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `account "A${i}" asset contra "Cash"`).join("\n");
+    const start = performance.now();
+    const { book } = read(lines(20_000));
+    expect(book.chart.at(-1)).toMatchObject({ id: "a19999", normal: "credit", contraOf: "cash" });
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
   it("flags a malformed account line and a contra account that isn't in the chart", () => {
     expect(codes("account Vans asset\n")).toEqual(["unreadable-line"]);
     expect(codes('account "Vans" vehicle\n')).toEqual(["unreadable-line"]);

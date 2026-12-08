@@ -1,4 +1,4 @@
-import { matchAccount } from "../accounts.js";
+import { matchAccount, normaliser } from "../accounts.js";
 import { groupsFor, isGroupFor } from "../groups.js";
 import { usGaapIntroChart } from "../charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "../diagnostics.js";
@@ -161,12 +161,16 @@ const ACCOUNT_FORM =
   'Write it as: account "Name" asset, optionally followed by contra "Account", alias "Name", normal debit or group current-assets';
 
 export function accountId(name: string, chart: readonly Account[]): string {
+  return freshId(name, new Set(chart.map((a) => a.id)));
+}
+
+/** An id made from the name, numbered on if another account has it. */
+function freshId(name: string, taken: ReadonlySet<string>): string {
   const base =
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "account";
-  const taken = new Set(chart.map((a) => a.id));
   let id = base;
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
   return id;
@@ -174,12 +178,22 @@ export function accountId(name: string, chart: readonly Account[]): string {
 
 /**
  * Reads every `account` line before any posting, since postings above an
- * `account` line can use the account. The chart is rebuilt as a new array
- * on each change, because account lookups cache an index per chart array.
+ * `account` line can use the account. The chart is built in a local array,
+ * with its names and ids kept in step, and set on the book once: account
+ * lookups cache an index per chart array, so a new array per line would
+ * rebuild that index every time, and a long chart would take quadratic time.
  */
 function readAccountLines(lines: ClassifiedLine[], book: Book, settings: EntrypadSettings, report: Report) {
   const contras: { account: Account; name: string; line: ClassifiedLine; span: Span; explicitNormal: boolean }[] = [];
-  const namesOnly = { accounts: { ...settings.accounts, matchAliases: false, matchIds: false } };
+  const chart = [...book.chart];
+  const nameKey = normaliser(settings.accounts);
+  /** Where each name is in the chart; the first account with a name keeps it, as in `matchAccount`. */
+  const byName = new Map<string, number>();
+  chart.forEach((a, i) => {
+    const key = nameKey(a.name);
+    if (key && !byName.has(key)) byName.set(key, i);
+  });
+  const ids = new Set(chart.map((a) => a.id));
 
   for (const line of lines) {
     if (line.kind !== "directive" || line.keyword !== "account") continue;
@@ -225,36 +239,59 @@ function readAccountLines(lines: ClassifiedLine[], book: Book, settings: Entrypa
       continue;
     }
 
-    const existing = matchAccount(name, book.chart, namesOnly);
+    // A line naming an account already in the chart redefines it in place.
+    const key = nameKey(name);
+    const at = byName.get(key);
+    const existing = at === undefined ? undefined : chart[at];
     // A redefined account keeps its group unless the line names one or the group doesn't suit the new type.
     group ??= isGroupFor(type, existing?.group) ? existing!.group : undefined;
     const account: Account = {
-      id: existing?.id ?? accountId(name, book.chart),
+      id: existing?.id ?? freshId(name, ids),
       name,
       type,
       normal: normal ?? (type === "asset" || type === "expense" ? "debit" : "credit"),
       ...(group !== undefined && { group }),
       ...(aliases.length && { aliases }),
     };
-    book.chart = existing ? book.chart.map((a) => (a === existing ? account : a)) : [...book.chart, account];
+    if (at === undefined) {
+      byName.set(key, chart.length);
+      chart.push(account);
+      ids.add(account.id);
+    } else {
+      chart[at] = account;
+    }
     if (contraName !== undefined) contras.push({ account, name: contraName, line, span: contra!, explicitNormal: !!normal });
   }
+  book.chart = chart;
+  if (!contras.length) return;
 
-  // Contra accounts can name an account declared further down.
+  // Contra accounts can name an account declared further down. Setting a
+  // contra changes no name, alias or id, so every lookup can use the chart
+  // as declared, while the changes go into a copy (an indexed chart must
+  // not change), each account read back as it stands after earlier changes.
+  const declared = chart;
+  const linked = [...declared];
+  const slot = new Map<Account, number>();
+  const position = new Map<string, number>();
+  declared.forEach((a, i) => {
+    if (!slot.has(a)) slot.set(a, i);
+    if (!position.has(a.id)) position.set(a.id, i);
+  });
   for (const c of contras) {
-    const base = matchAccount(c.name, book.chart, settings);
-    if (!base) {
+    const found = matchAccount(c.name, declared, settings);
+    if (!found) {
       report({ code: "unknown-account", message: `"${c.name}" isn't in the chart`, target: { account: c.name, source: abs(c.line, c.span) } });
       continue;
     }
-    const current = book.chart.find((a) => a.id === c.account.id)!;
-    const updated: Account = {
-      ...current,
+    const base = linked[slot.get(found)!]!;
+    const at = position.get(c.account.id)!;
+    linked[at] = {
+      ...linked[at]!,
       contraOf: base.id,
       ...(!c.explicitNormal && { normal: base.normal === "debit" ? "credit" : "debit" }),
     };
-    book.chart = book.chart.map((a) => (a === current ? updated : a));
   }
+  book.chart = linked;
 }
 
 const packLine = (line: ClassifiedLine): PackLine => ({

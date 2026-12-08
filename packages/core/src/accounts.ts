@@ -7,7 +7,8 @@ type MatchSettings = Pick<EntrypadSettings, "accounts">;
 /** Spaces, tabs and non-breaking spaces. */
 const SPACE_RUN = /[\s ]+/g;
 
-function normaliser(s: EntrypadSettings["accounts"]): (text: string) => string {
+/** The form of a name that `matchAccount` compares, under the `accounts.*` settings. */
+export function normaliser(s: EntrypadSettings["accounts"]): (text: string) => string {
   return (text) => {
     let t = text.trim();
     if (s.collapseSpaces) t = t.replace(SPACE_RUN, " ");
