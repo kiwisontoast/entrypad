@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import { applyChanges, bookChanges, editEntry, entryChanges } from "./edit.js";
-import { format, formatAmount, quoteName } from "./format.js";
+import { format, formatAmount, formatEntry, quoteName } from "./format.js";
 import { groupsFor } from "./groups.js";
 import { accountId, parse } from "./parse/parse.js";
 import { defaultSettings, setSetting } from "./settings.js";
@@ -415,5 +415,46 @@ Jan 9 Pay rent: Rent Expense 1200 / Cash 1200
     expect(e1.date).toBe("2026-01-03");
     const out = editEntry(src, "e1", e1, setSetting(defaultSettings(), "parsing.tabWidth", 2), { today });
     expect(read(out).book.entries[0]!.date).toBe("2026-01-03");
+  });
+});
+
+describe("writing memos and names the shorthand must hold exactly", () => {
+  const ctx = { chart: usGaapIntroChart, settings: defaultSettings(), period: { start: "2026-01-01", end: "2026-12-31" } };
+  const entry = (memo: string, account = "rent-expense"): Entry => ({
+    id: "e1",
+    date: "2026-03-05",
+    memo,
+    lines: [
+      { account, side: "dr", amount: 500 },
+      { account: "cash", side: "cr", amount: 500 },
+    ],
+  });
+  const back = (e: Entry, settings = defaultSettings()) =>
+    parse(`book "" period 2026-01-01..2026-12-31\n${formatEntry(e, { ...ctx, settings })}\n`, settings, { today }).book.entries[0]!;
+
+  it("writes a memo in double quotes only when it would otherwise read back differently", () => {
+    expect(formatEntry(entry("Invoice #12: March"), ctx).split("\n")[0]).toBe("Mar 5  Invoice #12: March");
+    expect(formatEntry(entry("Rent [March]"), ctx).split("\n")[0]).toBe('Mar 5  "Rent [March]"');
+    expect(formatEntry(entry('"Final"'), ctx).split("\n")[0]).toBe('Mar 5  """Final"""');
+    const eol = setSetting(defaultSettings(), "parsing.endOfLineComments", true);
+    expect(formatEntry(entry("Invoice #12"), { ...ctx, settings: eol }).split("\n")[0]).toBe('Mar 5  "Invoice #12"');
+  });
+
+  it("reads back every memo and name it writes", () => {
+    for (const memo of ["Transfer: checking / savings", "Rent [March]", ", Payroll", " padded ", 'a "b" c', '"x"', "a / b: c", "x [a] [b]"]) {
+      expect(back(entry(memo)).memo, memo).toBe(memo);
+      expect(back(entry(memo)).lines, memo).toHaveLength(2);
+    }
+    expect(back(entry("x", '"Big" Co')).lines[0]!.account).toBe('"Big" Co');
+  });
+
+  it("writes aliases and contra names holding double quotes so the account line reads back", () => {
+    const chart: Account[] = [
+      ...usGaapIntroChart,
+      { id: "the-big-one", name: 'The "Big" One', type: "asset", normal: "debit", aliases: ['"B"'] },
+      { id: "less-big", name: "Less Big", type: "asset", normal: "credit", contraOf: "the-big-one" },
+    ];
+    const book: Book = { chart, entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: 0 } };
+    expect(read(format(book)).book.chart.slice(-2)).toEqual(chart.slice(-2));
   });
 });

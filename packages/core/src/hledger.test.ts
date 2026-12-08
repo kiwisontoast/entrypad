@@ -243,3 +243,11 @@ Jan 15 Bill a catering client
     expect(meaning(back.book)).toEqual(meaning(bakery));
   });
 });
+
+describe("importHledger: descriptions the shorthand must hold exactly", () => {
+  it("keeps a description with a colon and a slash, without inventing postings", () => {
+    const e = importHledger("2026-03-05 Transfer: checking / savings\n    assets:cash  $500\n    assets:petty cash\n", s(), { today }).book.entries[0]!;
+    expect(e.memo).toBe("Transfer: checking / savings");
+    expect(e.lines).toHaveLength(2);
+  });
+});

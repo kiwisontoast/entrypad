@@ -4,6 +4,7 @@ import { groupThousands } from "./money.js";
 import { looksLikeAmount } from "./parse/amount.js";
 import { assetKeywords } from "./parse/asset.js";
 import { inferYear } from "./parse/date.js";
+import { formatMemo } from "./parse/header.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import type { Show } from "./parse/parse.js";
 import { defaultSettings, fileSettingLines } from "./settings.js";
@@ -60,8 +61,11 @@ export function quoteName(name: string, { sideWordLast = false, inList = false, 
     (endOfLineComments && /[ \t][#;]/.test(name)) ||
     /^[#;"]/.test(name) ||
     name !== name.trim();
-  return risky && !name.includes('"') ? `"${name}"` : name;
+  return risky ? quoted(name) : name;
 }
+
+/** A name in double quotes, with each double quote inside written twice. */
+export const quoted = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 const nameOf = (account: string, chart: readonly Account[]) => chart.find((a) => a.id === account)?.name ?? account;
 
@@ -90,7 +94,7 @@ export function formatDate(iso: string, ctx: EntryContext): string {
 /** Writes an entry's header line: its date, memo and tags. */
 export function formatHeader(entry: Entry, ctx: EntryContext): string {
   const date = entry.date ? formatDate(entry.date, ctx) : "-";
-  let header = date.padEnd(6) + " " + (entry.memo ?? "");
+  let header = date.padEnd(6) + " " + formatMemo(entry.memo ?? "", ctx.settings);
   if (entry.tags?.length) header += `${entry.memo ? "   " : ""}[${entry.tags.join(", ")}]`;
   return header.trimEnd();
 }
@@ -153,12 +157,12 @@ export function formatOpening(entry: Entry, chart: readonly Account[], newline =
 
 /** `original` is the same account in the starting chart, whose group a redefinition keeps. */
 function accountLine(account: Account, chart: readonly Account[], original?: Account): string {
-  let line = `account "${account.name}" ${account.type}`;
+  let line = `account ${quoted(account.name)} ${account.type}`;
   const keptGroup = isGroupFor(account.type, original?.group) ? original!.group : undefined;
   if (isGroupFor(account.type, account.group) && account.group !== keptGroup) line += ` group ${account.group}`;
   const base = account.contraOf ? chart.find((a) => a.id === account.contraOf) : undefined;
-  if (base) line += ` contra "${base.name}"`;
-  for (const alias of account.aliases ?? []) line += ` alias "${alias}"`;
+  if (base) line += ` contra ${quoted(base.name)}`;
+  for (const alias of account.aliases ?? []) line += ` alias ${quoted(alias)}`;
   const implied = base
     ? base.normal === "debit"
       ? "credit"
@@ -178,8 +182,8 @@ const MONTH_YEAR = (month: string) => `${MONTHS[+month.slice(5, 7) - 1]} ${month
 export function formatAsset(asset: Asset, chart: readonly Account[]): string {
   const account = nameOf(asset.account, chart);
   const clashes = account.split(/\s+/).some((w) => (assetKeywords as readonly string[]).includes(w.toLowerCase()));
-  const shownAccount = (clashes || /^"/.test(account) || account !== account.trim()) && !account.includes('"') ? `"${account}"` : account;
-  let line = `asset "${asset.name}" account ${shownAccount} cost ${formatAmount(asset.cost)} salvage ${formatAmount(asset.salvage)}`;
+  const shownAccount = clashes || /^"/.test(account) || account !== account.trim() ? quoted(account) : account;
+  let line = `asset ${quoted(asset.name)} account ${shownAccount} cost ${formatAmount(asset.cost)} salvage ${formatAmount(asset.salvage)}`;
   if (asset.method === "units") {
     line += ` units ${formatAmount((asset.units ?? 0) * 100)} from ${asset.from}`;
     for (const u of asset.usage ?? []) line += ` used ${formatAmount(u.units * 100)} in ${MONTH_YEAR(u.month)}`;

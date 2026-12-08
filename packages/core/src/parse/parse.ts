@@ -9,6 +9,7 @@ import type { PackLine, ReadContext } from "../packs.js";
 import type { Account, AccountType, Book, Entry, EntryTag, Line, Model, Side, SourceRange } from "../types.js";
 import { looksLikeAmount, parseAmount } from "./amount.js";
 import { readAssetLines } from "./asset.js";
+import { splitHeader } from "./header.js";
 import { classifyLine } from "./classify.js";
 import type { ClassifiedLine } from "./classify.js";
 import { inferYear, isoDate, isRealDate, readFullDate } from "./date.js";
@@ -516,30 +517,16 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
 
     let bodyFrom = skipSpaces(line.text, mark.length, line.end);
     if (line.text[bodyFrom] === ",") bodyFrom = skipSpaces(line.text, bodyFrom + 1, line.end);
-    const body: Span = { from: bodyFrom, to: line.end };
-
-    // The one-line form: "<memo> [tags]: <debits> / <credits>".
-    const bodyText = line.text.slice(0, line.end);
-    const slash = /[ \t]\/(?=[ \t]|$)/g;
-    slash.lastIndex = body.from;
-    const slashMatch = slash.exec(bodyText);
-    let colon = -1;
-    if (slashMatch) {
-      for (let i = slashMatch.index; i >= body.from; i--) {
-        if (line.text[i] === ":" && (line.text[i + 1] === " " || line.text[i + 1] === "\t")) {
-          colon = i;
-          break;
-        }
-      }
-    }
-    const head = readTags(line, colon >= 0 ? { from: body.from, to: colon } : body, entry);
-    const memo = line.text.slice(head.from, head.to).trim();
+    // The memo, in double quotes or not, the tags, and the one-line form's
+    // "<memo> [tags]: <debits> / <credits>" (see splitHeader).
+    const split = splitHeader(line.text, bodyFrom, line.end, s);
+    const head = readTags(line, split.head, entry);
+    const memo = split.quoted ? split.quoted.memo : line.text.slice(head.from, head.to).trim();
     if (memo) entry.memo = memo;
 
-    if (colon >= 0 && slashMatch) {
-      const slashAt = slashMatch.index + 1;
-      readSideItems(line, { from: colon + 1, to: slashAt }, "dr", entry);
-      readSideItems(line, { from: slashAt + 1, to: line.end }, "cr", entry);
+    if (split.colon !== undefined) {
+      readSideItems(line, { from: split.colon + 1, to: split.slash! }, "dr", entry);
+      readSideItems(line, { from: split.slash! + 1, to: line.end }, "cr", entry);
     }
     book.entries.push(entry);
     current = { entry, end: line.from + line.end };

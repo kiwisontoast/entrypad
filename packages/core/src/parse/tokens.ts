@@ -28,16 +28,32 @@ export function lastWord(text: string, span: Span): { word: Span; rest: Span } |
 export type NameResult = { ok: true; name: string; span: Span } | { ok: false; problem: string };
 
 /**
+ * The double quote that closes the one at `open`, before `to`. Inside the
+ * quotes, two double quotes stand for one, as in a CSV file.
+ */
+export function closingQuote(text: string, open: number, to = text.length): number | undefined {
+  for (let i = open + 1; i < to; i++) {
+    if (text[i] !== '"') continue;
+    if (text[i + 1] === '"' && i + 1 < to) i++;
+    else return i;
+  }
+  return undefined;
+}
+
+/** The text inside double quotes, with each pair of double quotes made one. */
+const unquote = (text: string, open: number, close: number) => text.slice(open + 1, close).replace(/""/g, '"');
+
+/**
  * Reads an account name filling the whole span: either a quoted name or
  * plain words. The span must already be trimmed.
  */
 export function readName(text: string, span: Span): NameResult {
   if (span.from >= span.to) return { ok: false, problem: "This line has no account name." };
   if (text[span.from] !== '"') return { ok: true, name: text.slice(span.from, span.to), span };
-  const close = text.indexOf('"', span.from + 1);
-  if (close === -1 || close >= span.to) return { ok: false, problem: "This quoted account name has no closing quote." };
+  const close = closingQuote(text, span.from, span.to);
+  if (close === undefined) return { ok: false, problem: "This quoted account name has no closing quote." };
   if (close !== span.to - 1) return { ok: false, problem: "Only an amount can follow a quoted account name." };
-  const name = text.slice(span.from + 1, close).trim();
+  const name = unquote(text, span.from, close).trim();
   if (!name) return { ok: false, problem: "This quoted account name is empty." };
   return { ok: true, name, span };
 }
@@ -80,9 +96,9 @@ export function tokenize(text: string, span: Span): Token[] | undefined {
   let i = skipSpaces(text, span.from, span.to);
   while (i < span.to) {
     if (text[i] === '"') {
-      const close = text.indexOf('"', i + 1);
-      if (close === -1 || close >= span.to) return undefined;
-      tokens.push({ text: text.slice(i + 1, close), quoted: true, span: { from: i, to: close + 1 } });
+      const close = closingQuote(text, i, span.to);
+      if (close === undefined) return undefined;
+      tokens.push({ text: unquote(text, i, close), quoted: true, span: { from: i, to: close + 1 } });
       i = close + 1;
     } else {
       const start = i;

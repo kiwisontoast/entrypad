@@ -76,6 +76,17 @@ When a date has no year, the year comes from the book's period: the parser uses 
 
 The memo is the rest of the line after the date. It can be empty.
 
+Some memos would read as something else: one ending in square brackets (`Rent [March]` reads `[March]` as a tag), one with a colon and then a slash (`Transfer: checking / savings` reads as the one-line form), or one starting with a comma. Put such a memo in double quotes and it is read exactly as written between them, with two double quotes standing for one:
+
+```
+Mar 5 "Rent [March]"   [operating]
+Mar 5 "Transfer: checking / savings"
+  Savings   500
+      Cash        500
+```
+
+A memo counts as quoted only when nothing but tags, the one-line form's colon or the end of the line follows the closing quote, so `"Big" order` is still read as written, quotes and all. Entrypad puts a memo in quotes only when it would otherwise read back differently, for example when importing rows or an hledger journal. The `parsing.quotedMemos` setting turns this off.
+
 Tags go at the end of the header line in square brackets. You can write one tag per bracket pair (`[adjusting] [operating]`) or several separated by commas (`[adjusting, operating]`). The recognised tags are `adjusting`, `closing`, `operating`, `investing` and `financing`, matched without regard to case.
 
 An entry ends at the next blank line, entry header or directive, or at the end of the file. Comment lines inside an entry don't end it.
@@ -144,6 +155,8 @@ A posting's account name is matched against the book's chart of accounts. Case d
 A name that matches nothing is kept as written and flagged `unknown-account`, with a "did you mean" fix offering the nearest name in the chart.
 
 Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Series 2027 Notes" 5,000`), or when it starts with `open` at the first column (`"Open Orders" 500`). Most other names that start with a directive word read as postings anyway; see [Directives](#directives).
+
+Inside double quotes, in a posting or in a directive, two double quotes stand for one, as in a CSV file: `"""Big"" Co" 500` is the account `"Big" Co`.
 
 Entrypad comes with a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own.
 
@@ -422,6 +435,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `parsing.hashComments` | `on` | Lines starting with `#` are comments. |
 | `parsing.semicolonComments` | `on` | Lines starting with `;` are comments. |
 | `parsing.endOfLineComments` | `off` | A comment can follow content on the same line. |
+| `parsing.quotedMemos` | `on` | A memo in double quotes is read without them, so it can hold square brackets or a colon and a slash. When off, the quotes are part of the memo. |
 | `parsing.normalizeSpaces` | `on` | Non-breaking spaces count as ordinary spaces. |
 | `parsing.blankLineEndsEntry` | `on` | A blank line ends an entry. |
 | `parsing.thousandsSuffix` | `on` | `10k` means 10,000. |
@@ -461,7 +475,8 @@ comment        = { ws } , ( "#" | ";" ) , { char } ;
 header         = date-mark , [ ws1 , header-text ] ;
 header-text    = memo , { ws1 , tag-group }
                | memo , { ws1 , tag-group } , { ws } , ":" , ws1 , side-items , ws1 , "/" , ws1 , side-items ;
-memo           = { char } ;                    (* up to the tags, or the last ":" before "/" *)
+memo           = quoted                         (* when only tags, the ":" or the end follow it *)
+               | { char } ;                    (* up to the tags, or the last ":" before "/" *)
 tag-group      = "[" , tag , { "," , { ws } , tag } , "]" ;
 tag            = "adjusting" | "closing" | "operating" | "investing" | "financing" ;
 
@@ -474,7 +489,7 @@ side           = "dr" | "cr" ;
 
 account        = quoted | name ;
 name           = word , { ws1 , word } ;       (* the last word is not an amount *)
-quoted         = '"' , { char - '"' } , '"' ;
+quoted         = '"' , { ( char - '"' ) | '""' } , '"' ;   (* '""' stands for one '"' *)
 
 amount         = [ "$" ] , number , [ "k" ] ;
 number         = digit , { digit | "," } , [ "." , digit , [ digit ] ] ;

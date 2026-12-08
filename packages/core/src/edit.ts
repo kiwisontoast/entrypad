@@ -3,6 +3,7 @@ import type { EntryContext, PostingText } from "./format.js";
 import { parseAmount } from "./parse/amount.js";
 import { assetValueSpans } from "./parse/asset.js";
 import { classifyLine } from "./parse/classify.js";
+import { formatMemo, splitHeader } from "./parse/header.js";
 import type { ClassifiedLine } from "./parse/classify.js";
 import { OPENING_ENTRY_ID, parse } from "./parse/parse.js";
 import type { ParseOptions } from "./parse/parse.js";
@@ -179,25 +180,14 @@ interface HeaderParts {
 }
 
 /** Splits a header line as the parser does (see `readHeader` in parse.ts). */
-function headerParts(line: ClassifiedLine): HeaderParts {
+function headerParts(line: ClassifiedLine, settings: EntrypadSettings): HeaderParts {
   const t = line.text;
   const markEnd = line.date!.length;
   let bodyFrom = skipSpaces(t, markEnd, line.end);
   if (t[bodyFrom] === ",") bodyFrom = skipSpaces(t, bodyFrom + 1, line.end);
-  const slash = /[ \t]\/(?=[ \t]|$)/g;
-  slash.lastIndex = bodyFrom;
-  const slashMatch = slash.exec(t.slice(0, line.end));
-  let colon: number | undefined;
-  if (slashMatch) {
-    for (let i = slashMatch.index; i >= bodyFrom; i--) {
-      if (t[i] === ":" && isSpace(t[i + 1])) {
-        colon = i;
-        break;
-      }
-    }
-  }
+  const split = splitHeader(t, bodyFrom, line.end, settings);
   // Step back over the tag groups, as the parser reads them.
-  const groupsEnd = backSpaces(t, colon ?? line.end, bodyFrom);
+  const groupsEnd = backSpaces(t, split.head.to, bodyFrom);
   let groupsStart = groupsEnd;
   let memoEnd = groupsEnd;
   while (memoEnd > bodyFrom && t[memoEnd - 1] === "]") {
@@ -212,7 +202,7 @@ function headerParts(line: ClassifiedLine): HeaderParts {
     memoEnd,
     groupsStart,
     groupsEnd,
-    ...(colon !== undefined && { colon, slash: slashMatch!.index + 1 }),
+    ...(split.colon !== undefined && { colon: split.colon, slash: split.slash! }),
     end: line.end,
   };
 }
@@ -243,7 +233,7 @@ function shapeOf(r: Reading, entry: Entry): Shape {
     const i = lineIndex(r, l.source!.line.from);
     return i === first ? undefined : classified(r, i);
   });
-  return { header, parts: headerParts(header), postings, lineOf, from: header.from, to: nextLineStart(r.text, entry.source!.to) };
+  return { header, parts: headerParts(header, r.resolved), postings, lineOf, from: header.from, to: nextLineStart(r.text, entry.source!.to) };
 }
 
 /** What a posting line holds, as written. */
@@ -505,7 +495,7 @@ function headerChanges(e: EntryEdit): TextChange[] {
 
   const memoChanged = (existing.memo ?? "") !== (entry.memo ?? "");
   const tagsChanged = (existing.tags ?? []).join() !== (entry.tags ?? []).join();
-  const memo = entry.memo ?? "";
+  const memo = formatMemo(entry.memo ?? "", r.resolved);
   const group = entry.tags?.length ? `[${entry.tags.join(", ")}]` : "";
   const hasGroups = p.groupsStart < p.groupsEnd;
   // A word needs a space between it and the date.

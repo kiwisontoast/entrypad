@@ -27,6 +27,8 @@ export interface EntrypadSettings {
     semicolonComments: boolean;
     /** Allow a comment after the content on the same line. */
     endOfLineComments: boolean;
+    /** A memo wrapped in double quotes is read without them, so it can hold a colon and slash or square brackets. */
+    quotedMemos: boolean;
     /** Treat non-breaking spaces (common in text pasted from Word) as ordinary spaces. */
     normalizeSpaces: boolean;
     /** A blank line ends the entry above it. */
@@ -171,6 +173,7 @@ function coreDefaults(): EntrypadSettings {
       hashComments: true,
       semicolonComments: true,
       endOfLineComments: false,
+      quotedMemos: true,
       normalizeSpaces: true,
       blankLineEndsEntry: true,
       thousandsSuffix: true,
@@ -287,6 +290,14 @@ export const settingsSpec: readonly SettingSpec[] = [
     group: "Reading the shorthand",
     label: "Allow comments at the end of a line",
     description: "When off, a memo such as Invoice #12 is read as written.",
+    scope: "file",
+    ...onOff,
+  },
+  {
+    key: "parsing.quotedMemos",
+    group: "Reading the shorthand",
+    label: "Read a memo in double quotes without the quotes",
+    description: 'Lets a memo such as "Rent [March]" or "Transfer: checking / savings" be read as written. Two double quotes inside stand for one.',
     scope: "file",
     ...onOff,
   },

@@ -409,3 +409,36 @@ describe("columnField", () => {
     expect(columnField("Department")).toBeUndefined();
   });
 });
+
+describe("importRows: memos and names the shorthand must hold exactly", () => {
+  const csv = (memo: string, account = "Rent Expense") => `Date,Account,Memo,Debit,Credit\n3/5/2026,${account},${memo},500,\n3/5/2026,Cash,,,500\n`;
+  const first = (text: string) => rows(text).book.entries[0]!;
+
+  it("keeps a memo with a colon and a slash, without inventing postings", () => {
+    const e = first(csv("Transfer: checking / savings", "Savings"));
+    expect(e.memo).toBe("Transfer: checking / savings");
+    expect(e.lines).toHaveLength(2);
+    expect(rows(csv("Transfer: checking / savings", "Savings")).text).toContain('"Transfer: checking / savings"');
+  });
+
+  it("keeps a memo ending in square brackets, with no unknown tag", () => {
+    expect(first(csv("Rent [March]")).memo).toBe("Rent [March]");
+    expect(rows(csv("Rent [March]")).book.entries).toHaveLength(1);
+    expect(parse(rows(csv("Rent [March]")).text, s(), { today }).diagnostics.map((d) => d.code)).not.toContain("unknown-tag");
+  });
+
+  it("keeps a memo that starts with a comma, or is wrapped in double quotes", () => {
+    expect(first(csv('", Payroll"')).memo).toBe(", Payroll");
+    expect(first(csv('"""Final"""')).memo).toBe('"Final"');
+  });
+
+  it("writes an ordinary memo as it was", () => {
+    expect(rows(csv("Invoice #12 for March")).text).toContain("  Invoice #12 for March\n");
+  });
+
+  it("keeps an account name that starts with a double quote", () => {
+    const e = first(csv("x", '"""Big"" Co"'));
+    expect(e.lines).toHaveLength(2);
+    expect(e.lines[0]!.account).toBe('"Big" Co');
+  });
+});

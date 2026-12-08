@@ -44,6 +44,14 @@ const expectations: (((r: ParseResult) => void) | { skip: string })[] = [
     ]);
   },
   { skip: "header line template" },
+  // Memos in double quotes
+  (r) => {
+    expect(r.book.entries.map((e) => [e.memo, e.tags, summary(e.lines)])).toEqual([
+      ["Rent [March]", ["operating"], []],
+      ["Transfer: checking / savings", undefined, ["dr Savings 500", "cr cash 500"]],
+    ]);
+    expect(r.diagnostics.filter((d) => d.code === "unknown-tag" || d.code === "unreadable-line")).toEqual([]);
+  },
   { skip: "posting line template" },
   // dr and cr override indentation
   (r) => expect(summary(r.book.entries[0]!.lines)).toEqual(["dr equipment 8000", "cr cash 4000", "cr notes-payable 4000"]),

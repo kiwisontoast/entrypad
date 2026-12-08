@@ -376,3 +376,36 @@ describe("recovery", () => {
     }
   });
 });
+
+describe("memos in double quotes", () => {
+  const memo = (header: string, settings = s()) => read(`${header}\n  Cash 1\n      Common Stock 1\n`, settings).book.entries[0]!;
+
+  it("reads a memo in double quotes without them, with two double quotes standing for one", () => {
+    expect(memo('Jan 5 "Rent [March]"').memo).toBe("Rent [March]");
+    expect(memo('Jan 5 "Transfer: checking / savings"')).toMatchObject({ memo: "Transfer: checking / savings" });
+    expect(memo('Jan 5 "Transfer: checking / savings"').lines).toHaveLength(2);
+    expect(memo('Jan 5 "He said ""hello"""').memo).toBe('He said "hello"');
+    expect(memo('Jan 5 ", Payroll"').memo).toBe(", Payroll");
+  });
+
+  it("reads tags and the one-line form after a quoted memo", () => {
+    expect(memo('Jan 5 "Rent [March]"   [operating]')).toMatchObject({ memo: "Rent [March]", tags: ["operating"] });
+    const e = read('Jan 5 "a: b / c" [operating]: Cash 5 / Common Stock 5\n').book.entries[0]!;
+    expect([e.memo, e.tags, summary(e.lines)]).toEqual(["a: b / c", ["operating"], ["dr cash 5", "cr common-stock 5"]]);
+  });
+
+  it("reads quotes as written when more than tags follow them, or when the setting is off", () => {
+    expect(memo('Jan 5 "Big" order').memo).toBe('"Big" order');
+    expect(memo('Jan 5 "Rent"', s("parsing.quotedMemos", false)).memo).toBe('"Rent"');
+    expect(memo('Jan 5 "unclosed').memo).toBe('"unclosed');
+  });
+});
+
+describe("double quotes inside quoted names", () => {
+  it("reads two double quotes in a quoted name as one, in postings and directives", () => {
+    const r = read('account "Bob\'s ""Best""" expense alias """B"""\n\nJan 5 x\n  """Big"" Co" 500\n      Cash 500\n');
+    expect(r.book.chart.at(-1)).toMatchObject({ name: 'Bob\'s "Best"', aliases: ['"B"'] });
+    expect(r.book.entries[0]!.lines[0]!.account).toBe('"Big" Co');
+    expect(r.diagnostics.map((d) => d.code)).toEqual([]);
+  });
+});
