@@ -63,6 +63,23 @@ describe("the code block processor", () => {
     expect(el.querySelectorAll("svg").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("reads the finance pack's blocks and draws its visuals by show name", async () => {
+    const project = `project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+`;
+    const { el } = await render(await loadPlugin(), project);
+    expect(visualsIn(el)).toEqual(["npv"]);
+    expect(el.querySelector("svg")).not.toBeNull();
+    expect(el.querySelector(".entrypad-errors")).toBeNull();
+    // The reference's NPV for this project (docs/finance.md).
+    expect(el.textContent).toContain("711.32");
+  });
+
   it("uses the palette colours that styles.css maps to Obsidian's theme", async () => {
     const { el } = await render(await loadPlugin(), opening);
     const fills = new Set(Array.from(el.querySelectorAll("[fill]")).map((n) => n.getAttribute("fill")));

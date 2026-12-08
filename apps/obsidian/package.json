@@ -13,6 +13,7 @@
   "dependencies": {
     "@entrypad/core": "workspace:*",
     "@entrypad/markdown": "workspace:*",
+    "@entrypad/pack-finance": "workspace:*",
     "@entrypad/react": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
