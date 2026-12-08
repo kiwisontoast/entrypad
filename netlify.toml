@@ -20,3 +20,39 @@
   to = "https://entrypad.devshroff.com/:splat"
   status = 301
   force = true
+
+# Security headers. Netlify may apply every rule a path matches and join
+# values of the same header, and a browser enforces each policy it gets, so
+# no path matches more than one Content-Security-Policy rule: a policy on
+# /* would also reach the embed and stop other sites framing it. The rule
+# for every path sets only headers no other rule sets.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# The pages: scripts, styles, fonts and font fetches come from the site
+# itself. Inline styles are allowed for the editor and the visuals; data:
+# and blob: images and data: fonts are what PNG, GIF and clipboard exports
+# draw with. No other site may frame these pages.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/editor/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/docs/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+# The embed is made to be framed by any site.
+[[headers]]
+  for = "/embed/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors *"
