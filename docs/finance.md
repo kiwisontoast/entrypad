@@ -232,7 +232,7 @@ For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent
 - A payment's window ends on its due date plus the grace days (the `loan.graceDays` setting, 7 by default), or on the day before the next payment's due date if that comes sooner.
 - It starts the day after the previous payment's window ends; the first payment's window starts the day after the loan is taken out.
 
-So an entry counts toward the latest payment due on or before it when it is no more than the grace days late, and toward the next payment otherwise. A payment due on Saturday 3 October and posted on Monday 5 October counts toward the 3 October payment. With `set loan.graceDays 0` it counts toward the next payment, and the 3 October payment is reported as not recorded. In each window:
+So an entry counts towards the latest payment due on or before it when it is no more than the grace days late, and towards the next payment otherwise. A payment due on Saturday 3 October and posted on Monday 5 October counts towards the 3 October payment. With `set loan.graceDays 0` it counts towards the next payment, and the 3 October payment is reported as not recorded. In each window:
 
 - **Principal** recorded is the net debits (debits less credits) to the loan's account.
 - **Interest** recorded is the net debits to the loan's interest account: the account its `interest` part names, or else Interest Expense. Because credits count, an accrual that is reversed and then recorded again with the payment counts once. Interest accrued at a month end and paid with the next payment counts, and so does interest recorded with the payment itself.
@@ -266,7 +266,7 @@ Feb 20 Counter sales
     Sales Revenue
 ```
 
-Once the payment's window has closed (the 20 February entry shows the book has moved past it), the hint flags the principal: the schedule repays $152.53 with the payment due February 3, 2026, and the book records $150.00 in Notes Payable for it.
+Once the payment's window has closed (the 20 February entry shows the book has moved past it), the hint flags the principal: the schedule repays $152.53 with the payment due 3 February 2026, and the book records $150.00 in Notes Payable for it.
 
 A `show loan` line refers to the book's first loan, or to the one its option names, as in `show loan: Bank loan`. Nothing draws it yet, since the loan visual is still to come.
 
@@ -292,7 +292,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `dcf.multipleStep` | `0.5x` | Exit multiple step between columns, when the terminal value is a multiple: `0.5x`, `1x` or `2x` |
 | `project.paybackDecimals` | `1` | Decimal places for payback and discounted payback, `0` to `4` |
 | `project.rateStep` | `0.25%` | In the project visual, how far the rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
-| `loan.graceDays` | `7` | How many days after a loan payment's due date an entry still counts toward that payment, `0` to `31`, unless the next payment falls due first |
+| `loan.graceDays` | `7` | How many days after a loan payment's due date an entry still counts towards that payment, `0` to `31`, unless the next payment falls due first |
 
 ## Checks
 

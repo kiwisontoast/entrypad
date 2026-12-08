@@ -141,6 +141,24 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
     return undefined;
   }
 
+  // An unquoted account name that holds one of the line's words, as in
+  // `interest Interest Expense`, leaves its part empty and starts another
+  // part that then appears twice. Say what is wrong once, rather than the
+  // two confusing findings that would follow.
+  for (const [i, part] of parts.entries()) {
+    const next = parts[i + 1];
+    if (part.values.length || (part.key !== "account" && part.key !== "interest") || !next) continue;
+    if (next.key !== part.key && parts.filter((p) => p.key === next.key).length < 2) continue;
+    const words = [next.keyToken, ...next.values];
+    const name = line.text.slice(next.keyToken.span.from, words[words.length - 1]!.span.to);
+    flag(
+      "unreadable-line",
+      `The account name "${name}" contains "${next.keyToken.text}", one of the loan line's words, so it needs double quotes: ${part.key} "${name}"`,
+      { from: part.keyToken.span.from, to: words[words.length - 1]!.span.to },
+    );
+    return undefined;
+  }
+
   const seen = new Set<Keyword>();
   let account: { name: string; span: Span } | undefined;
   let interest: { name: string; span: Span } | undefined;
@@ -194,8 +212,8 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
       }
       case "rate": {
         const r = one === undefined ? undefined : parsePercent(one);
-        if (!r || !r.ok) flag("unreadable-line", `The rate "${valueText}" ${r && !r.ok ? r.problem : "should be one percentage, e.g. rate 6%"}`, valueSpan);
-        else if (r.bp < 0) flag("unreadable-line", `The rate "${valueText}" is negative`, valueSpan);
+        if (!r || !r.ok) flag("invalid-amount", `The rate "${valueText}" ${r && !r.ok ? r.problem : "should be one percentage, e.g. rate 6%"}`, valueSpan);
+        else if (r.bp < 0) flag("invalid-amount", `The rate "${valueText}" is negative`, valueSpan);
         else rate = r.bp;
         break;
       }

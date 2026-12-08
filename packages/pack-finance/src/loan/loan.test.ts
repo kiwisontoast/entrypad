@@ -60,9 +60,15 @@ describe("the loan line", () => {
     expect(other.loans[0]!.interest).toBe("Bank Charges");
     expect(other.found).toEqual([["unknown-account", '"Bank Charges" isn\'t in the chart', "Bank Charges"]]);
 
-    const wrong = findings(LINE.replace("principal", "interest Interest Payable principal"));
+    const wrong = findings(LINE.replace("principal", "interest Interest Expense principal"));
     expect(wrong.loans).toEqual([]);
-    expect(wrong.found[0]![1]).toMatch(/^Write a value after interest\. An account name that contains one of the loan line's words goes in double quotes/);
+    expect(wrong.found).toEqual([
+      [
+        "unreadable-line",
+        `The account name "Interest Expense" contains "Interest", one of the loan line's words, so it needs double quotes: interest "Interest Expense"`,
+        "interest Interest Expense",
+      ],
+    ]);
     const liability = findings(LINE.replace("principal", 'interest "Interest Payable" principal'));
     expect(liability.loans).toEqual([]);
     expect(liability.found).toEqual([
@@ -90,9 +96,9 @@ describe("the loan line", () => {
       ["loan Bank account Notes Payable", "unreadable-line", /^Write it as: loan "Bank loan"/, "loan Bank account Notes Payable"],
       [line({ principal: "-6,000" }), "invalid-amount", /principal "-6,000" is negative/, "-6,000"],
       [line({ principal: "0" }), "invalid-amount", /is zero/, "0"],
-      [line({ rate: "6" }), "unreadable-line", /The rate "6" needs a % sign/, "6"],
-      [line({ rate: "6.125%" }), "unreadable-line", /hundredth of a percent/, "6.125%"],
-      [line({ rate: "-1%" }), "unreadable-line", /is negative/, "-1%"],
+      [line({ rate: "6" }), "invalid-amount", /The rate "6" needs a % sign/, "6"],
+      [line({ rate: "6.125%" }), "invalid-amount", /hundredth of a percent/, "6.125%"],
+      [line({ rate: "-1%" }), "invalid-amount", /is negative/, "-1%"],
       [line({ term: "three years" }), "unreadable-line", /term as a number of years or months/, "term three years"],
       [line({ term: "51 years" }), "unreadable-line", /50 years at most/, "51 years"],
       [line({ term: "18 months", payments: "annually" }), "unreadable-line", /whole number of years/, "18 months"],
@@ -111,10 +117,18 @@ describe("the loan line", () => {
     const tiny = findings(line({ principal: "0.05", term: "30 years" }));
     expect(tiny.loans).toEqual([]);
     expect(tiny.found).toEqual([["invalid-amount", "The principal is too small for 360 payments: each payment would round to $0.00", "0.05"]]);
-    // An account name holding a keyword needs quotes; unquoted, the line falls apart at it.
+    // An account name holding a keyword needs quotes, and the one finding says so.
     const unquoted = findings(line({ account: "Term Loan" }));
     expect(unquoted.loans).toEqual([]);
-    expect(unquoted.found[0]![1]).toMatch(/^Write a value after account/);
+    expect(unquoted.found).toEqual([
+      [
+        "unreadable-line",
+        `The account name "Term Loan" contains "Term", one of the loan line's words, so it needs double quotes: account "Term Loan"`,
+        "account Term Loan",
+      ],
+    ]);
+    // An empty part followed by a different one keeps the plain message.
+    expect(findings(line({ account: "" })).found[0]![1]).toMatch(/^Write a value after account\./);
     for (const [text, code, message, flagged] of cases) {
       const { loans, found } = findings(text);
       expect(loans, text).toEqual([]);
@@ -454,7 +468,7 @@ Oct 20 Counter sales
     Sales Revenue
 `;
 
-  it("counts a payment posted within the grace days toward the payment due", () => {
+  it("counts a payment posted within the grace days towards the payment due", () => {
     expect(read(LATE()).diagnostics).toEqual([]);
     expect(hints(LATE())).toEqual([]);
     expect(hints(LATE(2))).toEqual([]);

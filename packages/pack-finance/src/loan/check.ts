@@ -6,9 +6,9 @@
  * ends on its due date plus the grace days (`loan.graceDays`), or on the day
  * before the next payment's due date if that comes first, and starts the
  * day after the previous payment's window ends (the first starts the day
- * after the loan is taken out). Put another way, an entry counts toward the
+ * after the loan is taken out). Put another way, an entry counts towards the
  * latest payment due on or before it when it is no more than the grace days
- * late, and otherwise toward the next payment due. In a payment's window:
+ * late, and otherwise towards the next payment due. In a payment's window:
  *
  * - principal recorded is the net debits (debits less credits) to the
  *   loan's account;
