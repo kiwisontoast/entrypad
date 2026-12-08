@@ -188,6 +188,8 @@ declare global {
       setText: (text: string) => void;
       book: () => Book;
       analysis: () => Analysis;
+      /** Puts the cursor (or a selection) in the text, as a reader would. */
+      select: (from: number, to?: number) => void;
     };
   }
 }
@@ -357,6 +359,10 @@ function App() {
       setText: (t) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: t } }),
       book: () => analyse(view.state.doc.toString(), settingsRef.current).book,
       analysis: () => analyse(view.state.doc.toString(), settingsRef.current),
+      select: (from, to = from) => {
+        view.focus();
+        view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true, userEvent: "select" });
+      },
     };
     return () => {
       narrow.removeEventListener("change", rewrap);

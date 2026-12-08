@@ -4,6 +4,12 @@ import type { Page } from "@playwright/test";
 import { center, grabPoint, openSpike } from "./helpers.js";
 import type { Point } from "./helpers.js";
 
+/** What the editor perf test keeps on the page to time keystrokes. */
+interface Timing {
+  __t0: number;
+  __longEnds: number[];
+}
+
 interface Stats {
   n: number;
   p50: number;
@@ -199,26 +205,61 @@ test.describe("drag performance", () => {
         }));
         const pageElements = await page.evaluate(() => document.querySelectorAll("*").length);
 
-        // A keystroke at the end of the text, timed from the key going down
-        // until the main thread is free after the redraw, twice.
+        // Each keystroke is timed from the key going down: until the main thread
+        // is free after the next frame (what the reader feels while typing), and
+        // until the page is idle again with every visual redrawn (settled).
         await page.evaluate(() => {
-          document.addEventListener("keydown", () => ((window as unknown as { __t0: number }).__t0 = performance.now()), true);
+          const w = window as unknown as Timing;
+          w.__longEnds = [];
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) w.__longEnds.push(e.startTime + e.duration);
+          }).observe({ type: "longtask" });
+          document.addEventListener("keydown", () => (w.__t0 = performance.now()), true);
         });
+        const timeKey = async (key: string) => {
+          await page.keyboard.press(key);
+          return page.evaluate(
+            () =>
+              new Promise<{ frame: number; settled: number }>((resolve) =>
+                requestAnimationFrame(() =>
+                  setTimeout(() => {
+                    const w = window as unknown as Timing;
+                    const frame = performance.now() - w.__t0;
+                    // Idle once no long task has ended for half a second.
+                    const check = () => {
+                      const last = Math.max(w.__t0 + frame, ...w.__longEnds);
+                      if (performance.now() - last >= 500) resolve({ frame, settled: last - w.__t0 });
+                      else setTimeout(check, 100);
+                    };
+                    check();
+                  }),
+                ),
+              ),
+          );
+        };
+        const keys = async (list: string[]) => {
+          const out: { frame: number; settled: number }[] = [];
+          for (const key of list) out.push(await timeKey(key));
+          return { frame: out.map((t) => Math.round(t.frame)), settled: out.map((t) => Math.round(t.settled)) };
+        };
+
+        // A space at the end of the text and back: the book itself doesn't change.
         await page.locator(".cm-content").click({ timeout: 120_000 });
         await page.keyboard.press("Control+End");
         await page.waitForTimeout(300);
-        const keystrokes: number[] = [];
-        for (const key of [" ", "Backspace"]) {
-          await page.keyboard.press(key);
-          keystrokes.push(
-            await page.evaluate(
-              () => new Promise<number>((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now() - (window as unknown as { __t0: number }).__t0)))),
-            ),
-          );
-        }
+        const atEnd = await keys([" ", "Backspace"]);
+        // A digit typed into an amount in January (the month the cards show) and
+        // taken out again: every figure from there on changes, twice.
+        await page.evaluate(() => {
+          const text = window.__editor.text();
+          const at = text.indexOf("2,350", text.indexOf("Jan 4  Flour"));
+          window.__editor.select(at);
+        });
+        await page.waitForTimeout(300);
+        const inAmount = await keys(["1", "Backspace"]);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 
-        const row = { component: "editor, full-year book", byMonth, cpu, loadMs: Math.round(loadMs), ...cards, pageElements, keystrokeMs: keystrokes.map(Math.round) };
+        const row = { component: "editor, full-year book", byMonth, cpu, loadMs: Math.round(loadMs), ...cards, pageElements, keystrokeMs: atEnd.frame, settledMs: atEnd.settled, editMs: inAmount.frame, editSettledMs: inAmount.settled };
         results.push(row);
         console.log(`[perf] ${JSON.stringify(row)}`);
         await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
