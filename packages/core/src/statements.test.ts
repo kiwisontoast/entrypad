@@ -69,6 +69,59 @@ describe("trialBalance", () => {
     expect(tb.rows.some((r) => r.account.id === "land")).toBe(false);
   });
 
+  it("lists the accounts by type, with declared accounts in their type's place", () => {
+    const book = read(`book "B" period 2026-01-01..2026-12-31
+account "Delivery Vans" asset group property-plant-equipment
+account "Term Loan" liability group long-term-liabilities
+open Cash 1,000
+open Delivery Vans 30,000
+open Term Loan 25,000
+open Common Stock 6,000
+
+Jan 5 Sales: Cash 3,000 / Sales Revenue 3,000
+`);
+    expect(trialBalance(book).rows.map((r) => r.account.name)).toEqual(["Cash", "Delivery Vans", "Term Loan", "Common Stock", "Sales Revenue"]);
+  });
+
+  it("puts each contra account straight after the account it offsets, and keeps chart order within a type", () => {
+    expect(trialBalance(shop).rows.map((r) => r.account.id)).toEqual([
+      "cash",
+      "inventory",
+      "delivery-vans",
+      "accumulated-depreciation-vans",
+      "accounts-payable",
+      "notes-payable",
+      "interest-payable",
+      "income-taxes-payable",
+      "retained-earnings",
+      "dividends",
+      "sales-revenue",
+      "sales-returns",
+      "interest-revenue",
+      "cost-of-goods-sold",
+      "wages-expense",
+      "depreciation-expense",
+      "interest-expense",
+      "income-tax-expense",
+    ]);
+    const book = read(`account "Accumulated Depreciation, Buildings Wing" asset contra "Buildings"
+open Buildings 50,000
+open Equipment 8,000
+open Accumulated Depreciation, Buildings Wing 1,000
+open Accumulated Depreciation, Buildings 2,000
+open Accumulated Depreciation, Equipment 500
+open Common Stock 54,500
+`);
+    expect(trialBalance(book).rows.map((r) => r.account.name)).toEqual([
+      "Buildings",
+      "Accumulated Depreciation, Buildings",
+      "Accumulated Depreciation, Buildings Wing",
+      "Equipment",
+      "Accumulated Depreciation, Equipment",
+      "Common Stock",
+    ]);
+  });
+
   it("covers only the first entries when given at, and memoises", () => {
     expect(trialBalance(shop, 1).rows.map((r) => r.account.id)).toEqual(["cash", "retained-earnings"]);
     expect(trialBalance(shop)).toBe(trialBalance(shop));

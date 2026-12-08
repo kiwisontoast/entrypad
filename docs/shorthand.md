@@ -282,7 +282,7 @@ Revenue, expenses and dividends count towards retained earnings until an entry t
 
 ### Trial balance
 
-Every account with a balance, in chart order, with the balance in the debit or the credit column, and the two column totals. Accounts that net to zero are left out. Closing entries count here, so after closing it is the post-closing trial balance.
+Every account with a balance, with the balance in the debit or the credit column, and the two column totals. The accounts are listed by type (assets, liabilities, equity, revenue, then expenses), each contra account straight after the account it offsets, and otherwise in chart order. An account declared with an `account` line therefore appears among the others of its type, not at the end: Delivery Vans among the assets and Accumulated Depreciation, Vans straight after it. Accounts that net to zero are left out. Closing entries count here, so after closing it is the post-closing trial balance.
 
 ### Income statement
 

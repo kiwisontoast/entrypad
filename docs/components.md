@@ -64,7 +64,7 @@ Assets against liabilities plus equity, as two stacked bars drawn to the same sc
 
 ## TrialBalance
 
-Every account with a balance, in a debit or a credit column, with the totals. Rows light up when you point at an entry in another visual. Read-only. With `accounts`, it shows those rows and totals only those. `footColumns` works as for `StatementFlow`.
+Every account with a balance, in a debit or a credit column, with the totals. Accounts are listed by type (assets, liabilities, equity, revenue, then expenses), each contra account straight after the account it offsets, and otherwise in chart order. Rows light up when you point at an entry in another visual. Read-only. With `accounts`, it shows those rows and totals only those. `footColumns` works as for `StatementFlow`.
 
 ## StatementFlow
 

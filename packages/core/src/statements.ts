@@ -1,6 +1,6 @@
 import { accountGroups, effectiveGroup } from "./groups.js";
 import type { AccountGroup } from "./groups.js";
-import type { Account, Book, Entry } from "./types.js";
+import type { Account, AccountType, Book, Entry } from "./types.js";
 import { entriesUpTo, ledger, memo } from "./views.js";
 import type { At } from "./views.js";
 
@@ -13,7 +13,11 @@ export interface TrialBalanceRow {
 }
 
 export interface TrialBalance {
-  /** Every account with a balance, in chart order. Accounts that net to zero are left out. */
+  /**
+   * Every account with a balance: assets, liabilities, equity, revenue and
+   * expenses, each contra account straight after the account it offsets,
+   * and otherwise in chart order. Accounts that net to zero are left out.
+   */
   rows: TrialBalanceRow[];
   debits: number;
   credits: number;
@@ -130,16 +134,60 @@ function section(book: Book, net: Map<string, number>, id: AccountGroup, groups:
   return { id, lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
 }
 
+const typeOrder: readonly AccountType[] = ["asset", "liability", "equity", "revenue", "expense"];
+
+/** The trial balance order of every account, worked out once per chart. */
+const trialBalanceOrderCache = new WeakMap<readonly Account[], Account[]>();
+
+/**
+ * The chart in trial balance order: by type (assets, liabilities, equity,
+ * revenue, expenses), each contra account straight after the account it
+ * offsets, and otherwise in chart order. Accounts declared with `account`
+ * lines are added to the end of the chart, so this puts them in their type's
+ * place, as an account number would.
+ */
+function trialBalanceOrder(chart: readonly Account[]): Account[] {
+  let order = trialBalanceOrderCache.get(chart);
+  if (order) return order;
+  const byId = new Map(chart.map((a) => [a.id, a]));
+  // A contra account goes after the account it offsets when that is of the same type.
+  const baseOf = (a: Account) => {
+    const base = a.contraOf === undefined ? undefined : byId.get(a.contraOf);
+    return base && base !== a && base.type === a.type ? base : undefined;
+  };
+  const contras = new Map<string, Account[]>();
+  for (const a of chart) {
+    const base = baseOf(a);
+    if (base) contras.set(base.id, [...(contras.get(base.id) ?? []), a]);
+  }
+  order = [];
+  const placed = new Set<string>();
+  const place = (a: Account) => {
+    if (placed.has(a.id)) return;
+    placed.add(a.id);
+    order!.push(a);
+    for (const c of contras.get(a.id) ?? []) place(c);
+  };
+  for (const type of typeOrder) {
+    for (const a of chart) if (a.type === type && !baseOf(a)) place(a);
+    // Contra accounts that offset each other in a circle have no base to follow: they keep their chart place.
+    for (const a of chart) if (a.type === type) place(a);
+  }
+  trialBalanceOrderCache.set(chart, order);
+  return order;
+}
+
 /**
  * Every account's balance in a debit or a credit column, after the first
- * `at` entries. Closing entries count, so after closing this is the
- * post-closing trial balance.
+ * `at` entries, in trial balance order (see `trialBalanceOrder`). Closing
+ * entries count, so after closing this is the post-closing trial balance.
  */
 export const trialBalance = memo((book: Book, at: At): TrialBalance => {
   const rows: TrialBalanceRow[] = [];
   let debits = 0;
   let credits = 0;
-  for (const { account, debits: dr, credits: cr } of ledger(book, at).values()) {
+  const ledgers = ledger(book, at);
+  for (const { account, debits: dr, credits: cr } of trialBalanceOrder(book.chart).map((a) => ledgers.get(a.id)!)) {
     const net = dr - cr;
     if (net === 0) continue;
     rows.push({ account, debit: Math.max(net, 0), credit: Math.max(-net, 0) });
