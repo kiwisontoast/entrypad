@@ -102,6 +102,17 @@ export const dcfSettingSpecs: readonly PackSetting[] = [
     ],
     default: "0.5x",
   },
+  {
+    key: "dcf.dragStep",
+    group: "Discounted cash flow",
+    label: "Drag step",
+    description:
+      "How far one step of a rate handle in the DCF moves, by drag or by arrow key (Shift moves ten). The exit multiple moves by the same number as a multiple: 0.1% moves it 0.1x.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["0.01%", "0.05%", "0.1%", "0.25%", "0.5%", "1%"]),
+    default: "0.1%",
+  },
 ];
 
 export const dcfChecks: readonly PackCheck[] = [
@@ -127,6 +138,12 @@ export interface DcfSettings {
   growthStep: number;
   /** Hundredths of a times. */
   multipleStep: number;
+  /**
+   * One step of a rate handle in the visual, in basis points. The exit
+   * multiple moves by the same number in hundredths of a times, so 0.1%
+   * (10) moves it 0.1x.
+   */
+  dragStep: number;
 }
 
 const bp = (text: unknown, fallback: string) => {
@@ -147,5 +164,6 @@ export function dcfSettings(settings: EntrypadSettings): DcfSettings {
     waccStep: bp(get("dcf.waccStep"), "1%"),
     growthStep: bp(get("dcf.growthStep"), "0.5%"),
     multipleStep: parseMultiple(step) ?? 50,
+    dragStep: bp(get("dcf.dragStep"), "0.1%"),
   };
 }

@@ -129,6 +129,35 @@ test.describe("discounted cash flow", () => {
     await expect(page.locator("#dcf-bar-0 title")).toContainText(fcf2027!.slice(0, fcf2027!.indexOf(", is a present value")));
   });
 
+  test("during a growth drag the grid waits, dimmed, and is worked out again on the drop", async ({ page }) => {
+    await openDcf(page);
+    const centre = await page.locator("#dcf-cell-2-2 text").textContent();
+    await scrollTo(handle(page, "growth.0"));
+    const from = await center(handle(page, "growth.0"));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 6, { steps: 2 });
+    await page.mouse.move(from.x, from.y - 40, { steps: 8 });
+    await expect(page.locator("#dcf-grid-head")).toContainText("Recalculated when you let go");
+    await expect(page.locator("#dcf-cell-2-2 text")).toHaveText(centre!);
+    await page.mouse.up();
+    await expect(page.locator("#dcf-grid-head")).toContainText("WACC down the side");
+    // A higher first year's growth raises every later year, so the centre's value rises.
+    await expect(page.locator("#dcf-cell-2-2 text")).not.toHaveText(centre!);
+    await expect(page.locator("#dcf-grid-current")).not.toHaveAttribute("opacity", "0");
+  });
+
+  test("dcf.dragStep sets how far a step moves", async ({ page }) => {
+    await openDcf(page);
+    await page.evaluate(() => window.__dcf.setText(`set dcf.dragStep 0.25%
+${window.__dcf.text()}`));
+    await handle(page, "wacc").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 11.5%");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => modelLine(page, "wacc")).toBe("wacc 9%");
+  });
+
   test("the arrow keys move along the margin line and change a year", async ({ page }) => {
     await openDcf(page);
     await handle(page, "margin.1").focus();
@@ -151,6 +180,12 @@ test.describe("discounted cash flow", () => {
     await expect(page.locator("#dcf")).toContainText("2027 free cash flow, built up");
     await expect(page.locator("#dcf-st-fcf")).toContainText(money(want.years[0]!.fcf));
     await expect(page.locator("#dcf")).toContainText("2026, from the book");
+
+    // Working capital rises in 2027 but fell over the book's 2026, so each has its own line, labeled by its sign.
+    await expect(page.locator("#dcf-st-nwc")).toContainText("Increase in working capital");
+    await expect(page.locator("#dcf-st-nwc")).toContainText("(14,646.95)");
+    await expect(page.locator("#dcf-st-nwc-base")).toContainText("Decrease in working capital");
+    await expect(page.locator("#dcf-st-nwc-base")).toContainText("11,297.17");
 
     // Pointing to the base year's D&A lights the depreciation rows on the cash flow statement.
     const lit = page.locator('#dcf-cash-flow [id^="cf-adj-"] > rect[fill="#e3effb"]');
@@ -249,50 +284,71 @@ test.describe("discounted cash flow by touch", () => {
 test.describe("discounted cash flow performance", () => {
   test.use({ viewport: { width: 1280, height: 1300 } });
 
-  for (const cpu of process.env.PERF_FULL === "1" ? [1, 4] : [1]) {
+  // At 1x and at 4x CPU slowdown (a mid-range tablet). The counts (states
+  // drawn, elements Dragology walks per state) don't depend on the machine's
+  // load, so they are always checked. Frame times do: other work on the
+  // machine stretches them, so the 4x targets (p95 within two frames, none
+  // over 100 ms, drops included) are checked with PERF_FULL=1, on a quiet
+  // machine.
+  for (const cpu of [1, 4]) {
     test(`dragging the WACC and a growth point, ${cpu}x CPU slowdown`, async ({ page }, testInfo) => {
       test.setTimeout(120_000);
       await openDcf(page);
+      // Dragology walks and blends every element it lifts (it marks them with
+      // data-path); the memoised parts it doesn't. Before they were parts it
+      // walked 375 elements per state.
+      const walked = await page.locator("#dcf svg [data-path]").count();
       const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Performance.enable");
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
-      // Frame intervals while dragging, from the page itself.
+      // Every frame's interval, with whether a drag was under way when it ended.
       await page.evaluate(() => {
-        const w = window as unknown as { __frames: number[]; __stop: boolean };
+        const w = window as unknown as { __frames: [number, boolean][]; __stop: boolean };
         w.__frames = [];
         w.__stop = false;
         let last = performance.now();
         const tick = (now: number) => {
-          w.__frames.push(now - last);
+          w.__frames.push([now - last, window.__dcf.status() === "dragging"]);
           last = now;
           if (!w.__stop) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       });
+      const script = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "ScriptDuration")!.value;
       const renders0 = await page.evaluate(() => window.__dcf.renders);
+      let dragScript = 0;
       const drag = async (name: string, dy: number) => {
         const from = await center(handle(page, name));
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
+        const before = await script();
         await page.mouse.move(from.x, from.y - 4, { steps: 2 });
         // Up and back down over the same values, so previews are reused.
         await page.mouse.move(from.x, from.y - dy, { steps: 30 });
         await page.mouse.move(from.x, from.y + dy, { steps: 30 });
         await page.mouse.move(from.x, from.y, { steps: 15 });
+        dragScript += (await script()) - before;
         await page.mouse.up();
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(800);
       };
       await drag("wacc", 60);
       await drag("growth.2", 40);
-      const frames: number[] = await page.evaluate(() => {
-        const w = window as unknown as { __frames: number[]; __stop: boolean };
+      const frames: [number, boolean][] = await page.evaluate(() => {
+        const w = window as unknown as { __frames: [number, boolean][]; __stop: boolean };
         w.__stop = true;
         return w.__frames.slice(1);
       });
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       const renders = (await page.evaluate(() => window.__dcf.renders)) - renders0;
-      const sorted = [...frames].sort((a, b) => a - b);
-      const at = (q: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
-      const row = { component: "Dcf", cpu, renders, frames: frames.length, frameP50: at(0.5), frameP95: at(0.95), frameMax: at(1), over33ms: frames.filter((f) => f > 33.4).length };
+      const stats = (list: number[]) => {
+        const sorted = [...list].sort((a, b) => a - b);
+        const at = (q: number) => Math.round((sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0) * 10) / 10;
+        return { n: sorted.length, p50: at(0.5), p95: at(0.95), max: at(1) };
+      };
+      const dragging = stats(frames.filter(([, d]) => d).map(([f]) => f));
+      // The frames after each drop: the page writes the change into the text, reads it again and redraws.
+      const all = stats(frames.map(([f]) => f));
+      const row = { component: "Dcf", cpu, renders, walked, dragScriptMs: Math.round(dragScript * 1000), dragFrames: dragging, allFrames: all };
       console.log(`[perf] ${JSON.stringify(row)}`);
       await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
       mkdirSync("test-results", { recursive: true });
@@ -300,7 +356,13 @@ test.describe("discounted cash flow performance", () => {
       expect(await page.evaluate(() => window.__dcf.status())).toBe("idle");
       // Each distinct value is drawn once as a preview, so far fewer states than pointer moves.
       expect(renders).toBeLessThan(150);
-      if (cpu === 1) expect(row.frameP50).toBeLessThan(20);
+      expect(walked).toBeLessThanOrEqual(80);
+      if (cpu === 4 && process.env.PERF_FULL === "1") {
+        expect(dragging.p95).toBeLessThanOrEqual(34);
+        expect(dragging.max).toBeLessThanOrEqual(100);
+        // Including the frames after each drop, where the page writes the change into its text.
+        expect(all.max).toBeLessThanOrEqual(100);
+      }
     });
   }
 });

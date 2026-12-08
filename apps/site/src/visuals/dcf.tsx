@@ -1,5 +1,5 @@
 import { applyChanges, parse, registerPack } from "@entrypad/core";
-import type { Model } from "@entrypad/core";
+import type { Book, Model } from "@entrypad/core";
 import { financePack, modelChanges } from "@entrypad/pack-finance";
 import type { DcfInputs } from "@entrypad/pack-finance";
 import { Dcf } from "@entrypad/pack-finance/react";
@@ -62,6 +62,13 @@ export function DcfSection({ width }: { width: number }) {
   const textRef = useRef(text);
   textRef.current = text;
   const parsed = useMemo(() => parse(text), [text]);
+  // A drag changes only the model, but reading the text again makes a new
+  // book; the same book is kept while its content is, so the cash flow
+  // statement beside the DCF isn't drawn again for nothing.
+  const kept = useRef<{ key: string; book: Book } | null>(null);
+  const bookKey = useMemo(() => JSON.stringify(parsed.book, (k, v: unknown) => (k === "source" ? undefined : v)), [parsed.book]);
+  if (!kept.current || kept.current.key !== bookKey) kept.current = { key: bookKey, book: parsed.book };
+  const book = kept.current.book;
   const model = parsed.models.find((m) => m.kind === "model") as Model<DcfInputs> | undefined;
 
   useEffect(() => {
@@ -80,7 +87,7 @@ export function DcfSection({ width }: { width: number }) {
       <div id="dcf">
         <Dcf
           model={model}
-          book={parsed.book}
+          book={book}
           settings={parsed.resolved}
           showDiagnostics
           maxWidth={width}
@@ -93,7 +100,7 @@ export function DcfSection({ width }: { width: number }) {
       </div>
       {linked && (
         <div id="dcf-cash-flow">
-          <CashFlow book={parsed.book} settings={parsed.resolved} maxWidth={width} controls={false} />
+          <CashFlow book={book} settings={parsed.resolved} maxWidth={width} controls={false} />
         </div>
       )}
     </HighlightProvider>

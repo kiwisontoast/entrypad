@@ -290,6 +290,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `dcf.waccStep` | `1%` | WACC step between rows of the grid: `0.25%`, `0.5%`, `1%` or `2%` |
 | `dcf.growthStep` | `0.5%` | Terminal growth step between columns: `0.25%`, `0.5%` or `1%` |
 | `dcf.multipleStep` | `0.5x` | Exit multiple step between columns, when the terminal value is a multiple: `0.5x`, `1x` or `2x` |
+| `dcf.dragStep` | `0.1%` | How far one step of a rate handle in the DCF visual moves, by drag or arrow key (Shift moves ten): `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%`. The exit multiple moves by the same number as a multiple, so `0.1%` moves it `0.1x` |
 | `project.paybackDecimals` | `1` | Decimal places for payback and discounted payback, `0` to `4` |
 | `project.rateStep` | `0.25%` | In the project visual, how far the rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 | `loan.graceDays` | `7` | How many days after a loan payment's due date an entry still counts towards that payment, `0` to `31`, unless the next payment falls due first |

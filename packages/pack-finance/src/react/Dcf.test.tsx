@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bookBase, dcf, project } from "../dcf/dcf.js";
 import type { DcfInputs } from "../dcf/read.js";
 import { financePack } from "../index.js";
-import { Dcf, nudgeModel } from "./Dcf.js";
+import { dcfSettings } from "../dcf/settings.js";
+import { Dcf, nudgeModel, statementLines } from "./Dcf.js";
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));
@@ -110,6 +111,58 @@ describe("nudgeModel", () => {
   });
   it("moves one year's growth, filling out the list", () => {
     expect(nudgeModel(model.data, "growth.3", 10).growth).toEqual([800, 800, 800, 900]);
+  });
+  it("moves by the step dcf.dragStep gives, and the exit multiple by the same number as a multiple", () => {
+    expect(nudgeModel(model.data, "wacc", 1, 25).wacc).toBe(925);
+    expect(nudgeModel(model.data, "wacc", -10, 1).wacc).toBe(890);
+    const multiple = { ...model.data, multiple: 750 };
+    expect(nudgeModel(multiple, "multiple", 1, 100).multiple).toBe(850);
+    expect(nudgeModel(multiple, "multiple", 1, 1).multiple).toBe(751);
+  });
+});
+
+describe("dcf.dragStep", () => {
+  it("is 0.1% unless a file sets it", () => {
+    expect(dcfSettings(read(PLAN).result.resolved).dragStep).toBe(10);
+    expect(dcfSettings(read(`set dcf.dragStep 0.25%
+
+${PLAN}`).result.resolved).dragStep).toBe(25);
+    expect(dcfSettings(read(`set dcf.dragStep 1%
+
+${PLAN}`).result.resolved).dragStep).toBe(100);
+  });
+});
+
+describe("the working capital line", () => {
+  const year = () => dcf(read(PLAN).model).years[0]!;
+  const label = (lines: ReturnType<typeof statementLines>) => lines.filter((l) => l.id.startsWith("nwc")).map((l) => [l.id, l.label, l.amount, l.base]);
+
+  it("reads as an increase, taken away, when working capital rises", () => {
+    expect(label(statementLines(year(), false, 2500, undefined, false))).toEqual([["nwc", "Increase in working capital", -960_000, undefined]]);
+  });
+
+  it("reads as a decrease, added as a source of cash, when it falls", () => {
+    const falling = { ...year(), deltaNwc: -500_000 };
+    expect(label(statementLines(falling, false, 2500, undefined, false))).toEqual([["nwc", "Decrease in working capital", 500_000, undefined]]);
+  });
+
+  it("gives the projected year and the book's base year a line each when they move apart", () => {
+    const { model, result } = read(`${yearBook}
+${LINKED}`);
+    const d = dcf(model, result.book, result.resolved);
+    const bk = d.base.book!;
+    // The book's working capital fell over 2026; the model's rises in 2027.
+    expect(bk.deltaNwc).toBeLessThan(0);
+    expect(d.years[0]!.deltaNwc).toBeGreaterThan(0);
+    expect(label(statementLines(d.years[0]!, false, 2100, bk, false))).toEqual([
+      ["nwc", "Increase in working capital", -d.years[0]!.deltaNwc, undefined],
+      ["nwc-base", "Decrease in working capital", undefined, -bk.deltaNwc],
+    ]);
+  });
+
+  it("shares one line when both moved the same way", () => {
+    const bk = { name: "", revenue: 0, operatingIncome: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 100 };
+    expect(label(statementLines(year(), false, 2500, bk, false))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
   });
 });
 
