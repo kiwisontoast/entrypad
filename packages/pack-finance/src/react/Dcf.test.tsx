@@ -308,7 +308,7 @@ describe("values the grid and the visual can't show", () => {
 
   it("draws a notice rather than failing for a model too large to show", () => {
     const { model, result } = read(HUGE.replace("terminal growth 2.5%", "terminal growth 8.99%"));
-    expect(() => dcf(model, result.book, result.resolved)).toThrow(RangeError);
+    expect(dcf(model, result.book, result.resolved).tooLarge).toBeDefined();
     const html = renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender />);
     expect(html).toContain("too large to show");
   });
