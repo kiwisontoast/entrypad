@@ -42,9 +42,24 @@ The shorthand is the general journal as accountants write it: a date and memo, d
 | Checks | `diagnose`, `bookRules`, `runRules` (add your own rules) |
 | Views | `ledger`, `equation`, `trialBalance`, `incomeStatement`, `retainedEarnings`, `balanceSheet`, `cashFlow` (direct and indirect), `depreciationSchedule` |
 | Import and export | `importHledger`, `exportHledger`, `importRows` (rows pasted from a spreadsheet, or a CSV file) |
-| Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default) |
+| Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default), `settingSpecs` (the same with every registered pack's settings) |
+| Months | `entryMonths` (a book's entries grouped by calendar month), `monthOfEntry` |
+| Packs | `registerPack`, `unregisterPack`, `registeredPacks`, `defaultChart` (the chart with every registered pack's accounts), `diagnoseModels` (the checks on pack blocks) |
 
 Every view except `depreciationSchedule`, which covers an asset's whole life, takes an optional `at`: the number of entries to include, so a presentation can step through a month one entry at a time.
+
+## Packs
+
+A pack adds to the shorthand. It can bring blocks of its own, which `parse` reads into `models`; directives, read into `book.directives`; accounts for the default chart; and settings, checks and visuals. Register a pack once, before reading any text:
+
+```ts
+import { registerPack } from "@entrypad/core";
+import { financePack } from "@entrypad/pack-finance";
+
+registerPack(financePack);
+```
+
+[`@entrypad/pack-finance`](https://www.npmjs.com/package/@entrypad/pack-finance) is the first: discounted cash flow models, NPV and IRR for single projects, and loan schedules. The `Pack` type lists everything a pack can register, and `registerPack` throws if a pack would take a name that core or another pack already uses.
 
 ## Licence
 

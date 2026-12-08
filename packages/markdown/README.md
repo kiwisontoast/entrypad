@@ -1,6 +1,6 @@
 # @entrypad/markdown
 
-Draws `entrypad` code blocks in Markdown as [Entrypad](https://entrypad.devshroff.com) visuals: T-accounts, journal entry cards, the accounting equation, the trial balance, the financial statements, the cash flow statement and depreciation schedules. It has plugins for remark and markdown-it, so it works in docs sites and in Markdown slide tools such as Marp.
+Draws `entrypad` code blocks in Markdown as [Entrypad](https://entrypad.devshroff.com) visuals: T-accounts, journal entry cards, the accounting equation, the trial balance, the financial statements, the cash flow statement and depreciation schedules, as well as any registered pack's visuals. It has plugins for remark and markdown-it, so it works in docs sites and in Markdown slide tools such as Marp.
 
 ````md
 ```entrypad
@@ -78,6 +78,22 @@ hydrateEntrypad();
 ```
 
 Each figure becomes the same visuals, now draggable, with the highlight linked across a figure's visuals. A drag changes only what that reader sees. Load the fonts your site uses for body text; the visuals use Source Sans 3 when the page has it and the system sans-serif otherwise.
+
+## Visuals from packs
+
+Blocks can show a pack's visuals too, such as the finance pack's `show dcf`, `show npv` and `show loan`. Register the pack with core and its visuals here:
+
+```ts
+import { registerPack } from "@entrypad/core";
+import { registerBlockVisuals } from "@entrypad/markdown";
+import { financePack } from "@entrypad/pack-finance";
+import { financeVisuals } from "@entrypad/pack-finance/react";
+
+registerPack(financePack);
+registerBlockVisuals(financeVisuals);
+```
+
+Do both wherever blocks are drawn: on the server, before the plugins run, and in the browser bundle that calls `hydrateEntrypad`. `isBlockVisual(name)` says whether a block can show a visual of that name, and `unregisterBlockVisuals` takes visuals away again.
 
 ## Licence
 
