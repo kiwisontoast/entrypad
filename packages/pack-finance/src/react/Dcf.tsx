@@ -5,7 +5,7 @@ import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
 import { Children, cloneElement, isValidElement, memo, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
 import { dcfRules } from "../dcf/checks.js";
 import { bookBase, dcfGrid, project, valueProjection } from "../dcf/dcf.js";
 import type { DcfBase, DcfGrid, DcfValuation, DcfYear, Projection, TerminalMethod } from "../dcf/dcf.js";
@@ -482,7 +482,7 @@ const TitleBlock = memo(function TitleBlock(props: TitleProps) {
 
 function titleBlock({ name, caption, detail, width, theme }: TitleProps): Svgx {
   return (
-    <g>
+    <g ref={outOfTabOrder}>
       <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={16} fontWeight={600} fill={theme.ink}>
         {name}
       </text>
@@ -563,6 +563,19 @@ function valueDrag(
   });
 }
 
+/**
+ * Dragology draws a component (a memoised part) through a React portal into
+ * a bare <g> it creates; React listens for focus on every portal container,
+ * and Chrome then makes that <g> an empty Tab stop. Given as the ref of the
+ * part's own <g>, this takes the container out of the Tab order. Only a bare
+ * <g> is touched. (The same fix as `outOfTabOrder` in @entrypad/react once
+ * the accessibility work lands there.)
+ */
+function outOfTabOrder(el: Element | null): void {
+  const container = el?.parentElement;
+  if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
+}
+
 const sameDeps = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /** Gives every child in a drawn tree a key, as Dragology does for the elements it walks. */
@@ -582,7 +595,7 @@ function keyed(node: ReactNode): ReactNode {
  */
 const Part = memo(
   function Part({ draw }: { deps: readonly unknown[]; draw: () => ReactNode }) {
-    return keyed(<g>{draw()}</g>) as ReactElement;
+    return keyed(<g ref={outOfTabOrder}>{draw()}</g>) as ReactElement;
   },
   (a, b) => sameDeps(a.deps, b.deps),
 );
@@ -618,7 +631,10 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
     // projection alone, so its grid is the current one throughout.
     const stale = anchor !== inputs && projectionKey(inputs) !== projectionKey(anchor);
     const grid = stale ? o.figures(anchor, state.method, frame.centre).grid : figures.grid;
-    const z = (id: string) => (draggedId === id ? "/1" : 4);
+    // A handle lifts above everything only while it's dragged; otherwise the
+    // layers keep the drawing's order, which is the reading and Tab order:
+    // the assumptions, the growth points, the margin points, then the bars.
+    const z = (id: string) => (draggedId === id ? "/1" : 0);
     const hint = o.editable ? ". Drag it up or down, or press the up or down arrow keys, to change it." : "";
 
     const handleAttrs = (key: HandleKey, valueNow: number, spec: () => DragSpec<DState>) => ({
@@ -628,8 +644,11 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         "data-entrypad-handle": key,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per handle (never two different strings); the value is in aria-valuenow and the <title>.
-        "aria-label": key.includes(".") ? `${key.startsWith("growth") ? "Revenue growth" : "Operating margin"}, ${inputs.firstYear + Number(key.split(".")[1])}` : CHIP_NAMES[key as ChipKey],
+        // The name of a year's point changes with the model's years, and
+        // Dragology throws when it blends one attribute between two strings
+        // ("Cannot lerp prop aria-label"). It never blends data- attributes,
+        // so the name goes there and useAriaLabelMirror copies it across.
+        "data-entrypad-aria-label": key.includes(".") ? `${key.startsWith("growth") ? "Revenue growth" : "Operating margin"}, ${inputs.firstYear + Number(key.split(".")[1])}` : CHIP_NAMES[key as ChipKey],
         "aria-valuenow": valueNow / 100,
         dragologyOnDrag: spec,
       }),
@@ -720,14 +739,25 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         }),
       );
       const labelsFit = slot >= 34;
+      // Both lines before any point, so the points draw on top of them.
       for (const series of ["margin", "growth"] as const) {
+        const values = Array.from({ length: n }, (_, i) => yearValue(inputs[series], i));
+        const line = values.map((bp, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)} ${yAt(bp).toFixed(1)}`).join("");
+        parts.push(
+          <path
+            id={`dcf-line-${series}`}
+            d={line}
+            fill="none"
+            stroke={series === "growth" ? theme.accent : theme.ink}
+            strokeWidth={series === "growth" ? 2 : 1.5}
+            strokeDasharray={series === "growth" ? "none" : "4 3"}
+          />,
+        );
+      }
+      for (const series of ["growth", "margin"] as const) {
         const list = inputs[series];
         const values = Array.from({ length: n }, (_, i) => yearValue(list, i));
-        const line = values.map((bp, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)} ${yAt(bp).toFixed(1)}`).join("");
         const color = series === "growth" ? theme.accent : theme.ink;
-        parts.push(
-          <path id={`dcf-line-${series}`} dragologyZIndex={2} d={line} fill="none" stroke={color} strokeWidth={series === "growth" ? 2 : 1.5} strokeDasharray={series === "growth" ? "none" : "4 3"} />,
-        );
         values.forEach((bp, i) => {
           const key: PointKey = `${series}.${i}`;
           const id = `dcf-point-${series}-${i}`;
@@ -1214,6 +1244,28 @@ export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk:
 // ---------------------------------------------------------------------------
 // The component.
 
+/**
+ * Copies each `data-entrypad-aria-label` to `aria-label`, now and whenever
+ * Dragology replaces an element. (The same as the mirror in @entrypad/react's
+ * visual shell once the accessibility work lands there.)
+ */
+function useAriaLabelMirror(container: RefObject<Element | null>, on: boolean): void {
+  useEffect(() => {
+    const root = container.current;
+    if (!root || !on) return;
+    const sync = () => {
+      for (const el of root.querySelectorAll("[data-entrypad-aria-label]")) {
+        const value = el.getAttribute("data-entrypad-aria-label")!;
+        if (el.getAttribute("aria-label") !== value) el.setAttribute("aria-label", value);
+      }
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-entrypad-aria-label"] });
+    return () => observer.disconnect();
+  }, [container, on]);
+}
+
 /** A value's content, without where it was written in the text. */
 const contentOf = (value: unknown) => JSON.stringify(value, (k, v: unknown) => (k === "source" || k === "sources" ? undefined : v));
 
@@ -1278,6 +1330,7 @@ export function Dcf(props: DcfProps): ReactElement {
   useEffect(() => setMethod(props.method), [props.method]);
   const available = (m: TerminalMethod) => (m === "perpetuity" ? inputs.terminalGrowth !== undefined : inputs.multiple !== undefined);
   const method = chosenMethod && available(chosenMethod) ? chosenMethod : ownMethod;
+  useAriaLabelMirror(wrapper, !props.staticRender && figures.showable(inputs, method));
 
   const n = inputs.lastYear - inputs.firstYear + 1;
   const startExpanded = props.expanded !== undefined && props.expanded >= inputs.firstYear && props.expanded <= inputs.lastYear ? props.expanded - inputs.firstYear : null;

@@ -207,6 +207,40 @@ ${window.__dcf.text()}`));
     expect(errors).toEqual([]);
   });
 
+  test("changing the model's years redraws without errors, and the points are named for the new years", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openDcf(page);
+    await expect(handle(page, "growth.0")).toHaveAttribute("aria-label", "Revenue growth, 2027");
+    await page.evaluate(() => window.__dcf.setText(window.__dcf.text().replace("years 2027..2031", "years 2028..2032")));
+    await expect(page.locator("#dcf-bar-0 title")).toContainText("2028: free cash flow");
+    await expect(handle(page, "growth.0")).toHaveAttribute("aria-label", "Revenue growth, 2028");
+    await expect(handle(page, "margin.4")).toHaveAttribute("aria-label", "Operating margin, 2032");
+    expect(errors).toEqual([]);
+  });
+
+  test("Tab goes through the assumptions, the growth and margin points, then the bars, with no empty stops", async ({ page }) => {
+    await openDcf(page);
+    await page.locator('#dcf [data-entrypad-method="perpetuity"]').focus();
+    const stops: string[] = [];
+    for (let i = 0; i < 18; i++) {
+      await page.keyboard.press("Tab");
+      stops.push(await page.evaluate(() => document.activeElement!.getAttribute("data-entrypad-handle") ?? document.activeElement!.id));
+    }
+    expect(stops).toEqual([
+      "tax",
+      "da",
+      "capex",
+      "working-capital",
+      "wacc",
+      "terminal-growth",
+      ...[0, 1, 2, 3, 4].map((i) => `growth.${i}`),
+      ...[0, 1, 2, 3, 4].map((i) => `margin.${i}`),
+      "dcf-bar-0",
+      "dcf-bar-1",
+    ]);
+  });
+
   test("the arrow keys move along the margin line and change a year", async ({ page }) => {
     await openDcf(page);
     await handle(page, "margin.1").focus();
