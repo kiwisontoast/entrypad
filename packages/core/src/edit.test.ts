@@ -264,3 +264,34 @@ describe("bookChanges for postings", () => {
     expect(out).toBe("Jan 5 Rent\r\n  Rent Expense 500\r\n      Cash 500\r\n  Supplies 1\r\n");
   });
 });
+
+describe("bookChanges for opening balances", () => {
+  const book = 'book "B" period 2026-01-01..2026-12-31\n';
+
+  it("keeps a mistyped opening amount rather than writing the inferred one", () => {
+    const text = `${book}open Cash 1,00\nopen Common Stock 500\n`;
+    expect(drag(text, "opening", 1, 60_000)).toBe(`${book}open Cash 1,00\nopen Common Stock 600\n`);
+  });
+
+  it("keeps two mistyped opening amounts rather than writing 0", () => {
+    const text = `${book}open Cash 1,00\nopen Land 2,00\nopen Common Stock 500\n`;
+    expect(drag(text, "opening", 2, 60_000)).toBe(`${book}open Cash 1,00\nopen Land 2,00\nopen Common Stock 600\n`);
+  });
+
+  it("rewrites each changed open line where it is, keeping its column", () => {
+    const text = `${book}open Cash          5,000\n\nJan 1 x\n  Cash 1\n      Common Stock 1\n\nopen Common Stock  5,000 \n`;
+    const out = write(text, relines("opening", (ls) => ls.map((l) => ({ ...l, amount: 1_250_000 }))));
+    expect(out).toBe(`${book}open Cash         12,500\n\nJan 1 x\n  Cash 1\n      Common Stock 1\n\nopen Common Stock 12,500 \n`);
+  });
+
+  it("rewrites an open line whose account or side changes, and adds and removes open lines", () => {
+    const eol = `${book}set parsing.endOfLineComments on\n`;
+    const text = `${eol}open Cash 5,000 # till\nopen Common Stock 5,000\n`;
+    expect(write(text, relines("opening", (ls) => ls.map((l, i) => (i === 0 ? { ...l, side: "cr" as const } : l))))).toBe(
+      `${eol}open Cash cr 5,000 # till\nopen Common Stock 5,000\n`,
+    );
+    const added = write(text, relines("opening", (ls) => [...ls, { account: "land", side: "dr", amount: 100_000 }]));
+    expect(added).toBe(`${eol}open Cash 5,000 # till\nopen Common Stock 5,000\nopen Land 1,000\n`);
+    expect(write(text, relines("opening", (ls) => ls.slice(1)))).toBe(`${eol}open Common Stock 5,000\n`);
+  });
+});

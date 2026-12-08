@@ -1,4 +1,4 @@
-import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatPostings, postingText, quoteName } from "./format.js";
+import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatOpenLine, formatPostings, postingText, quoteName } from "./format.js";
 import type { EntryContext, PostingText } from "./format.js";
 import { parseAmount } from "./parse/amount.js";
 import { assetValueSpans } from "./parse/asset.js";
@@ -632,22 +632,77 @@ function contextFor(r: Reading, entries: readonly Entry[], index: number): Entry
   };
 }
 
-/** The changes for the opening balances (`open` lines). */
+/** True when `text`, read on its own as an `open` line, gives `line`, with no more problems than `was` had. */
+function openReadsBack(r: Reading, text: string, line: Line, was: string): boolean {
+  const read = (t: string) => parse(t, r.resolved, { ...r.options, chart: r.book.chart });
+  const after = read(text);
+  const lines = after.book.entries.find((e) => e.id === OPENING_ENTRY_ID)?.lines ?? [];
+  return lines.length === 1 && lineKey(lines[0]!) === lineKey(normalised(line)) && after.diagnostics.length <= read(was).diagnostics.length;
+}
+
+/**
+ * The changes for the opening balances (`open` lines, which can be
+ * scattered). Each changed `open` line is rewritten where it is: just its
+ * amount when only the amount changed (keeping its right edge when the
+ * amounts are lined up), otherwise the whole line. Lines that didn't change
+ * stay as written, even with an amount the parser couldn't read; a removed
+ * balance loses its line, and an added one goes after the `open` line
+ * before it. With no `open` lines yet, they go before the first entry.
+ */
 function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | null): TextChange[] {
   const { text, book, nl } = r;
-  const block = entry?.lines.length ? formatOpening(entry, book.chart, nl) : "";
-  const lines = existing?.lines.flatMap((l) => (l.source ? [l.source.line] : [])) ?? [];
-  if (!lines.length) {
-    if (!block) return [];
+  const old = existing?.lines.filter((l) => l.source) ?? [];
+  if (!entry?.lines.length) return old.map((l) => ({ from: lineStart(text, l.source!.line.from), to: nextLineStart(text, l.source!.line.to), insert: "" }));
+  if (!old.length) {
+    const block = formatOpening(entry, book.chart, nl);
     const first = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source);
     const at = first ? lineStart(text, first.source!.from) : text.length;
     const before = at === text.length && text.length && !text.endsWith("\n") ? nl : "";
     return [{ from: at, to: at, insert: before + block + nl + (first ? nl : "") }];
   }
-  const [head, ...rest] = lines;
-  const changes: TextChange[] = rest.map((x) => ({ from: lineStart(text, x.from), to: nextLineStart(text, x.to), insert: "" }));
-  if (block) changes.push({ from: lineStart(text, head!.from), to: head!.to, insert: block });
-  else changes.push({ from: lineStart(text, head!.from), to: nextLineStart(text, head!.to), insert: "" });
+
+  const next = entry.lines.map(normalised);
+  const changes: TextChange[] = [];
+  let anchor: number | undefined;
+  for (const p of alignLines(old, next)) {
+    const o = p.o === undefined ? undefined : old[p.o]!;
+    const n = p.n === undefined ? undefined : next[p.n]!;
+    if (o && !n) {
+      changes.push({ from: lineStart(text, o.source!.line.from), to: nextLineStart(text, o.source!.line.to), insert: "" });
+      continue;
+    }
+    if (!o) {
+      const line = formatOpenLine(n!, book.chart);
+      if (anchor === undefined) {
+        const at = lineStart(text, old[0]!.source!.line.from);
+        changes.push({ from: at, to: at, insert: line + nl });
+      } else changes.push({ from: anchor, to: anchor, insert: nl + line });
+      continue;
+    }
+    anchor = lineEnd(text, o.source!.line.from);
+    if (sameLine(o, n!)) continue;
+    const src = o.source!;
+    const was = text.slice(src.line.from, src.line.to);
+    const whole: TextChange = { from: src.line.from, to: src.line.to, insert: formatOpenLine(n!, book.chart) };
+    const amountChanged = !!o.blank !== !!n!.blank || (!n!.blank && o.amount !== n!.amount);
+    let edit: TextChange;
+    if (o.account === n!.account && o.side === n!.side && !n!.blank && src.amount) {
+      // Only the amount: keep its right edge when there are two or more spaces before it.
+      const amount = formatAmount(n!.amount);
+      const gap = text.slice(src.account.to, src.amount.from);
+      const aligned = gap.length >= 2 && !/\t/.test(text.slice(lineStart(text, src.line.from), src.amount.to));
+      const spaces = aligned ? " ".repeat(Math.max(1, gap.length + (src.amount.to - src.amount.from) - amount.length)) : gap;
+      edit = { from: src.account.to, to: src.amount.to, insert: spaces + amount };
+    } else if (!amountChanged && src.amount) {
+      // A new account or side, with the amount kept as written, even one the parser couldn't read.
+      const account = book.chart.find((a) => a.id === n!.account);
+      const normal: Side = account?.normal === "credit" ? "cr" : "dr";
+      const name = quoteName(nameOf(n!.account, book.chart), { sideWordLast: true });
+      edit = { from: src.line.from, to: src.line.to, insert: `open ${name}${n!.side === normal ? "" : ` ${n!.side}`} ${text.slice(src.amount.from, src.amount.to)}` };
+    } else edit = whole;
+    const line = applyChanges(text.slice(src.line.from, src.line.to), [{ from: edit.from - src.line.from, to: edit.to - src.line.from, insert: edit.insert }]);
+    changes.push(edit === whole || openReadsBack(r, line, n!, was) ? edit : whole);
+  }
   return changes;
 }
 

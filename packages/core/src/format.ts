@@ -129,18 +129,23 @@ export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): st
   return [formatHeader(entry, ctx), ...formatPostings(entry.lines.map((l) => postingText(l, ctx)))].join(newline);
 }
 
-/** Writes the opening balances as `open` lines, naming a side only when it isn't the account's normal one. */
+/**
+ * Writes one opening balance as an `open` line, naming a side only when it
+ * isn't the account's normal one. An `open` line can't leave its amount
+ * blank, so a blank one is written as its filled-in amount, or 0.
+ */
+export function formatOpenLine(line: Line, chart: readonly Account[]): string {
+  const { side, amount } = normalised(line);
+  const account = chart.find((a) => a.id === line.account);
+  const normal: Side = account?.normal === "credit" ? "cr" : "dr";
+  const name = quoteName(nameOf(line.account, chart), { sideWordLast: true });
+  const shown = line.blank && !line.inferred ? 0 : amount;
+  return `open ${name}${side === normal ? "" : ` ${side}`} ${formatAmount(shown)}`;
+}
+
+/** Writes the opening balances as `open` lines (see `formatOpenLine`). */
 export function formatOpening(entry: Entry, chart: readonly Account[], newline = "\n"): string {
-  return entry.lines
-    .map((l) => {
-      const { side, amount } = normalised(l);
-      const account = chart.find((a) => a.id === l.account);
-      const normal: Side = account?.normal === "credit" ? "cr" : "dr";
-      const name = quoteName(nameOf(l.account, chart), { sideWordLast: true });
-      const shown = l.blank && !l.inferred ? 0 : amount;
-      return `open ${name}${side === normal ? "" : ` ${side}`} ${formatAmount(shown)}`;
-    })
-    .join(newline);
+  return entry.lines.map((l) => formatOpenLine(l, chart)).join(newline);
 }
 
 /** `original` is the same account in the starting chart, whose group a redefinition keeps. */

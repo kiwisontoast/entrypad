@@ -363,11 +363,11 @@ Jan 9 Pay rent: Rent Expense 1200 / Cash 1200
     expect(read(out).book.entries).toHaveLength(4);
   });
 
-  it("rewrites scattered open lines where the first one was", () => {
+  it("rewrites scattered open lines where each one is", () => {
     const src = "open Cash 5,000\n\nJan 1 x\n  Cash 1\n    Common Stock 1\n\nopen Common Stock 5,000\n";
     const opening = read(src).book.entries[0]!;
     const out = editEntry(src, "opening", { ...opening, lines: opening.lines.map((l) => ({ ...l, amount: 600_000 })) });
-    expect(out).toBe("open Cash 6,000\nopen Common Stock 6,000\n\nJan 1 x\n  Cash 1\n    Common Stock 1\n\n");
+    expect(out).toBe("open Cash 6,000\n\nJan 1 x\n  Cash 1\n    Common Stock 1\n\nopen Common Stock 6,000\n");
   });
 
   it("adds opening balances before the first entry when there are none", () => {
