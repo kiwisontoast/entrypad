@@ -65,7 +65,7 @@ test.describe("editor export", () => {
     expect(types).toContain("image/png");
   });
 
-  test("saves a GIF of the month, one frame per entry plus the empty books", async ({ page }) => {
+  test("saves a step-through GIF, one frame per entry plus the empty books", async ({ page }) => {
     test.setTimeout(120_000);
     await openEditor(page);
     const count = await page.evaluate(() => window.__editor.book().entries.length);

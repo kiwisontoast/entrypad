@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 /**
  * The export menu under each visual in the editor: SVG, PNG, PNG to the
- * clipboard, and a GIF of the month stepped through one entry at a time.
+ * clipboard, and a GIF that steps through the book one entry at a time.
  * Squiggles stay out unless export.includeDiagnostics is on.
  */
 
@@ -116,7 +116,7 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(drawn, 0, 0);
     const { data } = ctx.getImageData(0, 0, width, height);
-    // The finished month holds twice as long before the loop starts again.
+    // The finished book holds twice as long before the loop starts again.
     frames.push({ data, width, height, delayMs: i === svgs.length - 1 ? delay * 2 : delay });
   }
   return gifBlob(encodeGif(frames));
@@ -172,7 +172,7 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
     ],
     [
       "export-gif",
-      "Download GIF of the month",
+      "Download step-through GIF",
       async () => {
         download(await stepThroughGif(renderAt, count, settings), `${fileName}.gif`);
         return "GIF saved";
