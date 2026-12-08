@@ -884,18 +884,19 @@ function App() {
             </section>
           ) : null}
           {packs.map((name) => (
-            <PackSection
-              key={name}
-              name={name}
-              analysis={analysis}
-              settings={settings}
-              at={shownAt}
-              width={width}
-              interaction={interaction}
-              shareLink={shareLink}
-              onBookChange={(next) => onBookChange(visual.book, next)}
-              onModelChange={onModelChange}
-            />
+            <Guarded key={name} part={name} text={text} resetKeys={redraw}>
+              <PackSection
+                name={name}
+                analysis={analysis}
+                settings={settings}
+                at={shownAt}
+                width={width}
+                interaction={interaction}
+                shareLink={shareLink}
+                onBookChange={(next) => onBookChange(visual.book, next)}
+                onModelChange={onModelChange}
+              />
+            </Guarded>
           ))}
         </div>
       </main>

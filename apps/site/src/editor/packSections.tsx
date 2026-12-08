@@ -56,9 +56,11 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
   const label = subjects.find((s) => s.key === subject)?.label;
   const display = settings.display;
   const stepAt = visual.stepsThrough && at !== undefined ? { at } : {};
+  // A GIF is "of the month" only when every dated entry falls in one month.
+  const oneMonth = new Set(analysis.book.entries.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : []))).size <= 1;
 
   return (
-    <section id={name} ref={ref}>
+    <section id={name} ref={ref} aria-label={visual.label}>
       {subjects.length > 1 && !visual.picksItself && (
         <div className="pack-pick">
           <label>
@@ -86,9 +88,11 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
       })}
       <ExportMenu
         section={ref}
+        name={visual.label.toLowerCase()}
         fileName={slug(label ?? analysis.book.name ?? "book", visual.label)}
         settings={settings}
         count={analysis.book.entries.length}
+        oneMonth={oneMonth}
         stepThrough={visual.stepsThrough}
         shareLink={shareLink}
         renderAt={(n) => visual.render({ file, ...(subject !== undefined && { subject }), at: n, controls: false, maxWidth: width })}
