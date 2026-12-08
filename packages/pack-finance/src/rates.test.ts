@@ -7,6 +7,7 @@ import {
   discountFactor,
   footCents,
   formatDecimal,
+  halfGrowthBounds,
   halfGrowthFactor,
   isqrt,
   midYearDiscountFactor,
@@ -147,6 +148,26 @@ describe("mid-year factors", () => {
     expect(formatDecimal(halfGrowthFactor(900), 17)).toBe("1.04403065089105502");
     expect(formatDecimal(midYearDiscountFactor(900, 1), 4)).toBe("0.9578");
     expect(formatDecimal(midYearDiscountFactor(1000, 5), 4)).toBe("0.6512");
+  });
+
+  it("bound the square root from both sides, a unit in the last place apart, and meet where it is exact", () => {
+    for (const bp of [900, 1125, 1, 9_999, -5_000, 100_000]) {
+      const { low, high } = halfGrowthBounds(bp);
+      const square = fraction(10_000 + bp, 10_000);
+      expect(compare(mul(low, low), square)).toBe(-1);
+      expect(compare(mul(high, high), square)).toBe(1);
+      expect(compare(high, low)).toBe(1);
+      expect(high).toEqual(add(low, fraction(1, 10n ** 32n)));
+      expect(low).toEqual(halfGrowthFactor(bp));
+    }
+    for (const bp of [0, 2_100, -1_900]) {
+      const { low, high } = halfGrowthBounds(bp);
+      expect(high).toBe(low);
+    }
+    // More places narrow the bounds.
+    const { low, high } = halfGrowthBounds(900, 60);
+    expect(high).toEqual(add(low, fraction(1, 10n ** 62n)));
+    expect(compare(low, halfGrowthBounds(900).low)).toBe(1);
   });
 });
 

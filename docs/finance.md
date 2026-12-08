@@ -83,7 +83,7 @@ The sensitivity grid (`dcfGrid`) values the model at several WACCs, one per row,
 
 ### Mid-year discounting
 
-With `set dcf.midYear on`, each year's cash flow is discounted from the middle of the year, as if it arrived evenly through the year: the power is the year's number less a half. A perpetuity terminal value is discounted the same way, since it continues those cash flows; an exit multiple is a sale at the end of the final year, so it keeps the full power. The square root this needs is worked out to 30 decimal places.
+With `set dcf.midYear on`, each year's cash flow is discounted from the middle of the year, as if it arrived evenly through the year: the power is the year's number less a half. A perpetuity terminal value is discounted the same way, since it continues those cash flows; an exit multiple is a sale at the end of the final year, so it keeps the full power. The square root this needs has no exact decimal, so Entrypad works it out to 30 decimal places and values the model twice: once with the root cut short there, and once with it one unit higher in the last place. The true root lies between the two, and every figure rises or falls steadily with the root, so when both give the same figures, those are the true root's figures. If they ever differed, the root would be carried to twice as many places and the model valued again.
 
 ### Linking to a book
 

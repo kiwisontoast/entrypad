@@ -10,7 +10,9 @@
  * rounded to the cent once, half up, and the free cash flow build-up and the
  * value bridge foot: their lines add up to the totals shown. Mid-year
  * discounting uses the square root of each growth factor, carried to 30
- * places, and applies to a perpetuity terminal value as well.
+ * places, and applies to a perpetuity terminal value as well, with the
+ * figures checked at both bounds of the root so they are those of the true
+ * root (`settledAtRoot`).
  */
 import { cashFlow, defaultSettings, effectiveGroup, incomeStatement, ledger } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
@@ -22,10 +24,11 @@ import {
   footCentsIfSafe,
   fraction,
   growthFactor,
-  midYearDiscountFactor,
+  halfGrowthBounds,
   mul,
   neg,
   rate,
+  ROOT_PLACES,
   roundIfSafe,
   sign,
   sub,
@@ -241,13 +244,19 @@ interface ExactValue {
   ev?: Fraction;
 }
 
-function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growth: number | undefined, multiple: number | undefined, midYear: boolean): ExactValue {
+/**
+ * Values a projection exactly. `root` is (1 + WACC)^0.5, or a bound on it,
+ * for mid-year discounting (see `settledAtRoot`); without it, cash flows are
+ * discounted from the end of each year.
+ */
+function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growth: number | undefined, multiple: number | undefined, root: Fraction | undefined): ExactValue {
   const n = p.years.length;
-  const factor = (t: number) => (midYear ? midYearDiscountFactor(wacc, t) : discountFactor(wacc, t));
+  // Mid-year: 1 / (1 + r)^(t - 0.5) is (1 + r)^0.5 / (1 + r)^t.
+  const factor = (t: number) => (root ? mul(root, discountFactor(wacc, t)) : discountFactor(wacc, t));
   const factors = p.years.map((_, i) => factor(i + 1));
   const pvs = p.years.map((y, i) => mul(y.fcf, factors[i]!));
   const last = p.years[n - 1]!;
-  const out: ExactValue = { wacc, midYear, method, factors, pvs, terminal: { factor: discountFactor(wacc, n) } };
+  const out: ExactValue = { wacc, midYear: root !== undefined, method, factors, pvs, terminal: { factor: discountFactor(wacc, n) } };
   if (method === "perpetuity") {
     const g = growth ?? 0;
     // A perpetuity follows the cash flows it continues, so it is discounted mid-year too.
@@ -390,15 +399,45 @@ export function dcf(model: Model<DcfInputs> | DcfInputs, book?: Book, settings: 
 export function valueProjection(projection: Projection, settings: EntrypadSettings = defaultSettings(), overrides: DcfOverrides = {}): DcfValuation {
   const inputs = projection.inputs;
   const s = dcfSettings(settings);
-  const exact = valueExactly(
-    projection,
-    overrides.wacc ?? inputs.wacc,
-    methodOf(inputs, settings, overrides.method),
-    overrides.terminalGrowth ?? inputs.terminalGrowth,
-    overrides.multiple ?? inputs.multiple,
+  const wacc = overrides.wacc ?? inputs.wacc;
+  const method = methodOf(inputs, settings, overrides.method);
+  const growth = overrides.terminalGrowth ?? inputs.terminalGrowth;
+  const multiple = overrides.multiple ?? inputs.multiple;
+  return settledAtRoot(
+    wacc,
     overrides.midYear ?? s.midYear,
+    (root) => shown(projection, valueExactly(projection, wacc, method, growth, multiple, root), inputs.netDebt, inputs.shares),
+    (a, b) => JSON.stringify(a, withoutFactors) === JSON.stringify(b, withoutFactors),
   );
-  return shown(projection, exact, inputs.netDebt, inputs.shares);
+}
+
+/** Leaves out the exact discount factors, which differ with the root while the figures shown may not. */
+const withoutFactors = (key: string, value: unknown) => (key === "factor" ? undefined : value);
+
+/**
+ * Works out figures with the mid-year square root, proving them exact. The
+ * root (1 + WACC)^0.5 has no exact decimal, so the figures are worked out
+ * from its lower and upper bounds to 30 places, which bracket it. Every
+ * figure shown rises or falls steadily as the root does (each is rounded from
+ * a sum of the root times exact fractions, or a ratio of two such sums), and
+ * the footing's choice of which line takes a cent compares such sums too; so
+ * when both bounds give the same figures, the true root, which lies between
+ * them, gives those figures as well. If they differ, the root is carried to
+ * twice as many places and the figures worked out again. Without mid-year
+ * discounting (no root) or at a rate whose root is exact, one valuation is
+ * enough.
+ */
+export function settledAtRoot<T>(wacc: number, midYear: boolean, value: (root: Fraction | undefined) => T, same: (a: T, b: T) => boolean): T {
+  if (!midYear) return value(undefined);
+  let result = value(halfGrowthBounds(wacc).low);
+  // The root is irrational, so the bounds always agree in the end; the limit
+  // only guards against a mistake turning this into an endless loop.
+  for (let places = ROOT_PLACES; places <= ROOT_PLACES * 64; places *= 2) {
+    const { low, high } = halfGrowthBounds(wacc, places);
+    if (places > ROOT_PLACES) result = value(low);
+    if (high === low || same(result, value(high))) return result;
+  }
+  return result;
 }
 
 export interface DcfGrid {
@@ -435,15 +474,18 @@ export function dcfGrid(projection: Projection, settings: EntrypadSettings = def
   const cells = waccs.map((w) =>
     columns.map((c) => {
       if (w <= -10_000 || (axis === "multiple" && c <= 0)) return undefined;
-      const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, midYear);
-      if (!v.ev) return undefined;
-      // As the value bridge works it out: enterprise value rounded once, less
-      // net debt, then per share from that. A value too large to show leaves
-      // the cell empty.
-      const ev = roundIfSafe(v.ev);
-      const equity = ev === undefined ? undefined : ev - inputs.netDebt;
-      if (equity === undefined || !Number.isSafeInteger(equity)) return undefined;
-      return inputs.shares ? roundIfSafe(fraction(equity, inputs.shares)) : equity;
+      const cell = (root: Fraction | undefined) => {
+        const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, root);
+        if (!v.ev) return undefined;
+        // As the value bridge works it out: enterprise value rounded once,
+        // less net debt, then per share from that. A value too large to show
+        // leaves the cell empty.
+        const ev = roundIfSafe(v.ev);
+        const equity = ev === undefined ? undefined : ev - inputs.netDebt;
+        if (equity === undefined || !Number.isSafeInteger(equity)) return undefined;
+        return inputs.shares ? roundIfSafe(fraction(equity, inputs.shares)) : equity;
+      };
+      return settledAtRoot(w, midYear, cell, (a, b) => a === b);
     }),
   );
   return { waccs, axis, columns, cells, measure, current: { row: centre, column: centre } };

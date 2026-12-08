@@ -30,6 +30,7 @@ export {
   formatPercent,
   fraction,
   growthFactor,
+  halfGrowthBounds,
   halfGrowthFactor,
   isqrt,
   MAX_CENTS,

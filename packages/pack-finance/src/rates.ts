@@ -144,10 +144,23 @@ export function isqrt(n: bigint): bigint {
  * rounded from the true value.
  */
 export function halfGrowthFactor(bp: number): Fraction {
+  return halfGrowthBounds(bp).low;
+}
+
+/**
+ * Bounds on (1 + r)^0.5: `low` is the root truncated to `places` decimal
+ * places and `high` one unit in the last place above it, so the true root
+ * is at least `low` and below `high`. When the root is exact to that many
+ * places, `high` is `low` itself.
+ */
+export function halfGrowthBounds(bp: number, places: number = ROOT_PLACES): { low: Fraction; high: Fraction } {
   if (!Number.isSafeInteger(bp) || bp <= -10_000) throw new RangeError(`A rate must be a whole number of basis points above -100%: ${bp}`);
-  const scale = 10n ** BigInt(ROOT_PLACES);
+  const scale = 10n ** BigInt(places);
   // sqrt((10000 + bp) / 10000) = sqrt(10000 + bp) / 100.
-  return fraction(isqrt((WHOLE + BigInt(bp)) * scale * scale), scale * 100n);
+  const square = (WHOLE + BigInt(bp)) * scale * scale;
+  const root = isqrt(square);
+  const low = fraction(root, scale * 100n);
+  return { low, high: root * root === square ? low : fraction(root + 1n, scale * 100n) };
 }
 
 /**

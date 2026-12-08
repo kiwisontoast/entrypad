@@ -4,8 +4,9 @@ import type { Model } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { dcfCases, expectedDcf, linkedBase } from "../../../../examples/dcf.ts";
 import { financePack } from "../index.js";
-import { applyRate, formatDecimal, roundHalfUp } from "../rates.js";
-import { dcf, dcfGrid, valueProjection } from "./dcf.js";
+import { applyRate, formatDecimal, isqrt, roundHalfUp } from "../rates.js";
+import type { Fraction } from "../rates.js";
+import { dcf, dcfGrid, settledAtRoot, valueProjection } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
 const examples = new URL("../../../../examples/", import.meta.url);
@@ -80,6 +81,29 @@ describe("the plan's example by hand", () => {
     expect(got.years[0]).toMatchObject({ revenue: 129_600_000, ebit: 19_440_000, nopat: 14_580_000, da: 5_184_000, capex: 6_480_000, deltaNwc: 960_000, fcf: 12_324_000 });
     expect(formatDecimal(got.years[0]!.factor, 4)).toBe("0.9174");
     expect(formatDecimal(got.years[4]!.factor, 4)).toBe("0.6499");
+  });
+});
+
+describe("mid-year figures from the square root", () => {
+  it("are worked out at both bounds of the root, and again to more places when the bounds disagree", () => {
+    // 10^32 times the root of 1.09, cut to a whole number: at 30 places the
+    // bounds sit a whole unit apart, so they disagree; at 60 they agree, on
+    // the true figure.
+    const roots: Fraction[] = [];
+    const value = (root: Fraction | undefined) => {
+      roots.push(root!);
+      return (root!.num * 10n ** 32n) / root!.den;
+    };
+    expect(settledAtRoot(900, true, value, (a, b) => a === b)).toBe(isqrt(109n * 10n ** 62n));
+    expect(roots).toHaveLength(4);
+  });
+
+  it("need one valuation without mid-year discounting, or where the root is exact", () => {
+    let calls = 0;
+    const count = () => ++calls;
+    settledAtRoot(900, false, count, () => false);
+    settledAtRoot(2_100, true, count, () => false);
+    expect(calls).toBe(2);
   });
 });
 
