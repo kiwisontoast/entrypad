@@ -45,9 +45,11 @@ export function formatAmount(cents: number): string {
  * Quotes a name that would otherwise be misread, e.g. one ending in a
  * number. `sideWordLast` is for `open` lines, where `dr` or `cr` can follow
  * the name; `inList` for a posting in the one-line form, where a comma can
- * end one posting and start the next.
+ * end one posting and start the next. With `endOfLineComments` (the
+ * `parsing.endOfLineComments` setting) a `#` or `;` after a space would
+ * start a comment, so a name holding one is quoted too.
  */
-export function quoteName(name: string, { sideWordLast = false, inList = false } = {}): string {
+export function quoteName(name: string, { sideWordLast = false, inList = false, endOfLineComments = false } = {}): string {
   const words = name.split(/\s+/);
   const last = words[words.length - 1] ?? "";
   const risky =
@@ -55,6 +57,7 @@ export function quoteName(name: string, { sideWordLast = false, inList = false }
     /^(dr|cr)\s/i.test(name) ||
     (sideWordLast && words.length > 1 && /^(dr|cr)$/i.test(last)) ||
     (inList && /,[ \t]/.test(name)) ||
+    (endOfLineComments && /[ \t][#;]/.test(name)) ||
     /^[#;"]/.test(name) ||
     name !== name.trim();
   return risky && !name.includes('"') ? `"${name}"` : name;
@@ -102,7 +105,7 @@ export interface PostingText {
 /** The text of a line's account name and amount, as the formatter writes them. */
 export function postingText(line: Line, ctx: EntryContext): PostingText {
   const { side, amount } = normalised(line);
-  return { side, name: quoteName(nameOf(line.account, ctx.chart)), amount: line.blank ? "" : formatAmount(amount) };
+  return { side, name: quoteName(nameOf(line.account, ctx.chart), { endOfLineComments: ctx.settings.parsing.endOfLineComments }), amount: line.blank ? "" : formatAmount(amount) };
 }
 
 /**
@@ -134,18 +137,18 @@ export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): st
  * isn't the account's normal one. An `open` line can't leave its amount
  * blank, so a blank one is written as its filled-in amount, or 0.
  */
-export function formatOpenLine(line: Line, chart: readonly Account[]): string {
+export function formatOpenLine(line: Line, chart: readonly Account[], settings: EntrypadSettings = defaultSettings()): string {
   const { side, amount } = normalised(line);
   const account = chart.find((a) => a.id === line.account);
   const normal: Side = account?.normal === "credit" ? "cr" : "dr";
-  const name = quoteName(nameOf(line.account, chart), { sideWordLast: true });
+  const name = quoteName(nameOf(line.account, chart), { sideWordLast: true, endOfLineComments: settings.parsing.endOfLineComments });
   const shown = line.blank && !line.inferred ? 0 : amount;
   return `open ${name}${side === normal ? "" : ` ${side}`} ${formatAmount(shown)}`;
 }
 
 /** Writes the opening balances as `open` lines (see `formatOpenLine`). */
-export function formatOpening(entry: Entry, chart: readonly Account[], newline = "\n"): string {
-  return entry.lines.map((l) => formatOpenLine(l, chart)).join(newline);
+export function formatOpening(entry: Entry, chart: readonly Account[], newline = "\n", settings: EntrypadSettings = defaultSettings()): string {
+  return entry.lines.map((l) => formatOpenLine(l, chart, settings)).join(newline);
 }
 
 /** `original` is the same account in the starting chart, whose group a redefinition keeps. */
@@ -219,7 +222,7 @@ export function format(book: Book, options: FormatOptions = {}): string {
   const ctx: EntryContext = { chart: book.chart, settings, ...(book.period && { period: book.period }) };
   for (const entry of book.entries) {
     if (entry.id === OPENING_ENTRY_ID) {
-      if (entry.lines.length) sections.push(formatOpening(entry, book.chart, nl));
+      if (entry.lines.length) sections.push(formatOpening(entry, book.chart, nl, settings));
       continue;
     }
     sections.push(formatEntry(entry, ctx, nl));

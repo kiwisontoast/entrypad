@@ -339,7 +339,7 @@ const padTo = (column: number, before: number, amount: string) => " ".repeat(Mat
 function postingChanges(e: EntryEdit, next: readonly Line[], pairs: readonly Pair[]): Attempt {
   const { r, existing, shape, ctx, marked } = e;
   const out: TextChange[] = [];
-  const quote = (account: string) => quoteName(nameOf(account, ctx.chart));
+  const quote = (account: string) => quoteName(nameOf(account, ctx.chart), { endOfLineComments: r.resolved.parsing.endOfLineComments });
   const rewritten = new Set<number>();
   for (const p of pairs) if (p.o !== undefined && (p.n === undefined || !sameLine(existing.lines[p.o]!, next[p.n]!) || marked)) rewritten.add(p.o);
   const styles = { dr: sideStyle(e, "dr", rewritten), cr: sideStyle(e, "cr", rewritten) };
@@ -428,7 +428,7 @@ function postingChanges(e: EntryEdit, next: readonly Line[], pairs: readonly Pai
 function oneLineChanges(e: EntryEdit, next: readonly Line[], pairs: readonly Pair[]): Attempt {
   const { r, existing, shape, ctx } = e;
   const h = shape.header;
-  const quote = (account: string) => quoteName(nameOf(account, ctx.chart), { inList: true });
+  const quote = (account: string) => quoteName(nameOf(account, ctx.chart), { inList: true, endOfLineComments: r.resolved.parsing.endOfLineComments });
   const itemText = (o: Line | undefined, n: Line) => {
     if (o && sameLine(o, n)) return r.text.slice(o.source!.line.from, o.source!.line.to);
     const w = o ? written(r, o, undefined) : undefined;
@@ -654,7 +654,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
   const old = existing?.lines.filter((l) => l.source) ?? [];
   if (!entry?.lines.length) return old.map((l) => ({ from: lineStart(text, l.source!.line.from), to: nextLineStart(text, l.source!.line.to), insert: "" }));
   if (!old.length) {
-    const block = formatOpening(entry, book.chart, nl);
+    const block = formatOpening(entry, book.chart, nl, r.resolved);
     const first = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source);
     const at = first ? lineStart(text, first.source!.from) : text.length;
     const before = at === text.length && text.length && !text.endsWith("\n") ? nl : "";
@@ -672,7 +672,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
       continue;
     }
     if (!o) {
-      const line = formatOpenLine(n!, book.chart);
+      const line = formatOpenLine(n!, book.chart, r.resolved);
       if (anchor === undefined) {
         const at = lineStart(text, old[0]!.source!.line.from);
         changes.push({ from: at, to: at, insert: line + nl });
@@ -683,7 +683,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
     if (sameLine(o, n!)) continue;
     const src = o.source!;
     const was = text.slice(src.line.from, src.line.to);
-    const whole: TextChange = { from: src.line.from, to: src.line.to, insert: formatOpenLine(n!, book.chart) };
+    const whole: TextChange = { from: src.line.from, to: src.line.to, insert: formatOpenLine(n!, book.chart, r.resolved) };
     const amountChanged = !!o.blank !== !!n!.blank || (!n!.blank && o.amount !== n!.amount);
     let edit: TextChange;
     if (o.account === n!.account && o.side === n!.side && !n!.blank && src.amount) {
@@ -697,7 +697,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
       // A new account or side, with the amount kept as written, even one the parser couldn't read.
       const account = book.chart.find((a) => a.id === n!.account);
       const normal: Side = account?.normal === "credit" ? "cr" : "dr";
-      const name = quoteName(nameOf(n!.account, book.chart), { sideWordLast: true });
+      const name = quoteName(nameOf(n!.account, book.chart), { sideWordLast: true, endOfLineComments: r.resolved.parsing.endOfLineComments });
       edit = { from: src.line.from, to: src.line.to, insert: `open ${name}${n!.side === normal ? "" : ` ${n!.side}`} ${text.slice(src.amount.from, src.amount.to)}` };
     } else edit = whole;
     const line = applyChanges(text.slice(src.line.from, src.line.to), [{ from: edit.from - src.line.from, to: edit.to - src.line.from, insert: edit.insert }]);

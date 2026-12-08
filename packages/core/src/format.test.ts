@@ -54,6 +54,32 @@ describe("quoteName", () => {
     expect(quoteName("#1 Supplies")).toBe('"#1 Supplies"');
     expect(quoteName("Loan cr", { sideWordLast: true })).toBe('"Loan cr"');
   });
+
+  it("quotes a name holding a comment mark after a space when end-of-line comments are on", () => {
+    expect(quoteName("Loan #2")).toBe("Loan #2");
+    expect(quoteName("Loan #2", { endOfLineComments: true })).toBe('"Loan #2"');
+    expect(quoteName("Fees ; old", { endOfLineComments: true })).toBe('"Fees ; old"');
+    expect(quoteName("Fees;old #", { endOfLineComments: true })).toBe('"Fees;old #"');
+    expect(quoteName("A#B", { endOfLineComments: true })).toBe("A#B");
+  });
+
+  it("writes a book with end-of-line comments on so that it reads back", () => {
+    const settings = setSetting(defaultSettings(), "parsing.endOfLineComments", true);
+    const chart = [...usGaapIntroChart, { id: "loan-2", name: "Loan #2", type: "liability" as const, normal: "credit" as const }];
+    const book: Book = {
+      chart,
+      entries: [
+        { id: "opening", memo: "Opening balances", lines: [{ account: "loan-2", side: "cr", amount: 100 }, { account: "cash", side: "dr", amount: 100 }] },
+        { id: "e1", date: "2026-01-05", lines: [{ account: "cash", side: "dr", amount: 500 }, { account: "loan-2", side: "cr", amount: 500 }] },
+      ],
+      settings: { standard: "us-gaap", currency: "USD", decimals: 0 },
+    };
+    const back = parse(format(book, { settings }), settings, { today }).book;
+    expect(back.entries.map((e) => e.lines.map((l) => [l.account, l.amount]))).toEqual([
+      [["loan-2", 100], ["cash", 100]],
+      [["cash", 500], ["loan-2", 500]],
+    ]);
+  });
 });
 
 describe("format", () => {

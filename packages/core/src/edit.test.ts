@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyChanges, bookChanges } from "./edit.js";
-import { defaultSettings } from "./settings.js";
+import { defaultSettings, setSetting } from "./settings.js";
 import { parse } from "./parse/parse.js";
 import type { Asset, Book, EntryTag, Line } from "./types.js";
 
@@ -293,5 +293,29 @@ describe("bookChanges for opening balances", () => {
     const added = write(text, relines("opening", (ls) => [...ls, { account: "land", side: "dr", amount: 100_000 }]));
     expect(added).toBe(`${eol}open Cash 5,000 # till\nopen Common Stock 5,000\nopen Land 1,000\n`);
     expect(write(text, relines("opening", (ls) => ls.slice(1)))).toBe(`${eol}open Common Stock 5,000\n`);
+  });
+});
+
+describe("bookChanges with end-of-line comments on", () => {
+  const settings = setSetting(defaultSettings(), "parsing.endOfLineComments", true);
+  const head = 'set parsing.endOfLineComments on\naccount "Loan #2" liability\n';
+
+  it("keeps a name holding a comment mark quoted", () => {
+    const text = `${head}Jan 5 Borrow\n  Cash 500\n      "Loan #2" 500\n`;
+    const lines = parse(drag(text, "e1", 0, 60_000, settings), settings, { today }).book.entries[0]!.lines;
+    expect(lines[1]).toMatchObject({ account: "loan-2", amount: 50_000 });
+    expect(lines[1]!.blank).toBeFalsy();
+  });
+
+  it("quotes a name holding a comment mark when a posting or an opening balance moves to it", () => {
+    const text = `${head}open Notes Payable 500\n\nJan 5 Borrow\n  Cash 500\n      Notes Payable 500\n`;
+    const before = parse(text, settings, { today }).book;
+    const after: Book = {
+      ...before,
+      entries: before.entries.map((e) => ({ ...e, lines: e.lines.map((l) => (l.account === "notes-payable" ? { ...l, account: "loan-2" } : l)) })),
+    };
+    const out = applyChanges(text, bookChanges(text, before, after, settings, { today }));
+    expect(out).toBe(`${head}open "Loan #2" 500\n\nJan 5 Borrow\n  Cash 500\n      "Loan #2" 500\n`);
+    for (const e of parse(out, settings, { today }).book.entries) expect(e.lines.find((l) => l.account === "loan-2")).toMatchObject({ amount: 50_000 });
   });
 });
