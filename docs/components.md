@@ -42,6 +42,7 @@ The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and
 | `touchScroll` | `true` | A finger on an empty part of the visual scrolls the page; a finger on something draggable drags it. |
 | `singlePointerDrags` | `true` | One finger per drag; a second finger is ignored, and a drag the browser cancels is dropped. |
 | `staticPartsAsComponents` | `true` | Draw the parts that don't move once, which keeps drags smooth on slower devices. |
+| `animateChanges` | `true` | Animate the change when a prop such as `book` changes the drawing. Off, the visual redraws straight away, which costs less. The editor turns it off for visuals scrolled out of view. |
 | `staticRender` | `false` | Draw plain SVG with no drag engine, for rendering on a server. Nothing can be dragged. |
 | `onDragStatus` | none | Called with `"dragging"` and `"idle"` as drags start and end. |
 
