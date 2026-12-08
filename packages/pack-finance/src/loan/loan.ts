@@ -371,6 +371,9 @@ export function withLoan(book: Book, loan: Loan): Book {
 
 export const loanReader: DirectiveReader = {
   keyword: "loan",
+  // So that a posting such as `Loan Payable 500` at the first column stays a posting.
+  named: true,
+  words: loanKeywords,
   read: readLoan,
   rewrite: (text, was, next, { book }) => loanLineChanges(text, was as Loan, next as Loan, book.chart),
 };

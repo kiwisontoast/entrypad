@@ -4,15 +4,17 @@ import { financePack } from "./index.js";
 
 /**
  * The pack's keywords start a block or directive only before a quoted name,
- * so a posting whose account starts with one (`Project Costs 500` as a debit
+ * so a posting whose account starts with one (`Loan Payable 500` as a debit
  * at the first column) stays a posting.
  */
 const read = (text: string) => parse(text, defaultSettings(), { today: new Date(2026, 0, 1) });
 const summary = (text: string) => read(text).book.entries.map((e) => e.lines.map((l) => `${l.side} ${l.account} ${l.amount / 100}`));
 const crlf = (text: string) => text.replace(/\n/g, "\r\n");
 
-const CHART = 'account "Project Costs" asset\naccount "Model Homes" asset\n';
+const CHART = 'account "Loan Payable" liability\naccount "Loan Interest Payable" liability\naccount "Project Costs" asset\naccount "Model Homes" asset\n';
 const accounts: [name: string, id: string][] = [
+  ["Loan Payable", "loan-payable"],
+  ["Loan Interest Payable", "loan-interest-payable"],
   ["Project Costs", "project-costs"],
   ["Model Homes", "model-homes"],
 ];
@@ -47,7 +49,7 @@ describe.each([
   }
 });
 
-describe("finance blocks with the pack registered", () => {
+describe("finance blocks and loans with the pack registered", () => {
   beforeAll(() => registerPack(financePack));
   afterAll(() => unregisterPack(financePack.id));
 
@@ -61,6 +63,29 @@ describe("finance blocks with the pack registered", () => {
     const messages = (text: string) => read(text).diagnostics.map((d) => d.message);
     expect(messages("project Second oven rate 9%\n  2026 -48,000\n  2027 50,000\n")).toEqual(['Write the project line as: project "Name" rate 9%']);
     expect(messages("model Plan years 2027..2031\n  revenue growth 8%\n")).toEqual(['Write the model line as: model "Name" years 2027..2031']);
+  });
+
+  it("still reads a loan whose name is quoted, and gives one missing its quotes the loan's help, inside an entry or not", () => {
+    const loan = 'loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-15\n';
+    const result = read(loan);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.book.directives?.loan).toHaveLength(1);
+    const unquoted = loan.replace('"Bank loan"', "Bank loan");
+    for (const text of [unquoted, `Jan 2 Borrow\n  Cash 6,000\n${unquoted}`]) {
+      const r = read(text);
+      expect(r.diagnostics.map((d) => d.message)).toEqual([expect.stringMatching(/^Write it as: loan "Bank loan"/)]);
+      expect(r.book.directives).toBeUndefined();
+    }
+  });
+
+  it("reads a loan payment's debit to Loan Payable at the first column as a posting, beside the loan line", () => {
+    const text = `${CHART}loan "Bank loan" account Loan Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-15\n\nJan 15 Borrow\n  Cash 6,000\n      Loan Payable\n\nFeb 15 Pay the bank\nLoan Payable 152.53\nInterest Expense 30.00\n    Cash 182.53\n`;
+    for (const t of [text, crlf(text)]) {
+      const result = read(t);
+      expect(result.diagnostics).toEqual([]);
+      expect(result.book.directives?.loan).toHaveLength(1);
+      expect(summary(t)[1]).toEqual(["dr loan-payable 152.53", "dr interest-expense 30", "cr cash 182.53"]);
+    }
   });
 
   it("tells a model line missing its quotes and its words, outside any entry, how to start the block", () => {
