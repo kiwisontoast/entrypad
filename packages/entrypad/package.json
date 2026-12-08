@@ -24,9 +24,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@entrypad/core": "workspace:*",
-    "@entrypad/export": "workspace:*",
-    "@entrypad/react": "workspace:*"
+    "@entrypad/core": "workspace:^",
+    "@entrypad/export": "workspace:^",
+    "@entrypad/react": "workspace:^"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

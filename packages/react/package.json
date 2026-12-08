@@ -24,7 +24,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@entrypad/core": "workspace:*",
+    "@entrypad/core": "workspace:^",
     "dragology": "0.2.0"
   },
   "devDependencies": {

@@ -31,9 +31,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@entrypad/core": "workspace:*",
-    "@entrypad/pack-finance": "workspace:*",
-    "@entrypad/react": "workspace:*",
+    "@entrypad/core": "workspace:^",
+    "@entrypad/pack-finance": "workspace:^",
+    "@entrypad/react": "workspace:^",
     "dragology": "0.2.0"
   },
   "peerDependencies": {
