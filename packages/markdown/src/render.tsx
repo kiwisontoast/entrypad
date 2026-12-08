@@ -9,7 +9,7 @@ export const blockVisuals = ["t-accounts", "equation", "entry-cards", "trial-bal
 export type BlockVisual = (typeof blockVisuals)[number];
 
 export interface BlockOptions {
-  /** The width the visuals fit inside, in pixels. They scale down on narrower screens. Default 720. */
+  /** The width the visuals fit inside, in pixels. They scale down on narrower screens. Default 720, also used for anything that isn't a positive number. */
   width?: number;
   /** The reader's settings; a `set` line in the block overrides them. */
   settings?: EntrypadSettings;
@@ -59,7 +59,15 @@ export function blockVisual(visual: BlockVisual, parsed: ParseResult, book: Book
   }
 }
 
-const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Text made safe to put in HTML, between tags or in a quoted attribute. */
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * The width option as a number of pixels. Options often come from a config
+ * file, so a width that isn't a positive number falls back to the default
+ * rather than going into the HTML as written.
+ */
+const widthOf = (width: unknown) => (typeof width === "number" && Number.isFinite(width) && width > 0 ? width : 720);
 
 /**
  * Renders the text of an `entrypad` code block as HTML: a `<figure>` with
@@ -69,10 +77,10 @@ const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;
  * Squiggles never appear: a block is a finished visual, not an editor.
  */
 export function renderBlock(source: string, options: BlockOptions = {}): string {
-  const width = options.width ?? 720;
+  const width = widthOf(options.width);
   const parsed = parse(source, options.settings);
   const parts = visualsFor(parsed).map(
     (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed, parsed.book, width))}</div>`,
   );
-  return `<figure class="entrypad" data-entrypad-source="${escapeAttr(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
+  return `<figure class="entrypad" data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
 }

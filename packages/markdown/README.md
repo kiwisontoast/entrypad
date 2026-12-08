@@ -30,17 +30,44 @@ const html = md.render(source);
 
 With Marp, `new Marp().use(markdownItEntrypad)`.
 
-## remark
+Leave markdown-it's `html` option off, as it is by default. Any HTML written in a document then shows as plain text, so the output is safe to publish whoever wrote the document. Turning `html` on lets that HTML onto the page, scripts included.
+
+## remark and rehype
+
+Sanitise the document first, then let `rehypeEntrypad` draw the figures. The sanitiser runs before any figure exists, treats the blocks as ordinary code and checks the rest of the document as usual.
+
+```sh
+npm install remark remark-rehype rehype-sanitize rehype-stringify
+```
 
 ```ts
 import { remark } from "remark";
+import remarkRehype from "remark-rehype";
+import rehypeSanitize from "rehype-sanitize";
+import rehypeStringify from "rehype-stringify";
+import { rehypeEntrypad } from "@entrypad/markdown";
+
+const html = String(
+  await remark()
+    .use(remarkRehype)
+    .use(rehypeSanitize)
+    .use(rehypeEntrypad, { width: 720 })
+    .use(rehypeStringify, { allowDangerousHtml: true })
+    .process(source),
+);
+```
+
+remark-rehype drops any HTML written in the document unless told otherwise, so keep its default. The figures are then the only raw HTML left, and rehype-stringify needs `allowDangerousHtml` to write them out; without it they appear as escaped text. Never add rehype-raw, or `allowDangerousHtml` on remark-rehype, to this pipeline: either one lets a document's own HTML through.
+
+`remarkEntrypad` does the same job earlier, turning each block into raw HTML in the Markdown tree. Keeping those blocks means keeping every bit of raw HTML in the document, so use it only for documents you wrote yourself:
+
+```ts
 import remarkHtml from "remark-html";
 import { remarkEntrypad } from "@entrypad/markdown";
 
+// Trusted documents only: this passes the document's own HTML through unchanged.
 const html = String(await remark().use(remarkEntrypad).use(remarkHtml, { sanitize: false }).process(source));
 ```
-
-The plugin turns each block into raw HTML, so a rehype pipeline needs `allowDangerousHtml` (or rehype-raw) to keep it.
 
 ## Making the figures live
 

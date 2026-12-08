@@ -2,8 +2,11 @@ import { Marp } from "@marp-team/marp-core";
 import MarkdownIt from "markdown-it";
 import { remark } from "remark";
 import remarkHtml from "remark-html";
+import remarkRehype from "remark-rehype";
+import rehypeSanitize from "rehype-sanitize";
+import rehypeStringify from "rehype-stringify";
 import { describe, expect, it } from "vitest";
-import { markdownItEntrypad, remarkEntrypad } from "./plugins.js";
+import { markdownItEntrypad, rehypeEntrypad, remarkEntrypad } from "./plugins.js";
 import { renderBlock } from "./render.js";
 
 const block = `Jan 1  Owner invests cash
@@ -27,6 +30,20 @@ ${block}\`\`\`
 
 \`\`\`js
 const notTouched = 1 < 2;
+\`\`\`
+`;
+
+/** A document with HTML of its own that must never reach the page. */
+const hostile = `Hello <img src=x onerror=alert(document.domain)>
+
+<script>alert(1)</script>
+
+[link](javascript:alert(1))
+
+\`\`\`entrypad
+Jan 1 x
+  Cash 10
+      Common Stock 10
 \`\`\`
 `;
 
@@ -163,6 +180,16 @@ show statement-flow
     expect(balanceSheet).not.toContain("Cash");
   });
 
+  it("writes a width that isn't a positive number as the default", () => {
+    const text = "Jan 1 Invest: Cash 100 / Common Stock 100\n";
+    for (const width of ['720" onmouseover="alert(1)', -5, Number.NaN, Infinity] as unknown as number[]) {
+      const html = renderBlock(text, { width });
+      expect(html).toContain('data-entrypad-width="720"');
+      expect(html).not.toContain("onmouseover");
+    }
+    expect(renderBlock(text, { width: 640 })).toContain('data-entrypad-width="640"');
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");
@@ -178,6 +205,20 @@ describe("markdownItEntrypad", () => {
     expect(html).toContain('<code class="language-js">const notTouched = 1 &lt; 2;');
   });
 
+  it("escapes other code blocks when the host has no fence rule of its own", () => {
+    const md = new MarkdownIt();
+    delete (md.renderer.rules as { fence?: unknown }).fence;
+    md.use(markdownItEntrypad);
+    expect(md.render("```js\n<img src=x onerror=alert(1)>\n```\n")).toBe("<pre><code>&lt;img src=x onerror=alert(1)&gt;\n</code></pre>\n");
+  });
+
+  it("escapes the document's own HTML with markdown-it's default settings", () => {
+    const html = new MarkdownIt().use(markdownItEntrypad).render(hostile);
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<script");
+    expect(html.match(/<figure class="entrypad"/g)).toHaveLength(1);
+  });
+
   it("works in a Marp deck", () => {
     const marp = new Marp().use(markdownItEntrypad, { width: 640 });
     const { html } = marp.render(`---\nmarp: true\n---\n\n# Slide one\n\n\`\`\`entrypad\n${block}\`\`\`\n\n---\n\n# Slide two\n`);
@@ -188,11 +229,45 @@ describe("markdownItEntrypad", () => {
 });
 
 describe("remarkEntrypad", () => {
+  // Only for trusted documents: keeping the raw figures keeps all raw HTML.
   it("turns entrypad code blocks into figures", async () => {
     const file = await remark().use(remarkEntrypad).use(remarkHtml, { sanitize: false }).process(doc);
     const html = String(file);
     expect(html).toContain("<h1>Opening entries</h1>");
     expect(html.match(/<figure class="entrypad"/g)).toHaveLength(1);
     expect(html).toContain('<code class="language-js">');
+  });
+});
+
+describe("rehypeEntrypad", () => {
+  const safely = async (markdown: string, stringify: { allowDangerousHtml?: boolean } = { allowDangerousHtml: true }) =>
+    String(await remark().use(remarkRehype).use(rehypeSanitize).use(rehypeEntrypad).use(rehypeStringify, stringify).process(markdown));
+
+  it("turns entrypad code blocks into figures after sanitising, leaving other code blocks as code", async () => {
+    const html = await safely(doc);
+    expect(html).toContain("<h1>Opening entries</h1>");
+    expect(html.match(/<figure class="entrypad"/g)).toHaveLength(1);
+    expect(html).toContain('<code class="language-js">const notTouched = 1 &#x3C; 2;');
+  });
+
+  it("draws a block exactly as remarkEntrypad does", async () => {
+    const figure = (html: string) => /<figure[\s\S]*<\/figure>/.exec(html)![0];
+    const trusted = String(await remark().use(remarkEntrypad).use(remarkHtml, { sanitize: false }).process(doc));
+    expect(figure(await safely(doc))).toBe(figure(trusted));
+  });
+
+  it("lets none of the document's own HTML through", async () => {
+    const html = await safely(hostile);
+    expect(html.match(/<figure class="entrypad"/g)).toHaveLength(1);
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("onerror");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("javascript:");
+  });
+
+  it("writes the figures as escaped text, not HTML, if rehype-stringify isn't told to keep them", async () => {
+    const html = await safely(doc, {});
+    expect(html).not.toContain("<figure");
+    expect(html).toContain("&#x3C;figure");
   });
 });
