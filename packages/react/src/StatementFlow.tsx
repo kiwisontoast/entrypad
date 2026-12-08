@@ -177,7 +177,8 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
 // a section total over its lines, a subtotal such as gross profit over the
 // figures above it, and the statement's final figure at the root. The root
 // shows its own rounding, and so do the figures carried between statements
-// (net income, ending retained earnings, cash), which are fixed; `footTree`
+// (net income, ending retained earnings, and the total of the cash accounts,
+// which is the cash flow statement's ending cash), which are fixed; `footTree`
 // then rounds each level so it adds up to the figure above it. Any
 // difference goes to the figure that rounding moved furthest the other way,
 // and only to one with cents in it: a line in whole dollars, such as common
@@ -187,12 +188,34 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
 // ---------------------------------------------------------------------------
 
 /** A section as a total over its lines, keyed as its rows are. */
-const sectionNode = (s: StatementSection, sign: 1 | -1 = 1, fixed?: (accountId: string) => boolean): FootNode => ({
+const sectionNode = (s: StatementSection, sign: 1 | -1 = 1): FootNode => ({
   id: `${s.id}-total`,
   value: s.total,
   sign,
-  parts: s.lines.map((l) => ({ id: l.account.id, value: l.amount, ...(fixed?.(l.account.id) && { fixed: true }) })),
+  parts: s.lines.map((l) => ({ id: l.account.id, value: l.amount })),
 });
+
+/**
+ * An asset section whose cash accounts are footed as one figure. Their
+ * total is the cash flow statement's ending cash, so it keeps its own
+ * rounding and the cash lines are footed to it. Fixing each cash line on its
+ * own instead would let their roundings add up to a dollar more or less
+ * than that total, and the difference would land on some other asset.
+ */
+const assetNode = (s: StatementSection, isCash: (accountId: string) => boolean): FootNode => {
+  const cash = s.lines.filter((l) => isCash(l.account.id));
+  if (!cash.length) return sectionNode(s);
+  const line = (l: StatementSection["lines"][number]): FootNode => ({ id: l.account.id, value: l.amount });
+  return {
+    id: `${s.id}-total`,
+    value: s.total,
+    parts: [
+      // Account ids are slugs, so a "#" keeps this id apart from them.
+      { id: "#cash", value: cash.reduce((sum, l) => sum + l.amount, 0), fixed: true, parts: cash.map(line) },
+      ...s.lines.filter((l) => !isCash(l.account.id)).map(line),
+    ],
+  };
+};
 
 /** Sets each row's shown amount from the footed figures, by row key. `magnitudes` are rows drawn without their sign. */
 function applyShown(rows: Row[], figures: Map<string, number>, magnitudes: readonly string[] = []): Row[] {
@@ -280,12 +303,12 @@ const EQUITY = "Stockholders’ equity";
 
 function balanceRows(book: Book, at: number | undefined, foot: boolean): Row[] {
   const bs = balanceSheet(book, at);
-  // Cash matches the cash flow statement's ending cash, so it keeps its own rounding.
+  // Cash matches the cash flow statement's ending cash, so it keeps its own rounding (see `assetNode`).
   const isCash = (id: string) => {
     const account = book.chart.find((a) => a.id === id);
     return account !== undefined && effectiveGroup(account, book.chart) === "cash";
   };
-  const assets = shownFigures({ id: "total-assets", value: bs.totalAssets, parts: bs.assets.map((s) => sectionNode(s, 1, isCash)) }, book, foot);
+  const assets = shownFigures({ id: "total-assets", value: bs.totalAssets, parts: bs.assets.map((s) => assetNode(s, isCash)) }, book, foot);
   const liabilities = bs.liabilities.map((s) => sectionNode(s));
   const equityLines: FootNode[] = [
     ...bs.contributedCapital.lines.map((l) => ({ id: l.account.id, value: l.amount })),

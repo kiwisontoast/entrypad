@@ -91,6 +91,31 @@ show schedule
     expect(html).not.toMatch(/dragology/i);
   });
 
+  it("foots the balance sheet's cash as one figure, so no other line moves beyond a rounding of its amount", () => {
+    const texts = (html: string) => [...html.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim()).filter(Boolean);
+    const after = (t: string[], label: string) => Number(t[t.indexOf(label) + 1]!.replace(/,/g, ""));
+    // Cash and Petty Cash (110.50 and 100.50) both round up, to 111 and 101, but together they are 211.
+    const t = texts(
+      renderBlock(`book "B" period 2026-01-01..2026-01-31
+open Cash 100.50
+open Petty Cash 100.50
+open Accounts Receivable 10.25
+open Common Stock 211.25
+
+Jan 5 Sale: Cash 10 / Service Revenue 10
+
+show statement-flow
+show cash-flow
+`),
+    );
+    // Accounts Receivable is 10.25, so it shows as 10 or 11.
+    expect([10, 11]).toContain(after(t, "Accounts Receivable"));
+    // Cash and Petty Cash on the balance sheet add up to the cash flow statement's ending cash.
+    expect(after(t, "Cash") + after(t, "Petty Cash")).toBe(after(t, "Cash at end of period"));
+    expect(after(t, "Cash at end of period")).toBe(211);
+    expect(after(t, "Total assets")).toBe(221);
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");
