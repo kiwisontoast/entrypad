@@ -309,8 +309,8 @@ interface ShellProps {
 }
 
 /**
- * The wrapper every draggable visual renders inside. It applies the Phase 0
- * rules: the pointer guard on every renderer (a new epoch remounts it to
+ * The wrapper every draggable visual renders inside. It applies what every
+ * visual needs with Dragology: the pointer guard on every renderer (a new epoch remounts it to
  * drop a cancelled drag), touch scrolling on the empty parts, and the font
  * set outside the SVG, since Dragology lifts elements out of their groups
  * and nothing inside could inherit it.

@@ -78,7 +78,7 @@ interface FrameProps {
 /**
  * The parts of a T-account that don't move during a drag. As a memoised
  * component it is opaque to Dragology, so it isn't walked or blended on
- * every frame (Phase 0 rule 2).
+ * every frame.
  */
 const TFrame = memo(function TFrame(props: FrameProps) {
   return tFrame(props);

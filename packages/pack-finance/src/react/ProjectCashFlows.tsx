@@ -160,7 +160,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the project's years do (Phase 0 rule 2). */
+/** The heading, which only changes when the project's years do. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return titleBlock(props);
 });
@@ -274,7 +274,7 @@ function makeDraggable(
     const irrsShown = figures.irrs.filter((r) => r >= axis.rateMin && r <= axis.rateMax);
 
     const stats: [string, string, string][] = [
-      // NPV is rounded to the cent once (decision 5), so it is shown with its cents.
+      // NPV is rounded to the cent once, from the exact value, so it is shown with its cents.
       ["npv", "NPV", formatCents(figures.npv, 2)],
       ["irr", figures.irrs.length > 1 ? "IRRs" : "IRR", formatIrrs(figures.irrs)],
       ["payback", "Payback", figures.payback === undefined ? "Never" : `${formatYears(figures.payback, paybackDecimals)} years`],
@@ -295,7 +295,7 @@ function makeDraggable(
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per element (rule 6); the value is in aria-valuenow and the <title>.
+        // A fixed name per element, since Dragology can't blend an attribute between two different strings; the value is in aria-valuenow and the <title>.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,

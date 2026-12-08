@@ -432,7 +432,7 @@ const noOverrides: Partial<Record<DiagnosticCode, Severity>> = {};
 const DRAG_HANDLE = { [DRAG_HANDLE_ATTR]: "" };
 
 /**
- * Prototype from the Phase 0 spike: unposted transaction cards above a grid
+ * The first prototype of Entrypad's dragging: unposted transaction cards above a grid
  * of T-accounts. Dropping a card on an account posts it; dragging a posted
  * amount to another account reclassifies it.
  */

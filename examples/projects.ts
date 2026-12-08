@@ -160,7 +160,7 @@ function irrsOf(cf: bigint[]): number[] {
 }
 
 /**
- * Payback as an exact fraction [num, den], or null (decision 20). Walking
+ * Payback as an exact fraction [num, den], or null. Walking
  * back from the end, the last year whose running total is negative is j;
  * payback falls in year j + 1: j + (-total at j) / (flow at j + 1). It is
  * null when the total ends negative and 0 when it is never negative.

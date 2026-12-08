@@ -153,7 +153,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the asset does (Phase 0 rule 2). */
+/** The heading, which only changes when the asset does. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return titleBlock(props);
 });
@@ -292,7 +292,7 @@ function makeDraggable(
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per handle (rule 6: never two different strings); the value is in aria-valuenow and the <title>.
+        // A fixed name per handle, since Dragology can't blend an attribute between two different strings; the value is in aria-valuenow and the <title>.
         "aria-label": HANDLE_NAMES[handle],
         "aria-valuenow": value,
         "aria-valuemin": min,
@@ -360,7 +360,7 @@ function makeDraggable(
           {ticks.map((m, i) => {
             // Where the labels would touch, only every second (or third) one is written.
             const label = i % labelEvery ? "" : yearly ? String(Math.floor((firstMonth + m) / 12)) : monthLabel(firstMonth + m);
-            // Keeps the last label inside the card; the anchor stays the same (rule 6).
+            // Keeps the last label inside the card; the anchor stays the same, since Dragology can't blend an attribute between two different strings.
             const room = width - 14 - xAt(m) - label.length * 3;
             return (
               <g id={`sch-x-${i}`} transform={translate(xAt(m), base)}>

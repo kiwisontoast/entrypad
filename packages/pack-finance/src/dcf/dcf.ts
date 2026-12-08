@@ -8,8 +8,9 @@
  *
  * Every figure is an exact fraction until it is shown; each shown figure is
  * rounded to the cent once, half up, and the free cash flow build-up and the
- * value bridge foot (decision 5). Mid-year discounting uses the square root
- * carried to 30 places (decisions 8 and 13).
+ * value bridge foot: their lines add up to the totals shown. Mid-year
+ * discounting uses the square root of each growth factor, carried to 30
+ * places, and applies to a perpetuity terminal value as well.
  */
 import { cashFlow, defaultSettings, effectiveGroup, incomeStatement, ledger } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
@@ -76,7 +77,7 @@ export interface DcfBase {
     da: number;
     /** Capital spending: cash paid in investing activities, less any received. */
     capex: number;
-    /** Working capital at the end of the period, from the balance sheet (decision 14). */
+    /** Working capital at the end of the period, from the balance sheet: current assets other than cash, less current liabilities other than debt. */
     nwc: number;
     /** The increase in working capital over the period, from the indirect cash flow statement. */
     deltaNwc: number;
@@ -227,7 +228,7 @@ function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growt
   const out: ExactValue = { wacc, midYear, method, factors, pvs, terminal: { factor: discountFactor(wacc, n) } };
   if (method === "perpetuity") {
     const g = growth ?? 0;
-    // A perpetuity follows the cash flows it continues, so it is discounted mid-year too (decision 13).
+    // A perpetuity follows the cash flows it continues, so it is discounted mid-year too.
     out.terminal = { growth: g, factor: factor(n) };
     out.terminal.nextFcf = mul(last.fcf, growthFactor(g, 1));
     if (g < wacc) out.terminal.value = div(out.terminal.nextFcf, sub(rate(wacc), rate(g)));

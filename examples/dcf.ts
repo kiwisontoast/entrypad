@@ -95,7 +95,7 @@ export interface DcfExpected {
   terminalShare: number;
 }
 
-/** The base year a linked model reads from the full-year bakery's expected figures (decision 14). */
+/** The base year a linked model reads from the full-year bakery's expected figures: revenue, and working capital from the balances. */
 export function linkedBase(expected: { incomeStatement: { revenue: string }; balances: Record<string, string> }) {
   const cents = (d: string) => {
     const negative = d.startsWith("-");

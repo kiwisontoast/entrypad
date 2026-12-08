@@ -11,7 +11,7 @@ export interface DcfInputs {
   /** The first and last projected years. */
   firstYear: number;
   lastYear: number;
-  /** Base-year revenue (decision 9). Absent when the base year comes from the book. */
+  /** Revenue in the base year, the year before the first projected one. Absent when the base year comes from the book. */
   revenue?: number;
   growth: number[];
   margin: number[];

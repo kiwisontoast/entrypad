@@ -63,7 +63,7 @@ const DAY = 86_400_000;
 const time = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 
 /**
- * A linked book shorter than a year (decision 2). Its figures are used as
+ * A linked book shorter than a year. Its figures are used as
  * they are, never annualised, so the hint says so.
  */
 const shortBaseYear: Rule<ModelSubject> = {

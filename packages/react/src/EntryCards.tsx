@@ -96,7 +96,7 @@ interface FrameProps {
   theme: Theme;
 }
 
-/** The parts of a card that don't move during a drag (Phase 0 rule 2). */
+/** The parts of a card that don't move during a drag. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const CardFrame = memo(function CardFrame(props: FrameProps) {
   return cardFrame(props);
 });

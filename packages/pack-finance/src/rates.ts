@@ -108,7 +108,7 @@ export function growthFactor(bp: number, periods: number): Fraction {
   return periods < 0 ? div(ONE, up) : up;
 }
 
-/** Decimal places the square root of a growth factor is carried to (decision 8). */
+/** Decimal places the square root of a growth factor is carried to, for mid-year discounting. */
 export const ROOT_PLACES = 30;
 
 /** The largest integer whose square is at most n, for n of any size. */

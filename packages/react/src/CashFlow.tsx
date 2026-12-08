@@ -351,7 +351,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which never moves (Phase 0 rule 2). */
+/** The heading, which never moves. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return titleBlock(props);
 });
@@ -439,7 +439,8 @@ function makeDraggable(
             </text>
           )}
           {/* Always the same number of lines, without ids: an id would lift a
-              line out of the row (Phase 0 rule 1), so it couldn't be grabbed. */}
+              line out of the row (Dragology puts every element with an id in a layer
+              of its own), so it couldn't be grabbed. */}
           {LINE_SLOTS.map((i) => (
             <text
               transform={translate(row.labelX, BASE + i * ROW_H)}
@@ -485,7 +486,7 @@ function makeDraggable(
       );
     };
 
-    // Inferred sections: a dotted underline under the memo, in the hint color.
+    // Inferred sections: a dotted underline under the memo, in the hint colour.
     const marks: Svgx[] = [];
     for (const row of rows) {
       const finding = row.inferred && row.entryId !== undefined ? hints.get(row.entryId) : undefined;

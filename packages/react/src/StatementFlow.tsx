@@ -525,7 +525,7 @@ interface CardProps {
 
 const TITLES: Record<CardId, string> = { is: "Income Statement", re: "Statement of Retained Earnings", bs: "Balance Sheet" };
 
-/** A statement's frame, heading, labels, rules and fixed figures. Opaque to Dragology (Phase 0 rule 2). */
+/** A statement's frame, heading, labels, rules and fixed figures. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const StatementCard = memo(function StatementCard(props: CardProps) {
   return statementCard(props, true);
 });

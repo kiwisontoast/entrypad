@@ -52,7 +52,7 @@ export function signChanges(flows: readonly TimedFlow[]): number {
 }
 
 /**
- * Every IRR in basis points (decision 19), ascending: each distinct rate from
+ * Every IRR in basis points, ascending: each distinct rate from
  * -99.99% to 1,000% at which NPV is exactly zero, to the nearest basis point
  * (half away from zero). Empty when there is none. See roots.ts for how
  * Sturm's theorem finds them all, a repeated root included.
@@ -112,7 +112,7 @@ export interface ProjectFigures {
   discountedPayback: Fraction | undefined;
   /**
    * Present value of each flow, in cents, footed so the column adds up to
-   * NPV as shown (decision 5; see `footCents`).
+   * NPV as shown, which is rounded once (see `footCents`).
    */
   presentValues: number[];
   /** How often the flows change sign. */

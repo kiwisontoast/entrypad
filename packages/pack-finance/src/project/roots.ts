@@ -1,5 +1,5 @@
 /**
- * Every rate at which a project's NPV is zero (decision 19), found exactly.
+ * Every rate at which a project's NPV is zero, found exactly.
  *
  * With x = 1 / (1 + r), NPV is the polynomial P(x) = sum of CF_t x^t, with
  * integer coefficients (the cash flows in cents). A rate from -99.99% to
