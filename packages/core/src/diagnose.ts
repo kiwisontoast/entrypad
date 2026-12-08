@@ -66,9 +66,14 @@ const unbalancedEntry: Rule<Book> = {
       if (debits === credits && !blanks.length) continue;
 
       let message = `Debits (${dollars(debits)}) don't equal credits (${dollars(credits)})`;
-      if (blanks.length) {
+      if (blanks.length && debits === credits) {
+        // The other lines already balance, so the blank would be $0: saying the totals differ would contradict itself.
+        message = settings.autofix.inferBlankAmount
+          ? `Debits and credits already balance at ${dollars(debits)}, so the blank amount would be $0.`
+          : `Debits and credits balance at ${dollars(debits)} without the blank line. Filling in a blank amount is turned off.`;
+      } else if (blanks.length) {
         message += settings.autofix.inferBlankAmount
-          ? ". The blank amount can't be filled in, because it would have to be zero or negative."
+          ? ". The blank amount can't be filled in, because it would have to be negative."
           : ". Filling in a blank amount is turned off.";
       }
 

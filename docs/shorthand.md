@@ -122,7 +122,7 @@ cr Notes Payable 4,000
 One posting line in an entry can leave out its amount. Entrypad fills in the amount that balances the entry, as hledger and ledger do, and marks the line with an `inferred-amount` hint that shows the value. The rules:
 
 - Only one blank line per entry. With two or more, none of them can be filled in, and the entry is flagged `ambiguous-blank`.
-- The filled-in amount has to be positive. If balancing the entry would need zero or a negative amount on that line's side, the line is set to 0 and the entry is flagged `unbalanced-entry`.
+- The filled-in amount has to be positive. If balancing the entry would need zero or a negative amount on that line's side, the line is set to 0 and the entry is flagged `unbalanced-entry`. If the other lines already balance, the finding says that the blank amount would be $0.
 
 ### The one-line form
 
@@ -527,7 +527,7 @@ Diagnostics from the book rules (see `diagnose()`):
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
-| `unbalanced-entry` | error | An entry's debits and credits differ, including after a blank amount is filled in |
+| `unbalanced-entry` | error | An entry's debits and credits differ, or its one blank amount can't be filled in |
 | `unknown-account` | error | A posting names an account that is in neither the chart nor its aliases |
 | `single-line-entry` | error | An entry has fewer than two posting lines |
 | `ambiguous-blank` | error | More than one posting in an entry has no amount |

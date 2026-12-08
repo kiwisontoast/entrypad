@@ -121,16 +121,25 @@ describe("unbalanced-entry", () => {
     expect(d.fixes).toBeUndefined();
   });
 
-  it("flags a blank amount that would have to be zero or negative", () => {
+  it("flags a blank amount that would be zero, without claiming the totals differ", () => {
     const d = check("Jan 3 x\n  Cash 100\n      Common Stock 100\n      Service Revenue\n").findings;
     expect(d.map((f) => f.code)).toEqual(["unbalanced-entry"]);
-    expect(d[0]!.message).toContain("can't be filled in");
+    expect(d[0]!.message).toBe("Debits and credits already balance at $100, so the blank amount would be $0.");
+  });
+
+  it("flags a blank amount that would have to be negative", () => {
+    const d = check("Jan 3 x\n  Cash 100\n      Common Stock 150\n      Service Revenue\n").findings;
+    expect(d.map((f) => f.code)).toEqual(["unbalanced-entry"]);
+    expect(d[0]!.message).toBe("Debits ($100) don't equal credits ($150). The blank amount can't be filled in, because it would have to be negative.");
   });
 
   it("flags a blank amount left unfilled because inference is off", () => {
-    const d = check("Jan 3 x\n  Cash 100\n      Service Revenue\n", s("autofix.inferBlankAmount", false)).findings;
+    const off = s("autofix.inferBlankAmount", false);
+    const d = check("Jan 3 x\n  Cash 100\n      Service Revenue\n", off).findings;
     expect(d.map((f) => f.code)).toEqual(["unbalanced-entry"]);
-    expect(d[0]!.message).toContain("turned off");
+    expect(d[0]!.message).toBe("Debits ($100) don't equal credits ($0). Filling in a blank amount is turned off.");
+    const balanced = check("Jan 3 x\n  Cash 100\n      Common Stock 100\n      Service Revenue\n", off).findings;
+    expect(balanced.map((f) => f.message)).toEqual(["Debits and credits balance at $100 without the blank line. Filling in a blank amount is turned off."]);
   });
 
   it("flags opening balances that don't balance", () => {
