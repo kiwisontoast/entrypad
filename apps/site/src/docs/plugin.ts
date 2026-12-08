@@ -43,6 +43,13 @@ export function renderReference(markdown: string): { body: string; contents: str
   return { body, contents, title };
 }
 
+/**
+ * Leaves out the parts of a document marked `<!-- not-on-site -->` to
+ * `<!-- /not-on-site -->`: written and kept in the repository, but not yet
+ * on the site (the finance visuals until the finance pack is published).
+ */
+export const offSite = (markdown: string) => markdown.replace(/<!-- not-on-site -->[\s\S]*?<!-- \/not-on-site -->\r?\n?/g, "");
+
 /** Prose only: what the dialect check should read. */
 const prose = (markdown: string) => markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
 
@@ -62,7 +69,7 @@ export function referencePages(sources: Record<string, string>): Plugin {
         if (!marker) return html;
         const path = sources[marker[1]!];
         if (!path) throw new Error(`No Markdown source for reference page "${marker[1]}"`);
-        const american = toAmerican(readFileSync(path, "utf8"));
+        const american = toAmerican(offSite(readFileSync(path, "utf8")));
         const left = britishLeft(prose(american));
         if (left.length) throw new Error(`British spellings left in ${path}: ${left.join(", ")} (add them to src/docs/american.ts)`);
         const { body, contents } = renderReference(american);

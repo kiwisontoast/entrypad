@@ -125,6 +125,65 @@ Wrap several visuals in a `HighlightProvider` to link them: pointing at a line i
 
 A searchable panel for every Entrypad setting, generated from the settings registry. It takes `settings` and `onChange`, and `scope` to show only the settings saved with a book (`"file"`), only personal ones (`"app"`), or both (`"all"`, the default).
 
+<!-- not-on-site -->
+## Finance visuals
+
+The finance pack, `@entrypad/pack-finance`, adds visuals for the blocks and lines it reads. Register the pack with core before reading any text, so its blocks are read; its visuals are in `@entrypad/pack-finance/react`. They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw.
+
+| Show name | Component | What it draws |
+| --- | --- | --- |
+| `npv` | `ProjectCashFlows` | A `project` block: NPV, IRR, payback and discounted payback. |
+
+### ProjectCashFlows
+
+One project's cash flows and what they are worth: the four figures, a bar for each year's cash flow with its present value inside, the NPV profile with an IRR marked wherever it crosses zero, and a table of present values. Figures always show cents.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `model` | `Model<ProjectInputs>` | The `project` block, from `parse(text).models`. |
+| `onChange` | `(inputs: ProjectInputs) => void` | Called with the project's new rate or cash flows when a drag or key press changes them. `projectChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
+| `settings` | `EntrypadSettings` | The settings the text was read with (`parse(text).resolved`), for `project.rateStep` and `project.paybackDecimals`. |
+
+- Drag a bar up or down to change that year's cash flow, in steps of the largest power of ten within 1% of the largest flow (at least a dollar, or a cent when the project has cents). The up and down arrow keys do the same on a focused bar; hold Shift for ten steps.
+- Drag the rate handle along the profile to change the rate, in steps of `project.rateStep` (0.25% by default), or use the left and right arrow keys on it.
+
+### Drawing a show line
+
+`financeVisuals` maps each show name to a `PackVisual` (a type in `@entrypad/react`), so a page can draw whatever a file's `show` lines ask for without knowing the pack. Each one lists the things in a file it can draw (`subjects`), picks the one a `show` line names (`pick`: the one its option names, else the nearest block above the line, else the first) and draws it (`render`). The editor, the embed player and `@entrypad/markdown` all draw pack visuals this way.
+
+```tsx
+import { applyChanges, parse, registerPack } from "@entrypad/core";
+import { financePack } from "@entrypad/pack-finance";
+import { financeVisuals } from "@entrypad/pack-finance/react";
+
+registerPack(financePack);
+
+function Npv({ text, setText }: { text: string; setText: (text: string) => void }) {
+  const { book, models, resolved, shows } = parse(text);
+  const file = { book, models, settings: resolved };
+  const npv = financeVisuals.npv;
+  const subject = npv.pick(file, shows.find((s) => s.visual === "npv"));
+  return npv.render({
+    file,
+    subject,
+    onModelChange: (model, next) => setText(applyChanges(text, npv.modelChanges!(text, model, next))),
+  });
+}
+```
+
+| Field of `PackVisual` | What it is |
+| --- | --- |
+| `label` | What the visual is called in menus, such as "Net present value". |
+| `stepsThrough` | Whether it follows the book's entries, so stepping through them (and a GIF of the month) means something. |
+| `picksItself` | Whether it has its own menu for choosing among several subjects, so a page adds none. |
+| `subjects(file)` | Everything in the file it can draw, each with a `key` and a `label`, in text order. |
+| `pick(file, show)` | The key of the subject a `show` line picks. |
+| `modelChanges(text, model, next)` | For visuals of a model block: the text changes that write the block's new inputs back. |
+| `render(props)` | Draws one subject. It takes `file` (`{ book, models, settings }`), `subject`, `onModelChange` or `onBookChange`, `at`, `controls`, `staticRender` and the props every visual takes. |
+
+In Markdown, `registerBlockVisuals(financeVisuals)` from `@entrypad/markdown` lets `entrypad` blocks show them; do it, with `registerPack`, both where the page is rendered and in the browser bundle that calls `hydrateEntrypad`. A block draws each named visual once, for the subject its first `show` line picks.
+
+<!-- /not-on-site -->
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.
