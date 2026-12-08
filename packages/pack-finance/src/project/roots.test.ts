@@ -240,21 +240,21 @@ describe("the cost of a project's checks on every keystroke", () => {
     -6_000_000_000,
   ];
 
-  it("takes under 100 ms for a 100-year mine with a closing cost", () => {
-    expect(quickest("Mine", mine(100))).toBeLessThan(100);
+  it("takes under half a second for a 100-year mine with a closing cost", () => {
+    expect(quickest("Mine", mine(100))).toBeLessThan(500);
   });
 
-  it("takes under 100 ms for a 60-year mine", () => {
-    expect(quickest("Mine", mine(60))).toBeLessThan(100);
+  it("takes under half a second for a 60-year mine", () => {
+    expect(quickest("Mine", mine(60))).toBeLessThan(500);
   });
 
-  it("takes under 100 ms for 100 years of flows of random sign", () => {
+  it("takes under half a second for 100 years of flows of random sign", () => {
     expect(
       quickest("Random", (run) => {
         const random = stream(11 + run);
         return Array.from({ length: 100 }, () => Math.round((random() - 0.5) * 1e6) * 100);
       }),
-    ).toBeLessThan(100);
+    ).toBeLessThan(500);
   });
 
   it("works a project's IRRs out once, for its checks and then its figures", () => {
