@@ -61,6 +61,11 @@ describe("footColumn", () => {
     expect(footColumn([2500000, 628650, 628650], 3757300, 0, [false, true, true])).toEqual([2499900, 628700, 628700]);
   });
 
+  it("moves a free line with cents rather than a free whole-dollar line, even beside fixed lines with cents", () => {
+    // The same column with 10.40 added: the free 10.40 line gives back the dollar, and 25,000 stays as it is.
+    expect(footColumn([2500000, 1040, 628650, 628650], 3758340, 0, [false, false, true, true])).toEqual([2500000, 900, 628700, 628700]);
+  });
+
   it("spreads a larger difference one unit at a time, furthest rounded first", () => {
     // Three lines of 0.50 each round to 1, but their total of 1.50 rounds to 2.
     expect(footColumn([50, 50, 50], 150, 0)).toEqual([0, 100, 100]);

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { balances, isBalanced } from "./balances.js";
 import { formatCents, groupThousands, toCents } from "./money.js";
+import { parse } from "./parse/parse.js";
 import type { Book } from "./types.js";
+
+const today = new Date(2026, 5, 1);
 
 const book: Book = {
   settings: { standard: "us-gaap", currency: "USD", decimals: 0 },
@@ -66,14 +69,31 @@ describe("balances", () => {
     expect(balances(overdrawn).get("cash")?.balance).toBe(-100_000);
   });
 
+  it("nets a credit-normal account's debits against its credits", () => {
+    const { book } = parse("Jan 3 Stock on account: Inventory 6,000 / Accounts Payable 6,000\nJan 9 Pay part: Accounts Payable 4,000 / Cash 4,000\n", undefined, { today });
+    expect(balances(book).get("accounts-payable")).toMatchObject({ debits: 400_000, credits: 600_000, balance: 200_000 });
+  });
+
+  it("totals a contra revenue account on its debit side", () => {
+    const { book } = parse('account "Sales Returns" revenue contra "Sales Revenue"\nJan 3 Refund: Sales Returns 200 / Cash 200\n', undefined, { today });
+    expect(book.chart.find((a) => a.name === "Sales Returns")).toMatchObject({ contraOf: "sales-revenue", normal: "debit" });
+    expect(balances(book).get("sales-returns")).toMatchObject({ debits: 20_000, credits: 0, balance: 20_000 });
+  });
+
   it("checks that the journal balances", () => {
     expect(isBalanced(book)).toBe(true);
+    expect(isBalanced(parse("Jan 1 x\n  Cash 500\n    Common Stock 400\n", undefined, { today }).book)).toBe(false);
   });
 });
 
 describe("money", () => {
   it("avoids floating-point drift", () => {
     expect(toCents(0.1) + toCents(0.2)).toBe(toCents(0.3));
+  });
+
+  it("rounds amounts that floating point holds just under the cent to the nearest cent, both signs", () => {
+    // 0.29 * 100 is 28.999999999999996 in floating point, and 4.35 * 100 is 434.99999999999994.
+    expect([toCents(0.29), toCents(4.35), toCents(1.13), toCents(-4.35)]).toEqual([29, 435, 113, -435]);
   });
 
   it("formats for statements", () => {

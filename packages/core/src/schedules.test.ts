@@ -167,6 +167,19 @@ describe("depreciationSchedule", () => {
     expect([months[0], months[11]]).toEqual([5_555, 5_562]);
   });
 
+  it("works double-declining balance over a life that isn't a whole number of years, the last half year taking what is left", () => {
+    // Twice the straight-line rate is 2 / 2.5 = 80%: 8,000 of 10,000, then 1,600 of the 2,000 left, then the last 400 over six months.
+    const kiln = read('book "B" period 2026-01-01..2026-12-31\nasset "Kiln" account Equipment cost 10,000 life 2.5 years method double-declining from 2026-01-01\n');
+    expect(kiln.diagnostics).toEqual([]);
+    const years = depreciationSchedule(kiln.book, "Kiln", { grain: "year" })!.rows;
+    expect(years.map((r) => [r.start, r.end, r.depreciation, r.closing])).toEqual([
+      ["2026-01-01", "2026-12-31", 800_000, 200_000],
+      ["2027-01-01", "2027-12-31", 160_000, 40_000],
+      ["2028-01-01", "2028-06-30", 40_000, 0],
+    ]);
+    expect(depreciationSchedule(kiln.book, "Kiln")!.rows).toHaveLength(30);
+  });
+
   it("never takes double-declining balance below salvage", () => {
     expect(amounts(book, "press", "year")).toEqual([400_000, 200_000, 0, 0, 0]);
   });
