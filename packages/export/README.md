@@ -29,7 +29,17 @@ await copyPng(svgToPng(text, { scale: 2 }));
 
 Squiggles, the editor's underlines for mistakes, are left out of every export unless you pass `includeDiagnostics: true`. Only the font weights and character sets a visual uses are embedded.
 
-`encodeGif(frames)` turns RGBA frames (an `ImageData` works as is) into an animated GIF, each with its own delay, using [gifenc](https://github.com/mattdesl/gifenc). Draw each step to a canvas with `svgToCanvas` and pass its pixels.
+`encodeGif(frames)` turns frames of RGBA pixels into an animated GIF, using [gifenc](https://github.com/mattdesl/gifenc). Each frame gives its pixels, its size and how long it stays on screen, in milliseconds. Draw each step to a canvas with `svgToCanvas` and pass its pixels:
+
+```ts
+import { encodeGif, gifBlob, svgToCanvas } from "@entrypad/export";
+
+const canvas = await svgToCanvas(text, { scale: 2 });
+const img = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+const gif = gifBlob(encodeGif([{ data: img.data, width: img.width, height: img.height, delayMs: 1500 }]));
+```
+
+Frames should all be the same size; the first frame's size is the GIF's.
 
 ## Licence
 

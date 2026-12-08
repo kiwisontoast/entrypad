@@ -3,7 +3,7 @@ import { applyPalette, GIFEncoder, quantize } from "gifenc";
 
 /** One frame of an animated GIF: RGBA pixels and how long the frame shows. */
 export interface GifFrame {
-  /** RGBA bytes, four per pixel, row by row (an `ImageData` works as is). */
+  /** RGBA bytes, four per pixel, row by row (an `ImageData`'s `data` works as is). */
   data: Uint8Array | Uint8ClampedArray;
   width: number;
   height: number;

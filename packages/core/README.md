@@ -44,7 +44,7 @@ The shorthand is the general journal as accountants write it: a date and memo, d
 | Import and export | `importHledger`, `exportHledger`, `importRows` (rows pasted from a spreadsheet, or a CSV file) |
 | Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default) |
 
-Every view takes an optional `at`: the number of entries to include, so a presentation can step through a month one entry at a time.
+Every view except `depreciationSchedule`, which covers an asset's whole life, takes an optional `at`: the number of entries to include, so a presentation can step through a month one entry at a time.
 
 ## Licence
 

@@ -31,7 +31,7 @@ React 19 is a peer dependency. The visuals draw their text in Source Sans 3 when
 | `maxWidth` | `number` | The width available, in pixels; the layout fits inside it. |
 | `theme` | `Theme` | Colours and fonts. Start from the exported `theme` and change what you need. |
 
-Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where a partial view would mislead; the sections below say which.
+Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where a partial view would mislead; the sections below say which. `PostingBoard` takes a different set, listed under its own heading.
 
 ### Drag and touch options
 
@@ -76,7 +76,7 @@ In a book shown in whole dollars, each column is rounded so its lines add up to 
 
 The statement of cash flows: operating, investing and financing activities, with cash at the beginning and end of the period.
 
-- `method` is `"indirect"` (the default, from the `display.cashFlowMethod` setting) or `"direct"`. The indirect method starts from net income, and a presenter can step through its adjustments one at a time with the buttons or the left and right arrow keys.
+- `method` is `"indirect"` (the default) or `"direct"`: the method the statement opens with, which its switch can change. The component doesn't read the `display.cashFlowMethod` setting; the editor passes that setting, or a `show cash-flow` line's method, as `method`. The indirect method starts from net income, and a presenter can step through its adjustments one at a time with the buttons or the left and right arrow keys.
 - Drag a cash entry's line to another section to change its tag, which the editor writes into the entry's header. Or press Enter on the line and choose the section.
 - With `showDiagnostics`, a dotted underline marks an entry whose section was inferred from its accounts rather than tagged.
 - `controls={false}` hides the method switch and step buttons, for exports.
@@ -86,13 +86,15 @@ The statement of cash flows: operating, investing and financing activities, with
 
 A depreciation schedule for one of the book's assets (`asset`, its id or name; the first by default): a chart of book value over the asset's life and a table by year or by month (`grain`).
 
-- Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle, with Shift for ten steps. The change goes back into the asset's line in the text.
+- Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle. Shift moves cost and salvage value ten steps; life always moves one year, or one month for a life written in months. The change goes back into the asset's line in the text.
 - It takes no `accounts`. When the book has no assets, it says so.
 - In a whole-dollar book the depreciation column adds up to its total as shown, unless `display.footColumns` is off in `settings`.
 
 ## PostingBoard
 
 Unposted transaction cards above a grid of T-accounts. Each card has one side missing; dropping it on an account posts it. It takes `book` and `drafts` (the unposted cards) with an `onChange` that receives both, rather than `onBookChange`.
+
+From the props every visual takes, it accepts `accounts`, `maxWidth` and `showDiagnostics`, which is on by default here; `severities` sets each check's severity. From the drag and touch options, it accepts `touchScroll`, `singlePointerDrags` and `onDragStatus`, with `opaqueFrames` in place of `staticPartsAsComponents`. It has no `at`, `diagnostics`, `theme` or `staticRender`.
 
 ## HighlightProvider
 
@@ -108,8 +110,8 @@ Wrap several visuals in a `HighlightProvider` to link them: pointing at a line i
 
 ## SettingsPanel
 
-A searchable panel for every Entrypad setting, generated from the settings registry. It takes `settings` and `onChange`, and `scope` to show only the settings saved with a book (`"file"`), only personal ones (`"app"`), or both.
+A searchable panel for every Entrypad setting, generated from the settings registry. It takes `settings` and `onChange`, and `scope` to show only the settings saved with a book (`"file"`), only personal ones (`"app"`), or both (`"all"`, the default).
 
 ## Exporting a visual
 
-`@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See its README for the functions.
+`@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.
