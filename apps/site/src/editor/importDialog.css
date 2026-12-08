@@ -158,8 +158,9 @@
   border-top: 0;
 }
 
+/* Muted, but still 4.5:1 on white: the ignored columns are still read. */
 .import-table td.ignored {
-  color: #8c959f;
+  color: var(--muted);
 }
 
 .import-more {
@@ -242,8 +243,9 @@
   color: var(--error);
 }
 
+/* Darker than the amber stripe, so the word reads at 4.5:1. */
 .note-warning .import-severity {
-  color: #b26a00;
+  color: #9a5b00;
 }
 
 .note-hint .import-severity {
