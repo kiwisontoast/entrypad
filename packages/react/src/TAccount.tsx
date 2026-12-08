@@ -8,28 +8,39 @@ import { useHighlight } from "./highlight.js";
 import type { Highlight } from "./highlight.js";
 import type { Theme } from "./theme.js";
 import {
+  amountText,
   closestWith,
   DRAG_HANDLE,
   entryAttrs,
   highlightHandlers,
+  hitArea,
   amountStep,
   KEEP_CLICKS,
   lazyDropTarget,
+  mirroredAria,
   money,
+  outOfTabOrder,
   scrubAmount,
+  spokenMoney,
   withAmount,
   resolveTheme,
   squiggle,
   staticSvg,
   useDragReporter,
   useFindings,
+  useFocusKeeper,
   useVisibleAccounts,
   viewBook,
   VisualShell,
 } from "./visual.js";
 import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 
-export type TAccountProps = VisualProps & InteractionProps & StaticProps;
+export type TAccountProps = VisualProps &
+  InteractionProps &
+  StaticProps & {
+    /** Put before every element id, so several T-account visuals can share a page. */
+    idPrefix?: string;
+  };
 
 interface TState {
   book: Book;
@@ -48,6 +59,8 @@ const T_H = 140;
 const ROW_TOP = 50;
 const ROW_H = 17;
 const MAX_ROWS = 4;
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
 
 interface Layout {
   cols: number;
@@ -81,7 +94,7 @@ interface FrameProps {
  * every frame.
  */
 const TFrame = memo(function TFrame(props: FrameProps) {
-  return tFrame(props);
+  return <g ref={outOfTabOrder}>{tFrame(props)}</g>;
 });
 
 function tFrame({ name, width, normal, lit, theme }: FrameProps): Svgx {
@@ -107,6 +120,11 @@ function tFrame({ name, width, normal, lit, theme }: FrameProps): Svgx {
 export const tAccountId = (accountId: string) => `t-${accountId}`;
 export const postingId = (entryId: string, lineIndex: number) => `p-${entryId}-${lineIndex}`;
 const postingKey = (r: LedgerRow) => `${r.entryId}:${r.lineIndex}`;
+/** The line a posting key ("e3:0") names, if the book still has it. */
+const lineAt = (book: Book, key: string) => {
+  const [entryId, line] = key.split(":");
+  return book.entries.find((e) => e.id === entryId)?.lines[Number(line)];
+};
 
 /** A copy of the book with one posting moved to another account. */
 export function reclassify(book: Book, entryId: string, lineIndex: number, accountId: string): Book {
@@ -173,6 +191,7 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRenderState: (() => void) | undefined,
+  prefix: string,
 ): Draggable<TState> {
   const T_W = layout.tW;
   const abnormal = new Map(findings.filter((f) => f.code === "abnormal-balance" && f.target.account).map((f) => [f.target.account!, f]));
@@ -182,9 +201,11 @@ function makeDraggable(
     const view = viewBook(state.book, at);
     const rows = ledger(view);
     const z = (id: string) => (draggedId === id ? "/1" : false);
+    // The account the picked-up posting is in: every other one is a place to move it.
+    const from = state.moving === null ? undefined : lineAt(state.book, state.moving)?.account;
 
     const drawPosting = (r: LedgerRow, account: Account, slot: number): Svgx => {
-      const id = postingId(r.entryId, r.lineIndex);
+      const id = prefix + postingId(r.entryId, r.lineIndex);
       const key = postingKey(r);
       const colRight = r.side === "dr" ? T_W / 2 - 10 : T_W - 12;
       const lit = state.highlight?.entry === r.entryId;
@@ -202,15 +223,28 @@ function makeDraggable(
             ...KEEP_CLICKS,
             "data-entrypad-posting": key,
             tabIndex: 0,
-            role: "button",
-            // Only ever "true" or absent: Dragology can't blend two different strings.
-            ...(picked && { "aria-pressed": "true" }),
+            // A spin button: the arrow keys step the amount, and Enter picks it up to move.
+            role: "spinbutton",
+            "aria-valuenow": r.amount / 100,
+            "aria-valuemin": view.settings.decimals === 2 ? 0.01 : 1,
+            // A string that changes with the amount, so it goes through a data attribute (see mirroredAria).
+            ...mirroredAria("valuetext", amountText(r.amount, view)),
+            ...mirroredAria("label", `${account.name} ${side}${r.memo ? `, ${r.memo}` : ""}`),
+            // Only ever "" or absent: Dragology can't blend two different strings.
+            ...(picked && { "data-entrypad-picked": "" }),
             dragologyOnDrag: () => dragPosting(d, state, accounts, layout, r, account.id),
           })}
         >
           {/* The accessible name lives in a <title>, not aria-label: Dragology
               blends attributes between states and can't blend two strings. */}
-          <title>{`${account.name}, ${side} ${amount}${r.memo ? `, ${r.memo}` : ""}${editable ? ". Press Enter, then choose another account to move it. Press the up or down arrow to change the amount." : ""}`}</title>
+          {editable ? (
+            <title>{`${account.name} ${side}${r.memo ? `, ${r.memo}` : ""}`}</title>
+          ) : (
+            <title>{`${account.name}, ${side} ${spokenMoney(r.amount, view)}${r.memo ? `, ${r.memo}` : ""}`}</title>
+          )}
+          {editable && <desc>Press the up or down arrow to change the amount, or Enter, then another account, to move it.</desc>}
+          {/* An invisible target at least 24 tall. It reaches down under the next amount, which covers it there. */}
+          {editable && hitArea(-72, -13, 78, TARGET)}
           <rect
             x={-72}
             y={-13}
@@ -234,7 +268,7 @@ function makeDraggable(
       if (overflow) {
         const colRight = side === "dr" ? T_W / 2 - 10 : T_W - 12;
         out.unshift(
-          <text id={`more-${account.id}-${side}`} transform={translate(colRight, ROW_TOP)} textAnchor="end" fontSize={11} fill={theme.muted}>
+          <text id={`${prefix}more-${account.id}-${side}`} transform={translate(colRight, ROW_TOP)} textAnchor="end" fontSize={11} fill={theme.muted}>
             {`${posted.length - (MAX_ROWS - 1)} earlier`}
           </text>,
         );
@@ -247,16 +281,16 @@ function makeDraggable(
     const drawT = (account: Account, row: AccountLedger, index: number): Svgx => {
       const { x, y } = position(index);
       const lit = state.highlight !== null && row.rows.some((r) => r.entryId === state.highlight!.entry);
-      const target = state.moving !== null;
+      const target = from !== undefined && account.id !== from;
       const balRight = account.normal === "debit" ? T_W / 2 - 10 : T_W - 12;
       return (
         <g
-          id={tAccountId(account.id)}
+          id={prefix + tAccountId(account.id)}
           transform={translate(x, y)}
           data-entrypad-account={account.id}
           {...(editable && target && { tabIndex: 0, role: "button" })}
         >
-          <title>{target ? `Move to ${account.name}` : `${account.name} T-account, balance ${money(row.balance, view)}`}</title>
+          <title>{target ? `Move to ${account.name}` : `${account.name} T-account, balance ${spokenMoney(row.balance, view)}`}</title>
           {/* Dragology can't see inside components, so this invisible box gives the drop target its full size. */}
           <rect width={T_W} height={T_H} fill="none" />
           {frames ? <TFrame name={account.name} width={T_W} normal={account.normal} lit={lit} theme={theme} /> : tFrame({ name: account.name, width: T_W, normal: account.normal, lit, theme })}
@@ -270,8 +304,8 @@ function makeDraggable(
           >
             {money(row.balance, view)}
           </text>
-          <g id={`dr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "dr"), account, "dr")}</g>
-          <g id={`cr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "cr"), account, "cr")}</g>
+          <g id={`${prefix}dr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "dr"), account, "dr")}</g>
+          <g id={`${prefix}cr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "cr"), account, "cr")}</g>
         </g>
       );
     };
@@ -287,7 +321,7 @@ function makeDraggable(
       const right = account.normal === "debit" ? T_W / 2 - 10 : T_W - 12;
       squiggles.push(
         <path
-          id={`dx-abnormal-${account.id}`}
+          id={`${prefix}dx-abnormal-${account.id}`}
           data-entrypad-layer="diagnostics"
           transform={translate(x + right - 52, y + T_H - 8)}
           d={squiggle(54)}
@@ -304,7 +338,7 @@ function makeDraggable(
       <g>
         <rect width={layout.width} height={layout.height} fill={theme.canvas} />
         {accounts.map((a, i) => drawT(a, rows.get(a.id) ?? { account: a, rows: [], debits: 0, credits: 0, balance: 0 }, i))}
-        <g id="t--diagnostics" data-entrypad-layer="diagnostics" dragologyZIndex={2}>
+        <g id={`${prefix}t--diagnostics`} data-entrypad-layer="diagnostics" dragologyZIndex={2}>
           {squiggles}
         </g>
       </g>
@@ -312,11 +346,61 @@ function makeDraggable(
   };
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
+
+/**
+ * The T-accounts as a table, for screen readers: Dragology lifts every
+ * posting out of its T-account's group, so the drawing alone reads as loose
+ * numbers. A row per posting, then the balance on the side it falls.
+ */
+function LedgerTable({ view, accounts }: { view: Book; accounts: readonly Account[] }) {
+  const ledgers = ledger(view);
+  return (
+    <table>
+      <caption>T-accounts</caption>
+      <thead>
+        <tr>
+          <th scope="col">Account</th>
+          <th scope="col">Entry</th>
+          <th scope="col">Debit</th>
+          <th scope="col">Credit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {accounts.flatMap((a) => {
+          const l = ledgers.get(a.id);
+          const balance = l?.balance ?? 0;
+          // A balance below zero is a balance on the other side.
+          const debit = (a.normal === "debit") === balance >= 0;
+          return [
+            ...(l?.rows ?? []).map((r) => (
+              <tr key={postingKey(r)}>
+                <th scope="row">{a.name}</th>
+                <td>{[r.date && shortDate(r.date), r.memo].filter(Boolean).join(", ") || "No memo"}</td>
+                <td>{r.side === "dr" ? money(r.amount, view) : ""}</td>
+                <td>{r.side === "cr" ? money(r.amount, view) : ""}</td>
+              </tr>
+            )),
+            <tr key={`${a.id} balance`}>
+              <th scope="row">{a.name}</th>
+              <td>Balance</td>
+              <td>{debit ? money(Math.abs(balance), view) : ""}</td>
+              <td>{debit ? "" : money(Math.abs(balance), view)}</td>
+            </tr>,
+          ];
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 /**
  * A grid of T-accounts with every posting, a running total and the balance.
  * Drag a posted amount onto another T-account to reclassify it, or click it
  * (or press Enter) and then click the account to move it to. Drag it up or
  * down inside its own T-account (or press the arrow keys) to change it.
+ * Read-only, it gives screen readers a table of the postings instead.
  */
 export function TAccount(props: TAccountProps) {
   const {
@@ -329,26 +413,60 @@ export function TAccount(props: TAccountProps) {
     singlePointerDrags = true,
     touchScroll = true,
     onDragStatus,
+    idPrefix = "",
   } = props;
   const theme = resolveTheme(props.theme);
   const accounts = useVisibleAccounts(book, props.accounts);
   const view = useMemo(() => viewBook(book, at), [book, at]);
   const findings = useFindings(view, props.diagnostics, showDiagnostics);
   const store = useHighlight();
-  const [moving, setMoving] = useState<string | null>(null);
+  // A pick belongs to the book it was made on: once the book changes (another
+  // example, an edit), "e3:0" may be a different posting, so it is dropped.
+  const [pick, setPick] = useState<{ key: string; book: Book } | null>(null);
+  const moving = pick?.book === book ? pick.key : null;
+  const [announcement, setAnnouncement] = useState("");
   const report = useDragReporter(store, onDragStatus);
-  const movingRef = useRef(moving);
-  movingRef.current = moving;
+  const container = useRef<HTMLDivElement>(null);
+  const focus = useFocusKeeper(container);
 
   const layout = computeLayout(accounts.length, maxWidth);
   const editable = onBookChange !== undefined && !props.staticRender;
+  const nameOf = (accountId: string) => book.chart.find((a) => a.id === accountId)?.name ?? accountId;
+  const postingSelector = (key: string) => `[data-entrypad-posting="${key}"]`;
+  /** An account's balance in a book, as a screen reader should hear it. */
+  const balanceIn = (next: Book, accountId: string) => spokenMoney(ledger(viewBook(next, at)).get(accountId)?.balance ?? 0, next);
 
-  /** Moves the picked-up posting to an account. */
+  const pickUp = (key: string) => {
+    if (moving === key) {
+      setPick(null);
+      return setAnnouncement("Put back.");
+    }
+    const line = lineAt(book, key);
+    if (!line) return;
+    setPick({ key, book });
+    const first = accounts.find((a) => a.id !== line.account);
+    if (first) focus(`[data-entrypad-account="${first.id}"]`);
+    setAnnouncement(`Picked up ${nameOf(line.account)} ${line.side === "dr" ? "debit" : "credit"} ${spokenMoney(line.amount, book)}. Choose the account to move it to, or press Escape.`);
+  };
+
+  const putBack = () => {
+    if (moving === null) return;
+    setPick(null);
+    focus(postingSelector(moving));
+    setAnnouncement("Put back.");
+  };
+
+  /** Moves the picked-up posting to an account, and keeps the focus on it. */
   const moveTo = (accountId: string) => {
-    const [entryId, line] = (movingRef.current ?? "").split(":");
-    const posting = book.entries.find((e) => e.id === entryId)?.lines[Number(line)];
-    setMoving(null);
-    if (posting && posting.account !== accountId) onBookChange?.(reclassify(book, entryId!, Number(line), accountId));
+    if (moving === null) return;
+    const line = lineAt(book, moving);
+    if (!line || line.account === accountId) return putBack();
+    const [entryId, index] = moving.split(":");
+    const next = reclassify(book, entryId!, Number(index), accountId);
+    setPick(null);
+    focus(postingSelector(moving));
+    onBookChange?.(next);
+    setAnnouncement(`Moved to ${nameOf(accountId)}. ${nameOf(accountId)} balance ${balanceIn(next, accountId)}.`);
   };
 
   /** The keyboard version of dragging an amount: one step per press (ten with Shift). */
@@ -358,16 +476,21 @@ export function TAccount(props: TAccountProps) {
     if (!posting) return;
     const step = amountStep(posting.amount, book.settings.decimals);
     const cents = Math.max(step, posting.amount + steps * step);
-    if (cents !== posting.amount) onBookChange?.(withAmount(book, entryId!, Number(line), cents));
+    if (cents === posting.amount) return;
+    const next = withAmount(book, entryId!, Number(line), cents);
+    // Dragology may draw the changed amount as a new element; keep the focus on it.
+    focus(postingSelector(key));
+    onBookChange?.(next);
+    setAnnouncement(`${amountText(cents, book)}. ${nameOf(posting.account)} balance ${balanceIn(next, posting.account)}.`);
   };
 
   // Clicks and keys are handled here, on the container, from the elements'
   // data attributes (see entryAttrs).
   const activate = (target: EventTarget | null) => {
     const posting = closestWith(target, "entrypad-posting")?.getAttribute("data-entrypad-posting");
-    if (posting) return setMoving((m) => (m === posting ? null : posting));
+    if (posting) return pickUp(posting);
     const account = closestWith(target, "entrypad-account")?.getAttribute("data-entrypad-account");
-    if (account && movingRef.current) moveTo(account);
+    if (account && moving !== null) moveTo(account);
   };
   const handlers = {
     ...highlightHandlers(store),
@@ -377,7 +500,7 @@ export function TAccount(props: TAccountProps) {
         if (isActivation(e)) {
           e.preventDefault();
           activate(e.target);
-        } else if (e.key === "Escape") setMoving(null);
+        } else if (e.key === "Escape") putBack();
         else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           const posting = closestWith(e.target, "entrypad-posting")?.getAttribute("data-entrypad-posting");
           if (!posting) return;
@@ -391,10 +514,10 @@ export function TAccount(props: TAccountProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(accounts, layout, at, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
+    () => makeDraggable(accounts, layout, at, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.(), idPrefix),
     // Layout is plain numbers; rebuild only when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [accounts, layout.cols, layout.tW, layout.width, layout.height, at, findings, theme, staticPartsAsComponents, editable],
+    [accounts, layout.cols, layout.tW, layout.width, layout.height, at, findings, theme, staticPartsAsComponents, editable, idPrefix],
   );
   const state = useMemo<TState>(() => ({ book, highlight: store.value, moving }), [book, store.value, moving]);
 
@@ -408,19 +531,24 @@ export function TAccount(props: TAccountProps) {
       touchScroll={touchScroll}
       onAbort={() => report("idle")}
       handlers={handlers}
+      containerRef={container}
+      // Read-only, the drawing has nothing to operate, so screen readers get the table instead of loose numbers.
+      {...(editable ? { announce: announcement } : { screenReader: <LedgerTable view={view} accounts={accounts} /> })}
     >
       {(epoch) => (
-        <DraggableRenderer<TState>
-          key={epoch}
-          draggable={draggable}
-          state={state}
-          width={layout.width}
-          height={layout.height}
-          onDropState={(s) => {
-            if (s.book !== book) onBookChange?.(s.book);
-          }}
-          onDragStatus={(s) => report(s.type)}
-        />
+        <div {...(!editable && { "aria-hidden": "true" })}>
+          <DraggableRenderer<TState>
+            key={epoch}
+            draggable={draggable}
+            state={state}
+            width={layout.width}
+            height={layout.height}
+            onDropState={(s) => {
+              if (s.book !== book) onBookChange?.(s.book);
+            }}
+            onDragStatus={(s) => report(s.type)}
+          />
+        </div>
       )}
     </VisualShell>
   );

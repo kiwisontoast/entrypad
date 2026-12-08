@@ -39,7 +39,7 @@ test.describe("Phase 1 visuals", () => {
   test("clicking an amount and then an account reclassifies it too", async ({ page }) => {
     await openVisuals(page);
     await page.locator("#p-e2-0").click();
-    await expect(page.locator("#p-e2-0")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#p-e2-0")).toHaveAttribute("data-entrypad-picked", "");
     await page.locator("#t-supplies").click();
     await expect.poll(() => line(page, "e2", 0).then((l) => l?.account)).toBe("supplies");
   });
@@ -57,9 +57,9 @@ test.describe("Phase 1 visuals", () => {
     await openVisuals(page);
     await page.locator("#p-e2-0").focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#p-e2-0")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#p-e2-0")).toHaveAttribute("data-entrypad-picked", "");
     await page.keyboard.press("Escape");
-    await expect(page.locator("#p-e2-0")).not.toHaveAttribute("aria-pressed");
+    await expect(page.locator("#p-e2-0")).not.toHaveAttribute("data-entrypad-picked");
   });
 
   test("dragging a T-account amount up raises it, and the other side of the entry with it", async ({ page }) => {
