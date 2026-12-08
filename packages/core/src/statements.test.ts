@@ -188,6 +188,32 @@ describe("retainedEarnings and balanceSheet", () => {
     expect([bs.totalAssets, bs.totalLiabilities, bs.totalEquity]).toEqual([eq.assets, eq.liabilities, eq.equity]);
   });
 
+  it("gives investments, intangible assets, other assets and long-term liabilities their own sections, each on its normal side", () => {
+    const bs = balanceSheet(
+      read(`book "B" period 2026-01-01..2026-12-31
+account "Term Loan" liability group long-term-liabilities
+account "Patents" asset group intangible-assets
+account "Bond Investment" asset group investments
+account "Deposits" asset group other-assets
+
+Jan 2 Borrow long term: Cash 50,000 / Term Loan 50,000
+Jan 3 Buy a patent: Patents 8,000 / Cash 8,000
+Jan 4 Buy bonds: Bond Investment 12,000 / Cash 12,000
+Jan 5 Issue stock: Cash 20,000 / Common Stock 20,000
+Jan 6 Pay a lease deposit: Deposits 1,000 / Cash 1,000
+Jan 7 Convert part of the loan to stock: Term Loan 10,000 / Common Stock 10,000
+`),
+    );
+    expect(bs.assets.map((s) => [s.id, s.total])).toEqual([
+      ["current-assets", 49_000_00],
+      ["investments", 12_000_00],
+      ["intangible-assets", 8_000_00],
+      ["other-assets", 1_000_00],
+    ]);
+    expect(bs.liabilities.map((s) => [s.id, amounts(s.lines)])).toEqual([["long-term-liabilities", [["term-loan", 40_000_00]]]]);
+    expect([bs.totalAssets, bs.totalLiabilities, bs.contributedCapital.total, bs.balanced]).toEqual([70_000_00, 40_000_00, 30_000_00, true]);
+  });
+
   it("shows an overdrawn cash account as a bank overdraft under current liabilities, not as negative cash", () => {
     const bs = balanceSheet(
       read(`book "B" period 2026-01-01..2026-12-31

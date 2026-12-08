@@ -128,6 +128,47 @@ describe("cashFlow, direct method", () => {
   });
 });
 
+describe("long-term accounts", () => {
+  const { book: longTerm, diagnostics } = parse(
+    `book "B" period 2026-01-01..2026-12-31
+account "Term Loan" liability group long-term-liabilities
+account "Patents" asset group intangible-assets
+account "Bond Investment" asset group investments
+account "Deposits" asset group other-assets
+
+Jan 2 Borrow long term: Cash 50,000 / Term Loan 50,000
+Jan 3 Buy a patent: Patents 8,000 / Cash 8,000
+Jan 4 Buy bonds: Bond Investment 12,000 / Cash 12,000
+Jan 5 Issue stock: Cash 20,000 / Common Stock 20,000
+Jan 6 Pay a lease deposit: Deposits 1,000 / Cash 1,000
+Jan 7 Convert part of the loan to stock: Term Loan 10,000 / Common Stock 10,000
+`,
+    undefined,
+    { today },
+  );
+  const cf = cashFlow(longTerm, "direct");
+
+  it("reads the book without a finding", () => {
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("infers financing for long-term borrowing and stock, investing for investments and intangible assets, and operating for other assets", () => {
+    expect(cf.financing.items.map((i) => [i.memo, i.amount, i.inferred, i.basis?.id])).toEqual([
+      ["Borrow long term", 50_000_00, true, "term-loan"],
+      ["Issue stock", 20_000_00, true, "common-stock"],
+    ]);
+    expect(cf.investing.items.map((i) => [i.memo, i.amount, i.inferred, i.basis?.id])).toEqual([
+      ["Buy a patent", -8_000_00, true, "patents"],
+      ["Buy bonds", -12_000_00, true, "bond-investment"],
+    ]);
+    expect(cf.operating.items.map((i) => [i.memo, i.amount])).toEqual([["Pay a lease deposit", -1_000_00]]);
+  });
+
+  it("discloses long-term debt converted to stock as a noncash financing activity", () => {
+    expect(cf.nonCashActivities.map((a) => [a.memo, a.amount])).toEqual([["Convert part of the loan to stock", 10_000_00]]);
+  });
+});
+
 describe("cashFlow, indirect method", () => {
   const cf = cashFlow(book, "indirect");
 
