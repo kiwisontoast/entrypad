@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChanges, bookChanges } from "./edit.js";
+import { applyChanges, bookChanges, editEntry } from "./edit.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import { parse } from "./parse/parse.js";
 import type { Asset, Book, Entry, EntryTag, Line } from "./types.js";
@@ -53,6 +53,11 @@ Jan 4 Wages [adjusting]
   it("adds a group after the memo with the spacing the formatter uses", () => {
     const src = "Jan 5 Pay wages\n  Wages Expense 300\n      Cash 300\n";
     expect(write(src, retag("e1", ["operating"]))).toBe("Jan 5 Pay wages   [operating]\n  Wages Expense 300\n      Cash 300\n");
+  });
+
+  it("adds a group to a header with a CRLF line ending, before the line ending", () => {
+    const src = 'book "Shop" period 2026-01-01..2026-01-31\r\n\r\nJan 4 Wages\r\n  Wages Expense   300\r\n      Cash              300\r\n';
+    expect(write(src, retag("e1", ["operating"]))).toBe(src.replace("Jan 4 Wages\r\n", "Jan 4 Wages   [operating]\r\n"));
   });
 
   it("rewrites the whole entry when its postings change too", () => {
@@ -258,6 +263,18 @@ describe("bookChanges for postings", () => {
     expect(out).toBe(text.replace("Rent, January", "Rent for January"));
   });
 
+  it("writes negative amounts from a visual as the same postings on the other side", () => {
+    const text = 'book "B" period 2026-01-01..2026-01-31\n\nJan 2 Refund\n  Cash   100\n      Sales Revenue   100\n';
+    const e = read(text).entries[0]!;
+    const out = editEntry(text, e.id, { ...e, lines: e.lines.map((l) => ({ ...l, amount: -l.amount })) }, undefined, { today });
+    const again = parse(out, undefined, { today });
+    expect(again.diagnostics).toEqual([]);
+    expect(again.book.entries[0]!.lines.map((l) => [l.account, l.side, l.amount])).toEqual([
+      ["cash", "cr", 10_000],
+      ["sales-revenue", "dr", 10_000],
+    ]);
+  });
+
   it("keeps CRLF line endings when it adds a posting", () => {
     const text = "Jan 5 Rent\r\n  Rent Expense 500\r\n      Cash 500\r\n";
     const out = write(text, relines("e1", (ls) => [...ls, { account: "supplies", side: "dr", amount: 100 }]));
@@ -293,6 +310,11 @@ describe("bookChanges for opening balances", () => {
     const added = write(text, relines("opening", (ls) => [...ls, { account: "land", side: "dr", amount: 100_000 }]));
     expect(added).toBe(`${eol}open Cash 5,000 # till\nopen Common Stock 5,000\nopen Land 1,000\n`);
     expect(write(text, relines("opening", (ls) => ls.slice(1)))).toBe(`${eol}open Common Stock 5,000\n`);
+  });
+
+  it("removes every open line when the opening entry is deleted", () => {
+    const text = `${book}open Cash 5,000\nopen Common Stock 5,000\n\nJan 2 Rent: Rent Expense 100 / Cash 100\n`;
+    expect(editEntry(text, "opening", null, undefined, { today })).toBe(`${book}\nJan 2 Rent: Rent Expense 100 / Cash 100\n`);
   });
 });
 

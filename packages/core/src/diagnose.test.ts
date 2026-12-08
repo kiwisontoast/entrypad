@@ -261,6 +261,17 @@ describe("zero-amount, inferred-amount and outside-period", () => {
     expect(d).toMatchObject({ code: "outside-period", severity: "hint" });
     expect(d.message).toBe("This entry is dated Feb 3, 2026, outside the book's period (Jan 1, 2026 to Jan 31, 2026)");
   });
+
+  it("counts the period's first and last days as inside it, and flags only the entry after it", () => {
+    const { findings } = check(`book "B" period 2026-01-01..2026-01-31
+Jan 1 Rent: Rent Expense 100 / Cash 100
+Jan 31 Accrue wages: Wages Expense 100 / Wages Payable 100
+Feb 1 Pay rent: Rent Expense 100 / Cash 100
+`);
+    expect(findings.filter((d) => d.code === "outside-period").map((d) => [d.target.entry, d.message])).toEqual([
+      ["e3", "This entry is dated Feb 1, 2026, outside the book's period (Jan 1, 2026 to Jan 31, 2026)"],
+    ]);
+  });
 });
 
 describe("fixes in the editor", () => {
