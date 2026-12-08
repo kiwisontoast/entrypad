@@ -57,9 +57,12 @@ const firstExample = EXAMPLES.shared ? "shared" : (params.get("example") ?? "bak
  * The copy of the text kept in the browser tab (`editor.keepTextInTab`), so
  * a reload or a failure in the page doesn't lose it. It is restored only at
  * the address it was kept for: a different share link opens that link.
+ * While a link's book is over the size limit, the text open is the editor's
+ * own, so it is kept for the address without the link; once the limit
+ * allows, a reload opens the link instead.
  */
 const TEXT_KEY = "entrypad.editor.text";
-const kept = { address: location.pathname + location.search + location.hash, text: "", example: "", on: false, timer: 0 };
+const kept = { address: location.pathname + location.search + (sharedRefusal ? "" : location.hash), text: "", example: "", on: false, timer: 0 };
 
 function readKept(): { text: string; example: string } | undefined {
   try {
@@ -372,8 +375,8 @@ function App() {
       }
       const limits = settingsRef.current;
       if (tooLarge(next.text.length, limits)) {
-        // The text stays, and is kept for the address as it now is, so a reload still opens it.
-        kept.address = location.pathname + location.search + location.hash;
+        // The text stays, and is kept for the address without the link, where a reload looks for it while the link is over the limit.
+        kept.address = location.pathname + location.search;
         writeKept();
         setShareStatus(linkTooLarge(next.text.length, limits));
         return;

@@ -52,6 +52,20 @@ test.describe("size limit", () => {
     expect((await text(page)).length).toBe(big.length);
   });
 
+  test("a second link over the limit in the same tab leaves the book open, and a reload keeps it", async ({ page }) => {
+    await openEditor(page, "/editor/?example=blank");
+    await page.evaluate(() => window.__editor.setText(`${window.__editor.text()}Jan 3 Typed here: Cash 5 / Common Stock 5\n`));
+    const before = await text(page);
+    const big = bookOf(2_100_000);
+    await page.evaluate((h) => (location.hash = h), hash(big));
+    await expect(status(page)).toContainText("The book in this link is");
+    expect(await text(page)).toBe(before);
+
+    await page.reload();
+    await page.waitForFunction(() => window.__editor !== undefined);
+    expect(await text(page)).toBe(before);
+  });
+
   test("the editor opens a share link just under the limit", async ({ page }) => {
     const book = bookOf(1_900_000);
     await openEditor(page, `/editor/${hash(book)}`);
