@@ -11,7 +11,8 @@ export const theme = {
   canvas: "#f6f7f9",
   surface: "#ffffff",
   ink: "#1f2328",
-  muted: "#656d76",
+  /** A shade darker than GitHub's #656d76, so it reads at 4.5:1 on accentSoft as well as on the surface. */
+  muted: "#636b74",
   border: "#d0d7de",
   accent: "#0b5cad",
   accentSoft: "#e3effb",

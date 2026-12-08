@@ -11,8 +11,10 @@ import {
   DRAG_HANDLE,
   entryAttrs,
   highlightHandlers,
+  hitArea,
   KEEP_CLICKS,
   money,
+  outOfTabOrder,
   resolveTheme,
   squiggle,
   staticSvg,
@@ -34,18 +36,25 @@ interface CState {
 const PAD = 16;
 const GAP = 16;
 const CARD_W = 320;
+/** The narrowest a card gets, on a phone, before the visual scrolls instead. */
+const CARD_MIN = 256;
 const HEAD_H = 44;
 /** Baseline of the first line, below the memo. */
 const FIRST_LINE = HEAD_H + 14;
 const ROW_H = 20;
 const FOOT = 12;
-/** Where debit and credit names start, and where the two amount columns end. */
+/** Where debit and credit names start. */
 const DR_X = 14;
 const CR_X = 40;
-const DR_RIGHT = CARD_W - 96;
-const CR_RIGHT = CARD_W - 16;
-/** The line between the two amount columns, which decides a dragged line's side. */
-const SPLIT = (DR_RIGHT + CR_RIGHT) / 2 - 30;
+/** The smallest a target may be in either direction (WCAG 2.5.8). */
+const TARGET = 24;
+
+/** Where the two amount columns end on a card of this width, and the line between them that decides a dragged line's side. */
+function columns(cardW: number) {
+  const drRight = cardW - 96;
+  const crRight = cardW - 16;
+  return { drRight, crRight, split: (drRight + crRight) / 2 - 30 };
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const showDate = (iso?: string) => (iso ? `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}` : "No date");
@@ -63,18 +72,20 @@ interface Placed {
   h: number;
 }
 
-function place(entries: readonly Entry[], maxWidth: number): { placed: Placed[]; width: number; height: number } {
-  const cols = Math.max(1, Math.min(entries.length || 1, Math.floor((maxWidth - 2 * PAD + GAP) / (CARD_W + GAP))));
+function place(entries: readonly Entry[], maxWidth: number): { placed: Placed[]; width: number; height: number; cardW: number } {
+  // Narrower cards on a phone, so the visual fits the screen (WCAG 1.4.10).
+  const cardW = Math.max(CARD_MIN, Math.min(CARD_W, Math.floor(maxWidth - 2 * PAD)));
+  const cols = Math.max(1, Math.min(entries.length || 1, Math.floor((maxWidth - 2 * PAD + GAP) / (cardW + GAP))));
   const placed: Placed[] = [];
   let y = PAD;
   for (let i = 0; i < entries.length; i += cols) {
     const row = entries.slice(i, i + cols);
     const h = Math.max(...row.map(cardHeight));
-    row.forEach((entry, j) => placed.push({ entry, x: PAD + j * (CARD_W + GAP), y, h }));
+    row.forEach((entry, j) => placed.push({ entry, x: PAD + j * (cardW + GAP), y, h }));
     y += h + GAP;
   }
-  const width = 2 * PAD + cols * (CARD_W + GAP) - GAP;
-  return { placed, width, height: Math.max(y - GAP + PAD, 2 * PAD + HEAD_H) };
+  const width = 2 * PAD + cols * (cardW + GAP) - GAP;
+  return { placed, width, height: Math.max(y - GAP + PAD, 2 * PAD + HEAD_H), cardW };
 }
 
 /** A copy of the book with one line moved to the other side. */
@@ -91,6 +102,7 @@ interface FrameProps {
   date: string;
   memo: string;
   tags: string;
+  width: number;
   height: number;
   lit: boolean;
   theme: Theme;
@@ -98,18 +110,18 @@ interface FrameProps {
 
 /** The parts of a card that don't move during a drag. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const CardFrame = memo(function CardFrame(props: FrameProps) {
-  return cardFrame(props);
+  return <g ref={outOfTabOrder}>{cardFrame(props)}</g>;
 });
 
-function cardFrame({ date, memo, tags, height, lit, theme }: FrameProps): Svgx {
-  const maxChars = Math.floor((CARD_W - 80) / 6.6);
+function cardFrame({ date, memo, tags, width, height, lit, theme }: FrameProps): Svgx {
+  const maxChars = Math.floor((width - 80) / 6.6);
   return (
     <g>
-      <rect width={CARD_W} height={height} rx={8} fill={theme.surface} stroke={lit ? theme.accent : theme.border} strokeWidth={lit ? 1.5 : 1} />
+      <rect width={width} height={height} rx={8} fill={theme.surface} stroke={lit ? theme.accent : theme.border} strokeWidth={lit ? 1.5 : 1} />
       <text transform={translate(14, 20)} fontSize={11} fontWeight={600} fill={theme.muted} letterSpacing={0.4}>
         {date.toUpperCase()}
       </text>
-      <text transform={translate(CARD_W - 14, 20)} textAnchor="end" fontSize={11} fill={theme.muted}>
+      <text transform={translate(width - 14, 20)} textAnchor="end" fontSize={11} fill={theme.muted}>
         {tags}
       </text>
       <text transform={translate(14, 36)} fontSize={12.5} fontWeight={600} fill={theme.ink}>
@@ -126,6 +138,8 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
 ): Draggable<CState> {
+  const cardW = layout.cardW;
+  const { drRight: DR_RIGHT, crRight: CR_RIGHT, split: SPLIT } = columns(cardW);
   return ({ state, d, draggedId }) => {
     const names = new Map(state.book.chart.map((a) => [a.id, a.name]));
     const z = (id: string) => (draggedId === id ? "/1" : false);
@@ -162,7 +176,9 @@ function makeDraggable(
         >
           {/* A <title>, not aria-label: Dragology can't blend two different strings between states. */}
           <title>{`${name}, ${side}${amount ? ` ${amount}` : ""}${editable ? `. Press Enter to make it a ${other}.` : ""}`}</title>
-          <rect x={6} y={-14} width={CARD_W - 12} height={ROW_H - 1} rx={3} fill={focus || draggedId === id ? theme.accentSoft : "transparent"} />
+          {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next line, which covers it there. */}
+          {editable && hitArea(6, -14, cardW - 12, TARGET)}
+          <rect x={6} y={-14} width={cardW - 12} height={ROW_H - 1} rx={3} fill={focus || draggedId === id ? theme.accentSoft : "transparent"} />
           <text transform={translate(x, 0)} fontSize={12} fill={theme.ink}>
             {name.length > maxChars ? name.slice(0, maxChars - 1) + "…" : name}
           </text>
@@ -187,6 +203,7 @@ function makeDraggable(
         date: showDate(entry.date),
         memo: entry.memo ?? "",
         tags: (entry.tags ?? []).join(", "),
+        width: cardW,
         height: p.h,
         lit,
         theme,
@@ -198,11 +215,11 @@ function makeDraggable(
           <g id={`frame-${entry.id}`} transform={translate(p.x, p.y)}>
             <title>{`${frame.date}, ${frame.memo}`}</title>
             {/* Dragology can't see inside components, so this invisible box keeps the card's size. */}
-            <rect width={CARD_W} height={p.h} fill="none" />
+            <rect width={cardW} height={p.h} fill="none" />
             {frames ? <CardFrame {...frame} /> : cardFrame(frame)}
           </g>
           <rect id={zoneId(entry.id, "dr")} transform={translate(p.x, linesTop)} width={SPLIT} height={linesH} fill="none" />
-          <rect id={zoneId(entry.id, "cr")} transform={translate(p.x + SPLIT, linesTop)} width={CARD_W - SPLIT} height={linesH} fill="none" />
+          <rect id={zoneId(entry.id, "cr")} transform={translate(p.x + SPLIT, linesTop)} width={cardW - SPLIT} height={linesH} fill="none" />
           {entry.lines.map((line, i) => drawLine(entry, line, i, p))}
         </g>
       );
@@ -225,7 +242,7 @@ function makeDraggable(
           data-entrypad-layer="diagnostics"
           data-code={f.code}
           transform={translate(x, y)}
-          d={squiggle(line ? 110 : CARD_W - 28)}
+          d={squiggle(line ? 110 : cardW - 28)}
           fill="none"
           stroke={theme[f.severity]}
           strokeWidth={1.25}

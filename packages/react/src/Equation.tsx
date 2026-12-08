@@ -2,10 +2,13 @@ import { equation } from "@entrypad/core";
 import type { Equation as EquationTotals } from "@entrypad/core";
 import { useMemo } from "react";
 import { useHighlight } from "./highlight.js";
-import { money, resolveTheme, squiggle } from "./visual.js";
+import { money, resolveTheme, spokenMoney, squiggle } from "./visual.js";
 import type { VisualProps } from "./visual.js";
 
-export type EquationProps = Omit<VisualProps, "onBookChange" | "accounts">;
+export type EquationProps = Omit<VisualProps, "onBookChange" | "accounts"> & {
+  /** Put before every element id, so two equations can share a page. */
+  idPrefix?: string;
+};
 
 // Layout, in SVG user units.
 const PAD = 20;
@@ -21,7 +24,7 @@ const LABEL_H = 64;
  * Hovering a line in another visual marks how its entry moved each bar.
  */
 export function Equation(props: EquationProps) {
-  const { book, at, showDiagnostics = false } = props;
+  const { book, at, showDiagnostics = false, idPrefix = "" } = props;
   const theme = resolveTheme(props.theme);
   const { value: highlight } = useHighlight();
   const eq = equation(book, at);
@@ -49,21 +52,26 @@ export function Equation(props: EquationProps) {
   const base = TOP + BAR_H;
   const unbalanced = !eq.balanced;
 
-  const segments: { id: string; label: string; value: number; y: number; height: number; fill: string; changed: number }[] = [];
+  // Each label is in the colour that reads at 4.5:1 or better on its segment:
+  // dark on the amber liabilities, white on the equity blue (drawn a little
+  // more solid for it), dark on the pale net income.
+  const segments: { id: string; label: string; value: number; y: number; height: number; fill: string; opacity: number; ink: string; changed: number }[] = [];
   let y = base;
-  for (const [id, label, value, fill, changed] of [
-    ["eq-liabilities", "Liabilities", eq.liabilities, theme.warning, delta?.liabilities ?? 0],
-    ["eq-equity-accounts", "Equity", eq.equityAccounts, theme.accent, 0],
-    ["eq-net-income", "Net income", eq.netIncome, theme.hint, 0],
+  for (const [id, label, value, fill, opacity, ink, changed] of [
+    ["eq-liabilities", "Liabilities", eq.liabilities, theme.warning, 0.78, theme.ink, delta?.liabilities ?? 0],
+    ["eq-equity-accounts", "Equity", eq.equityAccounts, theme.accent, 0.85, theme.surface, 0],
+    ["eq-net-income", "Net income", eq.netIncome, theme.hint, 0.45, theme.ink, 0],
   ] as const) {
     const height = h(value);
     y -= height;
-    segments.push({ id, label, value, y, height, fill, changed });
+    segments.push({ id, label, value, y, height, fill, opacity, ink, changed });
   }
   const equityChanged = delta?.equity ?? 0;
 
   const signed = (cents: number) => (cents > 0 ? `+${money(cents, book)}` : `-${money(-cents, book)}`);
-  const summary = `Assets ${money(eq.assets, book)} ${eq.balanced ? "equal" : "don't equal"} liabilities ${money(eq.liabilities, book)} plus equity ${money(eq.equity, book)}`;
+  const summary =
+    `Assets ${spokenMoney(eq.assets, book)} ${eq.balanced ? "equal" : "don't equal"} liabilities ${spokenMoney(eq.liabilities, book)} plus equity ${spokenMoney(eq.equity, book)}` +
+    (eq.netIncome ? `, including net ${eq.netIncome < 0 ? "loss" : "income"} of ${money(Math.abs(eq.netIncome), book)}` : "");
 
   return (
     <div role="img" aria-label={summary} style={{ display: "inline-block", maxWidth: "100%", fontFamily: theme.font }}>
@@ -74,7 +82,7 @@ export function Equation(props: EquationProps) {
         </text>
         <line x1={PAD} y1={base} x2={width - PAD} y2={base} stroke={theme.border} />
 
-        <g id="eq-assets">
+        <g id={`${idPrefix}eq-assets`}>
           <rect
             x={leftX}
             y={base - h(eq.assets)}
@@ -102,17 +110,27 @@ export function Equation(props: EquationProps) {
           =
         </text>
         {showDiagnostics && unbalanced ? (
-          <path data-entrypad-layer="diagnostics" id="dx-equation" transform={`translate(${width / 2 - 14}, ${base - BAR_H / 2 + 8})`} d={squiggle(28)} fill="none" stroke={theme.error} strokeWidth={1.25}>
+          <path data-entrypad-layer="diagnostics" id={`${idPrefix}dx-equation`} transform={`translate(${width / 2 - 14}, ${base - BAR_H / 2 + 8})`} d={squiggle(28)} fill="none" stroke={theme.error} strokeWidth={1.25}>
             <title>{`Assets (${money(eq.assets, book)}) don't equal liabilities plus equity (${money(right, book)})`}</title>
           </path>
         ) : null}
 
         {segments.map((s) => (
-          <g id={s.id} key={s.id}>
-            {/* Net income is drawn lighter: it is equity that hasn't been closed to retained earnings yet. */}
-            <rect x={rightX} y={s.y} width={BAR_W} height={s.height} fill={s.fill} fillOpacity={s.id === "eq-net-income" ? 0.45 : 0.78} stroke={s.changed ? theme.accent : "none"} strokeWidth={2} />
+          <g id={idPrefix + s.id} key={s.id}>
+            {/* Net income is drawn lighter: it is equity that hasn't been closed to retained earnings yet.
+                Its outline keeps it apart from the canvas and the equity above it (3:1 for shapes). */}
+            <rect
+              x={rightX}
+              y={s.y}
+              width={BAR_W}
+              height={s.height}
+              fill={s.fill}
+              fillOpacity={s.opacity}
+              stroke={s.changed || s.id === "eq-net-income" ? theme.accent : "none"}
+              strokeWidth={s.changed ? 2 : 1}
+            />
             {s.height >= 16 ? (
-              <text x={rightX + BAR_W / 2} y={s.y + s.height / 2 + 4} textAnchor="middle" fontSize={11} fill={s.id === "eq-net-income" ? theme.ink : theme.surface}>
+              <text x={rightX + BAR_W / 2} y={s.y + s.height / 2 + 4} textAnchor="middle" fontSize={11} fill={s.ink}>
                 {s.label}
               </text>
             ) : null}
@@ -129,6 +147,12 @@ export function Equation(props: EquationProps) {
         <text x={rightX + BAR_W / 2} y={base + 36} textAnchor="middle" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
           {`${money(eq.liabilities, book)} + ${money(eq.equity, book)}`}
         </text>
+        {eq.netIncome ? (
+          // Net income in words as well as in the pale segment, which alone is hard to make out.
+          <text x={rightX + BAR_W / 2} y={base + 52} textAnchor="middle" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
+            {`Including net ${eq.netIncome < 0 ? "loss" : "income"} ${money(Math.abs(eq.netIncome), book)}`}
+          </text>
+        ) : null}
       </svg>
     </div>
   );
