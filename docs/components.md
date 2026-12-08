@@ -132,7 +132,9 @@ The finance pack, `@entrypad/pack-finance`, adds visuals for the blocks and line
 
 | Show name | Component | What it draws |
 | --- | --- | --- |
+| `dcf` | `Dcf` | A `model` block: a discounted cash flow valuation. |
 | `npv` | `ProjectCashFlows` | A `project` block: NPV, IRR, payback and discounted payback. |
+| `loan` | `LoanSchedule` | A `loan` line in the book: its schedule of payments. |
 
 ### ProjectCashFlows
 
@@ -146,6 +148,35 @@ One project's cash flows and what they are worth: the four figures, a bar for ea
 
 - Drag a bar up or down to change that year's cash flow, in steps of the largest power of ten within 1% of the largest flow (at least a dollar, or a cent when the project has cents). The up and down arrow keys do the same on a focused bar; hold Shift for ten steps.
 - Drag the rate handle along the profile to change the rate, in steps of `project.rateStep` (0.25% by default), or use the left and right arrow keys on it.
+
+### Dcf
+
+A `model` block's valuation: its assumptions as handles, free cash flow by year with its present value, the terminal value, the bridge from enterprise value to equity value, and a sensitivity grid around the current assumptions.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `model` | `Model<DcfInputs>` | The `model` block, from `parse(text).models`. |
+| `book` | `Book` | The book in the same file, which a model with `base-year from book` takes its base year from. |
+| `onModelChange` | `(inputs: DcfInputs) => void` | Called with the model's new assumptions when a drag, a key press or a grid cell changes them. `modelChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
+| `settings` | `EntrypadSettings` | The settings the text was read with, for the `dcf.*` settings. |
+| `controls` | `boolean` | Show the terminal value method switch. On by default; exports leave it out. |
+| `method` | `"perpetuity"` or `"multiple"` | The terminal value method to show. By default, the model's own. |
+| `expanded` | `number` | A projected year whose free cash flow opens as a small cash flow statement. A click on a bar opens another. |
+
+Inside a `HighlightProvider` with the book's `CashFlow`, pointing at the D&A, capex or working capital line of an opened year lights up the matching line of the book's statement.
+
+### LoanSchedule
+
+A loan's schedule: the balance owed over the term as a chart, and the payments by calendar year or by payment, with their interest and principal, and at the book's end, the portion due within a year. Figures always show cents.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `book` | `Book` | The book whose `loan` lines it draws. It also takes `onBookChange`, `at`, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, as every visual does. |
+| `loan` | `string` | The loan to show, by id or name. By default the book's first; with several, a menu picks another. |
+| `grain` | `"year"` or `"payment"` | A row for each calendar year (the default) or each payment. |
+| `controls` | `boolean` | Show the loan menu and the year and payment switch. On by default; exports leave them out. |
+
+Drag the handles to change the principal, the rate or the term, or use the arrow keys on a focused handle; the change goes back into the loan's line through `onBookChange` and `bookChanges`.
 
 ### Drawing a show line
 

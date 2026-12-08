@@ -8,6 +8,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
 import type { ProjectInputs } from "../project/read.js";
+import type { DcfInputs } from "../dcf/read.js";
+import { Dcf } from "./Dcf.js";
+import { LoanSchedule } from "./LoanSchedule.js";
 import { financeVisuals } from "./visuals.js";
 
 beforeAll(() => registerPack(financePack));
@@ -49,7 +52,7 @@ show npv
 
 describe("financeVisuals, the finance pack's show names", () => {
   it("names each visual a show line can ask for, and every one is a visual the pack registers", () => {
-    expect(Object.keys(financeVisuals)).toEqual(["npv"]);
+    expect(Object.keys(financeVisuals)).toEqual(["dcf", "npv", "loan"]);
     for (const name of Object.keys(financeVisuals)) expect(financePack.visuals).toContain(name);
   });
 
@@ -104,6 +107,41 @@ describe("financeVisuals, the finance pack's show names", () => {
     const visuals: Record<string, PackVisual> = financeVisuals;
     expect(shownPackVisuals(parse(`${TWO}show t-accounts\nshow npv: Second oven\n`).shows, visuals)).toEqual(["npv"]);
     expect(shownPackVisuals(parse("show t-accounts\n").shows, visuals)).toEqual([]);
+  });
+});
+
+describe("financeVisuals.dcf", () => {
+  it("lists and picks model blocks the way npv does projects, and draws one as the Dcf visual does", () => {
+    const parsed = parse(TWO);
+    const file = { book: parsed.book, models: parsed.models, settings: parsed.resolved };
+    expect(financeVisuals.dcf.subjects(file)).toEqual([{ key: "1", label: "Bakery" }]);
+    expect(financeVisuals.dcf.pick(file)).toBe("1");
+    const model = parsed.models[1] as Model<DcfInputs>;
+    const drawn = renderToStaticMarkup(financeVisuals.dcf.render({ file, staticRender: true, maxWidth: 720 }));
+    expect(drawn).toBe(renderToStaticMarkup(<Dcf model={model} book={parsed.book} settings={parsed.resolved} staticRender maxWidth={720} />));
+  });
+
+  it("writes a model's new WACC back into its line alone", () => {
+    const parsed = parse(TWO);
+    const model = parsed.models[1] as Model<DcfInputs>;
+    const changes = financeVisuals.dcf.modelChanges!(TWO, model, { ...model.data, wacc: 950 });
+    expect(applyChanges(TWO, changes)).toBe(TWO.replace("wacc 9%", "wacc 9.5%"));
+  });
+});
+
+describe("financeVisuals.loan", () => {
+  it("lists the book's loans, picks the one a show line names, and draws its schedule", () => {
+    const parsed = parse(`${read("sunrise-bakery-2026.entrypad")}\nshow loan: bank LOAN\n`);
+    const file = { book: parsed.book, models: parsed.models, settings: parsed.resolved };
+    expect(financeVisuals.loan.subjects(file)).toEqual([{ key: "bank-loan", label: "Bank loan" }]);
+    expect(financeVisuals.loan.pick(file, parsed.shows.find((s) => s.visual === "loan"))).toBe("bank-loan");
+    expect(financeVisuals.loan.pick(file)).toBe("bank-loan");
+    const drawn = renderToStaticMarkup(financeVisuals.loan.render({ file, subject: "bank-loan", staticRender: true, maxWidth: 720 }));
+    expect(drawn).toBe(renderToStaticMarkup(<LoanSchedule book={parsed.book} loan="bank-loan" staticRender maxWidth={720} />));
+    // The year book's golden: what is owed at its end, and the portion due within a year.
+    expect(drawn).toContain("balance 4,279.60, current portion 1,987.66");
+    expect(financeVisuals.loan.subjects(fileOf('book "Empty"\n'))).toEqual([]);
+    expect(renderToStaticMarkup(financeVisuals.loan.render({ file: fileOf('book "Empty"\n'), staticRender: true }))).toBe("");
   });
 });
 

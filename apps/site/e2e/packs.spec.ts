@@ -28,6 +28,20 @@ const OVEN = `project "Second oven" rate 9%
 show npv
 `;
 
+/** A model linked to the full-year book, as on the visuals page's DCF section. */
+const LINKED = `model "Sunrise Bakery, five years out" years 2027..2031
+base-year from book "Sunrise Bakery"
+revenue growth 12% 10% 8% 6% 4%
+operating-margin 30% 31% 32% 32.5%
+tax 21%
+d&a 2.5% of revenue
+capex 3% of revenue
+working-capital 1.5% of revenue
+wacc 11.25%
+terminal growth 3%
+net-debt -71,157.17
+`;
+
 async function openEditor(page: Page, text: string): Promise<void> {
   await page.goto("/editor/?example=blank");
   await page.locator(".cm-content").waitFor();
@@ -120,11 +134,48 @@ test.describe("finance visuals in the editor", () => {
     await expect(page.locator("#npv")).toHaveCount(0);
   });
 
-  test("the full-year book and a project on one page share no element ids", async ({ page }) => {
-    await openEditor(page, `${yearBook}\n${OVEN}`);
+  test("the full-year book, its loan, a DCF model and a project on one page share no element ids", async ({ page }) => {
+    await openEditor(page, `${yearBook}\n${LINKED}\n${OVEN}`);
     await expect(page.locator("#npv svg")).toBeVisible();
+    await expect(page.locator("#dcf svg").first()).toBeVisible();
+    await expect(page.locator("#loan svg").first()).toBeVisible();
     await expect(page.locator("#cash-flow svg")).toBeVisible();
     expect(await repeatedIds(page)).toEqual([]);
+  });
+});
+
+test.describe("the DCF and loan schedule in the editor", () => {
+  test.use({ viewport: { width: 1440, height: 1100 } });
+
+  test("the full-year book draws its loan schedule, and a key press rewrites only the loan line", async ({ page }) => {
+    await page.goto("/editor/?example=bakery-2026");
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await expect(page.locator("#loan")).toContainText("Bank loan: loan schedule");
+    const before = await editorText(page);
+    await page.locator('#loan [data-entrypad-handle="principal"]').focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(before.replace("principal 6,000 rate", "principal 6,010 rate"));
+    await page.locator("#loan .export summary").click();
+    // A loan follows the entries, so its GIF of the month is offered.
+    await expect(page.locator("#loan .export-gif")).toHaveCount(1);
+  });
+
+  test("a model below the book draws the DCF, and a key press rewrites only its wacc line", async ({ page }) => {
+    await openEditor(page, `${yearBook}\n${LINKED}`);
+    await expect(page.locator("#dcf svg").first()).toBeVisible();
+    const before = await editorText(page);
+    await page.locator('#dcf [data-entrypad-handle="wacc"]').focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(before.replace("wacc 11.25%", "wacc 11.35%"));
+    await page.locator("#dcf .export summary").click();
+    await expect(page.locator("#dcf .export-gif")).toHaveCount(0);
+  });
+
+  test("the embed player draws a loan and steps through the entries", async ({ page }) => {
+    await page.goto(embedUrl(yearBook, "?visual=loan"));
+    await page.waitForFunction(() => window.__embed !== undefined);
+    await expect(page.locator(".visual")).toContainText("Bank loan: loan schedule");
+    await expect(page.locator("nav.steps")).toHaveCount(1);
   });
 });
 

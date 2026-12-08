@@ -1,7 +1,12 @@
 import type { Model, Show } from "@entrypad/core";
 import type { PackFile, PackSubject, PackVisual, PackVisualProps } from "@entrypad/react";
+import { modelChanges } from "../dcf/edit.js";
+import type { DcfInputs } from "../dcf/read.js";
+import { loansOf } from "../loan/loan.js";
 import { projectChanges } from "../project/edit.js";
 import type { ProjectInputs } from "../project/read.js";
+import { Dcf } from "./Dcf.js";
+import { LoanSchedule } from "./LoanSchedule.js";
 import { ProjectCashFlows } from "./ProjectCashFlows.js";
 
 /**
@@ -59,6 +64,31 @@ function shared(props: PackVisualProps) {
   };
 }
 
+/** `show dcf`: a `model` block's discounted cash flow valuation (`Dcf`), with the book for a linked base year. */
+const dcf: PackVisual = {
+  label: "Discounted cash flow",
+  stepsThrough: false,
+  subjects: modelSubjects("model", "Model"),
+  pick: modelPick("model"),
+  modelChanges: (text, model, next) => modelChanges(text, model as Model<DcfInputs>, next as DcfInputs),
+  render(props) {
+    const model = modelFor<DcfInputs>(dcf, "model", props);
+    if (!model) return <></>;
+    const { onModelChange, controls } = props;
+    const { diagnostics: _own, ...rest } = shared(props);
+    return (
+      <Dcf
+        model={model}
+        book={props.file.book}
+        settings={props.file.settings}
+        {...(onModelChange && { onModelChange: (next: DcfInputs) => onModelChange(model, next) })}
+        {...(controls !== undefined && { controls })}
+        {...rest}
+      />
+    );
+  },
+};
+
 /** `show npv`: a `project` block's cash flows, NPV, IRR and payback (`ProjectCashFlows`). */
 const npv: PackVisual = {
   label: "Net present value",
@@ -81,4 +111,35 @@ const npv: PackVisual = {
   },
 };
 
-export const financeVisuals = { npv } satisfies Record<string, PackVisual>;
+/**
+ * `show loan`: a loan's schedule (`LoanSchedule`), from the book's `loan`
+ * lines. It has its own menu for a book with several loans; a show line's
+ * option (`show loan: Bank loan`) picks the one it starts on.
+ */
+const loan: PackVisual = {
+  label: "Loan schedule",
+  stepsThrough: true,
+  picksItself: true,
+  subjects: (file) => loansOf(file.book).map((l) => ({ key: l.id, label: l.name })),
+  pick(file, show) {
+    const loans = loansOf(file.book);
+    const named = show?.options[0]?.trim().toLowerCase();
+    return ((named && loans.find((l) => l.name.toLowerCase() === named || l.id === named)) || loans[0])?.id;
+  },
+  render(props) {
+    const { file, subject, onBookChange, at, controls } = props;
+    if (!loansOf(file.book).length) return <></>;
+    return (
+      <LoanSchedule
+        book={file.book}
+        {...(subject !== undefined && { loan: subject })}
+        {...(onBookChange && { onBookChange })}
+        {...(at !== undefined && { at })}
+        {...(controls !== undefined && { controls })}
+        {...shared(props)}
+      />
+    );
+  },
+};
+
+export const financeVisuals = { dcf, npv, loan } satisfies Record<string, PackVisual>;
