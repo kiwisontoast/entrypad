@@ -1,0 +1,30 @@
+version: 2
+
+# Weekly updates for the actions CI uses (pinned to commit hashes) and for
+# the npm packages. Each release waits 14 days before Dependabot proposes
+# it, so a compromised release is likely to be caught first. Security
+# updates don't wait.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
