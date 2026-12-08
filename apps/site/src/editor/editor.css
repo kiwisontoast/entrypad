@@ -161,6 +161,10 @@ select:hover {
   cursor: progress;
 }
 
+.export-progress {
+  width: 120px;
+}
+
 .export-status {
   color: var(--muted);
 }

@@ -3,13 +3,14 @@ import { copyPng, encodeGif, gifBlob, serializeSvgWithFonts, svgBlob, svgSize, s
 import type { Fetcher, GifFrame } from "@entrypad/export";
 import { theme } from "@entrypad/react";
 import { Fragment, useRef, useState } from "react";
-import type { ReactElement, RefObject } from "react";
+import type { KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 /**
  * The export menu under each visual in the editor: SVG, PNG, PNG to the
- * clipboard, and a GIF that steps through the book one entry at a time.
+ * clipboard, and a GIF that steps through the book one entry at a time (at
+ * most export.gifMaxEntries entries, with progress and a cancel button).
  * Squiggles stay out unless export.includeDiagnostics is on.
  */
 
@@ -21,6 +22,8 @@ export interface ExportMenuProps {
   settings: EntrypadSettings;
   /** Number of entries, for the step-through. */
   count: number;
+  /** Whether every dated entry falls in one month, so the GIF is the month's. */
+  oneMonth?: boolean;
   /** The visual as it stood after `at` entries, read-only and without squiggles, for GIF frames. */
   renderAt: (at: number) => ReactElement;
   /** A share link to the live book, for "GIF + link". */
@@ -74,7 +77,7 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => req
  * over about 200 ms) and a frame taken mid-animation wouldn't match the
  * screen.
  */
-async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: number, settings: EntrypadSettings): Promise<string[]> {
+async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: number, settings: EntrypadSettings, options: GifOptions): Promise<string[]> {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", pointerEvents: "none" });
@@ -84,6 +87,7 @@ async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: nu
   const svgs: string[] = [];
   try {
     for (let at = 0; at <= count; at++) {
+      options.signal?.throwIfAborted();
       flushSync(() => root.render(<Fragment key={at}>{renderAt(at)}</Fragment>));
       await nextFrame();
       const svg = host.querySelector("svg");
@@ -91,6 +95,7 @@ async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: nu
       svgs.push(
         await serializeSvgWithFonts(svg, { includeDiagnostics: settings.export.includeDiagnostics, embedFonts: settings.export.embedFonts, fetcher }),
       );
+      options.onProgress?.(at + 1, 2 * (count + 1));
     }
   } finally {
     root.unmount();
@@ -99,9 +104,20 @@ async function stepThroughSvgs(renderAt: (at: number) => ReactElement, count: nu
   return svgs;
 }
 
-/** A GIF of the step-through. Frames that come out smaller (fewer cards, say) sit top left on the canvas colour. */
-export async function stepThroughGif(renderAt: (at: number) => ReactElement, count: number, settings: EntrypadSettings): Promise<Blob> {
-  const svgs = await stepThroughSvgs(renderAt, count, settings);
+/** Progress and cancelling, for a step-through GIF. */
+export interface GifOptions {
+  /** Aborting it stops the GIF at the next frame, with an AbortError. */
+  signal?: AbortSignal;
+  /** Called as the frames are drawn, then again as each goes onto the GIF's canvas. */
+  onProgress?: (done: number, total: number) => void;
+}
+
+/**
+ * A GIF of the step-through after 0, 1, ... `count` entries. Frames that
+ * come out smaller (fewer cards, say) sit top left on the canvas colour.
+ */
+export async function stepThroughGif(renderAt: (at: number) => ReactElement, count: number, settings: EntrypadSettings, options: GifOptions = {}): Promise<Blob> {
+  const svgs = await stepThroughSvgs(renderAt, count, settings, options);
   // GIFs can't be sharp at 3x without getting large; 2x is plenty for a slide.
   const scale = Math.min(2, settings.export.pngScale);
   const sizes = svgs.map(svgSize);
@@ -110,6 +126,7 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
   const delay = settings.export.gifSecondsPerEntry * 1000;
   const frames: GifFrame[] = [];
   for (const [i, svg] of svgs.entries()) {
+    options.signal?.throwIfAborted();
     const drawn = await svgToCanvas(svg, { scale });
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -119,17 +136,45 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(drawn, 0, 0);
     const { data } = ctx.getImageData(0, 0, width, height);
-    // The finished book holds twice as long before the loop starts again.
+    // The last frame holds twice as long before the loop starts again.
     frames.push({ data, width, height, delayMs: i === svgs.length - 1 ? delay * 2 : delay });
+    options.onProgress?.(svgs.length + i + 1, 2 * svgs.length);
   }
+  options.signal?.throwIfAborted();
   return gifBlob(encodeGif(frames));
 }
 
-export function ExportMenu({ section, fileName, settings, count, renderAt, shareLink }: ExportMenuProps) {
+export function ExportMenu({ section, fileName, settings, count, oneMonth = false, renderAt, shareLink }: ExportMenuProps) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   // Read by the click handlers, so a second click in the same moment can't start another export.
   const busyRef = useRef(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const gifRun = useRef<AbortController | null>(null);
+  const startedBy = useRef<HTMLButtonElement | null>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+
+  // A longer book's GIF stops after the first `limit` entries, and says so.
+  const limit = settings.export.gifMaxEntries;
+  const capped = count > limit;
+  const gifEntries = Math.min(count, limit);
+  const gifLabel = capped ? `Download GIF of the first ${limit} entries` : oneMonth ? "Download GIF of the month" : `Download GIF of all ${count} entries`;
+  const gifSaved = capped ? `GIF saved with the first ${limit} of ${count} entries` : "GIF saved";
+  const moreEntries = capped ? ` To include more, raise "Most entries in a GIF" in Settings.` : "";
+
+  const makeGif = () => {
+    const controller = new AbortController();
+    gifRun.current = controller;
+    setProgress({ done: 0, total: 2 * (gifEntries + 1) });
+    return stepThroughGif(renderAt, gifEntries, settings, { signal: controller.signal, onProgress: (done, total) => setProgress({ done, total }) });
+  };
+  const cancelGif = () => gifRun.current?.abort();
+  /** Escape cancels a GIF that is being made. */
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Escape" || !gifRun.current) return;
+    e.preventDefault();
+    cancelGif();
+  };
 
   const currentSvg = () => {
     const svg = section.current?.querySelector("svg");
@@ -137,17 +182,23 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
     return serializeSvgWithFonts(svg, { includeDiagnostics: settings.export.includeDiagnostics, embedFonts: settings.export.embedFonts });
   };
 
-  const run = (label: string, task: () => Promise<string>) => async () => {
+  const run = (label: string, task: () => Promise<string>) => async (e: MouseEvent<HTMLButtonElement>) => {
     if (busyRef.current) return;
     busyRef.current = true;
+    startedBy.current = e.currentTarget;
     setBusy(true);
     setStatus(label);
     try {
       setStatus(await task());
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : "Export failed");
+    } catch (err) {
+      const canceled = err instanceof DOMException && err.name === "AbortError";
+      setStatus(canceled ? "GIF canceled." : err instanceof Error ? err.message : "Export failed");
     } finally {
+      // The cancel button is about to go, so the focus goes back to the button that started the GIF.
+      if (document.activeElement === cancelButton.current) startedBy.current?.focus();
+      gifRun.current = null;
       busyRef.current = false;
+      setProgress(null);
       setBusy(false);
     }
   };
@@ -180,10 +231,10 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
     ],
     [
       "export-gif",
-      "Download step-through GIF",
+      gifLabel,
       async () => {
-        download(await stepThroughGif(renderAt, count, settings), `${fileName}.gif`);
-        return "GIF saved";
+        download(await makeGif(), `${fileName}.gif`);
+        return `${gifSaved}.${moreEntries}`;
       },
     ],
     [
@@ -194,14 +245,14 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
         // goes on the slide and links to the live book. The link is copied
         // first, while the click still allows clipboard writes.
         await navigator.clipboard.writeText(shareLink());
-        download(await stepThroughGif(renderAt, count, settings), `${fileName}.gif`);
-        return "GIF saved and link copied. Put the GIF on your slide and add the link to it.";
+        download(await makeGif(), `${fileName}.gif`);
+        return `${gifSaved} and link copied. Put the GIF on your slide and add the link to it.${moreEntries}`;
       },
     ],
   ];
 
   return (
-    <details className="export">
+    <details className="export" onKeyDown={onKeyDown}>
       <summary>Export</summary>
       <div className="export-items">
         {items.map(([id, label, task]) => (
@@ -216,6 +267,14 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
             {label}
           </button>
         ))}
+        {progress && (
+          <>
+            <progress className="export-progress" max={progress.total} value={progress.done} aria-label="GIF progress" />
+            <button ref={cancelButton} type="button" className="export-cancel" onClick={cancelGif}>
+              Cancel
+            </button>
+          </>
+        )}
         <span className="export-status" role="status">
           {status}
         </span>

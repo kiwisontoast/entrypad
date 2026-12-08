@@ -434,6 +434,8 @@ function App() {
   const assetProp = shownAsset !== undefined && { asset: shownAsset };
 
   const count = book.entries.length;
+  // A GIF is "of the month" only when every dated entry falls in one month.
+  const oneMonth = new Set(book.entries.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : []))).size <= 1;
   const shownAt = at === undefined || at >= count ? undefined : at;
   const step = (by: number) => setAt((a) => Math.max(0, Math.min(count, (a ?? count) + by)));
   const display = settings.display;
@@ -546,6 +548,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "equation")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <Equation book={book} at={n} showDiagnostics={false} maxWidth={width} />}
               />
@@ -568,6 +571,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "t-accounts")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <TAccount book={book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
               />
@@ -589,6 +593,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "entries")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <EntryCards book={book} at={n} maxWidth={width} />}
               />
@@ -609,6 +614,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "trial-balance")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
               />
@@ -630,6 +636,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "statements")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <StatementFlow book={book} at={n} footColumns={display.footColumns} maxWidth={width} />}
               />
@@ -654,6 +661,7 @@ function App() {
                 fileName={slug(book.name ?? "book", "cash-flow")}
                 settings={settings}
                 count={count}
+                oneMonth={oneMonth}
                 shareLink={shareLink}
                 renderAt={(n) => <CashFlow book={book} at={n} method={shownCashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
               />
@@ -681,6 +689,7 @@ function App() {
                   fileName={slug(book.name ?? "book", "schedule")}
                   settings={settings}
                   count={count}
+                  oneMonth={oneMonth}
                   shareLink={shareLink}
                   renderAt={(n) => <Schedule book={book} at={n} {...assetProp} grain={shownGrain} settings={resolved} controls={false} maxWidth={width} />}
                 />

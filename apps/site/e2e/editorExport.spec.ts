@@ -69,6 +69,7 @@ test.describe("editor export", () => {
     test.setTimeout(120_000);
     await openEditor(page);
     const count = await page.evaluate(() => window.__editor.book().entries.length);
+    await expect(page.locator("#equation .export-gif")).toHaveText("Download GIF of the month");
     const { name, bytes } = await exportFile(page, "equation", "export-gif");
     expect(name).toBe("sunrise-bakery-equation.gif");
     expect(bytes.subarray(0, 6).toString("latin1")).toBe("GIF89a");
@@ -113,6 +114,49 @@ test.describe("editor export", () => {
     const first = (await svgs())[0]!;
     expect(first).toContain("Mixer: depreciation schedule");
     expect(first).toContain(">Month<");
+  });
+
+  test.describe("a book longer than the GIF limit", () => {
+    async function openYear(page: Page, limit: number) {
+      await openEditor(page);
+      await page.evaluate((n) => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ export: { gifMaxEntries: n } })), limit);
+      await page.goto("/editor/?example=bakery-2026");
+      await page.locator(".cm-content").waitFor();
+      await page.waitForFunction(() => window.__editor !== undefined);
+    }
+    test.afterEach(async ({ page }) => page.evaluate(() => localStorage.clear()));
+
+    test("steps through only the first entries, and the menu says so", async ({ page }) => {
+      test.setTimeout(120_000);
+      await openYear(page, 10);
+      const count = await page.evaluate(() => window.__editor.book().entries.length);
+      expect(count).toBeGreaterThan(10);
+      await expect(page.locator("#equation .export-gif")).toHaveText("Download GIF of the first 10 entries");
+      const { bytes } = await exportFile(page, "equation", "export-gif");
+      expect(gifFrames(bytes)).toBe(11);
+      await expect(page.locator("#equation .export-status")).toContainText(`the first 10 of ${count} entries`);
+    });
+
+    test("shows its progress and can be cancelled", async ({ page }) => {
+      test.setTimeout(120_000);
+      await openYear(page, 250);
+      const count = await page.evaluate(() => window.__editor.book().entries.length);
+      await expect(page.locator("#t-accounts .export-gif")).toHaveText(`Download GIF of all ${count} entries`);
+      let downloads = 0;
+      page.on("download", () => downloads++);
+      await page.locator("#t-accounts .export summary").click();
+      await page.locator("#t-accounts .export-gif").click();
+      const progress = page.locator("#t-accounts .export-progress");
+      await expect.poll(() => progress.evaluate((el) => (el as HTMLProgressElement).value), { timeout: 30_000 }).toBeGreaterThan(0);
+      await page.locator("#t-accounts .export-cancel").click();
+      await expect(page.locator("#t-accounts .export-status")).toHaveText("GIF canceled.");
+      await expect(progress).toHaveCount(0);
+      await expect(page.locator("#t-accounts .export-gif")).not.toHaveAttribute("aria-disabled");
+      // The cancel button has gone, so the focus moves back to the button that started the GIF.
+      expect(await page.evaluate(() => document.activeElement?.className)).toBe("export-gif");
+      await page.waitForTimeout(500);
+      expect(downloads).toBe(0);
+    });
   });
 
   test("an export by keyboard leaves the focus on its button", async ({ page }) => {

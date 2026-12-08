@@ -116,6 +116,8 @@ export interface EntrypadSettings {
     embedFonts: boolean;
     /** How long each entry stays on screen in a step-through GIF, in seconds. */
     gifSecondsPerEntry: 1 | 1.5 | 2 | 3;
+    /** The most entries a step-through GIF shows; a longer book's GIF stops after this many. */
+    gifMaxEntries: 10 | 25 | 50 | 100 | 250;
   };
   sharing: {
     /** Suggest a file instead of a link above this many characters. */
@@ -207,7 +209,7 @@ function coreDefaults(): EntrypadSettings {
       scheduleGrain: "year",
       footColumns: true,
     },
-    export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5 },
+    export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
     sharing: { linkWarningLength: 8000 },
     editor: { keepTextInTab: true },
   };
@@ -664,6 +666,21 @@ export const settingsSpec: readonly SettingSpec[] = [
       { value: 1.5, label: "1.5 seconds" },
       { value: 2, label: "2 seconds" },
       { value: 3, label: "3 seconds" },
+    ],
+  },
+  {
+    key: "export.gifMaxEntries",
+    group: "Export",
+    label: "Most entries in a GIF",
+    description: "A GIF of a longer book stops after this many entries, so it stays a sensible length and is quick to make.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: 10, label: "10 entries" },
+      { value: 25, label: "25 entries" },
+      { value: 50, label: "50 entries" },
+      { value: 100, label: "100 entries" },
+      { value: 250, label: "250 entries" },
     ],
   },
   {
