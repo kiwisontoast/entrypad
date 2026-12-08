@@ -96,6 +96,19 @@ test.describe("editor", () => {
     await expect(page.locator("#t-inventory")).toBeVisible();
   });
 
+  test("switching examples quickly logs no errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await openEditor(page);
+    for (const key of ["bikes", "advisory", "bakery", "bikes", "advisory", "bakery", "bikes", "advisory"]) {
+      await page.locator("#example").selectOption(key);
+      await page.waitForTimeout(80);
+    }
+    await page.waitForTimeout(800);
+    expect(errors).toEqual([]);
+  });
+
   test("show lines pick the T-accounts", async ({ page }) => {
     await openEditor(page, "?example=blank");
     await append(page, "Jan 1 x: Cash 100 / Common Stock 100\n\nshow t-accounts: Common Stock\n");

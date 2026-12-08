@@ -404,7 +404,14 @@ function makeDraggable(
           <g id="sch-now" dragologyZIndex={3} transform={translate(xAt(now!), 0)}>
             <title>{`${longDate(date!)}: book value ${money$(Math.round(valueAt(now!)))}`}</title>
             <line x1={0} x2={0} y1={g.plotTop - 6} y2={base} stroke={theme.ink} strokeWidth={0.75} strokeDasharray="1 2" />
-            <circle transform={translate(0, yAt(valueAt(now!)))} r={xAt(now!) - g.plotLeft < 14 ? 0 : 3.5} fill={theme.ink} />
+            {/* Hidden near the cost handle by its opacity, not a zero radius: the change springs, and a radius below 0 is an error. */}
+            <circle
+              transform={translate(0, yAt(valueAt(now!)))}
+              r={3.5}
+              opacity={xAt(now!) - g.plotLeft < 14 ? 0 : 1}
+              pointerEvents="none"
+              fill={theme.ink}
+            />
             <text transform={translate(0, g.plotTop - 12)} textAnchor="middle" fontSize={11} fill={theme.ink}>
               {`${MONTHS[+date!.slice(5, 7) - 1]} ${+date!.slice(8, 10)}, ${date!.slice(0, 4)}`}
             </text>
