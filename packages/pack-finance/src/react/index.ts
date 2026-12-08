@@ -8,3 +8,4 @@ export { Dcf, nudgeModel, statementLines } from "./Dcf.js";
 export type { DcfProps, StatementLine } from "./Dcf.js";
 export { LoanSchedule, nudgeLoan } from "./LoanSchedule.js";
 export type { LoanGrain, LoanScheduleProps } from "./LoanSchedule.js";
+export { financeVisuals } from "./visuals.js";

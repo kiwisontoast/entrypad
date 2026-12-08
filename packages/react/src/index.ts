@@ -41,3 +41,6 @@ export {
   VisualShell,
 } from "./visual.js";
 export { SR_ONLY } from "./statementParts.js";
+/** How a pack's visuals plug into the editor, the embed player and Markdown: see `PackVisual`. */
+export { shownPackVisuals } from "./packVisual.js";
+export type { PackFile, PackSubject, PackVisual, PackVisualProps } from "./packVisual.js";
