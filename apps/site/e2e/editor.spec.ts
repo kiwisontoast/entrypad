@@ -96,6 +96,57 @@ test.describe("editor", () => {
     await expect(page.locator("#t-inventory")).toBeVisible();
   });
 
+  test.describe("switching examples after an edit", () => {
+    const edit = (page: Page) => append(page, "\nJan 31 My own work\n  Cash 5\n      Sales Revenue 5\n");
+
+    test("an arrow key on the example list doesn't replace the book", async ({ page }) => {
+      await openEditor(page);
+      await edit(page);
+      await page.locator("#example").focus();
+      await page.keyboard.press("ArrowDown");
+      await page.waitForTimeout(400);
+      expect(await text(page)).toContain("My own work");
+      await expect(page.locator("#example-confirm")).toContainText("Replace your edited book with Sunrise Bakery (2026)?");
+    });
+
+    test("replaces the book once confirmed, and keeps the focus on the list", async ({ page }) => {
+      await openEditor(page);
+      await edit(page);
+      await page.locator("#example").selectOption("bikes");
+      await expect(page.locator("#example-confirm")).toContainText("Spoke & Chain Bikes (March)");
+      expect(await text(page)).toContain("My own work");
+      await page.locator("#replace-book").focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("h1")).toHaveText("Spoke & Chain Bikes");
+      await expect(page.locator("#example-confirm")).toHaveText("");
+      await expect(page.locator("#example")).toBeFocused();
+      // The new example is unedited, so the next switch needs no confirming.
+      await page.locator("#example").selectOption("advisory");
+      await expect(page.locator("h1")).toHaveText("Northfield Advisory");
+    });
+
+    test("keeping the book puts the list back", async ({ page }) => {
+      await openEditor(page);
+      await edit(page);
+      await page.locator("#example").selectOption("bikes");
+      await page.locator("#keep-book").click();
+      await expect(page.locator("#example")).toHaveValue("bakery");
+      await expect(page.locator("#example-confirm")).toHaveText("");
+      expect(await text(page)).toContain("My own work");
+    });
+
+    test("typing on instead of answering keeps the book", async ({ page }) => {
+      await openEditor(page);
+      await edit(page);
+      await page.locator("#example").selectOption("bikes");
+      await expect(page.locator("#replace-book")).toBeVisible();
+      await append(page, "\n");
+      await expect(page.locator("#replace-book")).toHaveCount(0);
+      await expect(page.locator("#example")).toHaveValue("bakery");
+      expect(await text(page)).toContain("My own work");
+    });
+  });
+
   test("switching examples quickly logs no errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

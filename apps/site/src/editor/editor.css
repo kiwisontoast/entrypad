@@ -58,6 +58,17 @@ select:hover {
   border-color: var(--accent);
 }
 
+.example-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+#example-confirm {
+  font-size: 13px;
+}
+
 .step {
   display: inline-flex;
   gap: 8px;

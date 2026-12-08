@@ -229,6 +229,11 @@ function App() {
   const [linkNote, setLinkNote] = useState<"example" | "kept" | undefined>(shared.kind === "broken" ? "example" : undefined);
   kept.example = example;
   kept.on = settings.editor.keepTextInTab;
+  // The text as it was last loaded. Once it has been edited, another example replaces it only when confirmed.
+  // Text kept in the tab counts as edited unless it is still the example it was kept with (an opened file always does).
+  const loadedText = useRef<string | undefined>(restored ? EXAMPLES[restored.example]?.text.replace(/\r\n?/g, "\n") : text);
+  const [pendingExample, setPendingExample] = useState<string | undefined>(undefined);
+  const exampleSelect = useRef<HTMLSelectElement>(null);
   const [at, setAt] = useState<number | undefined>(undefined);
   // A first guess at the visuals column, from the layout in editor.css (62% beside the text, full width when
   // stacked), so the first draw is already the right size and nothing jumps when it is measured.
@@ -255,6 +260,7 @@ function App() {
     status: setShareStatus,
     open: (name, text) => {
       replaceText(text);
+      loadedText.current = text.replace(/\r\n?/g, "\n");
       setExample("file");
       setShareStatus(`Opened ${name}.`);
     },
@@ -356,6 +362,7 @@ function App() {
       setAt(undefined);
       const had = view.state.doc.toString();
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text }, annotations: isolateHistory.of("full") });
+      loadedText.current = view.state.doc.toString();
       if (view.state.doc.toString() !== had) setShareStatus("Opened the shared book. Undo brings back the text you had before.");
     };
     addEventListener("hashchange", onHashChange);
@@ -376,6 +383,26 @@ function App() {
     setLinkNote(undefined);
     setAt(undefined);
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text } });
+    loadedText.current = view.state.doc.toString();
+  };
+
+  /**
+   * A choice on the Example list. An unedited book switches straight away;
+   * an edited one waits for Replace, so an arrow key on the closed list
+   * (which changes its value at once) can't throw away the reader's work.
+   */
+  const chooseExample = (key: string) => {
+    const view = viewRef.current;
+    if (key === example) setPendingExample(undefined);
+    else if (view && view.state.doc.toString() !== loadedText.current) setPendingExample(key);
+    else loadExample(key);
+  };
+  // Typing on instead of answering keeps the book.
+  useEffect(() => setPendingExample(undefined), [text]);
+  const settleExample = (replace: boolean) => {
+    if (replace && pendingExample !== undefined) loadExample(pendingExample);
+    setPendingExample(undefined);
+    exampleSelect.current?.focus();
   };
 
   const replaceText = (next: string) => {
@@ -476,17 +503,40 @@ function App() {
       <header>
         <h1>{book.name ?? "Untitled book"}</h1>
         <div className="controls">
-          <label>
-            Example{" "}
-            <select id="example" value={example} onChange={(e) => loadExample(e.target.value)}>
-              {example === "file" && <option value="file">Opened file</option>}
-              {Object.entries(EXAMPLES).map(([key, e]) => (
-                <option key={key} value={key}>
-                  {e.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span
+            className="example-picker"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && pendingExample !== undefined) {
+                e.preventDefault();
+                settleExample(false);
+              }
+            }}
+          >
+            <label>
+              Example{" "}
+              <select id="example" ref={exampleSelect} value={pendingExample ?? example} onChange={(e) => chooseExample(e.target.value)}>
+                {example === "file" && <option value="file">Opened file</option>}
+                {Object.entries(EXAMPLES).map(([key, e]) => (
+                  <option key={key} value={key}>
+                    {e.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span id="example-confirm" role="status">
+              {pendingExample !== undefined && `Replace your edited book with ${EXAMPLES[pendingExample]?.label ?? "this example"}?`}
+            </span>
+            {pendingExample !== undefined && (
+              <>
+                <button type="button" id="replace-book" onClick={() => settleExample(true)}>
+                  Replace
+                </button>
+                <button type="button" id="keep-book" onClick={() => settleExample(false)}>
+                  Keep editing
+                </button>
+              </>
+            )}
+          </span>
           <span className="share">
             <button type="button" id="open-file" onClick={() => fileInput.current?.click()}>
               Open file
