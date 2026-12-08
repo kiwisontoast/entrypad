@@ -1,8 +1,7 @@
 {
   "name": "@entrypad/pack-finance",
   "version": "0.1.0",
-  "private": true,
-  "description": "The Entrypad corporate finance pack: discounted cash flow models, and NPV, IRR and payback for single projects.",
+  "description": "The Entrypad corporate finance pack: discounted cash flow models, NPV, IRR and payback for single projects, and loan schedules.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -61,6 +60,8 @@
     "corporate-finance",
     "dcf",
     "npv",
-    "irr"
+    "irr",
+    "loan",
+    "amortization"
   ]
 }
