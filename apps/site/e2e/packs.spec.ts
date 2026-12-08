@@ -194,7 +194,7 @@ test.describe("finance visuals in the embed player", () => {
     await page.locator("#copy-embed").click();
     await expect(page.locator("#share-status")).toContainText("copied");
     const link = await page.evaluate(() => navigator.clipboard.readText());
-    expect(link).toContain("/embed/?visual=npv#v1:");
+    expect(link).toContain("/embed/?visual=npv#v2:");
     await page.goto(link);
     await page.waitForFunction(() => window.__embed !== undefined);
     await expect(npvValue(page)).toHaveText(shown(golden("Second oven").npv));
