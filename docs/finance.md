@@ -15,7 +15,7 @@ The keyword starts a block or a loan only when the name follows it in double quo
 
 Every figure is worked out exactly. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
 
-The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. The pack's visuals are still to come, so a `show dcf`, `show npv` or `show loan` line is accepted without a warning but draws nothing yet.
+The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. The editor, the embed player and Markdown don't draw the pack's visuals yet, so a `show dcf`, `show npv` or `show loan` line is accepted without a warning but draws nothing there.
 
 ## Discounted cash flow models
 
@@ -106,6 +106,49 @@ net-debt -71,157.17
 The revenue line then gives only growth. The base year's revenue comes from the book's income statement, and its working capital from the balance sheet: current assets other than cash, less current liabilities other than debt. The first projected year's increase in working capital is measured from that. The book's depreciation (from the indirect cash flow statement) and capital spending (from investing activities) are shown beside the model's own rates for comparison. The book's name can be left out, since a model links only to the book in its own file.
 
 A book shorter than a year still links. Its figures are used as they stand, never scaled up to a year, and a `short-base-year` hint says so. If the first projected year isn't the year after the book's period ends, `base-year-gap` warns.
+
+### The DCF visual
+
+The `Dcf` visual (from `@entrypad/pack-finance/react`) draws a model. The editor, embeds and Markdown don't draw it for a `show dcf` line yet. It runs top to bottom in the order the valuation does:
+
+1. **Assumptions.** A handle each for the tax rate, D&A, capital spending, working capital, the WACC, and terminal growth or the exit multiple.
+2. **Revenue growth and operating margin.** Two lines with a point for each projected year. A hollow point is a year that repeats the last rate written.
+3. **Free cash flow.** A bar for each year with its present value inside it. Under each bar is the division that discounts it: ÷ 1.09 raised to the year's number, or to that number less a half with mid-year discounting (2.5 for the third year). The divisor is written exactly rather than as a rounded discount factor, since a factor rounded to four places and multiplied back can miss by dollars. Each figure is still rounded once from its exact value, and the present values are footed to the bridge, so the shown free cash flow divided as shown can land a cent from the shown present value. Where it does, the bar's description and the statement panel say so.
+4. **Terminal value.** Its value at the end of the last year and its present value, with the method beside it. When a model gives both a terminal growth rate and an exit multiple, a switch above the drawing shows either; otherwise the method the model gives is the only one.
+5. **Value bridge.** Present value of the cash flows, present value of the terminal value, enterprise value, net debt (or net cash), and equity value, with value per share below when the model gives shares. The bars are read only: pointing to one, or focusing it, shows the working behind it.
+6. **Sensitivity grid.** Value per share (or equity value, without shares) with the WACC down the side and terminal growth, or the exit multiple, across. It is centred on the model's own assumptions, which are outlined. A cell is empty where there is no value: terminal growth at or above the WACC, a rate of -100% or below, or a value too large to show.
+
+Clicking a free cash flow bar, or pressing Enter or Space on it, opens that year's statement panel: revenue, operating income, taxes, net operating profit after tax, D&A, capital spending, the change in working capital, free cash flow, the division and the present value. The working capital line follows its sign. "Increase in working capital" takes the figure away, and "Decrease in working capital" adds it back as a source of cash. For a model linked to its book, a second column gives the base year from the book. If the base year and the projected year moved in opposite directions, each has its own working capital line. Pointing to the base year's D&A, capital spending or working capital lights the rows it comes from on the book's `CashFlow` statement when both visuals sit inside one `HighlightProvider`, and pointing to an investing entry on the statement lights capital spending in the panel.
+
+| To change | Drag | Keys |
+| --- | --- | --- |
+| An assumption | Its handle, up or down | Up or Right raises it, Down or Left lowers it |
+| One year's growth or margin | Its point, up or down; that year and every later year follow | Up and Down change it; Left and Right move to the year before or after |
+| The WACC and terminal growth (or multiple) together | Not draggable | Click a grid cell, or press Enter or Space on it |
+| The open statement panel | Not draggable | Click a bar, or press Enter or Space on it |
+
+One step is `dcf.dragStep` (0.1% by default) and Shift moves ten. The exit multiple moves by the same number as a multiple, so a step of 0.1% moves it 0.1x. While a drag changes the projection, the sensitivity grid keeps the figures the drag started from, dimmed, and is worked out again when the drag ends. A drag or a key press never reaches a value whose figures are too large to show (terminal growth a few basis points under the WACC for a very large business, say): it holds at the last value that can be shown, or steps past to the next one. A model whose own figures are too large draws a note saying so in place of the visual.
+
+Each change is handed back through `onModelChange`, and `modelChanges` writes it into the text, rewriting only the value that changed. A list of growth or margin rates is filled out when a later year changes, and trimmed again when the change is undone.
+
+```tsx
+import { applyChanges, parse, registerPack } from "@entrypad/core";
+import { financePack, modelChanges } from "@entrypad/pack-finance";
+import { Dcf } from "@entrypad/pack-finance/react";
+
+registerPack(financePack);
+const result = parse(text);
+const model = result.models.find((m) => m.kind === "model");
+
+<Dcf
+  model={model}
+  book={result.book}
+  settings={result.resolved}
+  onModelChange={(inputs) => setText(applyChanges(text, modelChanges(text, model, inputs)))}
+/>;
+```
+
+The visual follows `dcf.terminalMethod`, `dcf.midYear`, `dcf.gridSize`, `dcf.waccStep`, `dcf.growthStep`, `dcf.multipleStep` and `dcf.dragStep`, and with `showDiagnostics` it draws the DCF checks as squiggles beside the values they concern. With `staticRender` it draws plain SVG with nothing to drag, for Markdown and pages rendered on a server.
 
 ## Projects: NPV and IRR
 
