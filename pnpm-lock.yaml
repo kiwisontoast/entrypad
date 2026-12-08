@@ -200,6 +200,9 @@ importers:
         specifier: 1.0.3
         version: 1.0.3
     devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -211,7 +214,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2))
+        version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2))
 
   packages/markdown:
     dependencies:

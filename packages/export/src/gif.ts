@@ -1,5 +1,14 @@
 /// <reference path="./gifenc.d.ts" />
-import { applyPalette, GIFEncoder, quantize } from "gifenc";
+import * as gifencModule from "gifenc";
+
+// gifenc 1.0.3 has an ES module build, which bundlers use, and a CommonJS build whose named
+// exports plain Node can't see: there the functions are only on the default export. Its ES
+// build's default export is GIFEncoder alone, so take the named exports where they exist.
+const gifenc: typeof gifencModule =
+  typeof gifencModule.GIFEncoder === "function"
+    ? gifencModule
+    : (gifencModule as unknown as { default: typeof gifencModule }).default;
+const { applyPalette, GIFEncoder, quantize } = gifenc;
 
 /** One frame of an animated GIF: RGBA pixels and how long the frame shows. */
 export interface GifFrame {

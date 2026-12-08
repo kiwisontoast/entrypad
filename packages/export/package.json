@@ -28,6 +28,7 @@
     "gifenc": "1.0.3"
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
     "happy-dom": "^21.0.4",
     "tsup": "9.0.0",
     "typescript": "6.0.3",
