@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test": "vitest run --dir src"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
@@ -42,6 +43,7 @@
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
     "typescript": "6.0.3",
-    "vite": "8.3.7"
+    "vite": "8.3.7",
+    "vitest": "5.1.0"
   }
 }
