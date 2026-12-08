@@ -5,9 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to a branch or pull request cancels its older run. Every push
+# to main runs to the end: each has a group of its own, so it is neither
+# cancelled while running nor replaced while waiting.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
