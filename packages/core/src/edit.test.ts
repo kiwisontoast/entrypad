@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyChanges, bookChanges } from "./edit.js";
+import { defaultSettings } from "./settings.js";
 import { parse } from "./parse/parse.js";
-import type { Asset, Book, EntryTag } from "./types.js";
+import type { Asset, Book, EntryTag, Line } from "./types.js";
 
 const today = new Date(2026, 5, 1);
 const read = (text: string) => parse(text, undefined, { today }).book;
@@ -165,5 +166,101 @@ describe("bookChanges for tags written with non-breaking spaces", () => {
   it("replaces a tag group that follows a non-breaking space in place", () => {
     const text = "Jan 5 Pay wages [adjusting]\n  Wages Expense 300\n      Cash 300\n";
     expect(write(text, retag("e1", ["operating"]))).toBe(text.replace("[adjusting]", "[operating]"));
+  });
+});
+
+/** A T-account style amount drag: one line of one entry gets a new amount, written out. */
+const drag = (text: string, entryId: string, line: number, cents: number, settings = defaultSettings()) => {
+  const before = parse(text, settings, { today }).book;
+  const after: Book = {
+    ...before,
+    entries: before.entries.map((e) =>
+      e.id !== entryId ? e : { ...e, lines: e.lines.map((l, i) => (i === line ? { ...l, amount: cents, blank: false, inferred: false } : l)) },
+    ),
+  };
+  return applyChanges(text, bookChanges(text, before, after, settings, { today }));
+};
+/** The same entry with its lines changed. */
+const relines = (id: string, change: (lines: Line[]) => Line[]) => (b: Book) => ({
+  ...b,
+  entries: b.entries.map((e) => (e.id === id ? { ...e, lines: change(e.lines) } : e)),
+});
+
+describe("bookChanges for postings", () => {
+  it("keeps a comment line inside the entry", () => {
+    const text = "Jan 5 Rent\n  Rent Expense 500\n  # paid by cheque 1042\n      Cash 500\n";
+    expect(drag(text, "e1", 0, 60_000)).toBe("Jan 5 Rent\n  Rent Expense 600\n  # paid by cheque 1042\n      Cash 500\n");
+  });
+
+  it("keeps a posting line it couldn't read", () => {
+    const text = "Jan 5 Rent\n  Rent Expense 500\n  500\n      Cash 500\n";
+    expect(drag(text, "e1", 0, 60_000)).toContain("\n  500\n");
+  });
+
+  it("keeps an amount it couldn't read on another line as written", () => {
+    const text = "Jan 5 Rent\n  Rent Expense 500\n      Cash 1,00\n";
+    expect(drag(text, "e1", 0, 60_000)).toBe("Jan 5 Rent\n  Rent Expense 600\n      Cash 1,00\n");
+  });
+
+  it("keeps an amount's right edge when the amounts are lined up", () => {
+    const text = "Jan 5 Rent\n  Rent Expense        500\n      Cash                    500\n";
+    expect(drag(text, "e1", 0, 1_250_000)).toBe("Jan 5 Rent\n  Rent Expense     12,500\n      Cash                    500\n");
+  });
+
+  it("keeps an entry in the one-line form on its one line", () => {
+    const text = "Jan 2 Pay rent: Rent Expense 1,800 / Cash 1,800\n";
+    const out = write(text, relines("e1", (ls) => ls.map((l) => ({ ...l, amount: 181_000 }))));
+    expect(out).toBe("Jan 2 Pay rent: Rent Expense 1,810 / Cash 1,810\n");
+    expect(write(text, relines("e1", (ls) => ls.map((l, i) => (i === 0 ? { ...l, account: "supplies-expense" } : l))))).toBe(
+      "Jan 2 Pay rent: Supplies Expense 1,800 / Cash 1,800\n",
+    );
+  });
+
+  it("keeps a one-line entry on its line when a posting is added, and writes it out when a side is left empty", () => {
+    const text = "Jan 2 Pay rent: Rent Expense 1,800 / Cash 1,800\n";
+    const added = write(text, relines("e1", (ls) => [...ls, { account: "accounts-payable", side: "cr", amount: 10_000 }]));
+    expect(added).toBe("Jan 2 Pay rent: Rent Expense 1,800 / Cash 1,800, Accounts Payable 100\n");
+    const flipped = write(text, relines("e1", (ls) => ls.map((l) => ({ ...l, side: "dr" as const }))));
+    expect(flipped).toBe("Jan 2 Pay rent\n  Rent Expense  1,800\n  Cash          1,800\n");
+  });
+
+  it("moves a posting to the other side by its indentation, or by dr and cr on the first line", () => {
+    const text = "Jan 5 Rent\n  Rent Expense 500\n  Cash 500\n";
+    expect(write(text, relines("e1", (ls) => ls.map((l, i) => (i === 1 ? { ...l, side: "cr" as const } : l))))).toBe(
+      "Jan 5 Rent\n  Rent Expense 500\n      Cash 500\n",
+    );
+    const bakery = "Jan 1  Owner invests cash   [financing]\n  Cash                25,000\n      Common Stock                  25,000\n";
+    expect(write(bakery, relines("e1", (ls) => ls.map((l, i) => (i === 0 ? { ...l, side: "cr" as const } : l))))).toBe(
+      "Jan 1  Owner invests cash   [financing]\n  cr Cash             25,000\n      Common Stock                  25,000\n",
+    );
+  });
+
+  it("adds a posting after the others, in the layout of its side, and removes one with its line", () => {
+    const text = "Jan 3 Buy oven\n  Equipment       8,000\n      Cash               4,000\n      Notes Payable      4,000\n";
+    const added = write(text, relines("e1", (ls) => [...ls.slice(0, 2), { account: "accounts-payable", side: "cr", amount: 400_000 }]));
+    expect(added).toBe("Jan 3 Buy oven\n  Equipment       8,000\n      Cash               4,000\n      Accounts Payable   4,000\n");
+    const extra = write(text, relines("e1", (ls) => [...ls, { account: "supplies", side: "dr", amount: 5_000 }]));
+    expect(extra).toBe(text + "  Supplies           50\n");
+    const removed = write(text, relines("e1", (ls) => ls.filter((_, i) => i !== 2)));
+    expect(removed).toBe("Jan 3 Buy oven\n  Equipment       8,000\n      Cash               4,000\n");
+  });
+
+  it("names every side when removing the first posting would move the column that decides sides", () => {
+    const text = "Jan 3 Buy oven\n  Equipment 8,000\n  # the oven\n      Cash 8,000\n      Notes Payable 0\n";
+    const out = write(text, relines("e1", (ls) => [{ ...ls[1]!, side: "cr" }, { account: "equipment", side: "dr", amount: 800_000 }]));
+    expect(read(out).entries[0]!.lines.map((l) => `${l.side} ${l.account} ${l.amount}`)).toEqual(["cr cash 800000", "dr equipment 800000"]);
+    expect(out).toContain("# the oven");
+  });
+
+  it("keeps the header as written when only its memo changes", () => {
+    const text = "1/5   Rent, January  [operating]\n  Rent Expense 500\n  # cheque\n      Cash 500\n";
+    const out = write(text, (b) => ({ ...b, entries: b.entries.map((e) => ({ ...e, memo: "Rent for January" })) }));
+    expect(out).toBe(text.replace("Rent, January", "Rent for January"));
+  });
+
+  it("keeps CRLF line endings when it adds a posting", () => {
+    const text = "Jan 5 Rent\r\n  Rent Expense 500\r\n      Cash 500\r\n";
+    const out = write(text, relines("e1", (ls) => [...ls, { account: "supplies", side: "dr", amount: 100 }]));
+    expect(out).toBe("Jan 5 Rent\r\n  Rent Expense 500\r\n      Cash 500\r\n  Supplies 1\r\n");
   });
 });

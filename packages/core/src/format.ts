@@ -41,14 +41,20 @@ export function formatAmount(cents: number): string {
   return (cents < 0 ? "-" : "") + (frac ? `${whole}.${String(frac).padStart(2, "0")}` : whole);
 }
 
-/** Quotes a name that would otherwise be misread, e.g. one ending in a number. */
-export function quoteName(name: string, { sideWordLast = false } = {}): string {
+/**
+ * Quotes a name that would otherwise be misread, e.g. one ending in a
+ * number. `sideWordLast` is for `open` lines, where `dr` or `cr` can follow
+ * the name; `inList` for a posting in the one-line form, where a comma can
+ * end one posting and start the next.
+ */
+export function quoteName(name: string, { sideWordLast = false, inList = false } = {}): string {
   const words = name.split(/\s+/);
   const last = words[words.length - 1] ?? "";
   const risky =
     looksLikeAmount(last) ||
     /^(dr|cr)\s/i.test(name) ||
     (sideWordLast && words.length > 1 && /^(dr|cr)$/i.test(last)) ||
+    (inList && /,[ \t]/.test(name)) ||
     /^[#;"]/.test(name) ||
     name !== name.trim();
   return risky && !name.includes('"') ? `"${name}"` : name;
@@ -78,27 +84,49 @@ export function formatDate(iso: string, ctx: EntryContext): string {
   return inferred === year ? short : `${short}, ${year}`;
 }
 
-/** Writes one entry (not the opening balances) as canonical shorthand. */
-export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): string {
+/** Writes an entry's header line: its date, memo and tags. */
+export function formatHeader(entry: Entry, ctx: EntryContext): string {
   const date = entry.date ? formatDate(entry.date, ctx) : "-";
   let header = date.padEnd(6) + " " + (entry.memo ?? "");
   if (entry.tags?.length) header += `${entry.memo ? "   " : ""}[${entry.tags.join(", ")}]`;
-  const out = [header.trimEnd()];
+  return header.trimEnd();
+}
 
-  const lines = entry.lines.map((l) => ({ ...normalised(l), name: quoteName(nameOf(l.account, ctx.chart)), blank: !!l.blank }));
+/** A posting ready to lay out: its side, its account name as it is to be written, and its amount as written ("" when blank). */
+export interface PostingText {
+  side: Side;
+  name: string;
+  amount: string;
+}
+
+/** The text of a line's account name and amount, as the formatter writes them. */
+export function postingText(line: Line, ctx: EntryContext): PostingText {
+  const { side, amount } = normalised(line);
+  return { side, name: quoteName(nameOf(line.account, ctx.chart)), amount: line.blank ? "" : formatAmount(amount) };
+}
+
+/**
+ * Lays out posting lines the way the formatter does: debits under the
+ * header, credits indented further, and each side's amounts right-aligned
+ * in a column of its own.
+ */
+export function formatPostings(lines: readonly PostingText[]): string[] {
   // The first posting sets the reference column, so an entry that starts
   // with a credit spells out every side.
   const explicit = lines[0]?.side === "cr";
   const lead = (side: Side) => (explicit ? `${DEBIT_INDENT}${side} ` : side === "dr" ? DEBIT_INDENT : CREDIT_INDENT);
-  const amounts = lines.map((l) => (l.blank ? "" : formatAmount(l.amount)));
   const width = Math.max(...lines.map((l) => lead(l.side).length + l.name.length), 0) + 2;
-  const amountWidth = Math.max(...amounts.map((a) => a.length), 0);
-  lines.forEach((l, i) => {
+  const amountWidth = Math.max(...lines.map((l) => l.amount.length), 0);
+  return lines.map((l) => {
     const start = (lead(l.side) + l.name).padEnd(width);
     const column = l.side === "dr" || explicit ? 0 : amountWidth + 2;
-    out.push(amounts[i] ? start + " ".repeat(column) + amounts[i]!.padStart(amountWidth) : (lead(l.side) + l.name));
+    return l.amount ? start + " ".repeat(column) + l.amount.padStart(amountWidth) : lead(l.side) + l.name;
   });
-  return out.join(newline);
+}
+
+/** Writes one entry (not the opening balances) as canonical shorthand. */
+export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): string {
+  return [formatHeader(entry, ctx), ...formatPostings(entry.lines.map((l) => postingText(l, ctx)))].join(newline);
 }
 
 /** Writes the opening balances as `open` lines, naming a side only when it isn't the account's normal one. */

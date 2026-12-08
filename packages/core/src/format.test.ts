@@ -323,25 +323,28 @@ Jan 9 Pay rent: Rent Expense 1200 / Cash 1200
     const [before, after] = [text.indexOf("Jan 3"), text.indexOf("\n\nJan 9")];
     expect(out.slice(0, before)).toBe(text.slice(0, before));
     expect(out.slice(out.indexOf("\n\nJan 9"))).toBe(text.slice(after));
-    expect(out).toContain("Jan 3 Buy oven [investing]\n  Equipment             8,000\n      Cash                     4,000\n      Accounts Payable         4,000\n");
+    // Only the account's name changes; the other lines stay as written.
+    expect(out).toContain("Jan 3 Buy oven [investing]\n  Equipment 8,000\n        Cash 4,000\n        Accounts Payable 4,000\n");
     expect(read(out).book.entries[1]!.lines.map((l) => l.account)).toEqual(["equipment", "cash", "accounts-payable"]);
   });
 
-  it("rewrites the header only when its date, memo or tags change", () => {
+  it("rewrites only the part of the header that changed", () => {
     const src = "Jan 3   Buy oven, finally  [investing]\n  Equipment 8,000\n        Cash 8,000\n";
     const e1 = read(src).book.entries[0]!;
     expect(editEntry(src, "e1", e1).split("\n")[0]).toBe("Jan 3   Buy oven, finally  [investing]");
-    expect(editEntry(src, "e1", { ...e1, memo: "Buy oven" }).split("\n")[0]).toBe("Jan 3, 2026 Buy oven   [investing]");
+    expect(editEntry(src, "e1", { ...e1, memo: "Buy oven" }).split("\n")[0]).toBe("Jan 3   Buy oven  [investing]");
+    expect(editEntry(src, "e1", { ...e1, date: "2026-01-04" }, undefined, { today }).split("\n")[0]).toBe("Jan 4, 2026   Buy oven, finally  [investing]");
     const oneLine = "Jan 9 Pay rent: Rent Expense 1200 / Cash 1200\n";
     const e = read(oneLine).book.entries[0]!;
     expect(read(editEntry(oneLine, "e1", e)).book.entries[0]!.lines).toHaveLength(2);
   });
 
-  it("returns a single change covering the entry, ready for an editor", () => {
+  it("returns a single change to the memo when only the memo changes", () => {
     const e1 = read(text).book.entries[0]!;
     const changes = entryChanges(text, "e1", { ...e1, memo: "Owner invests more" });
     expect(changes).toHaveLength(1);
-    expect(text.slice(changes[0]!.from, changes[0]!.to)).toBe("Jan 1   Owner invests:   Cash 10000 / Common Stock 10000");
+    expect(text.slice(changes[0]!.from, changes[0]!.to)).toBe("Owner invests");
+    expect(applyChanges(text, changes)).toContain("Jan 1   Owner invests more:   Cash 10000 / Common Stock 10000\n");
   });
 
   it("deletes an entry with the blank line after it", () => {

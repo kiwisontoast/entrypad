@@ -252,7 +252,8 @@ describe("fixes in the editor", () => {
       const entry = fixed.entries.find((e) => e.id === d.target.entry)!;
       out = editEntry(out, entry.id, entry);
     }
-    expect(out).toBe("# My notes\nJan 15 Bill a client\n  Accounts Receivable  3,000\n      Service Revenue         3,000\n\nJan 16 y\n  Cash              1\n      Common Stock     1\n");
+    // Each fix rewrites only the line it fixes.
+    expect(out).toBe("# My notes\nJan 15 Bill a client\n  Accounts Receivable 3,000\n      Service Revenue 3,000\n\nJan 16 y\n  Cash 1\n    Common Stock 1\n");
     expect(check(out).findings).toEqual([]);
   });
 });
