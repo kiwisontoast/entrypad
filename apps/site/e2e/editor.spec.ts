@@ -36,6 +36,17 @@ test.describe("editor", () => {
     expect(errors).toEqual([]);
   });
 
+  test("opens the full-year bakery, loan line and all, with no problems and its loan payments matching the schedule", async ({ page }) => {
+    await openEditor(page, "?example=bakery-2026");
+    await expect(page.locator("h1")).toHaveText("Sunrise Bakery");
+    expect(await text(page)).toContain('\nloan "Bank loan" account Notes Payable principal 6,000');
+    await expect(page.locator("#status")).toHaveText("No problems");
+    const findings = await page.evaluate(() => window.__editor.analysis().findings.map((f) => `${f.severity} ${f.code}`));
+    expect(findings.filter((f) => !f.startsWith("hint "))).toEqual([]);
+    expect(findings).not.toContain("hint loan-mismatch");
+    expect(findings).not.toContain("error unreadable-line");
+  });
+
   test("typing an entry updates the visuals", async ({ page }) => {
     await openEditor(page, "?example=blank");
     await append(page, "Jan 1 Owner invests\n  Cash 10,000\n      Common Stock 10,000\n");
