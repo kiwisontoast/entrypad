@@ -95,3 +95,53 @@ describe("the full-year bakery's loan", () => {
     for (const row of s.rows.slice(0, 12)) expect(Math.round(ipmt(r, row.number, 36, 6000) * 100)).toBe(row.interest);
   });
 });
+
+/**
+ * Cross-checks that don't repeat the schedule's own steps, so the goldens
+ * can't pass merely by sharing its algorithm with the generator.
+ */
+describe("loan schedules against figures worked another way", () => {
+  const loan = (principal: number, rate: number, term: number, payments: "monthly" | "annually" = "monthly") =>
+    loanSchedule({ id: "l", name: "L", account: "notes-payable", principal, rate, term, payments, from: "2026-01-01" });
+
+  it("matches a five-year annual amortisation table worked by hand", () => {
+    // $10,000 at 8% a year over five years, the table laid out as an accounting text does:
+    // payment 10,000 x 0.08 / (1 - 1.08^-5) = 2,504.56, each year's interest 8% of the balance.
+    const table = [
+      [1_000_000, 250_456, 80_000, 170_456, 829_544],
+      [829_544, 250_456, 66_364, 184_092, 645_452],
+      [645_452, 250_456, 51_636, 198_820, 446_632],
+      [446_632, 250_456, 35_731, 214_725, 231_907],
+      [231_907, 250_460, 18_553, 231_907, 0],
+    ];
+    const s = loan(1_000_000, 800, 60, "annually");
+    expect(s.rows.map((r) => [r.opening, r.payment, r.interest, r.principal, r.closing])).toEqual(table);
+  });
+
+  it("matches the level payments on familiar mortgages and a car loan", () => {
+    // Worked to the cent with the PMT formula on a decimal calculator. The first two are the figures
+    // mortgage tables commonly quote: $599.55 a month on $100,000 at 6%, and $1,264.14 on $200,000 at 6.5%.
+    expect(loan(10_000_000, 600, 360).payment).toBe(59_955);
+    expect(loan(20_000_000, 650, 360).payment).toBe(126_414);
+    expect(loan(25_000_000, 450, 360).payment).toBe(126_671);
+    expect(loan(15_000_000, 500, 180).payment).toBe(118_619);
+    expect(loan(2_500_000, 390, 60).payment).toBe(45_929);
+    // $100,000 at 6% over 30 years: the first month's interest is half a percent of the balance, $500.00; the second, $499.50.
+    const s = loan(10_000_000, 600, 360);
+    expect(s.rows.slice(0, 2).map((r) => [r.interest, r.principal, r.closing])).toEqual([
+      [50_000, 9_955, 9_990_045],
+      [49_950, 10_005, 9_980_040],
+    ]);
+  });
+
+  it("discounts the bakery's payments back to the amount borrowed, within the rounding of its interest", () => {
+    // Each period's interest is rounded by at most half a cent, so the present value of the payments at the
+    // loan's own rate can differ from the principal by at most half a cent times the sum of the discount factors.
+    const { book } = parse(read("sunrise-bakery-2026.entrypad"));
+    const s = loanSchedule(loansOf(book)[0]!);
+    const v = 1 / 1.005;
+    const pv = s.rows.reduce((t, r, k) => t + r.payment * v ** (k + 1), 0);
+    const bound = 0.5 * s.rows.reduce((t, _r, k) => t + v ** (k + 1), 0);
+    expect(Math.abs(pv - 600_000)).toBeLessThanOrEqual(bound);
+  });
+});

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { applyChanges, bookChanges, diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { applyChanges, bookChanges, defaultSettings, diagnose, getSetting, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Book, Diagnostic } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
@@ -324,6 +324,31 @@ describe("loan schedules", () => {
     expect(leap.current).toBe(loanSchedule(loan({ from: "2024-02-29", payments: "annually", term: 36 })).rows[0]!.principal);
   });
 
+  it("totals the payments and interest, overall and by calendar year", () => {
+    const s = loanSchedule(loan({}));
+    expect(s.totalPayments).toBe(s.rows.reduce((t, r) => t + r.payment, 0));
+    expect(s.totalInterest).toBe(s.rows.reduce((t, r) => t + r.interest, 0));
+    expect(s.totalPayments).toBe(600_000 + s.totalInterest);
+    const years = loanYears(s);
+    expect(years.reduce((t, y) => t + y.payments, 0)).toBe(s.totalPayments);
+    expect(years.reduce((t, y) => t + y.interest, 0)).toBe(s.totalInterest);
+    expect(years[0]).toMatchObject({ year: 2026, count: 11, payments: 11 * 18_253 });
+    for (const y of years) expect(y.payments).toBe(y.interest + y.principal);
+  });
+
+  it("counts as current only the payments due within 12 months of the date, the boundary day included", () => {
+    const s = loanSchedule(loan({}));
+    const sum = (rows: typeof s.rows) => rows.reduce((t, r) => t + r.principal, 0);
+    // At 2 January 2027 the year runs to 2 January 2028: payments 12 (3 January 2027) to 23 (3 December 2027).
+    expect(loanPortions(s, "2027-01-02").current).toBe(sum(s.rows.slice(11, 23)));
+    // At 3 January 2027 that day's payment is made, and the one on 3 January 2028 is due on the boundary day.
+    expect(loanPortions(s, "2027-01-03").current).toBe(sum(s.rows.slice(12, 24)));
+    // Paid on the 30th: at 31 December 2026 the year runs to 31 December 2027, so payments 12 (30 January 2027) to 23 (30 December 2027).
+    const late = loanSchedule(loan({ from: "2026-01-30" }));
+    expect(late.rows[22]!.date).toBe("2027-12-30");
+    expect(loanPortions(late, "2026-12-31").current).toBe(sum(late.rows.slice(11, 23)));
+  });
+
   it("groups payments by calendar year", () => {
     const years = loanYears(loanSchedule(loan({})));
     expect(years.map((y) => [y.year, y.count])).toEqual([
@@ -500,6 +525,102 @@ Oct 20 Counter sales
     }
     expect(addDays("2026-02-25", 7)).toBe("2026-03-04");
     expect(addDays("2028-02-25", 7)).toBe("2028-03-03");
+  });
+
+  it("adds a missing principal payment as a balanced financing entry that credits cash", () => {
+    const text = `book "B" period 2026-01-01..2026-03-31
+${LINE}
+
+Jan 3 Borrow
+  Cash 6,000
+    Notes Payable
+
+Feb 3 Loan payment
+  Interest Expense 30
+  Notes Payable 152.53
+    Cash
+
+Mar 20 Sales
+  Cash 100
+    Sales Revenue
+`;
+    const before = read(text).book;
+    const found = hints(text);
+    const principal = found.find((d) => d.message.includes("of principal"))!;
+    const fixed: Book = principal.fixes![0]!.apply(before);
+    const added = fixed.entries.find((e) => !before.entries.some((o) => o.id === e.id))!;
+    expect(added).toMatchObject({ date: "2026-03-03", memo: "Repay principal on the Bank loan", tags: ["financing"] });
+    expect(added.lines.map((l) => [l.account, l.side, l.amount])).toEqual([
+      ["notes-payable", "dr", 15_329],
+      ["cash", "cr", 15_329],
+    ]);
+    expect(diagnose(fixed).filter((d) => d.severity !== "hint")).toEqual([]);
+    // The missing interest is added as interest, with its own memo and no financing tag.
+    const interest = found.find((d) => d.message.includes("of interest"))!;
+    const withInterest: Book = interest.fixes![0]!.apply(before);
+    const paid = withInterest.entries.find((e) => !before.entries.some((o) => o.id === e.id))!;
+    expect(paid).toMatchObject({ date: "2026-03-03", memo: "Pay interest on the Bank loan" });
+    expect(paid.tags).toBeUndefined();
+    expect(paid.lines.map((l) => [l.account, l.side, l.amount])).toEqual([
+      ["interest-expense", "dr", 2_924],
+      ["cash", "cr", 2_924],
+    ]);
+  });
+
+  it("leaves closing entries out", () => {
+    // Closing January's books credits Interest Expense within the February payment's window, which has closed by 20 March.
+    const closing = `${BASE}
+Jan 31 Close January [closing]
+  Retained Earnings 30
+    Interest Expense
+`;
+    expect(read(closing).diagnostics).toEqual([]);
+    expect(hints(closing)).toEqual([]);
+    // The same entry without its tag would cancel January's interest.
+    expect(hints(closing.replace(" [closing]", "")).map((d) => d.message)).toEqual([
+      "The Bank loan schedule has $30.00 of interest for the payment due February 3, 2026, and the book records $0.00 in Interest Expense for it",
+    ]);
+  });
+
+  it("only compares payments whose windows fall within the book's period", () => {
+    // The book starts after the February payment's window opens, so that payment isn't compared, though none of it is recorded.
+    const starts = `book "B" period 2026-02-01..2026-03-31
+${LINE}
+
+Feb 20 Sales
+  Cash 100
+    Sales Revenue
+`;
+    expect(hints(starts)).toEqual([]);
+    // An entry after the period's end doesn't close a window: the February payment's runs to 10 February.
+    const ends = `book "B" period 2026-01-01..2026-02-05
+${LINE}
+
+Jan 3 Borrow
+  Cash 6,000
+    Notes Payable
+
+Feb 3 Loan payment
+  Interest Expense 30
+  Notes Payable 150
+    Cash
+
+Feb 20 Sales
+  Cash 100
+    Sales Revenue
+`;
+    expect(hints(ends)).toEqual([]);
+    expect(hints(ends.replace("..2026-02-05", "..2026-02-28")).map((d) => d.message)).toEqual([
+      "The Bank loan schedule repays $152.53 of principal with the payment due February 3, 2026, and the book records $150.00 in Notes Payable for it",
+    ]);
+  });
+
+  it("gives a payment seven days' grace by default", () => {
+    expect(getSetting(defaultSettings(), "loan.graceDays")).toBe(7);
+    expect(hints(LATE().replace("Oct 5 Loan payment", "Oct 10 Loan payment"))).toEqual([]);
+    expect(hints(LATE().replace("Oct 5 Loan payment", "Oct 11 Loan payment")).map((d) => d.message)).toEqual([
+      "The Bank loan schedule repays $152.53 of principal with the payment due October 3, 2026, and the book records none of it",
+    ]);
   });
 
   it("can be turned off", () => {
