@@ -339,7 +339,7 @@ Three kinds of line take their section from the rest of the entry, or from an ea
 - The amortisation of a discount or premium on debt goes with the interest in its entry, so the whole coupon paid on a bond is operating. A discount or premium is a liability that is a contra account of another liability, or that has "Discount" or "Premium" in its name.
 - Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance: paying for equipment bought on account is investing, and paying a declared dividend is financing. A payment that matches the amount one entry added to the balance, such as one invoice, settles that amount; otherwise the oldest amounts are settled first. Opening balances are operating, apart from a liability with "Dividend" in its name, which is financing.
 
-Some entries are partly settled without cash, such as a van bought partly with a note. When lines in different sections go opposite ways, they are set against each other before the cash is split: investing lines against financing lines first, then an addition to a current balance against what it pays for or came from, then other operating lines against investing or financing lines, as depreciation is set against accumulated depreciation, or a dealer's fee against the sale it was taken out of.
+Part of an entry can be settled without cash, as when a note pays for half of a van. Where lines in different sections go opposite ways, they are set against each other before the cash is split. Investing lines are matched with financing lines first. Next, an addition to a current balance is matched with what it pays for or came from, except that a current asset bought with a financing item, such as inventory bought with a note to the supplier, stays operating along with the note. Last, other operating lines are matched with investing or financing lines, as depreciation is with accumulated depreciation, or a dealer's fee with the sale it came out of.
 
 ```
 Mar 4  Buy a delivery van, part on a note
@@ -362,7 +362,7 @@ The direct method lists each entry's cash under its section, with a line in each
 - Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off.
 - Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
 
-Both methods give the same operating total, and so the same net change in cash. Investing and financing activities settled without cash are listed separately as noncash investing and financing activities, each with the amount settled without cash:
+Both methods give the same operating total, and so the same net change in cash. Investing and financing activities settled without cash are listed separately as noncash investing and financing activities, each with the amount involved:
 
 - Investing items exchanged for financing items, in whole or in part: land bought by issuing stock, or the note given for half the price of an oven.
 - Debt settled with stock, such as bonds converted to stock, and a current balance settled with an investing or financing item, such as a supplier paid with a note.

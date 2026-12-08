@@ -63,7 +63,7 @@ export interface IndirectOperating {
   netIncome: number;
   /**
    * Items in net income that didn't move cash, such as depreciation (added
-   * back) or the amortization of a bond discount, and income that belongs
+   * back) or the amortisation of a bond discount, and income that belongs
    * to investing or financing, such as a gain on a sale (taken off). Each
    * is signed by its effect on cash.
    */
@@ -142,7 +142,7 @@ interface AccountInfo {
   role: Role;
   /** A revenue or expense account named for a gain or a loss, which goes with the investing or financing lines of its entry. */
   gainOrLoss: boolean;
-  /** A financing liability that is a discount or premium on debt, whose amortization goes with the interest in its entry. */
+  /** A financing liability that is a discount or premium on debt, whose amortisation goes with the interest in its entry. */
   discountOrPremium: boolean;
   /** For a current account, the section of a balance with no entry behind it, such as an opening balance. */
   fallback: CashFlowSection;
@@ -331,7 +331,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
       if (i.role === "current") currentNet.set(line.account, (currentNet.get(line.account) ?? 0) + n);
       else if (i.role === "income") part(i, n, incomeSection(i));
       else if (i.role === "investing") part(i, n, "investing", { basis: i.account });
-      // The amortization of a discount or premium goes with the interest it adjusts.
+      // The amortisation of a discount or premium goes with the interest it adjusts.
       else if (i.role === "financing") part(i, n, i.discountOrPremium && operatingIncome ? "operating" : "financing", { basis: i.account });
       else part(i, n, "operating");
     }
@@ -390,9 +390,11 @@ function compute(book: Book, at: At, o: Options): Analysis {
       exchanged += a;
     });
     // Additions to current balances with what they pay for or come from:
-    // equipment bought on account, a dividend declared, wages owed.
+    // equipment bought on account, a dividend declared, wages owed. A current
+    // asset doesn't come from financing: see below.
+    const owed = flexible.filter((p) => p.info.account.type !== "asset");
     for (const s of ["investing", "financing", "operating"] as const) {
-      pairUp(flexible, anchored(s), (x, y, a) => {
+      pairUp(s === "financing" ? owed : flexible, anchored(s), (x, y, a) => {
         note(x, s, a, y.basis);
         note(y, s, a);
       });
@@ -413,6 +415,14 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const equity = total(anchored("financing").filter((p) => p.info.account.type === "equity").map((p) => ({ amount: p.n })));
     if (Math.sign(debt) === -Math.sign(equity)) exchanged += Math.min(Math.abs(debt), Math.abs(equity));
     if (exchanged) noncash.set(entry.id, exchanged);
+    // A current asset bought with a financing item, such as inventory bought
+    // with a note to the supplier, stays operating, and so does the note's
+    // part in it: under US GAAP a supplier's credit for goods is operating,
+    // and the inventory is later sold in the ordinary way.
+    pairUp(flexible, anchored("financing"), (x, y, a) => {
+      note(x, "operating", a);
+      note(y, "operating", a);
+    });
     // Additions to current balances with each other: supplies bought on account.
     pairUp(flexible, flexible, (x, y, a) => {
       note(x, "operating", a);

@@ -446,6 +446,21 @@ Jun 1 Collect the note: Cash 2,000 / Notes Receivable 2,000
     expect(flow.operating.currentAssets).toEqual([]);
   });
 
+  it("keeps inventory bought with a note to the supplier operating, and its sale too", () => {
+    const book = read(`open Cash 5,000
+open Common Stock 5,000
+
+Mar 1 Stock bought partly with a note: Inventory 5,000 / Cash 2,000, Notes Payable 3,000
+
+Mar 9 Sales: Cash 8,000, Cost of Goods Sold 5,000 / Sales Revenue 8,000, Inventory 5,000
+`);
+    const flow = cashFlow(book, "indirect");
+    expect(sections(flow)).toEqual([6_000_00, 0, 0]);
+    expect(amounts(flow.operating.adjustments)).toEqual([["notes-payable", 3_000_00]]);
+    expect(flow.operating.currentAssets).toEqual([]);
+    expect(flow.nonCashActivities).toEqual([]);
+  });
+
   it("classifies these payments as operating when tracing is off", () => {
     const book = read("open Cash 9,000\nopen Common Stock 9,000\n\nMar 1 Oven on account: Equipment 4,000 / Accounts Payable 4,000\n\nMar 20 Pay for the oven: Accounts Payable 4,000 / Cash 4,000\n");
     const off = settingsWith({ "cashFlow.traceBalances": false });
@@ -564,6 +579,8 @@ Jan 4 Oven, part cash, part on account and part on a note: Equipment 9,000 / Cas
 
 Jan 5 Supplies on account: Supplies 700 / Accounts Payable 700
 
+Jan 6 Flour, partly with a note to the miller: Inventory 600 / Cash 200, Notes Payable 400
+
 Jan 9 Pay the supplier: Accounts Payable 3,000 / Cash 3,000
 
 Jan 12 Sales: Cash 6,000, Accounts Receivable 1,000 / Sales Revenue 7,000
@@ -601,8 +618,9 @@ Jan 31 Wages: Wages Expense 2,000 / Cash 1,600, Wages Payable 400
   it("split this book's entries as an accountant would", () => {
     const flow = cashFlow(mixed, "indirect");
     expect(sections(flow)).toEqual([
-      // 6,000 of sales, less 100 and 2,000 of interest, the 1,000 owed to the supplier at the start, and 1,600 of wages.
-      6_000_00 - 100_00 - 2_000_00 - 1_000_00 - 1_600_00,
+      // 6,000 of sales, less 100 and 2,000 of interest, the 1,000 owed to the supplier at the start, 200 for flour, and
+      // 1,600 of wages.
+      6_000_00 - 100_00 - 2_000_00 - 1_000_00 - 200_00 - 1_600_00,
       // The oven's 3,000 in cash and the 2,000 owed for it, which the supplier's payment settles after the 1,000, less the truck's 3,500.
       -3_000_00 - 2_000_00 + 3_500_00,
       // The note's 900, and 1,700 of dividends.

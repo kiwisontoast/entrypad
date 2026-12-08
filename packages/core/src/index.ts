@@ -67,6 +67,7 @@ export type {
   CashFlowMethod,
   CashFlowSection,
   CashSection,
+  CashShare,
   DirectCashFlow,
   IndirectCashFlow,
   IndirectOperating,
