@@ -1,5 +1,5 @@
 import { defaultSettings, matchAccount, parse, registerPack } from "@entrypad/core";
-import type { Book, ParseResult } from "@entrypad/core";
+import type { Book, Model, ParseResult } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -11,6 +11,8 @@ import { embedTooLarge, tooLarge } from "../limits.js";
 import "../typography.js";
 import "./embed.css";
 import { financePack } from "@entrypad/pack-finance";
+import { financeVisuals } from "@entrypad/pack-finance/react";
+import type { PackVisual } from "@entrypad/react";
 
 // Books with models, projects or loans read without errors.
 registerPack(financePack);
@@ -22,15 +24,19 @@ registerPack(financePack);
  * change what this viewer sees.
  *
  * URL: /embed/?visual=t-accounts#v2:<check>.<book> (see share.ts). `visual` is t-accounts,
- * equation, entry-cards, trial-balance, statement-flow, cash-flow or schedule;
- * without it, the book's first show line that names one of them, else
- * t-accounts. `at=n` starts after n entries.
+ * equation, entry-cards, trial-balance, statement-flow, cash-flow, schedule
+ * or a pack visual's show name (npv); without it, the book's first show
+ * line that names one of them, else t-accounts. `at=n` starts after n
+ * entries. A pack visual draws what the file's first show line for it
+ * picks.
  */
 
-type VisualName = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
-const VISUALS: readonly VisualName[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
-/** Each visual's name, for the page's heading and title. */
-const TITLES: Record<VisualName, string> = {
+type CoreVisual = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
+const CORE: readonly CoreVisual[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
+const PACKS: Readonly<Record<string, PackVisual>> = financeVisuals;
+type VisualName = CoreVisual | (string & {});
+/** Each core visual's name, for the page's heading and title; a pack visual gives its own label. */
+const TITLES: Record<CoreVisual, string> = {
   "t-accounts": "T-accounts",
   equation: "Accounting equation",
   "entry-cards": "Journal entries",
@@ -39,7 +45,7 @@ const TITLES: Record<VisualName, string> = {
   "cash-flow": "Statement of cash flows",
   schedule: "Depreciation schedule",
 };
-const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.includes(v as VisualName);
+const isVisual = (v: string | null | undefined): v is VisualName => CORE.includes(v as CoreVisual) || (v != null && Object.hasOwn(PACKS, v));
 
 const params = new URLSearchParams(location.search);
 const shared = decodeBook(location.hash);
@@ -65,7 +71,7 @@ const visual: VisualName = isVisual(params.get("visual"))
 
 declare global {
   interface Window {
-    __embed: { book: () => Book; at: () => number; visual: VisualName };
+    __embed: { book: () => Book; models: () => readonly Model[]; at: () => number; visual: VisualName };
   }
 }
 
@@ -78,19 +84,21 @@ function namedAccounts(book: Book, name: VisualName = "t-accounts"): string[] | 
 
 function Player({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial);
+  // A pack visual's drags change its model's inputs, kept here like the book.
+  const [models, setModels] = useState<readonly Model[]>(() => parsed?.models ?? []);
   const count = book.entries.length;
   const [at, setAt] = useState(() => {
     const n = Number(params.get("at"));
     return params.has("at") && Number.isInteger(n) ? Math.max(0, Math.min(count, n)) : count;
   });
   const [width, setWidth] = useState(() => window.innerWidth);
-  const stateRef = useRef({ book, at });
-  stateRef.current = { book, at };
+  const stateRef = useRef({ book, models, at });
+  stateRef.current = { book, models, at };
 
   const step = (by: number) => setAt((a) => Math.max(0, Math.min(count, a + by)));
 
   useEffect(() => {
-    window.__embed = { book: () => stateRef.current.book, at: () => stateRef.current.at, visual };
+    window.__embed = { book: () => stateRef.current.book, models: () => stateRef.current.models, at: () => stateRef.current.at, visual };
     const onResize = () => setWidth(window.innerWidth);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === "PageDown") step(1);
@@ -135,7 +143,8 @@ function Player({ initial }: { initial: Book }) {
   const tbAccounts = namedAccounts(book, "trial-balance");
   const methods = parsed?.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase())) ?? [];
   const cashFlowMethod = methods.includes("direct") ? "direct" : methods.includes("indirect") ? "indirect" : undefined;
-  const view: Record<VisualName, () => ReactElement> = {
+  const pack = PACKS[visual];
+  const view: Record<CoreVisual, () => ReactElement> = {
     "t-accounts": () => <TAccount {...common} {...(accounts && { accounts })} />,
     equation: () => <Equation {...common} />,
     "entry-cards": () => <EntryCards {...common} />,
@@ -145,13 +154,28 @@ function Player({ initial }: { initial: Book }) {
     schedule: () => <Schedule {...common} {...(parsed && { settings: parsed.resolved })} />,
   };
 
+  const drawPack = (v: PackVisual) => {
+    const file = { book, models, settings: parsed!.resolved };
+    const show = parsed?.shows.find((s) => s.visual === visual);
+    const subject = v.pick(file, show);
+    return v.render({
+      file,
+      ...(subject !== undefined && { subject }),
+      onBookChange: setBook,
+      onModelChange: (model, next) => setModels((ms) => ms.map((m) => (m === model ? { ...m, data: next } : m))),
+      showDiagnostics: false,
+      maxWidth: width - 16,
+      ...(v.stepsThrough && shown !== undefined && { at: shown }),
+    });
+  };
+
   return (
     <main>
       {/* A heading for screen readers; the visual itself is the page. */}
       <h1 className="sr-only">{heading(book)}</h1>
       <div className="visual">
         <Boundary
-          resetKeys={[book, at, width]}
+          resetKeys={[book, models, at, width]}
           fallback={
             <p className="empty" role="alert">
               This visual couldn&apos;t be drawn because of a bug in Entrypad. The details are in your browser&apos;s console.
@@ -159,10 +183,10 @@ function Player({ initial }: { initial: Book }) {
           }
         >
           <Fault />
-          {view[visual]()}
+          {pack ? drawPack(pack) : view[visual as CoreVisual]()}
         </Boundary>
       </div>
-      {count > 0 && (
+      {count > 0 && (!pack || pack.stepsThrough) && (
         <nav className="steps" aria-label="Step through the entries">
           {/* aria-disabled rather than disabled at either end: a disabled button would drop the focus to the page. */}
           <button type="button" id="prev" onClick={() => step(-1)} aria-disabled={at === 0 || undefined} aria-label="Previous entry">
@@ -186,7 +210,7 @@ function Fault() {
 }
 
 /** "T-accounts, Sunrise Bakery". */
-const heading = (book: Book) => `${TITLES[visual]}${book.name ? `, ${book.name}` : ""}`;
+const heading = (book: Book) => `${PACKS[visual]?.label ?? TITLES[visual as CoreVisual]}${book.name ? `, ${book.name}` : ""}`;
 
 /** The page when there is no visual to show. */
 function Message({ title, children }: { title: string; children: ReactNode }) {
