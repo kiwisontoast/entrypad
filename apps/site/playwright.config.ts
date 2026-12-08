@@ -15,6 +15,9 @@ export default defineConfig({
   workers: 1,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that fails and then passes on its retry still fails the run on CI,
+  // so a flaky test is seen and fixed rather than hidden by the retry.
+  failOnFlakyTests: isCI,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: remote ?? `http://localhost:${port}`,
