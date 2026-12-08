@@ -4,6 +4,13 @@ import { formatPercent } from "../rates.js";
 import type { ProjectInputs } from "./read.js";
 
 /**
+ * Spaces as the reader takes them: with `parsing.normalizeSpaces` on (the
+ * default), non-breaking and figure spaces count as ordinary ones, so the
+ * reader's offsets can sit next to them.
+ */
+const isSpace = (ch: string | undefined) => ch !== undefined && /[ \t   ]/.test(ch);
+
+/**
  * Replaces a value written right-aligned in a column, keeping its right
  * edge where it was: a longer value takes spaces from before it (leaving at
  * least one, so a much longer value pushes past the edge), a shorter one
@@ -11,7 +18,7 @@ import type { ProjectInputs } from "./read.js";
  */
 function rightAligned(text: string, at: SourceRange, insert: string): TextChange {
   let gap = 0;
-  while (at.from - gap - 1 >= 0 && (text[at.from - gap - 1] === " " || text[at.from - gap - 1] === "\t")) gap++;
+  while (at.from - gap - 1 >= 0 && isSpace(text[at.from - gap - 1])) gap++;
   // A tab's width is unknown here, so only a run of plain spaces is resized.
   if (text.slice(at.from - gap, at.from).includes("\t")) return { ...at, insert };
   const want = gap + (at.to - at.from) - insert.length;
@@ -19,10 +26,12 @@ function rightAligned(text: string, at: SourceRange, insert: string): TextChange
   return { from: at.from - gap, to: at.to, insert: " ".repeat(Math.max(1, want)) + insert };
 }
 
-/** The indentation of the line holding an offset. */
+/** The indentation of the line holding an offset, as written. */
 function indentAt(text: string, at: number): string {
   const start = text.lastIndexOf("\n", at - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(start))![0];
+  let end = start;
+  while (end < at && isSpace(text[end])) end++;
+  return text.slice(start, end);
 }
 
 /**

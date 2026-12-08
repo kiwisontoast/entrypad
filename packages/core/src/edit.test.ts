@@ -140,3 +140,30 @@ Jan 3 Buy ovens [investing]
     expect(out).toBe(crlf.replace("cost 12,000", "cost 10,000"));
   });
 });
+
+describe("bookChanges for assets written with non-breaking spaces", () => {
+  const book = 'book "B" period 2026-01-01..2026-12-31\n';
+  const changed = (text: string, change: Partial<Asset>) => read(write(text, changeAsset("oven", change))).assets?.[0];
+
+  it("keeps the salvage value when the cost is dragged", () => {
+    const text = `${book}asset "Oven" account Equipment cost 12,000 salvage 2,000 life 5 years from 2026-01-01\n`;
+    expect(changed(text, { cost: 1_500_000 })).toMatchObject({ cost: 1_500_000, salvage: 200_000 });
+  });
+
+  it("keeps the method when the life is dragged", () => {
+    const text = `${book}asset "Oven" account Equipment cost 12,000 life 5 years method double-declining from 2026-01-01\n`;
+    expect(changed(text, { life: 72 })).toMatchObject({ life: 72, method: "double-declining" });
+  });
+
+  it("keeps the asset when the life is dragged", () => {
+    const text = `${book}asset "Oven" account Equipment cost 12,000 life 5 years from 2026-01-01\n`;
+    expect(changed(text, { life: 72 })).toMatchObject({ life: 72, from: "2026-01-01" });
+  });
+});
+
+describe("bookChanges for tags written with non-breaking spaces", () => {
+  it("replaces a tag group that follows a non-breaking space in place", () => {
+    const text = "Jan 5 Pay wages [adjusting]\n  Wages Expense 300\n      Cash 300\n";
+    expect(write(text, retag("e1", ["operating"]))).toBe(text.replace("[adjusting]", "[operating]"));
+  });
+});

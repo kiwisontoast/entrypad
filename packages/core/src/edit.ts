@@ -3,6 +3,7 @@ import type { EntryContext } from "./format.js";
 import { assetValueSpans } from "./parse/asset.js";
 import { OPENING_ENTRY_ID, parse } from "./parse/parse.js";
 import type { ParseOptions } from "./parse/parse.js";
+import { normalizeSpaces } from "./parse/text.js";
 import { backSpaces } from "./parse/tokens.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -28,7 +29,14 @@ const nextLineStart = (text: string, at: number) => {
   const nl = text.indexOf("\n", at);
   return nl === -1 ? text.length : nl + 1;
 };
-const isBlankLine = (text: string, from: number) => /^[ \t]*(\r?\n|$)/.test(text.slice(from, nextLineStart(text, from)));
+const isBlankLine = (text: string, from: number) => /^[ \t   ]*(\r?\n|$)/.test(text.slice(from, nextLineStart(text, from)));
+
+/**
+ * Text as the parser reads it: with `parsing.normalizeSpaces` on, a
+ * non-breaking space counts as an ordinary one. Each is one character
+ * replaced by one, so offsets into the result hold for the original text.
+ */
+const readable = (text: string, settings: EntrypadSettings) => (settings.parsing.normalizeSpaces ? normalizeSpaces(text) : text);
 
 /** An entry's postings, without where they came from or amounts the parser filled in. */
 const linesMeaning = (entry: Entry) =>
@@ -60,7 +68,7 @@ function tagChange(
 ): TextChange | undefined {
   const from = existing.source!.from;
   const end = headerEnd(text, existing);
-  const header = text.slice(from, end);
+  const header = readable(text.slice(from, end), resolved);
   if (resolved.parsing.endOfLineComments && /[#;]/.test(header)) return undefined;
 
   // The tags end the header, or come just before the colon of a one-line entry.
@@ -90,17 +98,17 @@ function tagChange(
     before = backSpaces(header, open);
   }
 
+  // Only the groups are rewritten; the spacing before them stays as written.
   const group = tags.length ? `[${tags.join(", ")}]` : "";
-  let next: string;
+  let change: TextChange;
   if (groupsStart < groupsEnd) {
-    next = header.slice(0, before) + (group && header.slice(before, groupsStart) + group) + header.slice(groupsEnd);
+    change = group ? { from: from + groupsStart, to: from + groupsEnd, insert: group } : { from: from + before, to: from + groupsEnd, insert: "" };
   } else {
     if (!group) return undefined;
-    next = header.slice(0, groupsEnd) + (oneLine || !existing.memo ? " " : "   ") + group + header.slice(groupsEnd);
+    change = { from: from + groupsEnd, to: from + groupsEnd, insert: (oneLine || !existing.memo ? " " : "   ") + group };
   }
 
   // Check the result reads back as the same entry with the new tags.
-  const change: TextChange = { from, to: end, insert: next };
   const reread = parse(applyChanges(text, [change]), settings, options).book.entries.find((e) => e.id === existing.id);
   const ok =
     reread !== undefined &&
@@ -229,13 +237,14 @@ function assetMeaning(asset: Asset): string {
  * or life changed, just those values are rewritten, so the line keeps its
  * order and wording; any other change writes the whole line afresh.
  */
-function assetLineChanges(text: string, was: Asset, next: Asset, chart: readonly Account[]): TextChange[] {
+function assetLineChanges(text: string, was: Asset, next: Asset, chart: readonly Account[], settings: EntrypadSettings): TextChange[] {
   const { from, to } = was.source!;
   const whole: TextChange[] = [{ from, to, insert: formatAsset(next, chart) }];
   const fixed = ["name", "account", "method", "units", "usage", "from"] as const;
   if (fixed.some((k) => JSON.stringify(was[k]) !== JSON.stringify(next[k]))) return whole;
   if ((was.life === undefined) !== (next.life === undefined)) return whole;
-  const spans = assetValueSpans(text.slice(from, to));
+  // The parts are found as the parser reads the line, so a non-breaking space between two parts doesn't join them.
+  const spans = assetValueSpans(readable(text.slice(from, to), settings));
   if (!spans?.cost) return whole;
 
   const out: TextChange[] = [];
@@ -259,7 +268,7 @@ function assetLineChanges(text: string, was: Asset, next: Asset, chart: readonly
  * and a removed one loses its line.
  */
 function assetChanges(text: string, assets: readonly Asset[], settings: EntrypadSettings, options: ParseOptions): TextChange[] {
-  const { book } = parse(text, settings, options);
+  const { book, resolved } = parse(text, settings, options);
   const nl = text.includes("\r\n") ? "\r\n" : "\n";
   const current = (book.assets ?? []).filter((a) => a.source);
   const byId = new Map(current.map((a) => [a.id, a]));
@@ -269,7 +278,7 @@ function assetChanges(text: string, assets: readonly Asset[], settings: Entrypad
   for (const asset of assets) {
     const was = byId.get(asset.id);
     if (!was) added.push(formatAsset(asset, book.chart));
-    else if (assetMeaning(was) !== assetMeaning(asset)) changes.push(...assetLineChanges(text, was, asset, book.chart));
+    else if (assetMeaning(was) !== assetMeaning(asset)) changes.push(...assetLineChanges(text, was, asset, book.chart, resolved));
   }
   for (const was of current) {
     if (!keep.has(was.id)) changes.push({ from: lineStart(text, was.source!.from), to: nextLineStart(text, was.source!.to), insert: "" });

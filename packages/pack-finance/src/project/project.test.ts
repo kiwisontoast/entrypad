@@ -407,6 +407,17 @@ describe("projectChanges", () => {
     expect([again.rate, again.flows.map((f) => f.amount)]).toEqual([1250, [-9_600_000, 2_800_000, 3_200_000]]);
   });
 
+  it("keeps a right edge and an indentation written with non-breaking spaces", () => {
+    const nbsp = text.replace("2027   14,000", "2027   14,000");
+    const m = projects(parse(nbsp))[0]!;
+    const amount = applyChanges(nbsp, projectChanges(nbsp, m, { ...m.data, flows: m.data.flows.map((f, i) => (i === 1 ? { ...f, amount: 914_000 } : f)) }));
+    expect(amount).toBe(text.replace("2027   14,000", "2027    9,140"));
+    const indented = text.replace("\n  2026", "\n  2026");
+    const first = projects(parse(indented))[0]!;
+    const flows = [...first.data.flows, { year: 2030, amount: 500_000, sources: first.data.flows[0]!.sources }];
+    expect(applyChanges(indented, projectChanges(indented, first, { ...first.data, flows }))).toContain("16,000\n  2030    5,000\n");
+  });
+
   it("keeps Windows line endings", () => {
     const crlf = text.replace(/\n/g, "\r\n");
     const m = projects(parse(crlf))[0]!;
