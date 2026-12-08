@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { settingsSpec } from "./settings.js";
+import { defaultSettings, formatSettingText, getSetting, settingsSpec } from "./settings.js";
 
 const doc = readFileSync(new URL("../../../docs/shorthand.md", import.meta.url), "utf8");
 
@@ -22,6 +22,22 @@ describe("docs/shorthand.md", () => {
   it("lists every check's code", () => {
     for (const s of settingsSpec.filter((s) => s.key.startsWith("diagnostics."))) {
       expect(doc).toContain(`\`${s.key.slice("diagnostics.".length)}\``);
+    }
+  });
+
+  it("gives every setting a book file can carry the default it has", () => {
+    const defaults = defaultSettings();
+    const fileKeys = settingsSpec.filter((s) => s.scope === "file" && !s.key.startsWith("diagnostics.")).map((s) => s.key);
+    for (const key of fileKeys) {
+      expect(doc, key).toContain(`| \`${key}\` | \`${formatSettingText(getSetting(defaults, key)!)}\` |`);
+    }
+  });
+
+  it("gives every check the severity it has by default, in a table under Errors", () => {
+    const defaults = defaultSettings();
+    for (const s of settingsSpec.filter((s) => s.key.startsWith("diagnostics."))) {
+      const code = s.key.slice("diagnostics.".length);
+      expect(doc, code).toContain(`| \`${code}\` | ${getSetting(defaults, s.key)} |`);
     }
   });
 });
