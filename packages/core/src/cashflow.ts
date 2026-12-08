@@ -96,6 +96,8 @@ const ROLES: Partial<Record<AccountGroup, Role>> = {
   "short-term-debt": "financing",
   "long-term-liabilities": "financing",
   "contributed-capital": "financing",
+  // Outside closing entries, a debit to retained earnings is a dividend.
+  "retained-earnings": "financing",
   dividends: "financing",
 };
 

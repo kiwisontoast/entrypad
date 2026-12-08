@@ -270,6 +270,35 @@ Jan 9 Rent: Rent Expense ${rent} / Cash ${rent}
     for (let at = 0; at <= shop.entries.length; at++) expect(balanceSheet(shop, at).balanced, `after ${at}`).toBe(true);
   });
 
+  const dividendToRetainedEarnings = read(`book "B" period 2026-01-01..2026-12-31
+open Cash 10,000
+open Common Stock 5,000
+open Retained Earnings 5,000
+
+Mar 20 Cash dividend
+  Retained Earnings   1,000
+      Cash                1,000
+`);
+
+  it("keeps beginning retained earnings at the opening balance when a dividend is debited straight to Retained Earnings", () => {
+    expect(retainedEarnings(dividendToRetainedEarnings)).toEqual({ beginning: 5_000_00, netIncome: 0, dividends: 1_000_00, ending: 4_000_00 });
+    expect(balanceSheet(dividendToRetainedEarnings)).toMatchObject({ retainedEarnings: 4_000_00, balanced: true });
+  });
+
+  it("counts a credit to Retained Earnings outside closing entries, such as a correction of an earlier year, in the beginning balance", () => {
+    const book = read(`open Cash 1,000
+open Equipment 3,000
+open Accumulated Depreciation, Equipment 1,000
+open Retained Earnings 3,000
+
+Jan 4 Last year's depreciation was overstated: Accumulated Depreciation, Equipment 200 / Retained Earnings 200
+
+Jan 9 Fees: Cash 500 / Service Revenue 500
+`);
+    expect(retainedEarnings(book)).toEqual({ beginning: 3_200_00, netIncome: 500_00, dividends: 0, ending: 3_700_00 });
+    expect(balanceSheet(book).balanced).toBe(true);
+  });
+
   const closing = (via: string) =>
     read(`open Cash 1,000
 open Common Stock 600

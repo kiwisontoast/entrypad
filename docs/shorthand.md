@@ -304,7 +304,7 @@ A multi-step statement:
 
 ### Statement of retained earnings
 
-Beginning retained earnings, plus net income, less dividends, gives ending retained earnings. Beginning retained earnings is the balance of the `retained-earnings` accounts outside closing entries, usually from an `open` line. Dividends are the activity in the `dividends` accounts outside closing entries.
+Beginning retained earnings, plus net income, less dividends, gives ending retained earnings. Beginning retained earnings is the opening balance of the `retained-earnings` accounts, from `open` lines, plus any credit to them in an entry that isn't a closing entry, such as the correction of an earlier year. Dividends are the activity in the `dividends` accounts outside closing entries, plus any debit straight to a `retained-earnings` account outside closing entries, which is a dividend declared against retained earnings.
 
 ### Balance sheet
 
@@ -321,7 +321,7 @@ Each entry that moves cash falls in one section: operating, investing or financi
 | Other side includes | Section |
 | --- | --- |
 | A `property-plant-equipment`, `investments` or `intangible-assets` account | Investing |
-| A `short-term-debt`, `long-term-liabilities`, `contributed-capital` or `dividends` account | Financing |
+| A `short-term-debt`, `long-term-liabilities`, `contributed-capital`, `retained-earnings` or `dividends` account | Financing |
 | Anything else | Operating |
 
 Investing is checked first, so a purchase of equipment paid partly with a note is investing. Each untagged entry gets an `inferred-cash-section` hint, with fixes that add the tag. With `cashFlow.inferSections` off, untagged entries are operating.

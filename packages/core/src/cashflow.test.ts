@@ -163,6 +163,14 @@ describe("cashFlow, indirect method", () => {
     expect(cf.nonCashActivities.map((a) => a.entryId)).toEqual(["e1"]);
   });
 
+  it("shows a dividend debited straight to Retained Earnings under financing activities", () => {
+    const b = read("open Cash 10,000\nopen Common Stock 5,000\nopen Retained Earnings 5,000\n\nMar 20 Cash dividend: Retained Earnings 1,000 / Cash 1,000\n");
+    expect(cashSections(b).get("e1")).toMatchObject({ section: "financing", inferred: true, basis: { id: "retained-earnings" } });
+    const cf = cashFlow(b, "indirect");
+    expect([cf.operating.total, cf.financing.total]).toEqual([0, -1_000_00]);
+    expect(cf.operating.adjustments).toEqual([]);
+  });
+
   it("takes revenue in the opening balances off net income, since it brought in no cash this period", () => {
     const b = read("open Cash 500\nopen Service Revenue 500\n\nJan 3 Fees: Cash 200 / Service Revenue 200\n");
     const cf = cashFlow(b, "indirect");

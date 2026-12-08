@@ -1,5 +1,6 @@
 import { accountGroups, effectiveGroup } from "./groups.js";
 import type { AccountGroup } from "./groups.js";
+import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import type { Account, AccountType, Book, Entry } from "./types.js";
 import { entriesUpTo, ledger, memo } from "./views.js";
 import type { At } from "./views.js";
@@ -70,10 +71,17 @@ export interface IncomeStatement {
 }
 
 export interface RetainedEarningsStatement {
-  /** The retained earnings accounts' balance before closing entries, e.g. from `open` lines. */
+  /**
+   * The retained earnings accounts' opening balance, from `open` lines, plus
+   * any credit to them outside closing entries, such as a correction of an
+   * earlier year.
+   */
   beginning: number;
   netIncome: number;
-  /** Dividends declared in the period, outside closing entries. */
+  /**
+   * Dividends declared in the period, outside closing entries: the dividends
+   * accounts' activity, and debits straight to retained earnings.
+   */
   dividends: number;
   /** Beginning plus net income less dividends. */
   ending: number;
@@ -229,17 +237,27 @@ export const incomeStatement = memo((book: Book, at: At): IncomeStatement => {
  * Beginning retained earnings, plus net income, less dividends. Closing
  * entries are left out throughout: they only move net income and dividends
  * into retained earnings, which this statement already does.
+ *
+ * Outside closing entries, a debit to a retained earnings account is a
+ * dividend declared straight against it, so it counts with dividends; a
+ * credit, such as a correction of an earlier year, counts towards the
+ * beginning balance, as a restated opening balance would.
  */
 export const retainedEarnings = memo((book: Book, at: At): RetainedEarningsStatement => {
-  const net = netByAccount(entriesUpTo(book, at).filter((e) => !isClosing(e)));
   const groupOf = groupsOf(book.chart);
   let beginning = 0;
   let dividends = 0;
-  for (const account of book.chart) {
-    const group = groupOf.get(account.id);
-    const n = net.get(account.id) ?? 0;
-    if (group === "retained-earnings") beginning -= n;
-    else if (group === "dividends") dividends += n;
+  for (const entry of entriesUpTo(book, at)) {
+    if (isClosing(entry)) continue;
+    for (const line of entry.lines) {
+      const group = groupOf.get(line.account);
+      const debit = line.side === "dr" ? line.amount : -line.amount;
+      if (group === "dividends") dividends += debit;
+      else if (group === "retained-earnings") {
+        if (line.side === "cr" || entry.id === OPENING_ENTRY_ID) beginning -= debit;
+        else dividends += debit;
+      }
+    }
   }
   const { netIncome } = incomeStatement(book, at);
   return { beginning, netIncome, dividends, ending: beginning + netIncome - dividends };
