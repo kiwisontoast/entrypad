@@ -1,11 +1,11 @@
 import { cashFlow, defaultSettings, formatCents, runRules } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import { closestWith, DRAG_HANDLE, KEEP_CLICKS, mirroredAria, outOfTabOrder, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
 import { Children, cloneElement, isValidElement, memo, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
+import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode } from "react";
 import { dcfRules } from "../dcf/checks.js";
 import { bookBase, dcfGrid, project, valueProjection } from "../dcf/dcf.js";
 import type { DcfBase, DcfGrid, DcfValuation, DcfYear, Projection, TerminalMethod } from "../dcf/dcf.js";
@@ -563,19 +563,6 @@ function valueDrag(
   });
 }
 
-/**
- * Dragology draws a component (a memoised part) through a React portal into
- * a bare <g> it creates; React listens for focus on every portal container,
- * and Chrome then makes that <g> an empty Tab stop. Given as the ref of the
- * part's own <g>, this takes the container out of the Tab order. Only a bare
- * <g> is touched. (The same fix as `outOfTabOrder` in @entrypad/react once
- * the accessibility work lands there.)
- */
-function outOfTabOrder(el: Element | null): void {
-  const container = el?.parentElement;
-  if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
-}
-
 const sameDeps = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /** Gives every child in a drawn tree a key, as Dragology does for the elements it walks. */
@@ -647,8 +634,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         // The name of a year's point changes with the model's years, and
         // Dragology throws when it blends one attribute between two strings
         // ("Cannot lerp prop aria-label"). It never blends data- attributes,
-        // so the name goes there and useAriaLabelMirror copies it across.
-        "data-entrypad-aria-label": key.includes(".") ? `${key.startsWith("growth") ? "Revenue growth" : "Operating margin"}, ${inputs.firstYear + Number(key.split(".")[1])}` : CHIP_NAMES[key as ChipKey],
+        // so the name goes there and the visual's shell copies it across.
+        ...mirroredAria("label", key.includes(".") ? `${key.startsWith("growth") ? "Revenue growth" : "Operating margin"}, ${inputs.firstYear + Number(key.split(".")[1])}` : CHIP_NAMES[key as ChipKey]),
         "aria-valuenow": valueNow / 100,
         dragologyOnDrag: spec,
       }),
@@ -1244,28 +1231,6 @@ export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk:
 // ---------------------------------------------------------------------------
 // The component.
 
-/**
- * Copies each `data-entrypad-aria-label` to `aria-label`, now and whenever
- * Dragology replaces an element. (The same as the mirror in @entrypad/react's
- * visual shell once the accessibility work lands there.)
- */
-function useAriaLabelMirror(container: RefObject<Element | null>, on: boolean): void {
-  useEffect(() => {
-    const root = container.current;
-    if (!root || !on) return;
-    const sync = () => {
-      for (const el of root.querySelectorAll("[data-entrypad-aria-label]")) {
-        const value = el.getAttribute("data-entrypad-aria-label")!;
-        if (el.getAttribute("aria-label") !== value) el.setAttribute("aria-label", value);
-      }
-    };
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-entrypad-aria-label"] });
-    return () => observer.disconnect();
-  }, [container, on]);
-}
-
 /** A value's content, without where it was written in the text. */
 const contentOf = (value: unknown) => JSON.stringify(value, (k, v: unknown) => (k === "source" || k === "sources" ? undefined : v));
 
@@ -1330,7 +1295,6 @@ export function Dcf(props: DcfProps): ReactElement {
   useEffect(() => setMethod(props.method), [props.method]);
   const available = (m: TerminalMethod) => (m === "perpetuity" ? inputs.terminalGrowth !== undefined : inputs.multiple !== undefined);
   const method = chosenMethod && available(chosenMethod) ? chosenMethod : ownMethod;
-  useAriaLabelMirror(wrapper, !props.staticRender && figures.showable(inputs, method));
 
   const n = inputs.lastYear - inputs.firstYear + 1;
   const startExpanded = props.expanded !== undefined && props.expanded >= inputs.firstYear && props.expanded <= inputs.lastYear ? props.expanded - inputs.firstYear : null;
