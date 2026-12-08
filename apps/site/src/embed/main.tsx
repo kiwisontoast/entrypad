@@ -28,6 +28,16 @@ registerPack(financePack);
 
 type VisualName = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
 const VISUALS: readonly VisualName[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
+/** Each visual's name, for the page's heading and title. */
+const TITLES: Record<VisualName, string> = {
+  "t-accounts": "T-accounts",
+  equation: "Accounting equation",
+  "entry-cards": "Journal entries",
+  "trial-balance": "Trial balance",
+  "statement-flow": "Financial statements",
+  "cash-flow": "Statement of cash flows",
+  schedule: "Depreciation schedule",
+};
 const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.includes(v as VisualName);
 
 const params = new URLSearchParams(location.search);
@@ -133,6 +143,8 @@ function Player({ initial }: { initial: Book }) {
 
   return (
     <main>
+      {/* A heading for screen readers; the visual itself is the page. */}
+      <h1 className="sr-only">{heading(book)}</h1>
       <div className="visual">
         <Boundary
           resetKeys={[book, at, width]}
@@ -148,7 +160,7 @@ function Player({ initial }: { initial: Book }) {
       </div>
       {count > 0 && (
         <nav className="steps" aria-label="Step through the entries">
-          {/* aria-disabled rather than disabled, so the focus stays on a button that reaches the end. */}
+          {/* aria-disabled rather than disabled at either end: a disabled button would drop the focus to the page. */}
           <button type="button" id="prev" onClick={() => step(-1)} aria-disabled={at === 0 || undefined} aria-label="Previous entry">
             ←
           </button>
@@ -168,6 +180,9 @@ function Fault() {
   fault("embed", text);
   return null;
 }
+
+/** "T-accounts, Sunrise Bakery". */
+const heading = (book: Book) => `${TITLES[visual]}${book.name ? `, ${book.name}` : ""}`;
 
 /** The page when there is no visual to show. */
 function Message({ title, children }: { title: string; children: ReactNode }) {
@@ -199,6 +214,10 @@ function Page() {
   }
   return <Message title="No book to show">This embed link has no book in it. Copy an embed link from the Entrypad editor and use that instead.</Message>;
 }
+
+// A title that says what the embed shows, for the tab and for a host page's frame.
+const pageTitle = parsed ? heading(parsed.book) : shared.kind === "broken" ? "This link couldn't be read" : unreadable ? "This book couldn't be shown" : "No book to show";
+document.title = `${pageTitle} | Entrypad`;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
