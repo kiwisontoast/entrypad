@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { matchAccount, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings } from "@entrypad/core";
@@ -137,6 +137,11 @@ function namedAccounts({ shows, book, resolved }: Analysis, visual: string): str
   const ids = named.map((n) => matchAccount(n, book.chart, resolved)?.id).filter((id): id is string => id !== undefined);
   return ids.length ? ids : undefined;
 }
+
+/** Long lines wrap on a narrow screen, so the text never scrolls sideways (WCAG 1.4.10); on a wide one they stay whole. */
+const NARROW = "(max-width: 860px)";
+const wrapping = new Compartment();
+const wrapFor = (narrow: boolean) => (narrow ? EditorView.lineWrapping : []);
 
 const editorTheme = EditorView.theme({
   "&": { height: "100%", fontSize: "13.5px", backgroundColor: theme.surface },
@@ -301,17 +306,24 @@ function App() {
           }),
           EditorView.contentAttributes.of({ "aria-label": "Book text", spellcheck: "false" }),
           editorTheme,
+          wrapping.of(wrapFor(matchMedia(NARROW).matches)),
         ],
       }),
     });
     viewRef.current = view;
+    const narrow = matchMedia(NARROW);
+    const rewrap = () => view.dispatch({ effects: wrapping.reconfigure(wrapFor(narrow.matches)) });
+    narrow.addEventListener("change", rewrap);
     window.__editor = {
       text: () => view.state.doc.toString(),
       setText: (t) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: t } }),
       book: () => analyse(view.state.doc.toString(), settingsRef.current).book,
       analysis: () => analyse(view.state.doc.toString(), settingsRef.current),
     };
-    return () => view.destroy();
+    return () => {
+      narrow.removeEventListener("change", rewrap);
+      view.destroy();
+    };
     // The editor is created once; later text comes from the editor itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -478,10 +490,13 @@ function App() {
 
   return (
     <HighlightProvider>
-      <p className="dev-note" role="note">
-        Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
-        change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
-      </p>
+      {/* In a landmark of its own, so nothing on the page sits outside one. */}
+      <aside aria-label="Development notice">
+        <p className="dev-note" role="note">
+          Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
+          change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
+        </p>
+      </aside>
       {linkNote && (
         <p id="link-note" className="page-note" role="alert">
           This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file.{" "}
@@ -572,12 +587,14 @@ function App() {
             <button type="button" id="prev" onClick={() => step(-1)} aria-label="Previous entry">
               ←
             </button>
-            <span id="position">{shownAt === undefined ? `All ${count} entries` : `After ${shownAt} of ${count}`}</span>
+            <span id="position" role="status">
+              {shownAt === undefined ? `All ${count} entries` : `After ${shownAt} of ${count}`}
+            </span>
             <button type="button" id="next" onClick={() => step(1)} aria-label="Next entry">
               →
             </button>
           </span>
-          <span id="status" className={errors ? "has-errors" : ""}>
+          <span id="status" role="status" className={errors ? "has-errors" : ""}>
             {errors || warnings ? `${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "No problems"}
           </span>
           <details id="settings">
@@ -590,11 +607,12 @@ function App() {
       <main className="workspace">
         <div className="editor" ref={editorEl} />
         <div className="visuals" ref={visualsEl}>
-          <section id="equation" ref={equationEl}>
+          <section id="equation" ref={equationEl} aria-label="Accounting equation">
             <Guarded part="equation" text={text} resetKeys={redraw}>
               <Equation book={book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
               <ExportMenu
                 section={equationEl}
+                name="the accounting equation"
                 fileName={slug(book.name ?? "book", "equation")}
                 settings={settings}
                 count={count}
@@ -604,7 +622,7 @@ function App() {
               />
             </Guarded>
           </section>
-          <section id="t-accounts" ref={tAccountsEl}>
+          <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
             <Guarded part="t-accounts" text={text} resetKeys={redraw}>
               <TAccount
                 book={book}
@@ -618,6 +636,7 @@ function App() {
               />
               <ExportMenu
                 section={tAccountsEl}
+                name="T-accounts"
                 fileName={slug(book.name ?? "book", "t-accounts")}
                 settings={settings}
                 count={count}
@@ -627,7 +646,7 @@ function App() {
               />
             </Guarded>
           </section>
-          <section id="cards" ref={cardsEl}>
+          <section id="cards" ref={cardsEl} aria-label="Journal entries">
             <Guarded part="cards" text={text} resetKeys={redraw}>
               <EntryCards
                 book={book}
@@ -640,6 +659,7 @@ function App() {
               />
               <ExportMenu
                 section={cardsEl}
+                name="journal entries"
                 fileName={slug(book.name ?? "book", "entries")}
                 settings={settings}
                 count={count}
@@ -649,7 +669,7 @@ function App() {
               />
             </Guarded>
           </section>
-          <section id="trial-balance" ref={trialBalanceEl}>
+          <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
             <Guarded part="trial-balance" text={text} resetKeys={redraw}>
               <TrialBalance
                 book={book}
@@ -661,6 +681,7 @@ function App() {
               />
               <ExportMenu
                 section={trialBalanceEl}
+                name="trial balance"
                 fileName={slug(book.name ?? "book", "trial-balance")}
                 settings={settings}
                 count={count}
@@ -670,7 +691,7 @@ function App() {
               />
             </Guarded>
           </section>
-          <section id="statement-flow" ref={statementFlowEl}>
+          <section id="statement-flow" ref={statementFlowEl} aria-label="Financial statements">
             <Guarded part="statement-flow" text={text} resetKeys={redraw}>
               <StatementFlow
                 book={book}
@@ -683,6 +704,7 @@ function App() {
               />
               <ExportMenu
                 section={statementFlowEl}
+                name="financial statements"
                 fileName={slug(book.name ?? "book", "statements")}
                 settings={settings}
                 count={count}
@@ -692,7 +714,7 @@ function App() {
               />
             </Guarded>
           </section>
-          <section id="cash-flow" ref={cashFlowEl}>
+          <section id="cash-flow" ref={cashFlowEl} aria-label="Statement of cash flows">
             <Guarded part="cash-flow" text={text} resetKeys={redraw}>
               <CashFlow
                 book={book}
@@ -708,6 +730,7 @@ function App() {
               />
               <ExportMenu
                 section={cashFlowEl}
+                name="statement of cash flows"
                 fileName={slug(book.name ?? "book", "cash-flow")}
                 settings={settings}
                 count={count}
@@ -718,7 +741,7 @@ function App() {
             </Guarded>
           </section>
           {book.assets?.length ? (
-            <section id="schedule" ref={scheduleEl}>
+            <section id="schedule" ref={scheduleEl} aria-label="Depreciation schedule">
               <Guarded part="schedule" text={text} resetKeys={redraw}>
                 <Schedule
                   book={book}
@@ -736,6 +759,7 @@ function App() {
                 />
                 <ExportMenu
                   section={scheduleEl}
+                  name="depreciation schedule"
                   fileName={slug(book.name ?? "book", "schedule")}
                   settings={settings}
                   count={count}

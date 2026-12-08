@@ -28,6 +28,8 @@ export interface ExportMenuProps {
   renderAt: (at: number) => ReactElement;
   /** A share link to the live book, for "GIF + link". */
   shareLink: () => string;
+  /** What the menu exports, as it reads after "Export": "T-accounts". Tells the menus apart for screen readers. */
+  name?: string;
 }
 
 /** "Sunrise Bakery" and "T-accounts" -> "sunrise-bakery-t-accounts". */
@@ -144,7 +146,7 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
   return gifBlob(encodeGif(frames));
 }
 
-export function ExportMenu({ section, fileName, settings, count, oneMonth = false, renderAt, shareLink }: ExportMenuProps) {
+export function ExportMenu({ section, fileName, settings, count, oneMonth = false, renderAt, shareLink, name }: ExportMenuProps) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   // Read by the click handlers, so a second click in the same moment can't start another export.
@@ -253,10 +255,10 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
 
   return (
     <details className="export" onKeyDown={onKeyDown}>
-      <summary>Export</summary>
+      <summary {...(name && { "aria-label": `Export ${name}` })}>Export</summary>
       <div className="export-items">
+        {/* aria-disabled rather than disabled while busy: a disabled button would drop the focus to the page. */}
         {items.map(([id, label, task]) => (
-          // aria-disabled rather than disabled, so a button pressed from the keyboard keeps the focus while it works.
           <button
             key={id}
             type="button"
