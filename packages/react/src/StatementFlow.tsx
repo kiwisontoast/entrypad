@@ -44,6 +44,7 @@ import {
   staticSvg,
   useDragReporter,
   useFocusKeeper,
+  useLatest,
   VisualShell,
   withAmount,
 } from "./visual.js";
@@ -838,6 +839,12 @@ export function StatementFlow(props: StatementFlowProps) {
     `Ending retained earnings of ${money(re.ending, book)} carry to the balance sheet. ` +
     `Total assets ${money(bs.totalAssets, book)}; total liabilities and ${lower(EQUITY)} ${money(bs.totalLiabilitiesAndEquity, book)}.`;
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: FlowState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, summary);
 
   return (
@@ -859,10 +866,8 @@ export function StatementFlow(props: StatementFlowProps) {
             state={state}
             width={layout.width}
             height={layout.height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={status}
           />
           <p style={SR_ONLY} aria-live="polite">
             {summary}

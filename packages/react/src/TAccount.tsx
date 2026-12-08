@@ -27,6 +27,7 @@ import {
   squiggle,
   staticSvg,
   useDragReporter,
+  useLatest,
   useFindings,
   useFocusKeeper,
   useVisibleAccounts,
@@ -521,6 +522,12 @@ export function TAccount(props: TAccountProps) {
   );
   const state = useMemo<TState>(() => ({ book, highlight: store.value, moving }), [book, store.value, moving]);
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: TState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) return staticSvg(draggable, state, layout.width, layout.height, theme, "T-accounts");
 
   return (
@@ -543,10 +550,8 @@ export function TAccount(props: TAccountProps) {
             state={state}
             width={layout.width}
             height={layout.height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={status}
           />
         </div>
       )}

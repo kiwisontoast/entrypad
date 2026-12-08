@@ -20,6 +20,7 @@ import {
   squiggle,
   staticSvg,
   useDragReporter,
+  useLatest,
   useFindings,
   viewBook,
   VisualShell,
@@ -475,6 +476,10 @@ export function EntryCards(props: EntryCardsProps) {
 
   const label = month ? `Journal entries, ${monthName(month)}` : "Journal entries";
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: CState) => apply(s.book));
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) {
     const svg = staticSvg(draggable, state, layout.width, layout.height, theme, label);
     if (!month) return svg;
@@ -500,8 +505,8 @@ export function EntryCards(props: EntryCardsProps) {
             state={state}
             width={layout.width}
             height={layout.height}
-            onDropState={(s) => apply(s.book)}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={status}
           />
         </div>
       )}

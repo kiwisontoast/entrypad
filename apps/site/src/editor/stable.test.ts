@@ -1,0 +1,131 @@
+import { readFileSync } from "node:fs";
+import { bookChanges, resolveSettings } from "@entrypad/core";
+import type { Book } from "@entrypad/core";
+import { describe, expect, it } from "vitest";
+import { analyse, forVisuals } from "./analyse.js";
+import { keep, sameContent } from "./stable.js";
+
+const year = readFileSync(new URL("../../../../examples/sunrise-bakery-2026.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
+const settings = resolveSettings().settings;
+
+/** A value with every `source` key taken out, written independently of `sameContent`. */
+const withoutSources = (value: unknown): string =>
+  JSON.stringify(value, (key, v: unknown) => (key === "source" ? undefined : v));
+
+/** A small seeded generator (mulberry32), so a failure can be replayed. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** One line's amount changed, as a drag in a visual would change it. */
+function nudged(book: Book, entry: number): Book {
+  return {
+    ...book,
+    entries: book.entries.map((e, i) => (i !== entry ? e : { ...e, lines: e.lines.map((l, j) => (j === 0 ? { ...l, amount: l.amount + 100 } : l)) })),
+  };
+}
+
+describe("sameContent", () => {
+  const entry = { id: "e1", date: "2026-01-02", lines: [{ account: "cash", side: "dr", amount: 100, source: { line: { from: 10, to: 20 }, account: { from: 10, to: 14 } } }], source: { from: 0, to: 20 } };
+
+  it("ignores where things sit in the text", () => {
+    const moved = { ...entry, lines: [{ ...entry.lines[0]!, source: { line: { from: 30, to: 40 }, account: { from: 30, to: 34 }, amount: { from: 36, to: 40 } } }], source: { from: 20, to: 40 } };
+    expect(sameContent(entry, moved)).toBe(true);
+  });
+
+  it("notices any other difference", () => {
+    expect(sameContent(entry, { ...entry, date: "2026-01-03" })).toBe(false);
+    expect(sameContent(entry, { ...entry, memo: "Rent" })).toBe(false);
+    expect(sameContent(entry, { ...entry, memo: undefined })).toBe(false);
+    expect(sameContent(entry, { ...entry, lines: [{ ...entry.lines[0]!, amount: 101 }] })).toBe(false);
+    expect(sameContent(entry, { ...entry, lines: [...entry.lines, entry.lines[0]!] })).toBe(false);
+    expect(sameContent([1, 2], [2, 1])).toBe(false);
+    expect(sameContent([], {})).toBe(false);
+    expect(sameContent(0, -0)).toBe(false);
+    expect(sameContent(NaN, NaN)).toBe(true);
+  });
+
+  it("only ignores a source that is a position", () => {
+    expect(sameContent({ source: "bank" }, { source: "card" })).toBe(false);
+    expect(sameContent({ source: { from: 1, to: 2, note: "a" } }, { source: { from: 1, to: 2, note: "b" } })).toBe(false);
+    expect(sameContent({ source: { from: 1, to: 2 } }, { source: undefined })).toBe(false);
+  });
+
+  it("compares functions and other objects by identity", () => {
+    const f = () => 1;
+    expect(sameContent({ f }, { f })).toBe(true);
+    expect(sameContent({ f }, { f: () => 1 })).toBe(false);
+    expect(sameContent(new Map(), new Map())).toBe(false);
+    expect(sameContent(new Date(0), new Date(0))).toBe(false);
+  });
+
+  it("keeps the earlier value only when the content matches", () => {
+    const a = { x: [1, { source: { from: 0, to: 1 } }] };
+    const b = { x: [1, { source: { from: 5, to: 6 } }] };
+    expect(keep(a, b)).toBe(a);
+    expect(keep(a, { x: [2] })).toEqual({ x: [2] });
+    expect(keep(undefined, b)).toBe(b);
+  });
+});
+
+describe("forVisuals", () => {
+  it("gives the visuals the same objects after a keystroke that changes nothing they draw", () => {
+    const first = forVisuals(analyse(year, settings));
+    for (const text of [`${year} `, `# A note\n${year}`, year.replace("Owner invests cash", "Owner invests cash ")]) {
+      const next = forVisuals(analyse(text, settings));
+      expect(next.book).toBe(first.book);
+      expect(next.findings).toBe(first.findings);
+      expect(next.resolved).toBe(first.resolved);
+    }
+    const changed = forVisuals(analyse(year.replace("Supplies         2,350", "Supplies         2,351"), settings));
+    expect(changed.book).not.toBe(first.book);
+  });
+
+  // A run of random edits to the full-year book, as a reader might make them:
+  // characters typed anywhere (amounts, names, dates, comments, new lines) and
+  // stretches deleted. After each one, what the visuals get must match a
+  // fresh reading of the text in everything but positions, and a drag in a
+  // visual must write the same changes as one made on the fresh book.
+  it("always matches a fresh reading of the text, through random edits of the year book", () => {
+    const next = random(20261207);
+    const typed = "0123456789,.  \n\nabcxyzACDJan#:/[]-";
+    let text = year;
+    const history: string[] = [];
+    let kept = 0;
+    for (let step = 0; step < 300; step++) {
+      const at = Math.floor(next() * (text.length + 1));
+      const roll = next();
+      // Now and then an edit is undone, which brings back content seen before.
+      if (roll < 0.15 && history.length) text = history.pop()!;
+      else {
+        history.push(text);
+        if (roll < 0.65) text = text.slice(0, at) + typed[Math.floor(next() * typed.length)] + text.slice(at);
+        else text = text.slice(0, at) + text.slice(Math.min(text.length, at + 1 + Math.floor(next() * 6)));
+      }
+      const analysis = analyse(text, settings);
+      const visual = forVisuals(analysis);
+
+      expect(withoutSources(visual.book)).toBe(withoutSources(analysis.book));
+      expect(withoutSources(visual.findings)).toBe(withoutSources(analysis.findings.map(({ fixes: _f, ...f }) => f)));
+      expect(visual.resolved).toEqual(analysis.resolved);
+      expect(bookChanges(text, analysis.book, visual.book, settings)).toEqual([]);
+      if (analysis.book.entries.length) {
+        const entry = Math.floor(next() * analysis.book.entries.length);
+        if (analysis.book.entries[entry]!.lines.length) {
+          expect(bookChanges(text, analysis.book, nudged(visual.book, entry), settings)).toEqual(
+            bookChanges(text, analysis.book, nudged(analysis.book, entry), settings),
+          );
+        }
+      }
+      if (visual.book !== analysis.book) kept++;
+    }
+    // The run must exercise both cases: some edits kept the earlier book.
+    expect(kept).toBeGreaterThan(10);
+    // Each check of a drag reads the whole year book again, a few times.
+  }, 120_000);
+});

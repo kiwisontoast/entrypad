@@ -20,6 +20,7 @@ import {
   squiggle,
   staticSvg,
   useDragReporter,
+  useLatest,
   useFindings,
   useFocusKeeper,
   viewBook,
@@ -655,6 +656,12 @@ export function Schedule(props: ScheduleProps) {
     cursor: "pointer",
   });
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: SState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, `Depreciation schedule, ${asset.name}`);
 
   return (
@@ -715,10 +722,8 @@ export function Schedule(props: ScheduleProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={status}
           />
         </div>
       )}

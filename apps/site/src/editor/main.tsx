@@ -3,10 +3,10 @@ import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
-import { matchAccount, monthOfEntry, resolveSettings } from "@entrypad/core";
+import { monthOfEntry, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
-import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
@@ -16,7 +16,7 @@ import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import "../typography.js";
-import { analyse, lintDiagnostics, writeBook } from "./analyse.js";
+import { analyse, forVisuals, lintDiagnostics, writeBook } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
 import { ImportDialog } from "./importDialog.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
@@ -137,13 +137,6 @@ function useShownView<T>(base: T): [T, (shown: T) => void] {
   const [view, setView] = useState({ base, shown: base });
   if (view.base !== base) setView({ base, shown: base });
   return [view.base === base ? view.shown : base, (shown: T) => setView({ base, shown })];
-}
-
-/** Accounts the book's `show` lines for one visual name, as ids; undefined when they name none. */
-function namedAccounts({ shows, book, resolved }: Analysis, visual: string): string[] | undefined {
-  const named = shows.filter((s) => s.visual === visual).flatMap((s) => s.options);
-  const ids = named.map((n) => matchAccount(n, book.chart, resolved)?.id).filter((id): id is string => id !== undefined);
-  return ids.length ? ids : undefined;
 }
 
 /** Long lines wrap on a narrow screen, so the text never scrolls sideways (WCAG 1.4.10); on a wide one they stay whole. */
@@ -306,8 +299,10 @@ function App() {
   }).current;
 
   const analysis = analyse(text, settings);
-  const { book, findings, resolved } = analysis;
+  const { book, findings } = analysis;
   fault("page", text);
+  // The visuals draw from these, which stay the same objects while what they draw is unchanged.
+  const visual = forVisuals(analysis);
 
   useEffect(() => {
     const view = new EditorView({
@@ -506,15 +501,19 @@ function App() {
     if (file && view) void takeFile(file, view, importHooks, view.state.doc.length);
   };
 
-  /** A drag in any visual: write the changed entries back into the text. */
-  const onBookChange = (next: Book) => {
-    if (viewRef.current) writeBook(viewRef.current, analysis, next, settings);
-  };
+  /**
+   * A drag in any visual: write the changed entries back into the text. The
+   * same function on every render, so the visuals see no new props.
+   */
+  const onBookChange = useCallback((next: Book) => {
+    const view = viewRef.current;
+    if (view) writeBook(view, analyse(view.state.doc.toString(), settingsRef.current), next, settingsRef.current);
+  }, []);
 
   // `show t-accounts: ...` lines pick the T-accounts; otherwise every account in use.
-  const tAccounts = useMemo(() => namedAccounts(analysis, "t-accounts"), [analysis]);
+  const tAccounts = visual.tAccounts;
   // `show trial-balance: ...` lines pick its rows the same way; otherwise every account with a balance.
-  const tbAccounts = useMemo(() => namedAccounts(analysis, "trial-balance"), [analysis]);
+  const tbAccounts = visual.tbAccounts;
 
   // `show cash-flow: direct` (or indirect) picks the method; otherwise the setting does.
   const cashFlowMethod = useMemo(() => {
@@ -670,7 +669,7 @@ function App() {
         <div className="visuals" ref={visualsEl}>
           <section id="equation" ref={equationEl} aria-label="Accounting equation">
             <Guarded part="equation" text={text} resetKeys={redraw}>
-              <Equation book={book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
+              <Equation book={visual.book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
               <ExportMenu
                 section={equationEl}
                 name="the accounting equation"
@@ -679,19 +678,19 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <Equation book={book} at={n} showDiagnostics={false} maxWidth={width} />}
+                renderAt={(n) => <Equation book={visual.book} at={n} showDiagnostics={false} maxWidth={width} />}
               />
             </Guarded>
           </section>
           <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
             <Guarded part="t-accounts" text={text} resetKeys={redraw}>
               <TAccount
-                book={book}
+                book={visual.book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
                 {...(tAccounts && { accounts: tAccounts })}
                 showDiagnostics={display.showDiagnostics}
-                diagnostics={findings}
+                diagnostics={visual.findings}
                 maxWidth={width}
                 {...interaction}
               />
@@ -703,21 +702,21 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <TAccount book={book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
+                renderAt={(n) => <TAccount book={visual.book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
               />
             </Guarded>
           </section>
           <section id="cards" ref={cardsEl} aria-label="Journal entries">
             <Guarded part="cards" text={text} resetKeys={redraw}>
               <EntryCards
-                book={book}
+                book={visual.book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
                 byMonth={display.cardsByMonth}
                 {...(cardsMonth !== undefined && { month: cardsMonth })}
                 onMonthChange={setCardsMonth}
                 showDiagnostics={display.showDiagnostics}
-                diagnostics={findings}
+                diagnostics={visual.findings}
                 maxWidth={width}
                 {...interaction}
               />
@@ -729,14 +728,14 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <EntryCards book={book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
+                renderAt={(n) => <EntryCards book={visual.book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
               />
             </Guarded>
           </section>
           <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
             <Guarded part="trial-balance" text={text} resetKeys={redraw}>
               <TrialBalance
-                book={book}
+                book={visual.book}
                 {...(shownAt !== undefined && { at: shownAt })}
                 {...(tbAccounts && { accounts: tbAccounts })}
                 showDiagnostics={display.showDiagnostics}
@@ -751,14 +750,14 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
+                renderAt={(n) => <TrialBalance book={visual.book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
               />
             </Guarded>
           </section>
           <section id="statement-flow" ref={statementFlowEl} aria-label="Financial statements">
             <Guarded part="statement-flow" text={text} resetKeys={redraw}>
               <StatementFlow
-                book={book}
+                book={visual.book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
                 showDiagnostics={display.showDiagnostics}
@@ -774,21 +773,21 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <StatementFlow book={book} at={n} footColumns={display.footColumns} maxWidth={width} />}
+                renderAt={(n) => <StatementFlow book={visual.book} at={n} footColumns={display.footColumns} maxWidth={width} />}
               />
             </Guarded>
           </section>
           <section id="cash-flow" ref={cashFlowEl} aria-label="Statement of cash flows">
             <Guarded part="cash-flow" text={text} resetKeys={redraw}>
               <CashFlow
-                book={book}
+                book={visual.book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
                 method={shownCashFlowMethod}
                 onMethodChange={showCashFlowMethod}
-                settings={resolved}
+                settings={visual.resolved}
                 showDiagnostics={display.showDiagnostics}
-                diagnostics={findings}
+                diagnostics={visual.findings}
                 maxWidth={width}
                 {...interaction}
               />
@@ -800,7 +799,7 @@ function App() {
                 count={count}
                 oneMonth={oneMonth}
                 shareLink={shareLink}
-                renderAt={(n) => <CashFlow book={book} at={n} method={shownCashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
+                renderAt={(n) => <CashFlow book={visual.book} at={n} method={shownCashFlowMethod} settings={visual.resolved} controls={false} maxWidth={width} />}
               />
             </Guarded>
           </section>
@@ -808,16 +807,16 @@ function App() {
             <section id="schedule" ref={scheduleEl} aria-label="Depreciation schedule">
               <Guarded part="schedule" text={text} resetKeys={redraw}>
                 <Schedule
-                  book={book}
+                  book={visual.book}
                   onBookChange={onBookChange}
                   {...(shownAt !== undefined && { at: shownAt })}
                   {...assetProp}
                   onAssetChange={showAsset}
                   grain={shownGrain}
                   onGrainChange={showGrain}
-                  settings={resolved}
+                  settings={visual.resolved}
                   showDiagnostics={display.showDiagnostics}
-                  diagnostics={findings}
+                  diagnostics={visual.findings}
                   maxWidth={width}
                   {...interaction}
                 />
@@ -829,7 +828,7 @@ function App() {
                   count={count}
                   oneMonth={oneMonth}
                   shareLink={shareLink}
-                  renderAt={(n) => <Schedule book={book} at={n} {...assetProp} grain={shownGrain} settings={resolved} controls={false} maxWidth={width} />}
+                  renderAt={(n) => <Schedule book={visual.book} at={n} {...assetProp} grain={shownGrain} settings={visual.resolved} controls={false} maxWidth={width} />}
                 />
               </Guarded>
             </section>

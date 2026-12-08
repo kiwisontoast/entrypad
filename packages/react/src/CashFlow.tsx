@@ -23,6 +23,7 @@ import {
   spokenMoney,
   staticSvg,
   useDragReporter,
+  useLatest,
   useFindings,
   useFocusKeeper,
   VisualShell,
@@ -743,6 +744,12 @@ export function CashFlow(props: CashFlowProps) {
     cursor: unavailable ? "default" : "pointer",
   });
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: CState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) return staticSvg(draggable, state, g.width, built.height, theme, `Statement of cash flows, ${method} method`);
 
   return (
@@ -806,10 +813,8 @@ export function CashFlow(props: CashFlowProps) {
             state={state}
             width={g.width}
             height={built.height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={status}
           />
         </div>
       )}

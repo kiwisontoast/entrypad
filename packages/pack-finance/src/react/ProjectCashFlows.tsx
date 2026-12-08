@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -674,6 +675,12 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   const state = useMemo<PState>(() => ({ inputs, axis }), [inputs, axis]);
   const label = `Net present value, ${name}`;
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((s: PState) => {
+    if (s.inputs !== inputs) onChange?.(s.inputs);
+  });
+  const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   return (
@@ -695,10 +702,8 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
             state={state}
             width={g.width}
             height={g.height}
-            onDropState={(s) => {
-              if (s.inputs !== inputs) onChange?.(s.inputs);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={dropped}
+            onDragStatus={dragStatus}
           />
         </div>
       )}

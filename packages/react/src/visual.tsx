@@ -2,7 +2,7 @@ import { diagnose, formatCents, footTree } from "@entrypad/core";
 import type { Account, Book, Diagnostic, FootNode } from "@entrypad/core";
 import { renderStateReadOnly } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx } from "dragology";
-import { Children, createElement, isValidElement, useCallback, useEffect, useMemo, useRef } from "react";
+import { Children, createElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { HTMLAttributes, ReactElement, ReactNode, RefObject } from "react";
 import type { Highlight, HighlightStore } from "./highlight.js";
 import { usePointerGuard } from "./pointerGuard.js";
@@ -335,6 +335,20 @@ export const hitArea = (x: number, y: number, width: number, height: number) => 
 export const DRAG_HANDLE = { [DRAG_HANDLE_ATTR]: "" };
 
 export const resolveTheme = (t?: Theme) => t ?? defaultTheme;
+
+/**
+ * A function that keeps its identity from one render to the next and always
+ * calls the latest `fn`. Dragology redraws a whole visual whenever the
+ * renderer's `onDropState` is a new function, so a handler made afresh on
+ * each render would redraw every visual on every render of its parent.
+ */
+export function useLatest<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  useLayoutEffect(() => {
+    ref.current = fn;
+  });
+  return useCallback((...args: A) => ref.current(...args), []);
+}
 
 /** Reports a renderer's drags to the shared highlight and to an optional listener. */
 export function useDragReporter(store: HighlightStore, onDragStatus?: (s: "idle" | "dragging") => void) {

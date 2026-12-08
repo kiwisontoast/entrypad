@@ -1,9 +1,10 @@
-import { bookChanges, diagnose, diagnoseModels, parse, registerPack } from "@entrypad/core";
+import { bookChanges, diagnose, diagnoseModels, matchAccount, parse, registerPack } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, ParseResult, TextChange } from "@entrypad/core";
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
 import { fault } from "../faults.js";
+import { keep } from "./stable.js";
 
 // Models, projects and loans in a file are read and checked like the book.
 registerPack(financePack);
@@ -62,6 +63,52 @@ export function analyse(text: string, settings: EntrypadSettings): Analysis {
   }
   last = { text, settings, analysis };
   return analysis;
+}
+
+/** What the visuals are given, kept the same objects while their content doesn't change (see stable.ts). */
+export interface VisualInputs {
+  book: Book;
+  /** The findings without their quick fixes, which only the text editor offers. */
+  findings: Diagnostic[];
+  resolved: EntrypadSettings;
+  /** The accounts the book's `show t-accounts` lines name, if any. */
+  tAccounts: string[] | undefined;
+  /** The accounts the book's `show trial-balance` lines name, if any. */
+  tbAccounts: string[] | undefined;
+}
+
+/** Accounts the book's `show` lines for one visual name, as ids; undefined when they name none. */
+function namedAccounts({ shows, book, resolved }: ParseResult, visual: string): string[] | undefined {
+  const named = shows.filter((s) => s.visual === visual).flatMap((s) => s.options);
+  const ids = named.map((n) => matchAccount(n, book.chart, resolved)?.id).filter((id): id is string => id !== undefined);
+  return ids.length ? ids : undefined;
+}
+
+const visualInputs = new WeakMap<Analysis, VisualInputs>();
+let lastInputs: VisualInputs | undefined;
+
+/**
+ * The analysis as the visuals take it. Each part is the previous keystroke's
+ * object again when its content is the same, so a keystroke that changes
+ * nothing they draw redraws nothing.
+ */
+export function forVisuals(analysis: Analysis): VisualInputs {
+  let inputs = visualInputs.get(analysis);
+  if (inputs) return inputs;
+  const was = lastInputs;
+  inputs = {
+    book: keep(was?.book, analysis.book),
+    findings: keep(
+      was?.findings,
+      analysis.findings.map(({ fixes: _fixes, ...finding }) => finding),
+    ),
+    resolved: keep(was?.resolved, analysis.resolved),
+    tAccounts: keep(was?.tAccounts, namedAccounts(analysis, "t-accounts")),
+    tbAccounts: keep(was?.tbAccounts, namedAccounts(analysis, "trial-balance")),
+  };
+  visualInputs.set(analysis, inputs);
+  lastInputs = inputs;
+  return inputs;
 }
 
 /** Writes a changed book back into the editor, rewriting only the entries that changed. */
