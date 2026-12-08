@@ -6,7 +6,7 @@ import { dcfCases, expectedDcf, linkedBase } from "../../../../examples/dcf.ts";
 import { financePack } from "../index.js";
 import { applyRate, formatDecimal, isqrt, roundHalfUp } from "../rates.js";
 import type { Fraction } from "../rates.js";
-import { dcf, dcfGrid, settledAtRoot, valueProjection } from "./dcf.js";
+import { bookBase, dcf, dcfGrid, settledAtRoot, valueProjection } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
 const examples = new URL("../../../../examples/", import.meta.url);
@@ -153,6 +153,64 @@ describe("the tax line", () => {
   });
 });
 
+describe("the base year from a linked book", () => {
+  // Working capital opens at 3,000 (inventory 4,000 less payables 1,000) and ends at 3,500 (5,000 less 1,500).
+  const shop = `book "Corner Shop" period 2026-01-01..2026-12-31
+open Cash 50,000
+open Inventory 4,000
+open Accounts Payable 1,000
+open Common Stock 53,000
+
+Feb 1 Buy an oven: Equipment 12,000 / Cash 12,000
+Mar 1 Sell the old mixer: Cash 500 / Equipment 500
+Apr 1 Stock on account: Inventory 3,000 / Accounts Payable 3,000
+May 1 Sales: Cash 20,000 / Sales Revenue 20,000
+May 1 Cost of the goods sold: Cost of Goods Sold 2,000 / Inventory 2,000
+Jun 1 Pay the supplier: Accounts Payable 2,500 / Cash 2,500
+Dec 31 Depreciation [adjusting]: Depreciation Expense 1,200 / Accumulated Depreciation, Equipment 1,200
+`;
+  const linked = `model "Corner Shop outlook" years 2027..2029
+base-year from book
+revenue growth 5%
+operating-margin 20%
+tax 25%
+wacc 10%
+terminal growth 2%
+`;
+
+  it("takes capital spending as cash paid less cash received, and an increase in working capital as positive", () => {
+    const r = parse(shop);
+    expect(r.diagnostics).toEqual([]);
+    expect(bookBase(r.book, 2026).book).toEqual({
+      name: "Corner Shop",
+      period: { start: "2026-01-01", end: "2026-12-31" },
+      revenue: 20_000_00,
+      operatingIncome: 16_800_00,
+      da: 1_200_00,
+      capex: 11_500_00,
+      nwc: 3_500_00,
+      deltaNwc: 500_00,
+    });
+  });
+
+  it("shows a fall in working capital as a negative change", () => {
+    const r = parse(shop.replace("Jun 1 Pay the supplier: Accounts Payable 2,500 / Cash 2,500", "Jun 1 Wages owed: Wages Expense 2,500 / Wages Payable 2,500"));
+    expect(r.diagnostics).toEqual([]);
+    // Ends at 5,000 less 6,500 (payables 4,000 and wages 2,500): down 4,500 from 3,000.
+    expect(bookBase(r.book, 2026).book).toMatchObject({ nwc: -1_500_00, deltaNwc: -4_500_00 });
+  });
+
+  it("is the year before the first projected one, linked or not", () => {
+    const r = parse(`${shop}\n${linked}`);
+    expect(r.diagnostics).toEqual([]);
+    const got = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
+    expect([got.base.year, got.base.book?.name, got.years[0]!.year]).toEqual([2026, "Corner Shop", 2027]);
+    const { result, model } = readCase(dcfCases[0]!);
+    const plain = dcf(model, result.book, result.resolved);
+    expect([plain.base.year, plain.base.book, plain.years[0]!.year]).toEqual([2026, undefined, 2027]);
+  });
+});
+
 describe("the sensitivity grid", () => {
   it("is centred on the model and agrees with the valuation there", () => {
     const { result, model } = readCase(dcfCases[0]!);
@@ -180,6 +238,33 @@ describe("the sensitivity grid", () => {
     const projection = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved).projection;
     const grid = dcfGrid(projection, r.resolved);
     expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700]);
+    for (const row of grid.cells) {
+      expect(row.slice(0, 2)).toEqual([undefined, undefined]);
+      for (const cell of row.slice(2)) expect(cell).toEqual(expect.any(Number));
+    }
+  });
+
+  // The default growth and multiple steps are both 50 (0.5% and 0.5x), so these set the multiple step to 1x to tell them apart.
+  const exitMultiple = (multiple: string) =>
+    parse(`set dcf.multipleStep 1x\n\n${dcfCases[0]!.text.replace("terminal growth 2.5%", `terminal multiple ${multiple}`)}`);
+
+  it("steps the exit multiple across when the model values the final year by a multiple", () => {
+    const r = exitMultiple("7.5x");
+    expect(r.diagnostics).toEqual([]);
+    const got = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
+    const grid = dcfGrid(got.projection, r.resolved);
+    expect(grid.axis).toBe("multiple");
+    expect(grid.columns).toEqual([550, 650, 750, 850, 950]);
+    expect(grid.waccs).toEqual([700, 800, 900, 1000, 1100]);
+    expect(grid.cells[2]![2]).toBe(got.perShare);
+    // Value rises with the multiple.
+    for (let k = 1; k < 5; k++) expect(grid.cells[2]![k]!).toBeGreaterThan(grid.cells[2]![k - 1]!);
+  });
+
+  it("leaves a cell empty where the exit multiple falls to 0x or below", () => {
+    const r = exitMultiple("1x");
+    const grid = dcfGrid(dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved).projection, r.resolved);
+    expect(grid.columns).toEqual([-100, 0, 100, 200, 300]);
     for (const row of grid.cells) {
       expect(row.slice(0, 2)).toEqual([undefined, undefined]);
       for (const cell of row.slice(2)) expect(cell).toEqual(expect.any(Number));
@@ -354,6 +439,53 @@ describe("reading a model", () => {
     expect(problems(dcfCases[0]!.text.replace("terminal growth 2.5%", `terminal multiple ${"9".repeat(20)}x`))).toEqual([
       `"${"9".repeat(20)}x" isn't a multiple, e.g. 8x or 8.5x`,
     ]);
+  });
+
+  it("refuses a negative WACC, tax rate, D&A or capital spending, naming the assumption", () => {
+    const text = dcfCases[0]!.text;
+    const cases = [
+      ["wacc 9%", "wacc -9%", "The WACC can't be negative"],
+      ["tax 25%", "tax -25%", "A tax rate can't be negative"],
+      ["d&a 4% of revenue", "d&a -4% of revenue", "D&A can't be negative"],
+      ["capex 5% of revenue", "capex -5% of revenue", "Capital spending can't be negative"],
+    ] as const;
+    for (const [from, to, message] of cases) expect(problems(text.replace(from, to)), to).toEqual([message]);
+  });
+
+  it("refuses an assumption given twice, but takes terminal growth and a terminal multiple together", () => {
+    const text = dcfCases[0]!.text;
+    expect(problems(`${text}tax 30%\n`)).toEqual(["The model already gives tax above"]);
+    expect(problems(`${text}terminal growth 3%\n`)).toEqual(["The model already gives terminal growth above"]);
+    expect(problems(`${text}terminal multiple 8x\n`)).toEqual([]);
+  });
+
+  it("refuses an exit multiple of 0x", () => {
+    for (const multiple of ["0x", "0.00x"]) {
+      expect(problems(dcfCases[0]!.text.replace("terminal growth 2.5%", `terminal multiple ${multiple}`)), multiple).toEqual([
+        `"${multiple}" isn't a multiple, e.g. 8x or 8.5x`,
+      ]);
+    }
+    expect(problems(dcfCases[0]!.text.replace("terminal growth 2.5%", "terminal multiple 0.01x"))).toEqual([]);
+  });
+
+  it("projects at most 50 years, and refuses years that run backwards", () => {
+    const text = dcfCases[0]!.text;
+    expect(problems(text.replace("2027..2031", "2027..2076"))).toEqual([]);
+    for (const years of ["2027..2077", "2031..2027"]) {
+      const model = text.replace("2027..2031", years);
+      const r = parse(model);
+      expect(r.diagnostics.map((d) => [d.message, model.slice(d.target.source!.from, d.target.source!.to)]), years).toEqual([
+        ["The projected years run from the first to the last, at most 50 of them, e.g. 2027..2031", years],
+      ]);
+      expect(r.models).toEqual([]);
+    }
+  });
+
+  it("refuses shares that aren't a whole number above zero that can be held exactly", () => {
+    for (const shares of ["0", "0,000", "1,00", "1.5", "-100", "100k", "100 200", "99,999,999,999,999,999"]) {
+      expect(problems(dcfCases[0]!.text.replace("shares 100,000", `shares ${shares}`)), shares).toEqual(["Write it as: shares 100,000"]);
+    }
+    expect(problems(dcfCases[0]!.text.replace("shares 100,000", "shares 100000"))).toEqual([]);
   });
 
   it("keeps the entries below a model apart from it", () => {
