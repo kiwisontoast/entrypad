@@ -88,6 +88,9 @@ const HEADER = 'Write the model line as: model "Name" years 2027..2031';
 /** Reads a `model` block. */
 export const modelReader: BlockReader = {
   keyword: "model",
+  // So that a posting such as `Model Homes 500` at the first column stays a posting.
+  named: true,
+  words: ["years"],
   read(block, context) {
     const { report } = context;
     const lineRange = (line: PackLine): SourceRange => ({ from: line.from + line.start, to: line.from + line.end });

@@ -647,9 +647,11 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       case "posting":
         if (current) readPosting(line, current);
         else {
+          // A keyword line missing its quotes, such as `book Sunrise Bakery`, is read as a posting.
+          const quote = line.unquoted ? `, or put the name in double quotes to start a ${line.unquoted} line: ${line.unquoted} "Name"` : "";
           report({
             code: "unreadable-line",
-            message: 'This line isn\'t part of an entry. Start an entry with a date or "-".',
+            message: `This line isn't part of an entry. Start an entry with a date or "-"${quote}.`,
             target: { source: abs(line, content(line)) },
           });
         }

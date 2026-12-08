@@ -5,7 +5,8 @@ import { theme } from "@entrypad/react";
 
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const DATE = new RegExp(`^(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{4})?|${MONTH}\\s+\\d{1,2}(?:,\\s*\\d{4})?|-)(?=\\s|$)`, "i");
-const DIRECTIVE = /^(?:book|open|account|show|set)(?=[ \t])/i;
+// book, account and asset start a directive only before a quoted name, so `Book Overdraft 500` is a posting.
+const DIRECTIVE = /^(?:(?:book|account|asset)(?=[ \t]+")|(?:open|show|set)(?=[ \t]))/i;
 const AMOUNT = /^[($-]*\$?-?\(?[\d,]*\.?\d+[kK]?\)?(?=\s*$|,\s|\s+\/)/;
 
 interface State {

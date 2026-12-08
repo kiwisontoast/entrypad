@@ -65,14 +65,36 @@ export interface ReadContext {
   report: (finding: ReadFinding) => void;
 }
 
-export interface BlockReader {
+/**
+ * The keyword a block or directive starts with, and what has to follow it.
+ * A keyword is matched at the first column, in any case, so without `named`
+ * a posting such as `Model Homes 500` written at the first column would be
+ * read as the keyword's line.
+ */
+export interface KeywordReader {
   keyword: string;
+  /**
+   * When true, the keyword starts its line only when a double-quoted name
+   * follows it, as in `model "Plan" years 2027..2031`; any other line that
+   * starts with the word is read as a posting. See `words` for the exception.
+   */
+  named?: boolean;
+  /**
+   * With `named`: the words, in lower case, that start the other parts of
+   * the keyword's line, such as `years`. A line that leaves out the quotes
+   * but has one of these words, written in lower case, after the keyword is
+   * still handed to the reader, so that it can say how to write the line,
+   * unless the line ends in an amount (then it is a posting).
+   */
+  words?: readonly string[];
+}
+
+export interface BlockReader extends KeywordReader {
   /** Returns the model, or undefined when the block can't be read (after reporting why). */
   read: (block: PackBlock, context: ReadContext) => Omit<Model, "pack" | "kind" | "source"> | undefined;
 }
 
-export interface DirectiveReader {
-  keyword: string;
+export interface DirectiveReader extends KeywordReader {
   /** Returns what the line says, which goes in `book.directives[keyword]`, or undefined after reporting why not. */
   read: (line: PackLine, context: ReadContext) => unknown;
 }
@@ -97,7 +119,7 @@ export interface Pack {
   modelRules?: readonly Rule<ModelSubject>[];
 }
 
-/** Core's own directive keywords, which no pack can take. */
+/** Core's own directive keywords, which no pack can take. How each starts its line is in parse/classify.ts. */
 export const CORE_DIRECTIVES = ["book", "open", "account", "asset", "show", "set"] as const;
 
 let packs: readonly Pack[] = [];
@@ -134,6 +156,12 @@ export function addPack(pack: Pack, coreNames: CoreNames) {
   for (const k of own.keywords) {
     if (!/^[a-z][a-z-]*$/.test(k)) throw new Error(`Pack "${pack.id}" has a keyword that isn't lowercase letters: "${k}"`);
     taken("keyword", k, CORE_DIRECTIVES, keywordsOf);
+  }
+  for (const reader of [...(pack.blocks ?? []), ...(pack.directives ?? [])]) {
+    if (!reader.words) continue;
+    if (!reader.named) throw new Error(`Pack "${pack.id}" lists words for "${reader.keyword}", which only a named keyword uses`);
+    const odd = reader.words.find((w) => !/^[a-z][a-z-]*$/.test(w));
+    if (odd !== undefined) throw new Error(`Pack "${pack.id}" has a word for "${reader.keyword}" that isn't lowercase letters: "${odd}"`);
   }
   for (const s of pack.settings ?? []) {
     if (!/^[a-z][A-Za-z]*\.[a-z][A-Za-z]*$/.test(s.key) || s.key.startsWith("diagnostics.")) {

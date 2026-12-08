@@ -18,6 +18,7 @@ export { registeredPacks, unregisterPack } from "./packs.js";
 export type {
   BlockReader,
   DirectiveReader,
+  KeywordReader,
   ModelSubject,
   Pack,
   PackBlock,

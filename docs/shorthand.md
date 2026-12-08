@@ -46,7 +46,7 @@ The parser reads the file one line at a time. Every line is one of these:
 | Blank | Nothing but spaces or tabs |
 | Comment | First non-space character is `#` or `;` |
 | Entry header | Starts at the first column with a date or `-` |
-| Directive | Starts at the first column with `book`, `open`, `account`, `asset`, `show` or `set` followed by a space |
+| Directive | Starts at the first column with `book`, `open`, `account`, `asset`, `show` or `set` followed by a space, and has that directive's shape (see [Directives](#directives)) |
 | Posting | Any other line that follows an entry header |
 
 Comments take up a whole line. There are no end-of-line comments, so a memo such as `Invoice #12` is read as written.
@@ -143,13 +143,21 @@ A posting's account name is matched against the book's chart of accounts. Case d
 
 A name that matches nothing is kept as written and flagged `unknown-account`, with a "did you mean" fix offering the nearest name in the chart.
 
-Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Series 2027 Notes" 5,000`) or starts with a directive word at the first column.
+Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Series 2027 Notes" 5,000`), or when it starts with `open` at the first column (`"Open Orders" 500`). Most other names that start with a directive word read as postings anyway; see [Directives](#directives).
 
 Phase 1 ships a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own.
 
 ## Directives
 
 Directives start at the first column. A directive line also ends any entry above it.
+
+An account name can start with the same word as a directive, as Book Overdraft and Asset Retirement Obligation do, and debits can sit at the first column. So a line at the first column that starts with a directive word is read as that directive only when it has the directive's shape:
+
+- `book`, `account` and `asset` need the name in double quotes straight after the word, and so do the block and directive words of packs, such as the finance pack's `model` and `project`. `Book Overdraft 500` and `Asset Retirement Obligation` are postings. A line that leaves out the quotes is still read as the directive, so that it is flagged with how to write it, when it doesn't end in an amount and one of the directive's own words follows in lower case: `period` for `book`; an account type, `contra`, `alias`, `normal` or `group` for `account`; any part of an `asset` line. Outside an entry, a line with neither is flagged as a line that isn't part of an entry, with a reminder of the quotes.
+- `show` and `set` lines are postings when they end in an amount and have more words than the directive takes: one after `show` (unless a colon follows), two after `set`. `Show Expenses 500` and `Set Up Costs 500` are postings; with no amount, they are read as the directive.
+- An `open` line has exactly a posting's shape, so a line at the first column that starts with `open` is always an opening balance. Indent a posting such as Open Orders, or put its name in double quotes.
+
+An indented line is never a directive, so indenting a debit always makes it a posting.
 
 ### `book`
 
@@ -453,7 +461,8 @@ year           = digit , digit , digit , digit ;
 month-num      = digit , [ digit ] ;
 day            = digit , [ digit ] ;
 
-(* Directives start at the first column. *)
+(* Directives start at the first column. A line that starts with a
+   directive word but doesn't have its shape is a posting; see Directives. *)
 directive      = book | open | account-decl | asset-decl | show | set ;
 book           = "book" , ws1 , quoted , [ ws1 , "period" , ws1 , full-date , ".." , full-date ] ;
 open           = "open" , ws1 , account , ws1 , [ side , ws1 ] , amount ;

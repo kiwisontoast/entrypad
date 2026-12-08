@@ -202,6 +202,104 @@ describe("packs", () => {
   });
 });
 
+/** A pack whose keywords need a quoted name: a `lease` directive and a `contract` block. */
+const leasePack: Pack = {
+  id: "lease",
+  directives: [
+    {
+      keyword: "lease",
+      named: true,
+      words: ["payment", "term"],
+      read: (line, { report }) => {
+        const m = /^lease "([^"]+)" payment (\d+)$/i.exec(line.text.slice(line.start, line.end));
+        if (m) return { name: m[1], payment: Number(m[2]) };
+        report({
+          code: "unreadable-line",
+          message: 'Write it as: lease "Name" payment 500',
+          target: { source: { from: line.from + line.start, to: line.from + line.end } },
+        });
+        return undefined;
+      },
+    },
+  ],
+  blocks: [{ keyword: "contract", named: true, words: ["price"], read: (block) => ({ name: /"([^"]*)"/.exec(block.header.text)?.[1] ?? "", data: block.body.length }) }],
+};
+
+describe("pack keywords that need a quoted name", () => {
+  beforeEach(() => registerPack(leasePack));
+  afterEach(() => unregisterPack("lease"));
+
+  const chart = 'account "Lease Liability" liability\naccount "Contract Asset" asset\naccount "Lease Payment Clearing" liability\n';
+  const read = (text: string) => parse(text, defaultSettings(), { today: new Date(2026, 0, 1) });
+  const lines = (text: string) => read(text).book.entries.map((e) => e.lines.map((l) => `${l.side} ${l.account} ${l.amount / 100}`));
+
+  it("reads a debit such as Lease Liability at the first column as a posting, with LF or CRLF endings", () => {
+    for (const debit of ["Lease Liability 1,000", "Contract Asset 1,000", "lease liability 1,000", "Lease Payment Clearing 1,000", "lease payment clearing 1,000"]) {
+      const text = `${chart}\nJan 5 x\n${debit}\n    Cash 1,000\n`;
+      for (const t of [text, text.replace(/\n/g, "\r\n")]) {
+        const result = read(t);
+        expect(result.diagnostics, debit).toEqual([]);
+        expect(result.book.entries[0]!.lines.map((l) => [l.side, l.amount])).toEqual([["dr", 100_000], ["cr", 100_000]]);
+        expect(result.book.directives).toBeUndefined();
+        expect(result.models).toEqual([]);
+      }
+    }
+  });
+
+  it("reads such a debit as a posting with its amount left blank, and keeps the entry going past it", () => {
+    expect(lines(`${chart}\nJan 5 x\nLease Liability\n    Cash 1,000\n`)).toEqual([["dr lease-liability 1000", "cr cash 1000"]]);
+    expect(lines(`${chart}\nJan 5 x\n  Cash 400\nContract Asset 600\n      Lease Liability 1,000\n`)).toEqual([
+      ["dr cash 400", "dr contract-asset 600", "cr lease-liability 1000"],
+    ]);
+  });
+
+  it("reads the keyword followed by a quoted name as the pack's directive or block, in any case", () => {
+    const result = read(`${chart}\nlease "Van" payment 500\nLEASE "Car" payment 300\n\ncontract "Boat" price 30,000\n  one\n  two\n`);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.book.directives?.lease).toEqual([
+      { name: "Van", payment: 500 },
+      { name: "Car", payment: 300 },
+    ]);
+    expect(result.models.map((m) => [m.kind, m.name, m.data])).toEqual([["contract", "Boat", 2]]);
+  });
+
+  it("hands a line missing its quotes to the reader when it uses the keyword's own words, so the reader can say how to write it", () => {
+    const result = read(`${chart}\nJan 5 x\n  Cash 100\nlease Van payment 500 term 36 months\n`);
+    expect(result.diagnostics.map((d) => d.message)).toEqual(['Write it as: lease "Name" payment 500']);
+    expect(result.book.entries[0]!.lines).toHaveLength(1);
+  });
+
+  it("tells a line missing its quotes and the keyword's words, outside any entry, how to start the keyword's line", () => {
+    expect(read("lease Van\n").diagnostics.map((d) => d.message)).toEqual([
+      'This line isn\'t part of an entry. Start an entry with a date or "-", or put the name in double quotes to start a lease line: lease "Name".',
+    ]);
+  });
+
+  it("leaves a keyword without named as it was: any line starting with it is the pack's", () => {
+    registerPack(testPack);
+    try {
+      const result = read("Jan 5 x\n  Cash 5\nGadget Sales 5\n");
+      expect(result.book.entries[0]!.lines).toHaveLength(1);
+      expect(result.book.directives?.gadget).toHaveLength(1);
+    } finally {
+      unregisterPack("test");
+    }
+  });
+
+  it("refuses words on a keyword that isn't named, and words that aren't lowercase letters", () => {
+    const read = () => undefined;
+    expect(() => registerPack({ id: "x", directives: [{ keyword: "bond", words: ["face"], read }] })).toThrow(/only a named keyword/);
+    expect(() => registerPack({ id: "y", directives: [{ keyword: "bond", named: true, words: ["Face"], read }] })).toThrow(/lowercase/);
+    expect(registeredPacks().map((p) => p.id)).toEqual(["lease"]);
+  });
+
+  it("reads the same lines as postings, or as lines outside an entry, once the pack is gone", () => {
+    unregisterPack("lease");
+    expect(lines(`${chart}\nJan 5 x\nLease Liability 1,000\n    Cash 1,000\n`)).toEqual([["dr lease-liability 1000", "cr cash 1000"]]);
+    expect(read('lease "Van" payment 500\n').diagnostics.map((d) => d.message)).toEqual(['This line isn\'t part of an entry. Start an entry with a date or "-".']);
+  });
+});
+
 describe("the settings registry with a pack registered", () => {
   beforeEach(() => registerPack(testPack));
   afterEach(() => unregisterPack("test"));

@@ -35,6 +35,9 @@ const FLOW = "Write each year on its own line as: 2027 14,000 (negative for an o
 /** Reads a `project` block. Returns undefined, after reporting why, when any line can't be read. */
 export const projectReader: BlockReader = {
   keyword: "project",
+  // So that a posting such as `Project Costs 500` at the first column stays a posting.
+  named: true,
+  words: ["rate"],
   read(block, context) {
     const { report } = context;
     const lineRange = (line: PackLine): SourceRange => ({ from: line.from + line.start, to: line.from + line.end });
