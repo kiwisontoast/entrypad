@@ -1,22 +1,39 @@
 /**
  * Every rate at which a project's NPV is zero, found exactly.
  *
- * With x = 1 / (1 + r), NPV is the polynomial P(x) = sum of CF_t x^t, with
- * integer coefficients (the cash flows in cents). A rate from -99.99% to
- * 1,000% is an x from 1/11 to 10,000, and as the rate rises x falls.
+ * NPV at a rate r is the sum of CF_t / (1 + r)^t. With y = 1 + r and n the
+ * last time, y^n times NPV is the polynomial R(y) = sum of CF_t y^(n - t),
+ * whose coefficients are the cash flows in cents, and for y above 0 it has
+ * NPV's sign. Rates are counted here in half basis points, h, so y is
+ * (20,000 + h) / 20,000: the rates from -99.99% to 1,000% are the h from
+ * -19,998 to 200,000.
  *
- * P is first made square-free, Q = P / gcd(P, P'), so a repeated root (where
- * NPV touches zero without changing sign) becomes a simple root of Q: NPV is
- * exactly zero there, so it is an IRR like any other. Sturm's theorem on Q
- * counts the distinct roots in any range exactly, which isolates every root
- * to a whole basis point by bisection, and Q's sign at the half basis point
- * then rounds it, half away from zero. All of it is BigInt arithmetic.
+ * The roots are found with Descartes' rule of signs: a polynomial has as
+ * many positive roots as its coefficients change sign, or fewer by an even
+ * number. When the cash flows change sign once, NPV is zero at exactly one
+ * rate, and bisection on NPV's sign finds it. Otherwise R is first made
+ * square-free, Q = R / gcd(R, R'), so a repeated root (where NPV touches
+ * zero without changing sign) becomes a simple root of Q: NPV is exactly
+ * zero there, so it is an IRR like any other. Then the range is searched by
+ * the Vincent-Collins-Akritas method. A change of variable maps a range of
+ * rates onto all the positive numbers, where the rule's count is an upper
+ * bound that is exact when it is 0 or 1; a range whose count is higher is
+ * halved, always at a whole half basis point, until each range is settled.
+ * The roots inside a range between neighbouring half basis points all round
+ * to the same basis point, so there it only matters whether one exists. A
+ * root found to lie alone in a wider range is narrowed down by bisection on
+ * Q's sign. Each IRR is the nearest basis point, a root exactly on a half
+ * basis point rounding away from zero, as `roundHalfUp` rounds.
+ *
+ * Everything is BigInt arithmetic, and a range is only ever ruled out or in
+ * by an exact count or an exact sign, so no root is missed or invented.
  */
 
 /** A polynomial with integer coefficients, lowest power first, without trailing zeros. */
 type Poly = bigint[];
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
+const sgn = (n: bigint): -1 | 0 | 1 => (n < 0n ? -1 : n > 0n ? 1 : 0);
 
 function gcd(a: bigint, b: bigint): bigint {
   a = abs(a);
@@ -44,26 +61,33 @@ function derivative(p: Poly): Poly {
   return trim(p.slice(1).map((c, i) => c * BigInt(i + 1)));
 }
 
-/**
- * The remainder of a divided by b, up to a positive factor: the pseudo
- * remainder lc(b)^(da - db + 1) * a mod b, negated when that power of lc(b)
- * is negative, so its sign everywhere matches the true remainder's.
- */
+/** How often the coefficients change sign, zeros skipped. */
+function signChanges(p: Poly): number {
+  let count = 0;
+  let last = 0n;
+  for (const c of p) {
+    if (c === 0n) continue;
+    if (last !== 0n && c < 0n !== last < 0n) count++;
+    last = c;
+  }
+  return count;
+}
+
+// ---------------------------------------------------------------------------
+// The square-free part.
+
+/** The remainder of a divided by b, up to a constant factor, as a primitive polynomial. */
 function remainder(a: Poly, b: Poly): Poly {
   let r = [...a];
   const db = degree(b);
   const lb = lead(b);
-  let steps = 0;
   while (r.length && degree(r) >= db) {
     const shift = degree(r) - db;
     const lr = lead(r);
     r = r.map((c) => c * lb);
     for (let i = 0; i <= db; i++) r[i + shift]! -= lr * b[i]!;
     r = trim(r);
-    steps++;
   }
-  // r is now lb^steps times the remainder; flip it back if that factor is negative.
-  if (lb < 0n && steps % 2 === 1) r = r.map((c) => -c);
   return primitive(r);
 }
 
@@ -88,79 +112,92 @@ function polyGcd(a: Poly, b: Poly): Poly {
   return primitive(a);
 }
 
-/** The sign of p at x = n / d (d > 0): the sign of the sum of c_i n^i d^(deg - i). */
-function signAt(p: Poly, n: bigint, d: bigint): -1 | 0 | 1 {
-  let total = 0n;
-  const k = degree(p);
-  for (let i = 0; i <= k; i++) total += p[i]! * n ** BigInt(i) * d ** BigInt(k - i);
-  return total < 0n ? -1 : total > 0n ? 1 : 0;
-}
+/** Primes for the square-free test: each must be prime, and larger than any degree here. */
+const PRIMES = [2_147_483_647n, 2_305_843_009_213_693_951n, 1_000_000_007n];
 
-/** Sign changes along a Sturm chain at a point, zeros skipped. */
-function variations(chain: readonly Poly[], n: bigint, d: bigint): number {
-  let count = 0;
-  let last = 0;
-  for (const p of chain) {
-    const s = signAt(p, n, d);
-    if (s === 0) continue;
-    if (last !== 0 && s !== last) count++;
-    last = s;
+/**
+ * True when p has no repeated factor, proved by working modulo a prime.
+ * If gcd(p, p') had a factor g of degree 1 or more, g's leading coefficient
+ * would divide p's, so when the prime doesn't divide p's leading coefficient
+ * times its degree, g would survive modulo the prime, and the gcd there
+ * would have degree 1 or more too. A gcd of degree 0 modulo the prime so
+ * proves p square-free. False means only that this prime can't tell.
+ */
+function provedSquareFree(p: Poly, prime: bigint): boolean {
+  const m = degree(p);
+  if ((lead(p) * BigInt(m)) % prime === 0n) return false;
+  const mod = (x: bigint) => ((x % prime) + prime) % prime;
+  const inverse = (x: bigint) => {
+    let result = 1n;
+    let base = mod(x);
+    for (let e = prime - 2n; e; e >>= 1n) {
+      if (e & 1n) result = (result * base) % prime;
+      base = (base * base) % prime;
+    }
+    return result;
+  };
+  let a = trim(p.map(mod));
+  let b = trim(derivative(p).map(mod));
+  while (b.length) {
+    const lb = inverse(lead(b));
+    const db = degree(b);
+    while (a.length && degree(a) >= db) {
+      const f = (lead(a) * lb) % prime;
+      const shift = degree(a) - db;
+      for (let i = 0; i <= db; i++) a[i + shift] = mod(a[i + shift]! - f * b[i]!);
+      a = trim(a);
+    }
+    [a, b] = [b, a];
   }
-  return count;
+  return degree(a) === 0;
 }
 
-/** x = 1 / (1 + r) for a rate in half basis points: 20000 / (20000 + h). */
-const xOf = (halves: number): [bigint, bigint] => [20_000n, BigInt(20_000 + halves)];
+/** p without repeated factors: p itself when that can be proved quickly, else p / gcd(p, p'). */
+function squareFree(p: Poly): Poly {
+  if (PRIMES.some((prime) => provedSquareFree(p, prime))) return p;
+  return primitive(divideExactly(p, polyGcd(p, derivative(p))));
+}
 
-export interface RootFinder {
-  /** Distinct rates, in half basis points, where NPV is zero, counted in (from, to]. */
-  count(from: number, to: number): number;
-  /** The sign of NPV's square-free part at a rate in half basis points: it changes at every IRR. */
-  sign(halves: number): -1 | 0 | 1;
+// ---------------------------------------------------------------------------
+// Descartes' rule on a range.
+
+/** p(t + 1), by repeated synthetic division. */
+function shiftByOne(p: Poly): Poly {
+  const a = [...p];
+  const m = a.length - 1;
+  for (let i = 0; i < m; i++) for (let j = m - 1; j >= i; j--) a[j]! += a[j + 1]!;
+  return a;
 }
 
 /**
- * Prepares to find the roots of NPV for cash flows at whole times. Returns
- * undefined when every flow is zero (NPV is zero at every rate).
+ * Descartes' bound on the roots of T strictly between 0 and 1: the sign
+ * changes of (1 + t)^m T(1 / (1 + t)), which maps (0, 1) onto (0, infinity).
  */
-export function rootFinder(flows: readonly { t: number; amount: number }[]): RootFinder | undefined {
-  const last = Math.max(0, ...flows.map((f) => f.t));
-  const coefficients: Poly = Array.from({ length: last + 1 }, () => 0n);
-  for (const f of flows) coefficients[f.t]! += BigInt(f.amount);
-  const p = primitive(trim(coefficients));
-  if (!p.length) return undefined;
-  if (degree(p) === 0) return { count: () => 0, sign: () => (p[0]! < 0n ? -1 : 1) };
+const boundBetween0And1 = (T: Poly) => signChanges(shiftByOne([...T].reverse()));
 
-  const q = divideExactly(p, polyGcd(p, derivative(p)));
-  // The Sturm chain of the square-free part: Q, Q', then each negated remainder.
-  const chain: Poly[] = [q, primitive(derivative(q))];
-  while (degree(chain[chain.length - 1]!) > 0) {
-    const r = remainder(chain[chain.length - 2]!, chain[chain.length - 1]!);
-    if (!r.length) break;
-    chain.push(r.map((c) => -c));
-  }
+/** 2^m T(t / 2): the left half of T's range, stretched back over (0, 1). */
+const leftHalf = (T: Poly): Poly => T.map((c, j) => c << BigInt(T.length - 1 - j));
 
-  /**
-   * Roots with x strictly above a point are V(point) - V(infinity), and Q is
-   * square-free, so V at a root of Q equals V just above it. A rate range
-   * (from, to] is the x range [x(to), x(from)).
-   */
-  const v = (halves: number) => {
-    const [n, d] = xOf(halves);
-    return variations(chain, n, d);
-  };
-  const zero = (halves: number) => {
-    const [n, d] = xOf(halves);
-    return signAt(q, n, d) === 0 ? 1 : 0;
-  };
-  return {
-    count: (from, to) => v(to) + zero(to) - v(from) - zero(from),
-    sign: (halves) => {
-      const [n, d] = xOf(halves);
-      return signAt(q, n, d);
-    },
-  };
+/** T(1). */
+const atOne = (T: Poly) => T.reduce((s, c) => s + c, 0n);
+
+/** Whether T has a root strictly between 0 and 1. T must be square-free. */
+function hasRootBetween0And1(T: Poly): boolean {
+  const bound = boundBetween0And1(T);
+  if (bound < 2) return bound === 1;
+  const left = leftHalf(T);
+  return atOne(left) === 0n || hasRootBetween0And1(left) || hasRootBetween0And1(shiftByOne(left));
 }
+
+// ---------------------------------------------------------------------------
+// The search.
+
+/** y = 1 + r is (H + h) / H for a rate of h half basis points. */
+const H = 20_000n;
+
+/** The IRRs already found, by coefficients and range: a project's checks and its visual ask for the same ones. */
+const found = new Map<string, readonly number[]>();
+const KEEP = 64;
 
 /**
  * Every IRR from `low` to `high` basis points (both included), each to the
@@ -168,30 +205,126 @@ export function rootFinder(flows: readonly { t: number; amount: number }[]): Roo
  * distinct roots that round to the same basis point are shown once.
  */
 export function allRoots(flows: readonly { t: number; amount: number }[], low: number, high: number): number[] {
-  const finder = rootFinder(flows);
-  if (!finder) return [];
-  const found = new Set<number>();
-  if (finder.sign(2 * low) === 0) found.add(low);
+  const last = Math.max(0, ...flows.map((f) => f.t));
+  const coefficients: Poly = Array.from({ length: last + 1 }, () => 0n);
+  for (const f of flows) coefficients[f.t]! += BigInt(f.amount);
+  const key = `${low} ${high} ${coefficients.join(" ")}`;
+  let roots = found.get(key);
+  if (!roots) {
+    roots = search(coefficients, low, high);
+    if (found.size >= KEEP) found.clear();
+    found.set(key, roots);
+  }
+  return [...roots];
+}
 
-  /** Roots in (a, b] basis points. */
-  const search = (a: number, b: number) => {
-    const n = finder.count(2 * a, 2 * b);
-    if (n === 0) return;
-    if (b - a > 1) {
-      const mid = Math.floor((a + b) / 2);
-      search(a, mid);
-      search(mid, b);
-      return;
-    }
-    // Between neighbouring basis points, the half point sorts the roots: those
-    // below it round down to a, those above it up to b, and one exactly on it
-    // rounds away from zero.
-    const half = 2 * a + 1;
-    const onHalf = finder.sign(half) === 0;
-    if (finder.count(2 * a, half) - (onHalf ? 1 : 0) > 0) found.add(a);
-    if (onHalf) found.add(a >= 0 ? b : a);
-    if (finder.count(half, 2 * b) > 0) found.add(b);
+function search(coefficients: Poly, low: number, high: number): number[] {
+  // P(x) = sum of CF_t x^t with x = 1 / y. A power of x dividing P is a root
+  // at x = 0, which is no rate, so it goes; what is left is R's coefficients
+  // in reverse.
+  let p = primitive(trim(coefficients));
+  const zeros = p.findIndex((c) => c !== 0n);
+  if (zeros > 0) p = p.slice(zeros);
+  if (p.length < 2) return [];
+
+  const out = new Set<number>();
+  /** A root exactly on half basis point h. */
+  const onPoint = (h: number) => out.add(h % 2 === 0 ? h / 2 : h > 0 ? (h + 1) / 2 : (h - 1) / 2);
+  /** A root strictly between half basis points a and a + 1, which all round to the same basis point. */
+  const between = (a: number) => out.add(Math.ceil(a / 2));
+  const sorted = () => [...out].sort((x, y) => x - y);
+
+  const lo = 2 * low;
+  const hi = 2 * high;
+  /**
+   * The sign of NPV at h half basis points, from q's coefficients (in powers
+   * of x) by homogeneous Horner: H^m R((H + h) / H) = sum of q_i (H + h)^(m - i) H^i.
+   */
+  const signer = (q: Poly) => {
+    const powers = [1n];
+    for (let i = 1; i < q.length; i++) powers.push(powers[i - 1]! * H);
+    return (h: number) => {
+      const d = H + BigInt(h);
+      let total = q[0]!;
+      for (let i = 1; i < q.length; i++) total = total * d + q[i]! * powers[i]!;
+      return sgn(total);
+    };
   };
-  search(low, high);
-  return [...found].sort((x, y) => x - y);
+  /**
+   * Narrows down the one simple root strictly between a and b (half basis
+   * points) by bisection on NPV's sign, measured against an end where NPV
+   * isn't zero: it differs on either side of the root.
+   */
+  const bisect = (sign: (h: number) => number, a: number, b: number, sa: number, sb: number) => {
+    while (b - a > 1) {
+      const mid = Math.floor((a + b) / 2);
+      const s = sign(mid);
+      if (s === 0) return onPoint(mid);
+      if (sa !== 0 ? s === sa : s !== sb) a = mid;
+      else b = mid;
+    }
+    between(a);
+  };
+
+  if (signChanges(p) === 1) {
+    // Exactly one positive root, and a simple one: inside the range when
+    // NPV's sign differs at its ends.
+    const sign = signer(p);
+    const sa = sign(lo);
+    const sb = sign(hi);
+    if (sa === 0) onPoint(lo);
+    else if (sb === 0) onPoint(hi);
+    else if (sa !== sb) bisect(sign, lo, hi, sa, sb);
+    return sorted();
+  }
+
+  const q = squareFree(p);
+  if (q.length < 2) return [];
+  const sign = signer(q);
+  if (sign(lo) === 0) onPoint(lo);
+  if (sign(hi) === 0) onPoint(hi);
+
+  // The range [lo, lo + 2^k] covers [lo, hi]; T(t) = S(lo + 2^k t), where S(h)
+  // is H^m R((H + h) / H), built by homogeneous Horner in polynomials.
+  let width = 1;
+  while (lo + width < hi) width *= 2;
+  const start = H + BigInt(lo);
+  const stretch = BigInt(width);
+  let T: Poly = [q[0]!];
+  let power = 1n;
+  for (let i = 1; i < q.length; i++) {
+    power *= H;
+    const next: Poly = Array.from({ length: T.length + 1 }, () => 0n);
+    for (let j = 0; j < T.length; j++) {
+      next[j]! += T[j]! * start;
+      next[j + 1]! += T[j]! * stretch;
+    }
+    next[0]! += q[i]! * power;
+    T = next;
+  }
+
+  /** Every root of T strictly inside the range (a, a + w) half basis points. */
+  const visit = (T: Poly, a: number, w: number) => {
+    if (a >= hi) return;
+    if (a + w <= hi) {
+      const bound = boundBetween0And1(T);
+      if (bound === 0) return;
+      if (w === 1) {
+        if (bound === 1 || hasRootBetween0And1(T)) between(a);
+        return;
+      }
+      if (bound === 1) {
+        const sa = sgn(T[0]!);
+        const sb = sgn(atOne(T));
+        if (sa !== 0 || sb !== 0) return bisect(sign, a, a + w, sa, sb);
+      }
+    }
+    const left = leftHalf(T);
+    const mid = a + w / 2;
+    if (mid <= hi && atOne(left) === 0n) onPoint(mid);
+    visit(left, a, w / 2);
+    visit(shiftByOne(left), mid, w / 2);
+  };
+  visit(T, lo, width);
+  return sorted();
 }

@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { projectShorthand } from "../../../../examples/projects.ts";
 import type { ProjectSample } from "../../../../examples/projects.ts";
 import { financePack } from "../index.js";
-import { fraction } from "../rates.js";
+import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "../rates.js";
 import { projectChanges } from "./edit.js";
-import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
+import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, npvExact, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { TimedFlow } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 import { projectSettings } from "./settings.js";
@@ -214,6 +214,23 @@ describe("NPV", () => {
       0, 9_091, 8_265, 7_513,
     ]);
   });
+
+  it("comes to exactly the sum of each flow's present value, footed the same way, however long the project", () => {
+    let seed = 5;
+    const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    for (let i = 0; i < 12; i++) {
+      const years = 2 + Math.floor(random() * 99);
+      const bp = Math.floor(random() * 30_000);
+      // Now and then a year is left out.
+      let t = -1;
+      const f = Array.from({ length: years }, (): TimedFlow => ({ t: (t += t >= 0 && random() < 0.1 ? 2 : 1), amount: Math.round((random() - 0.4) * 1e7) }));
+      const each = f.map((x) => mul(fraction(x.amount), discountFactor(bp, x.t)));
+      expect(npvExact(f, bp)).toEqual(sum(each));
+      expect(npv(f, bp)).toBe(roundHalfUp(sum(each)));
+      const inputs = { rate: bp, flows: f.map((x) => ({ year: 2026 + x.t, amount: x.amount, sources: undefined! })), sources: undefined! };
+      expect(projectFigures(inputs).presentValues).toEqual(footCents(each).parts);
+    }
+  }, 60_000);
 
   it("is the plain sum at 0%", () => {
     expect(npv(flows([0, -$(48_000)], [1, $(14_000)], [2, $(16_000)], [3, $(18_000)], [4, $(12_000)]), 0)).toBe($(12_000));

@@ -160,13 +160,15 @@ export function footCents(parts: readonly Fraction[], total: number = roundHalfU
   if (diff !== 0) {
     const step = diff > 0 ? 1 : -1;
     // What rounding took away from each part: positive when it rounded down.
-    const lost = parts.map((p, i) => sub(p, cents(rounded[i]!)));
+    // These and the comparisons below skip reducing to lowest terms, which on
+    // long columns of large fractions is most of the work; the order is exact.
+    const lost = parts.map((p, i): Fraction => ({ num: p.num - BigInt(rounded[i]!) * p.den, den: p.den }));
     const order = parts
       .map((_, i) => i)
       .sort((i, j) => {
-        const byLoss = compare(lost[j]!, lost[i]!) * step;
+        const byLoss = crossCompare(lost[j]!, lost[i]!) * step;
         if (byLoss) return byLoss;
-        const size = compare(absFraction(parts[j]!), absFraction(parts[i]!));
+        const size = crossCompare(absFraction(parts[j]!), absFraction(parts[i]!));
         return size || i - j;
       });
     for (let k = 0; diff !== 0; k = (k + 1) % order.length) {
@@ -178,6 +180,12 @@ export function footCents(parts: readonly Fraction[], total: number = roundHalfU
 }
 
 const absFraction = (a: Fraction): Fraction => (a.num < 0n ? neg(a) : a);
+
+/** Compares two fractions with positive denominators, in lowest terms or not, as `compare` does. */
+function crossCompare(a: Fraction, b: Fraction): -1 | 0 | 1 {
+  const d = a.num * b.den - b.num * a.den;
+  return d < 0n ? -1 : d > 0n ? 1 : 0;
+}
 
 /** 1 / (1 + r)^t: what one dollar t periods from now is worth today. */
 export function discountFactor(bp: number, periods: number): Fraction {

@@ -26,16 +26,60 @@ export function timedFlows(inputs: Pick<ProjectInputs, "flows">): TimedFlow[] {
   return inputs.flows.map((f) => ({ t: f.year - first, amount: f.amount }));
 }
 
+/**
+ * NPV over one common denominator, not reduced: with a = 10,000 + bp and n
+ * the last time, the sum of CF_t 10,000^t a^(n - t), by Horner's rule, over
+ * a^n. It is the same number as the sum of each flow over (1 + r)^t, without
+ * reducing a fraction at every step, which on a long project is most of the
+ * work.
+ */
+function npvUnreduced(flows: readonly TimedFlow[], bp: number): Fraction {
+  if (flows.some((f) => !Number.isSafeInteger(f.t) || f.t < 0)) {
+    let total = ZERO;
+    for (const f of flows) total = add(total, mul(fraction(f.amount), discountFactor(bp, f.t)));
+    return total;
+  }
+  discountFactor(bp, 0); // Refuses a rate of -100% or less, as each factor would.
+  const last = Math.max(0, ...flows.map((f) => f.t));
+  const byTime: bigint[] = Array.from({ length: last + 1 }, () => 0n);
+  for (const f of flows) byTime[f.t]! += BigInt(f.amount);
+  const a = 10_000n + BigInt(bp);
+  let total = byTime[last]!;
+  let power = 1n;
+  for (let t = last - 1; t >= 0; t--) {
+    power *= a;
+    total = byTime[t]! * power + 10_000n * total;
+  }
+  return { num: total, den: power };
+}
+
 /** The exact NPV at a rate in basis points: the sum of each flow over (1 + r)^t. */
 export function npvExact(flows: readonly TimedFlow[], bp: number): Fraction {
-  let total = ZERO;
-  for (const f of flows) total = add(total, mul(fraction(f.amount), discountFactor(bp, f.t)));
-  return total;
+  const v = npvUnreduced(flows, bp);
+  return fraction(v.num, v.den);
+}
+
+/**
+ * Each flow's present value, exactly, over the common denominator a^n that
+ * `npvUnreduced` uses: CF_t 10,000^t a^(n - t) / a^n.
+ */
+function presentValuesOf(flows: readonly TimedFlow[], bp: number): Fraction[] {
+  if (flows.some((f) => !Number.isSafeInteger(f.t) || f.t < 0)) return flows.map((f) => mul(fraction(f.amount), discountFactor(bp, f.t)));
+  discountFactor(bp, 0);
+  const last = Math.max(0, ...flows.map((f) => f.t));
+  const a = 10_000n + BigInt(bp);
+  const ups = [1n];
+  const downs = [1n];
+  for (let t = 1; t <= last; t++) {
+    ups.push(ups[t - 1]! * 10_000n);
+    downs.push(downs[t - 1]! * a);
+  }
+  return flows.map((f) => ({ num: BigInt(f.amount) * ups[f.t]! * downs[last - f.t]!, den: downs[last]! }));
 }
 
 /** NPV at a rate in basis points, in cents, rounded once, half up. */
 export function npv(flows: readonly TimedFlow[], bp: number): number {
-  return roundHalfUp(npvExact(flows, bp));
+  return roundHalfUp(npvUnreduced(flows, bp));
 }
 
 /** How often the cash flows change sign, in time order, skipping zeros. */
@@ -55,7 +99,9 @@ export function signChanges(flows: readonly TimedFlow[]): number {
  * Every IRR in basis points, ascending: each distinct rate from
  * -99.99% to 1,000% at which NPV is exactly zero, to the nearest basis point
  * (half away from zero). Empty when there is none. See roots.ts for how
- * Sturm's theorem finds them all, a repeated root included.
+ * Descartes' rule of signs finds them all, a repeated root included. They
+ * are worked out once for a set of cash flows and kept, so a project's
+ * checks and its visual don't search again.
  */
 export function irrs(flows: readonly TimedFlow[]): number[] {
   return allRoots(flows, IRR_LOW, IRR_HIGH);
@@ -126,7 +172,7 @@ export function projectFigures(inputs: ProjectInputs, bp: number = inputs.rate):
     irrs: irrs(flows),
     payback: payback(flows),
     discountedPayback: discountedPayback(flows, bp),
-    presentValues: footCents(flows.map((f) => mul(fraction(f.amount), discountFactor(bp, f.t)))).parts,
+    presentValues: footCents(presentValuesOf(flows, bp)).parts,
     signChanges: signChanges(flows),
   };
 }
