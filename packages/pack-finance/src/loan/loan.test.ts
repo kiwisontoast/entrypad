@@ -146,6 +146,20 @@ describe("the loan line", () => {
 describe("rewriting a loan line", () => {
   const text = `${BOOK}\nJan 3 Borrow\n  Cash 6,000\n    Notes Payable\n`;
 
+  it("finds the values on a line with non-breaking spaces, as the parser reads it", () => {
+    const nbsp = `book "B" period 2026-01-01..2026-12-31
+loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-15
+`;
+    const { book } = read(nbsp);
+    const loan = loansOf(book)[0]!;
+    expect(loan).toMatchObject({ term: 36, payments: "monthly" });
+    const next = applyChanges(nbsp, bookChanges(nbsp, book, withLoan(book, { ...loan, term: 48 })));
+    expect(next).toBe(nbsp.replace("term 3 years", "term 4 years"));
+    const reread = read(next);
+    expect(reread.diagnostics).toEqual([]);
+    expect(loansOf(reread.book)[0]).toMatchObject({ principal: 600_000, rate: 600, term: 48, payments: "monthly" });
+  });
+
   it("rewrites only the values a visual changed", () => {
     const { book } = read(text);
     const loan = loansOf(book)[0]!;
@@ -218,6 +232,29 @@ describe("loan schedules", () => {
         expect(r.interest).toBe(roundHalfUp(fraction(BigInt(r.opening) * BigInt(l.rate), BigInt(l.payments === "monthly" ? 120_000 : 10_000))));
       }
     }
+  });
+
+  it("always makes as many payments as the term, lowering the payment a cent when rounding up would repay the loan early", () => {
+    const zero = loanSchedule(loan({ principal: 100_000, rate: 0, term: 600 }));
+    expect(zero.rows).toHaveLength(600);
+    expect([zero.payment, zero.rows[598]!.payment, zero.rows[599]!.payment]).toEqual([166, 166, 566]);
+    const high = loanSchedule(loan({ principal: 600_000, rate: 2400, term: 360 }));
+    expect(roundHalfUp(exactPayment(600_000, 2400, 360, "monthly"))).toBe(12_010);
+    expect(high.rows).toHaveLength(360);
+    expect([high.payment, high.rows[359]!.payment]).toEqual([12_009, 51_832]);
+    for (const s of [zero, high]) {
+      expect(s.rows.reduce((t, r) => t + r.principal, 0)).toBe(s.loan.principal);
+      for (const r of s.rows.slice(0, -1)) expect(r.payment).toBe(s.payment);
+      expect(s.rows[s.rows.length - 2]!.closing).toBeGreaterThan(0);
+    }
+    // Loans whose rounded payment works keep it, the bakery's among them.
+    expect(loanSchedule(loan({})).payment).toBe(18_253);
+  });
+
+  it("can differ from ROUND(IPMT) by a cent even when the balances agree to the cent", () => {
+    const s = loanSchedule(loan({ principal: 600_000, rate: 650, term: 360, payments: "annually" }));
+    // Excel's balance before payment 2 is 5,930.5353; interest on it rounds to 385.48.
+    expect([s.rows[1]!.opening, s.rows[1]!.interest]).toEqual([593_054, 38_549]);
   });
 
   it("works through the annual example in the docs", () => {
@@ -325,6 +362,25 @@ Mar 20 Counter sales
   it("is quiet when the entries follow the schedule, whether a payment is one entry or two", () => {
     expect(read(BASE).diagnostics).toEqual([]);
     expect(hints(BASE)).toEqual([]);
+  });
+
+  it("checks a payment whose window starts on the book's first day", () => {
+    const text = `book "Sunrise Bakery" period 2026-01-01..2026-02-28
+loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2025-12-31
+
+Jan 31 Loan payment
+  Interest Expense 30
+  Notes Payable 100
+    Cash
+
+Feb 20 Counter sales
+  Cash 500
+    Sales Revenue
+`;
+    expect(read(text).diagnostics).toEqual([]);
+    expect(hints(text).map((d) => d.message)).toEqual([
+      "The Bank loan schedule repays $152.53 of principal with the payment due January 31, 2026, and the book records $100.00 in Notes Payable for it",
+    ]);
   });
 
   it("is quiet for periods that end after the book's latest entry", () => {

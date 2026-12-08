@@ -185,7 +185,7 @@ export const loanMismatch: Rule<Book> = {
         const upTo = ends[i]!;
         // Compared once the window has closed, and only when it starts within the book.
         if (upTo > last) break;
-        if (after < first) continue;
+        if (addDays(after, 1) < first) continue;
         const when = `the payment due ${longDate(row.date)}`;
         const target = (r: Recorded, accountId: string): Diagnostic["target"] => {
           const one = r.debits.length === 1 && !r.credits ? r.debits[0]! : undefined;

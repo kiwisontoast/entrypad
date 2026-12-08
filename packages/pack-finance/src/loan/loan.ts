@@ -11,8 +11,8 @@
  */
 import { formatAmount, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
-import { formatPercent, parsePercent, roundHalfUp } from "../rates.js";
-import { exactPayment } from "./schedule.js";
+import { formatPercent, parsePercent } from "../rates.js";
+import { loanSchedule } from "./schedule.js";
 
 export type LoanPayments = "monthly" | "annually";
 
@@ -237,7 +237,8 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
 
   // A principal of a few cents spread over many payments would pay nothing each time.
   const periods = payments === "monthly" ? term! : term! / 12;
-  if (roundHalfUp(exactPayment(principal!, rate!, periods, payments!)) === 0) {
+  const probe: Loan = { id: "", name, account: "", principal: principal!, rate: rate!, term: term!, payments: payments!, from: from! };
+  if (loanSchedule(probe).payment <= 0) {
     flag("invalid-amount", `The principal is too small for ${periods} payments: each payment would round to $0.00`, principalSpan);
     return undefined;
   }
@@ -325,7 +326,8 @@ export function loanLineChanges(text: string, was: Loan, next: Loan, chart: read
   const whole: TextChange[] = [{ from, to, insert: formatLoan(next, chart) }];
   const fixed = ["name", "account", "interest", "payments", "from"] as const;
   if (fixed.some((k) => was[k] !== next[k])) return whole;
-  const lineText = text.slice(from, to);
+  // Read as the parser reads it: non-breaking spaces are ordinary ones (one character for one, so offsets hold).
+  const lineText = text.slice(from, to).replace(/[   ]/g, " ");
   const spans = loanValueSpans(lineText);
   if (!spans?.principal || !spans.rate || !spans.term) return whole;
   const out: TextChange[] = [];

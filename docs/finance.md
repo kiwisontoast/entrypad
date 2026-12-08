@@ -192,8 +192,9 @@ The first payment falls one period after the loan is taken out, on the same day 
 - **The payment** is the level payment that repays the principal over the term, P × r ÷ (1 - (1 + r)^-n), worked out as an exact fraction and rounded once to the cent, half up.
 - **Each period's interest** is the balance owed before the payment times the periodic rate, rounded half up to the cent.
 - **The principal repaid** is the payment less that interest.
-- **The final payment** repays whatever is left plus that period's interest, so it takes up the rounding of all the periods before it.
+- **The final payment** repays whatever is left plus that period's interest, so it takes up the rounding of all the periods before it. It can be a little more or a little less than the others.
 - **At a zero rate** each payment is the principal divided by the number of payments, rounded half up, and the last takes what is left.
+- **There are always as many payments as the term calls for.** Rarely, a payment rounded up would repay the loan before its last payment: over a long term at a high rate, where a fraction of a cent too much each period adds up, or at a zero rate that doesn't divide evenly. The level payment is then the largest whole-cent payment below the rounded one that leaves something owing for the last payment, which takes the rest. $1,000 at 0% over 600 months pays $1.66 a month and $5.66 at the end; $6,000 at 24% over 30 years pays $120.09 a month, a cent below PMT's $120.10, and $518.32 at the end.
 
 The bakery's loan above pays $182.53 a month from 3 February 2026:
 
@@ -222,7 +223,7 @@ To cross-check a monthly schedule in Excel or Google Sheets, with the principal 
 | Interest in payment k | `=ROUND(IPMT(B2/12, k, B3, -B1), 2)` |
 | Principal in payment k | `=ROUND(PPMT(B2/12, k, B3, -B1), 2)` |
 
-For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent. IPMT and PPMT carry an unrounded payment and an unrounded balance, while the schedule pays the rounded payment and rounds each period's interest on the balance actually owed, as a lender's statement does. So interest agrees with `ROUND(IPMT)` whenever the two balances agree to the cent, but principal can differ by cents, and the difference builds up over the term until the final payment absorbs all of it. On a loan of $300,000 at 6.5% over 360 months, the final payment's principal is $4.68 more than `ROUND(PPMT)` gives, and the final payment is $4.71 more than the others.
+For annual payments use `B2` in place of `B2/12`. The payment agrees to the cent, apart from the rare loans above whose rounded payment would repay them early. IPMT and PPMT carry an unrounded payment and an unrounded balance, while the schedule pays the rounded payment and rounds each period's interest on the balance actually owed, as a lender's statement does. So interest usually agrees with `ROUND(IPMT)`, but it can differ by a cent even when the two balances agree to the cent, since IPMT works on the unrounded balance: on $6,000 at 6.5% paid annually over 30 years, the balance before payment 2 is $5,930.54 in the schedule and $5,930.5353 in Excel, so the schedule's interest is $385.49 and `ROUND(IPMT)` gives $385.48. Principal can differ by cents, and the difference builds up over the term until the final payment absorbs all of it. On a loan of $300,000 at 6.5% over 360 months, the final payment's principal is $4.68 more than `ROUND(PPMT)` gives, and the final payment is $4.71 more than the others.
 
 ### Matching the book
 

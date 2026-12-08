@@ -20,12 +20,17 @@
  *     Interest, period k:   =ROUND(IPMT(R/12, k, n, -P), 2)
  *     Principal, period k:  =ROUND(PPMT(R/12, k, n, -P), 2)
  *
- * The payment agrees to the cent. IPMT and PPMT carry an unrounded payment
- * and balance, while this schedule pays the rounded payment and rounds each
- * period's interest on the balance actually owed, as a lender's statement
- * does. Interest agrees with ROUND(IPMT) whenever the two balances agree to
- * the cent; principal can differ by cents, and the difference builds up
- * over the term until the final payment absorbs it all (on 300,000 at 6.5%
+ * The payment agrees to the cent (apart from the rare loans where rounding
+ * up would repay the loan early; see loanSchedule). IPMT and PPMT carry an
+ * unrounded payment and balance, while this schedule pays the rounded
+ * payment and rounds each period's interest on the balance actually owed, as
+ * a lender's statement does. So interest usually agrees with ROUND(IPMT) but
+ * can differ by a cent even when the balances agree to the cent, since IPMT
+ * works on the unrounded balance (6,000 at 6.5% paid annually over 30 years:
+ * payment 2's balance is 5,930.54 here and 5,930.5353 in Excel, so its
+ * interest is 385.49 here and 385.48 by ROUND(IPMT)). Principal can differ
+ * by cents, and the difference builds up over the term until the final
+ * payment absorbs it all (on 300,000 at 6.5%
  * over 360 months the final payment's principal is 4.68 more than
  * ROUND(PPMT) gives, and the payment 4.71 more than the others).
  */
@@ -136,22 +141,19 @@ export function exactPayment(principal: number, bp: number, periods: number, pay
 }
 
 /**
- * The loan's schedule, every payment from the first to the last. This is a
- * view: it posts nothing. Given a date, it also splits the balance at that
- * date into its current and long-term portions.
+ * The rows for a level payment: every payment but the last is `payment`, and
+ * the last clears the balance. Returns undefined when the level payments
+ * would repay the loan before its last payment.
  */
-export function loanSchedule(loan: Loan, asOf?: string): LoanSchedule {
-  const periods = periodsOf(loan);
+function rowsFor(loan: Loan, periods: number, payment: number): LoanRow[] | undefined {
   const d = WHOLE * BigInt(perYear(loan));
   const b = BigInt(loan.rate);
-  const payment = roundHalfUp(exactPayment(loan.principal, loan.rate, periods, loan.payments));
   const rows: LoanRow[] = [];
   let balance = loan.principal;
-  for (let k = 1; k <= periods && balance > 0; k++) {
+  for (let k = 1; k <= periods; k++) {
+    if (balance <= 0) return undefined;
     const interest = roundHalfUp(fraction(BigInt(balance) * b, d));
-    // The last payment, or one that would repay more than is owed, clears the balance.
-    let principal = payment - interest;
-    if (k === periods || principal >= balance) principal = balance;
+    const principal = k === periods ? balance : payment - interest;
     rows.push({
       number: k,
       date: paymentDate(loan.from, k, loan.payments),
@@ -163,6 +165,28 @@ export function loanSchedule(loan: Loan, asOf?: string): LoanSchedule {
     });
     balance -= principal;
   }
+  return rows;
+}
+
+/**
+ * The loan's schedule, every payment from the first to the last. This is a
+ * view: it posts nothing. Given a date, it also splits the balance at that
+ * date into its current and long-term portions.
+ *
+ * There are always as many payments as the term calls for. The level
+ * payment is PMT rounded half up, unless rounding up would repay the loan
+ * before its last payment (a long term at a high rate, or a zero rate that
+ * doesn't divide evenly): then it is the largest whole-cent payment below
+ * that which leaves something owing for the last payment.
+ */
+export function loanSchedule(loan: Loan, asOf?: string): LoanSchedule {
+  const periods = periodsOf(loan);
+  const d = WHOLE * BigInt(perYear(loan));
+  const b = BigInt(loan.rate);
+  let payment = roundHalfUp(exactPayment(loan.principal, loan.rate, periods, loan.payments));
+  let rows = rowsFor(loan, periods, payment);
+  // Each cent less repays the loan more slowly, so this ends within a few steps.
+  while (!rows) rows = rowsFor(loan, periods, --payment);
   const schedule: LoanSchedule = {
     loan,
     periods,
