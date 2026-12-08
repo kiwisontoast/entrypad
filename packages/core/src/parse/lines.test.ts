@@ -3,7 +3,7 @@ import { defaultSettings, setSetting } from "../settings.js";
 import type { SettingValue } from "../settings.js";
 import { looksLikeAmount, parseAmount } from "./amount.js";
 import { classifyLine } from "./classify.js";
-import { inferYear, readDateMark, readFullDate } from "./date.js";
+import { inferYear, isRealDate, readDateMark, readFullDate } from "./date.js";
 import { parse } from "./parse.js";
 import { BYTE_ORDER_MARK, indentOf, splitLines } from "./text.js";
 
@@ -165,6 +165,7 @@ describe("parseAmount", () => {
   it("rejects misplaced commas", () => {
     expect(cents("1,00,0")).toBe("has misplaced commas");
     expect(cents("10,00")).toBe("has misplaced commas");
+    expect(cents("1000,000")).toBe("has misplaced commas");
     expect(cents(",100")).toBe("isn't a number");
   });
 
@@ -174,6 +175,12 @@ describe("parseAmount", () => {
     expect(parseAmount("$-500", s())).toEqual({ ok: true, cents: 50_000, negative: true });
     expect(parseAmount("-$500", s())).toEqual({ ok: true, cents: 50_000, negative: true });
     expect(cents("(500")).toBe("has an unmatched parenthesis");
+  });
+
+  it("rejects two minus signs, a minus sign in parentheses and a trailing decimal point, each with its own message", () => {
+    expect(parseAmount("--5", s())).toEqual({ ok: false, problem: "has two minus signs" });
+    expect(parseAmount("(-5)", s())).toEqual({ ok: false, problem: "is both negative and in parentheses" });
+    expect(parseAmount("5.", s())).toEqual({ ok: false, problem: "ends with a decimal point" });
   });
 
   it("refuses k when parsing.thousandsSuffix is off", () => {
@@ -204,6 +211,11 @@ describe("readDateMark", () => {
     expect(read("- x")).toEqual({ kind: "dash", length: 1 });
   });
 
+  it("reads every month's full name", () => {
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    expect(names.map((name) => read(`${name} 3 Rent`))).toEqual(names.map((name, i) => ({ kind: "date", length: name.length + 2, month: i + 1, day: 3 })));
+  });
+
   it("reads 1/3 month first by default and day first when set", () => {
     expect(read("1/3", s("parsing.dateOrder", "day-first"))).toMatchObject({ month: 3, day: 1 });
   });
@@ -222,12 +234,31 @@ describe("readDateMark", () => {
   });
 });
 
+describe("isRealDate", () => {
+  it("knows which days exist, leap days included", () => {
+    expect(isRealDate(2026, 1, 0)).toBe(false);
+    expect(isRealDate(2026, 1, 31)).toBe(true);
+    expect(isRealDate(2026, 2, 29)).toBe(false);
+    expect(isRealDate(2024, 2, 29)).toBe(true);
+    // A century year is a leap year only when it divides by 400.
+    expect(isRealDate(2000, 2, 29)).toBe(true);
+    expect(isRealDate(1900, 2, 29)).toBe(false);
+    expect(isRealDate(2100, 2, 29)).toBe(false);
+  });
+});
+
 describe("inferYear", () => {
   const fiscal = { start: "2025-07-01", end: "2026-06-30" };
 
   it("takes the year that puts the date inside the period", () => {
     expect(inferYear(8, 1, { period: fiscal, currentYear: 2030 }, s())).toBe(2025);
     expect(inferYear(3, 1, { period: fiscal, currentYear: 2030 }, s())).toBe(2026);
+  });
+
+  it("puts the first and last days of a fiscal year inside the period", () => {
+    expect(inferYear(6, 30, { period: fiscal, currentYear: 2030 }, s())).toBe(2026);
+    // The entry above is in 2026, so only the period can give 1 July the year 2025.
+    expect(inferYear(7, 1, { period: fiscal, previousYear: 2026, currentYear: 2030 }, s())).toBe(2025);
   });
 
   it("otherwise takes the year of the entry above, then the period's first year, then the current year", () => {

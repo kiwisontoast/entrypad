@@ -216,6 +216,12 @@ describe("negative amounts", () => {
     expect(r.diagnostics[0]!.message).toContain("credit side");
   });
 
+  it("reads a negative credit as a debit when they go on the other side", () => {
+    const r = read("Jan 1 x\n  Cash 500\n    Common Stock -500\n", s("parsing.negativeAmounts", "other-side"));
+    expect(r.book.entries[0]!.lines[1]).toMatchObject({ side: "dr", amount: 50_000 });
+    expect(r.diagnostics[0]!.message).toContain("debit side");
+  });
+
   it("can treat them as unreadable", () => {
     const r = read(text, s("parsing.negativeAmounts", "invalid"));
     expect(r.diagnostics.map((d) => d.code)).toEqual(["invalid-amount"]);
@@ -402,8 +408,9 @@ describe("recovery", () => {
     expect(r.book.entries[0]!.lines).toHaveLength(2);
   });
 
-  it("flags an unclosed quote", () => {
-    expect(codes('Jan 1 x\n  "Cash 100\n    Common Stock 100\n')).toEqual(["unreadable-line"]);
+  it("flags an unclosed quote and says so", () => {
+    const r = read('Jan 1 x\n  "Cash 100\n    Common Stock 100\n');
+    expect(r.diagnostics.map((d) => [d.code, d.message])).toEqual([["unreadable-line", "This quoted account name has no closing quote."]]);
   });
 
   it("targets each diagnostic at its entry and line", () => {
