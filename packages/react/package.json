@@ -1,6 +1,6 @@
 {
   "name": "@entrypad/react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Entrypad's draggable accounting visuals for React.",
   "license": "MIT",
   "type": "module",

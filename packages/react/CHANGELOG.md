@@ -1,0 +1,30 @@
+# Changelog
+
+## 0.2.0
+
+Needs `@entrypad/core` 0.2. Its changes to the statements show in these visuals: see its changelog.
+
+### Breaking changes
+
+- `Highlight.entry` is optional, since a highlight can now name statement rows (`Highlight.rows`) instead of an entry. Code that reads `useHighlight()` should allow for it being undefined.
+
+### Changed
+
+- `EntryCards` shows one month at a time in a book that spans several months, with a month picker and arrow keys (`byMonth`, `month` and `onMonthChange`; the editor's setting is `display.cardsByMonth`). A book within one month looks as before.
+- `TAccount` amounts are spin buttons, the focus stays on an amount through a move, and a read-only T-account gives screen readers a table. The statements and the depreciation schedule give screen readers tables too, and their sliders and spin buttons state their values.
+- `CashFlow` keeps the focus when a line moves or the step buttons change, and keeps dimmed rows readable.
+- Entry cards fit a phone screen, with larger line targets, and the muted text and the equation's labels have more contrast (`theme.muted` is `#636b74`).
+- A visual redraws only when what it draws has changed, and a finger scrolling the page from a visual no longer redraws it from scratch.
+
+### Added
+
+- `animateChanges` (on `InteractionProps`, on by default): turn it off and a change to a visual's props redraws it afresh instead of animating, which is quicker for a visual nobody can see.
+- `idPrefix` on `TAccount`, `Equation` and `PostingBoard`, so several copies can share a page.
+- `onMethodChange` on `CashFlow`, and `onAssetChange` and `onGrainChange` on `Schedule`, so a page can keep track of what their on-screen switches show (to export it, say).
+- `cashItemId` takes an optional section, for an entry split between sections.
+- Pack visuals: the `PackVisual`, `PackFile`, `PackSubject` and `PackVisualProps` types, and `shownPackVisuals`, which let hosts draw a pack's visuals by `show` name.
+- Building blocks for packs' visuals: `VisualShell`, `useDragReporter`, `useRedrawKey`, `useLatest`, `useFocusKeeper`, `useFindings`, `mirroredAria`, `outOfTabOrder`, `hitArea`, `closestWith`, `resolveTheme`, `squiggle`, `amountStep`, `money`, `viewBook`, `DRAG_HANDLE`, `KEEP_CLICKS` and `SR_ONLY`. They may change in any 0.x release.
+
+## 0.1.0
+
+First release.
