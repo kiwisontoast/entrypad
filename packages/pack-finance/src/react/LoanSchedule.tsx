@@ -314,14 +314,15 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
           {caption(loan, schedule.payment, schedule.periods, first)}
         </text>
         {portions && (
-          <text id="loan-portions" transform={translate(width / 2, 72)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
+          // The id goes on the group: Dragology lifts any element with an id to the root, and a lifted <tspan> isn't drawn.
+          <g id="loan-portions" transform={translate(width / 2, 72)}>
             <title>{`At ${shortDate(portions.asOf)}: balance ${money(portions.balance)}, of which ${money(portions.current)} is due within 12 months (current portion) and ${money(portions.longTerm)} after (long-term portion)`}</title>
-            <tspan id="loan-portions-text">
+            <text textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
               {g.narrow
                 ? `${shortDate(portions.asOf)}: current ${money(portions.current)}, long-term ${money(portions.longTerm)}`
                 : `At ${shortDate(portions.asOf)}: balance ${money(portions.balance)}, current portion ${money(portions.current)}, long-term portion ${money(portions.longTerm)}`}
-            </tspan>
-          </text>
+            </text>
+          </g>
         )}
         {flagged.length > 0 && (
           <path
