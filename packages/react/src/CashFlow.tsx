@@ -1,5 +1,5 @@
-import { cashFlow, cashFlowSections, cashSections, defaultSettings } from "@entrypad/core";
-import type { Book, CashActivity, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, FootNode, IndirectOperating } from "@entrypad/core";
+import { cashFlow, cashFlowSections, defaultSettings } from "@entrypad/core";
+import type { Book, CashActivity, CashFlowItem, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, FootNode, IndirectOperating } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -193,7 +193,7 @@ function cashFlowTree(flow: ReturnType<typeof cashFlow>): FootNode {
       };
     }
     const activity = flow[section] as CashActivity;
-    return { id: `cf-total-${section}`, value: activity.total, parts: activity.items.map((item) => ({ id: cashItemId(item.entryId), value: item.amount })) };
+    return { id: `cf-total-${section}`, value: activity.total, parts: activity.items.map((item) => ({ id: itemId(item), value: item.amount })) };
   });
   return {
     id: "cf-ending",
@@ -209,7 +209,6 @@ function cashFlowTree(flow: ReturnType<typeof cashFlow>): FootNode {
 function layout(book: Book, o: Options): CashFlowLayout {
   const g = o.geometry;
   const flow = cashFlow(book, o.method, o.at, o.settings);
-  const placed = cashSections(book, o.settings, o.at);
   const rows: Row[] = [];
   const sections = {} as Record<CashFlowSection, Box>;
   let y = TITLE_H;
@@ -283,19 +282,19 @@ function layout(book: Book, o: Options): CashFlowLayout {
       const activity = flow[section] as CashActivity;
       if (!activity.items.length) add({ id: `cf-none-${section}`, style: "note", text: `No ${section} activities`, labelX: PAD + INDENT, ...(stepping && { dim: true }) });
       for (const item of activity.items) {
-        const how = placed.get(item.entryId);
+        const id = itemId(item);
         add({
-          id: cashItemId(item.entryId),
+          id,
           style: "item",
           text: item.memo ?? "No memo",
-          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(cashItemId(item.entryId), item.amount)))}, ${section} activities${how?.inferred ? " (inferred)" : ""}`,
+          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(id, item.amount)))}, ${section} activities${item.inferred ? " (inferred)" : ""}`,
           labelX: PAD + INDENT + DATE_W,
           date: shortDate(item.date),
-          amount: fig(cashItemId(item.entryId), item.amount),
+          amount: fig(id, item.amount),
           column: "inner",
           entryId: item.entryId,
           section,
-          ...(how?.inferred && { inferred: true }),
+          ...(item.inferred && { inferred: true }),
           ...(stepping && { dim: true }),
         });
       }
@@ -332,7 +331,13 @@ function layout(book: Book, o: Options): CashFlowLayout {
   return { rows, sections, steps, height: y + PAD, geometry: g };
 }
 
-export const cashItemId = (entryId: string) => `cf-item-${entryId}`;
+/**
+ * The id of an entry's line on the statement. An entry whose cash is split
+ * between sections has a line in each, told apart by the section.
+ */
+export const cashItemId = (entryId: string, section?: CashFlowSection) => (section ? `cf-item-${entryId}-${section}` : `cf-item-${entryId}`);
+
+const itemId = (item: CashFlowItem) => cashItemId(item.entryId, item.split ? item.section : undefined);
 
 const isSection = (tag: EntryTag): tag is CashFlowSection => (cashFlowSections as readonly string[]).includes(tag);
 
@@ -494,7 +499,7 @@ function makeDraggable(
       const w = Math.min(row.label[0]!.length * CH_TIGHT, g.innerRight - g.amountWidth - row.labelX);
       marks.push(
         <path
-          id={`dx-cf-${row.entryId}`}
+          id={`dx-cf-${row.id.slice("cf-item-".length)}`}
           data-entrypad-layer="diagnostics"
           data-code={finding.code}
           transform={translate(row.labelX, row.y + BASE + 3.5)}
@@ -642,7 +647,8 @@ export function CashFlow(props: CashFlowProps) {
   const close = () => {
     const id = pickingRef.current;
     setPicking(null);
-    if (id) focusNext.current = `#${cashItemId(id)}`;
+    // The entry's first line, when its cash is split between sections.
+    if (id) focusNext.current = `[data-entrypad-cash-item="${id}"]`;
   };
   const choose = (section: CashFlowSection) => {
     const id = pickingRef.current;

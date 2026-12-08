@@ -13,22 +13,44 @@ export type CashFlowMethod = "direct" | "indirect";
 
 export const cashFlowSections: readonly CashFlowSection[] = ["operating", "investing", "financing"];
 
+/** One section's part of an entry's cash. */
+export interface CashShare {
+  section: CashFlowSection;
+  /** Integer cents: positive for cash received, negative for cash paid. */
+  amount: number;
+  /** For an inferred investing or financing share, the account that decided it. */
+  basis?: Account;
+  /**
+   * When the basis comes from the earlier entry that created a current
+   * balance this entry settles, the current account: Accounts Payable, say,
+   * for equipment bought on account and paid for here.
+   */
+  via?: Account;
+}
+
 /** How an entry that moves cash is placed on the cash flow statement. */
 export interface CashSection {
+  /** The section with the largest share of the entry's cash: all of it, unless `shares` has more than one. */
   section: CashFlowSection;
   /** False when a tag on the entry chose the section. */
   inferred: boolean;
-  /** For an inferred investing or financing section, the account on the other side that decided it. */
+  /** The largest share's basis, as in `shares`. */
   basis?: Account;
+  /** The largest share's via, as in `shares`. */
+  via?: Account;
+  /** The entry's cash by section, in statement order. One share, unless the entry's lines split it. */
+  shares: CashShare[];
 }
 
-/** One entry's effect on cash, as the direct method shows it. */
-export interface CashFlowItem extends CashSection {
+/** One section's part of one entry's cash, as the direct method shows it. */
+export interface CashFlowItem extends CashShare {
   entryId: string;
   date?: string;
   memo?: string;
-  /** Integer cents: positive for cash received, negative for cash paid. */
-  amount: number;
+  /** False when a tag on the entry chose the section. */
+  inferred: boolean;
+  /** True when the entry's cash is split between sections, so the entry has an item in each. */
+  split?: boolean;
 }
 
 export interface CashActivity {
@@ -41,13 +63,14 @@ export interface IndirectOperating {
   netIncome: number;
   /**
    * Items in net income that didn't move cash, such as depreciation (added
-   * back), and income from entries shown under investing or financing,
-   * such as a gain on a sale (taken off). Each is signed by its effect on cash.
+   * back) or the amortization of a bond discount, and income that belongs
+   * to investing or financing, such as a gain on a sale (taken off). Each
+   * is signed by its effect on cash.
    */
   adjustments: StatementLine[];
-  /** Changes in current assets other than cash: an increase is negative. */
+  /** Changes in current assets other than cash, from operating activities: an increase is negative. */
   currentAssets: StatementLine[];
-  /** Changes in current liabilities other than short-term debt: an increase is positive. */
+  /** Changes in current liabilities other than short-term debt, from operating activities: an increase is positive. */
   currentLiabilities: StatementLine[];
   /** Equal to the operating total by the direct method. */
   total: number;
@@ -84,12 +107,12 @@ export interface IndirectCashFlow extends CashFlowBase {
 export type CashFlow = DirectCashFlow | IndirectCashFlow;
 
 /** What a line's account means for the cash flow statement. */
-type Role = "cash" | "income" | "current-asset" | "current-liability" | "investing" | "financing" | "other";
+type Role = "cash" | "income" | "current" | "investing" | "financing" | "other";
 
 const ROLES: Partial<Record<AccountGroup, Role>> = {
   cash: "cash",
-  "current-assets": "current-asset",
-  "current-liabilities": "current-liability",
+  "current-assets": "current",
+  "current-liabilities": "current",
   investments: "investing",
   "property-plant-equipment": "investing",
   "intangible-assets": "investing",
@@ -101,59 +124,95 @@ const ROLES: Partial<Record<AccountGroup, Role>> = {
   dividends: "financing",
 };
 
-function roles(book: Book): Map<string, Role> {
-  const out = new Map<string, Role>();
-  const groupOf = groupsOf(book.chart);
-  for (const account of book.chart) {
-    const group = groupOf.get(account.id)!;
-    out.set(account.id, account.type === "revenue" || account.type === "expense" ? "income" : (ROLES[group] ?? "other"));
+/** Revenue and expense accounts named for a gain or a loss. */
+const GAIN_OR_LOSS = /\b(gains?|loss(es)?)\b/i;
+/** Liabilities named for a discount or a premium on debt. */
+const DISCOUNT_OR_PREMIUM = /\b(discounts?|premiums?)\b/i;
+/** Liabilities named for dividends, such as Dividends Payable. */
+const DIVIDENDS = /\bdividends?\b/i;
+
+interface AccountInfo {
+  account: Account;
+  role: Role;
+  /** A revenue or expense account named for a gain or a loss, which goes with the investing or financing lines of its entry. */
+  gainOrLoss: boolean;
+  /** A financing liability that is a discount or premium on debt, whose amortization goes with the interest in its entry. */
+  discountOrPremium: boolean;
+  /** For a current account, the section of a balance with no entry behind it, such as an opening balance. */
+  fallback: CashFlowSection;
+}
+
+const infoCache = new WeakMap<readonly Account[], Map<string, AccountInfo>>();
+function accountInfo(chart: readonly Account[]): Map<string, AccountInfo> {
+  let out = infoCache.get(chart);
+  if (out) return out;
+  out = new Map();
+  const groupOf = groupsOf(chart);
+  for (const account of chart) {
+    const income = account.type === "revenue" || account.type === "expense";
+    const role: Role = income ? "income" : (ROLES[groupOf.get(account.id)!] ?? "other");
+    const base = account.contraOf === undefined ? undefined : chart.find((a) => a.id === account.contraOf);
+    out.set(account.id, {
+      account,
+      role,
+      gainOrLoss: income && GAIN_OR_LOSS.test(account.name),
+      discountOrPremium:
+        role === "financing" && account.type === "liability" && (base?.type === "liability" || DISCOUNT_OR_PREMIUM.test(account.name)),
+      fallback: role === "current" && account.type === "liability" && DIVIDENDS.test(account.name) ? "financing" : "operating",
+    });
   }
+  infoCache.set(chart, out);
   return out;
 }
 
 const signed = (line: Entry["lines"][number]) => (line.side === "dr" ? line.amount : -line.amount);
 
-/** Cash received less cash paid in one entry. */
-function cashIn(entry: Entry, role: Map<string, Role>): number {
-  let net = 0;
-  for (const line of entry.lines) if (role.get(line.account) === "cash") net += signed(line);
-  return net;
+/** An amount that makes up part of a current account's balance, and where it came from. */
+interface Lot {
+  /** Integer cents, positive. */
+  amount: number;
+  /** 1 for part of a debit balance, -1 for part of a credit balance. */
+  side: 1 | -1;
+  section: CashFlowSection;
+  /** For an investing or financing lot, the account that decided it, such as the Equipment bought on account. */
+  basis?: Account;
+  /** The entry that added it to the balance. */
+  entryId: string;
 }
 
 /**
- * The section for an entry that moves cash. A section tag decides it. An
- * untagged entry is placed by the accounts on its other side when
- * `cashFlow.inferSections` is on: property, plant and equipment,
- * investments and intangibles make it investing; debt, stock and dividends
- * make it financing; anything else, operating. When the setting is off,
- * untagged entries are operating.
+ * Part of one line of an entry, or of one current account's net movement in
+ * the entry, for working out where the entry's cash goes.
  */
-function sectionOf(entry: Entry, book: Book, role: Map<string, Role>, infer: boolean): CashSection {
-  const tag = entry.tags?.find((t: EntryTag): t is CashFlowSection => (cashFlowSections as readonly string[]).includes(t));
-  if (tag) return { section: tag, inferred: false };
-  if (infer) {
-    for (const section of ["investing", "financing"] as const) {
-      const line = entry.lines.find((l) => role.get(l.account) === section);
-      if (line) return { section, inferred: true, basis: book.chart.find((a) => a.id === line.account)! };
-    }
-  }
-  return { section: "operating", inferred: true };
+interface Part {
+  info: AccountInfo;
+  /** The cash this part accounts for: its credit, or minus its debit. Integer cents. */
+  n: number;
+  /** Its section. A flexible part takes the section of whatever it is paired with, or operating. */
+  section: CashFlowSection;
+  /** An addition to a current balance, such as a payable taken on: it goes with what it pays for. */
+  flexible: boolean;
+  basis?: Account;
+  via?: Account;
+  /** What is still to be paired: at the end, this is cash. Always the same sign as `n`, or zero. */
+  left: number;
+  /** The amounts paired with other parts, each in the section it ends up in. */
+  paired: { section: CashFlowSection; amount: number; basis?: Account }[];
 }
 
-/**
- * The section of every entry that moves cash, by entry id. The opening
- * balances and closing entries are left out, as are entries whose cash
- * lines net to zero, such as a transfer between bank accounts.
- */
-export function cashSections(book: Book, settings: EntrypadSettings = defaultSettings(), at?: number): Map<string, CashSection> {
-  const role = roles(book);
-  const out = new Map<string, CashSection>();
-  for (const entry of entriesUpTo(book, at)) {
-    if (entry.id === OPENING_ENTRY_ID || isClosing(entry) || cashIn(entry, role) === 0) continue;
-    out.set(entry.id, sectionOf(entry, book, role, settings.cashFlow.inferSections));
-  }
-  return out;
+interface Options {
+  infer: boolean;
+  split: boolean;
+  trace: boolean;
 }
+
+interface Analysis {
+  direct: DirectCashFlow;
+  indirect: IndirectCashFlow;
+  placed: Map<string, CashSection>;
+}
+
+const isSection = (tag: EntryTag): tag is CashFlowSection => (cashFlowSections as readonly string[]).includes(tag);
 
 /** Adds an amount to an account's line, keeping lines in chart order. */
 function adder(book: Book) {
@@ -172,58 +231,236 @@ function adder(book: Book) {
 
 const total = (lines: { amount: number }[]) => lines.reduce((sum, l) => sum + l.amount, 0);
 
-function compute(book: Book, at: At, infer: boolean): { direct: DirectCashFlow; indirect: IndirectCashFlow } {
-  const role = roles(book);
+/**
+ * Pairs the parts of `xs` with the parts of `ys` that go the other way, in
+ * order, until one side runs out. `record` hears of each pair.
+ */
+function pairUp(xs: readonly Part[], ys: readonly Part[], record: (x: Part, y: Part, amount: number) => void) {
+  for (const x of xs) {
+    for (const y of ys) {
+      if (x.left === 0) break;
+      if (y.left === 0 || Math.sign(x.left) === Math.sign(y.left)) continue;
+      const amount = Math.min(Math.abs(x.left), Math.abs(y.left));
+      x.left -= Math.sign(x.left) * amount;
+      y.left -= Math.sign(y.left) * amount;
+      record(x, y, amount);
+    }
+  }
+}
+
+function compute(book: Book, at: At, o: Options): Analysis {
+  const info = accountInfo(book.chart);
   const activities: Record<CashFlowSection, CashFlowItem[]> = { operating: [], investing: [], financing: [] };
+  const placed = new Map<string, CashSection>();
   const nonCashActivities: NonCashActivity[] = [];
   const adjustments = adder(book);
   const currentAssets = adder(book);
   const currentLiabilities = adder(book);
+  const lots = new Map<string, Lot[]>();
   let beginningCash = 0;
 
-  /** Revenue and expense lines from an entry that the operating section doesn't cover come off net income. */
-  const removeIncome = (entry: Entry) => {
-    for (const line of entry.lines) if (role.get(line.account) === "income") adjustments.add(line.account, signed(line));
+  /** Adds to a current account's balance, first using up any lots on the other side. */
+  const addLot = (account: string, lot: Lot) => {
+    const queue = lots.get(account) ?? [];
+    lots.set(account, queue);
+    while (lot.amount > 0 && queue.length && queue[0]!.side !== lot.side) {
+      const used = Math.min(lot.amount, queue[0]!.amount);
+      lot.amount -= used;
+      queue[0]!.amount -= used;
+      if (queue[0]!.amount === 0) queue.shift();
+    }
+    if (lot.amount > 0) queue.push(lot);
   };
 
   for (const entry of entriesUpTo(book, at)) {
     if (isClosing(entry)) continue;
     const ref = { entryId: entry.id, ...(entry.date !== undefined && { date: entry.date }), ...(entry.memo !== undefined && { memo: entry.memo }) };
-    const cash = cashIn(entry, role);
+    // Lines on accounts outside the chart are left out, as the ledger leaves them out.
+    const known = entry.lines.filter((l) => info.has(l.account));
+    const cash = known.reduce((sum, l) => (info.get(l.account)!.role === "cash" ? sum + signed(l) : sum), 0);
+
     if (entry.id === OPENING_ENTRY_ID) {
       beginningCash += cash;
-      removeIncome(entry);
+      for (const line of known) {
+        const i = info.get(line.account)!;
+        // Revenue in the opening balances is in net income but brought in no cash this period.
+        if (i.role === "income") adjustments.add(line.account, signed(line));
+        else if (i.role === "current" && line.amount) {
+          addLot(line.account, {
+            amount: line.amount,
+            side: line.side === "dr" ? 1 : -1,
+            section: i.fallback,
+            ...(i.fallback !== "operating" && { basis: i.account }),
+            entryId: entry.id,
+          });
+        }
+      }
       continue;
     }
-    const known = entry.lines.filter((l) => role.has(l.account));
-    if (cash !== 0) {
-      const placed = sectionOf(entry, book, role, infer);
-      activities[placed.section].push({ ...ref, ...placed, amount: cash });
-      if (placed.section !== "operating") {
-        removeIncome(entry);
-        continue;
+
+    // Each line other than cash becomes a part with a section.
+    const others = known.filter((l) => info.get(l.account)!.role !== "cash");
+    const hasRole = (role: Role) => others.some((l) => info.get(l.account)!.role === role);
+    const investing = hasRole("investing");
+    const financing = hasRole("financing");
+    const incomeSection = (i: AccountInfo): CashFlowSection =>
+      i.gainOrLoss && investing ? "investing" : i.gainOrLoss && financing ? "financing" : "operating";
+    const operatingIncome = others.some((l) => info.get(l.account)!.role === "income" && incomeSection(info.get(l.account)!) === "operating");
+    const parts: Part[] = [];
+    const part = (i: AccountInfo, n: number, section: CashFlowSection, extra: Partial<Part> = {}) =>
+      parts.push({ info: i, n, section, flexible: false, left: n, paired: [], ...extra });
+    // An entry's lines on one current account are taken together.
+    const currentNet = new Map<string, number>();
+    for (const line of others) {
+      const i = info.get(line.account)!;
+      const n = -signed(line);
+      if (n === 0) continue;
+      if (i.role === "current") currentNet.set(line.account, (currentNet.get(line.account) ?? 0) + n);
+      else if (i.role === "income") part(i, n, incomeSection(i));
+      else if (i.role === "investing") part(i, n, "investing", { basis: i.account });
+      // The amortization of a discount or premium goes with the interest it adjusts.
+      else if (i.role === "financing") part(i, n, i.discountOrPremium && operatingIncome ? "operating" : "financing", { basis: i.account });
+      else part(i, n, "operating");
+    }
+    // A movement against a current balance settles it: the amounts one entry
+    // added, when they match exactly, otherwise the oldest first. Each amount
+    // settled keeps the section it came from. Anything beyond the balance adds to it.
+    for (const [account, n] of currentNet) {
+      if (n === 0) continue;
+      const i = info.get(account)!;
+      const side: 1 | -1 = n < 0 ? 1 : -1;
+      const queue = lots.get(account) ?? [];
+      let rest = Math.abs(n);
+      const settle = (lot: Lot, amount: number) => {
+        const section = o.trace ? lot.section : "operating";
+        const basis = section === "operating" ? undefined : (lot.basis ?? i.account);
+        part(i, -side * amount, section, {
+          ...(basis && { basis }),
+          ...(basis && basis.id !== i.account.id && { via: i.account }),
+        });
+        lot.amount -= amount;
+        rest -= amount;
+      };
+      if (queue.length && queue[0]!.side !== side) {
+        const added = new Map<string, Lot[]>();
+        for (const lot of queue) added.set(lot.entryId, [...(added.get(lot.entryId) ?? []), lot]);
+        const match = [...added.values()].find((group) => group.reduce((sum, l) => sum + l.amount, 0) === rest);
+        for (const lot of match ?? queue) {
+          if (rest === 0) break;
+          settle(lot, Math.min(lot.amount, rest));
+        }
+        lots.set(
+          account,
+          queue.filter((l) => l.amount > 0),
+        );
       }
-    } else {
-      const income = known.filter((l) => role.get(l.account) === "income").reduce((sum, l) => sum + signed(l), 0);
-      const longTerm = known.some((l) => ["investing", "financing"].includes(role.get(l.account)!));
-      // No cash and no effect on net income: an exchange of investing or financing items, disclosed separately.
-      if (income === 0 && longTerm) {
-        nonCashActivities.push(ref);
-        continue;
+      if (rest > 0) parts.push({ info: i, n: -side * rest, section: "operating", flexible: true, left: -side * rest, paired: [] });
+    }
+
+    // Pair the parts that go one way with those that go the other. What is
+    // left over is the entry's cash, in the sections of the parts it is left in.
+    const anchored = (s: CashFlowSection) => parts.filter((p) => !p.flexible && p.section === s);
+    const flexible = parts.filter((p) => p.flexible);
+    const note = (p: Part, section: CashFlowSection, amount: number, basis?: Account) =>
+      p.paired.push({ section, amount: Math.sign(p.n) * amount, ...(basis && { basis }) });
+    // Within a section, such as accumulated depreciation and the equipment it belongs to.
+    for (const s of cashFlowSections) {
+      pairUp(anchored(s), anchored(s), (x, y, a) => {
+        note(x, s, a);
+        note(y, s, a);
+      });
+    }
+    // Investing with financing: equipment bought with a note.
+    pairUp(anchored("investing"), anchored("financing"), (x, y, a) => {
+      note(x, "investing", a);
+      note(y, "financing", a);
+    });
+    // Additions to current balances with what they pay for or come from:
+    // equipment bought on account, a dividend declared, wages owed.
+    for (const s of ["investing", "financing", "operating"] as const) {
+      pairUp(flexible, anchored(s), (x, y, a) => {
+        note(x, s, a, y.basis);
+        note(y, s, a);
+      });
+    }
+    // Other operating lines with investing or financing lines go with them:
+    // depreciation with the accumulated depreciation, a selling cost with the sale.
+    for (const s of ["investing", "financing"] as const) {
+      pairUp(anchored("operating"), anchored(s), (x, y, a) => {
+        note(x, s, a);
+        note(y, s, a);
+      });
+    }
+    // Additions to current balances with each other: supplies bought on account.
+    pairUp(flexible, flexible, (x, y, a) => {
+      note(x, "operating", a);
+      note(y, "operating", a);
+    });
+
+    const home = (p: Part): CashFlowSection => (p.flexible ? "operating" : p.section);
+    // Cash that no line accounts for, in an entry that doesn't balance or
+    // names an account outside the chart, is operating.
+    const unexplained = cash - total(parts.map((p) => ({ amount: p.left })));
+    const natural: CashShare[] = [];
+    for (const s of cashFlowSections) {
+      const left = parts.filter((p) => p.left !== 0 && home(p) === s);
+      const amount = total(left.map((p) => ({ amount: p.left }))) + (s === "operating" ? unexplained : 0);
+      if (!amount) continue;
+      const decided = s === "operating" ? undefined : left.find((p) => p.basis && p.info.role !== "income");
+      natural.push({ section: s, amount, ...(decided && { basis: decided.basis }), ...(decided?.via && { via: decided.via }) });
+    }
+
+    // A tag puts all of the cash in one section; so does turning inference or splitting off.
+    const tag = entry.tags?.find(isSection);
+    const largest = natural.reduce<CashShare | undefined>((a, b) => (a && Math.abs(a.amount) >= Math.abs(b.amount) ? a : b), undefined);
+    const forced: CashFlowSection | undefined =
+      cash === 0 ? undefined : (tag ?? (!o.infer ? "operating" : !o.split && natural.length > 1 ? largest!.section : undefined));
+    if (cash !== 0) {
+      const shares: CashShare[] = !forced
+        ? natural
+        : [{ section: forced, amount: cash, ...(!tag && o.infer && largest?.basis && { basis: largest.basis }), ...(!tag && o.infer && largest?.via && { via: largest.via }) }];
+      const primary = shares.reduce((a, b) => (Math.abs(b.amount) > Math.abs(a.amount) ? b : a));
+      placed.set(entry.id, {
+        section: primary.section,
+        inferred: !tag,
+        ...(primary.basis && { basis: primary.basis }),
+        ...(primary.via && { via: primary.via }),
+        shares,
+      });
+      for (const share of shares) activities[share.section].push({ ...ref, ...share, inferred: !tag, ...(shares.length > 1 && { split: true }) });
+    }
+
+    // The indirect method: each part's amounts, in the sections they end up in.
+    for (const p of parts) {
+      const chunks = forced ? [{ section: forced, amount: p.n }] : [...p.paired, { section: home(p), amount: p.left }];
+      const id = p.info.account.id;
+      for (const c of chunks) {
+        if (c.amount === 0) continue;
+        if (p.info.role === "income") {
+          // Income that belongs to investing or financing, such as a gain on a sale, comes off net income.
+          if (c.section !== "operating") adjustments.add(id, -c.amount);
+        } else if (c.section === "operating") {
+          if (p.info.role !== "current") adjustments.add(id, c.amount);
+          else (p.info.account.type === "asset" ? currentAssets : currentLiabilities).add(id, c.amount);
+        }
+      }
+      // An addition to a current balance is remembered with the section it came from.
+      if (p.flexible) {
+        const side: 1 | -1 = p.n < 0 ? 1 : -1;
+        const from = [...p.paired, { section: home(p), amount: p.left }];
+        for (const c of from) {
+          if (c.amount === 0) continue;
+          const section = forced ?? c.section;
+          const basis = "basis" in c && section === c.section ? c.basis : undefined;
+          addLot(id, { amount: Math.abs(c.amount), side, section, ...(basis && { basis }), entryId: entry.id });
+        }
       }
     }
 
-    // What remains is in the operating section: the entry's lines other than
-    // cash and income are the adjustments that turn net income into cash.
-    const working = known.filter((l) => ["current-asset", "current-liability"].includes(role.get(l.account)!));
-    const others = known.filter((l) => ["investing", "financing", "other"].includes(role.get(l.account)!));
-    for (const line of working) (role.get(line.account) === "current-asset" ? currentAssets : currentLiabilities).add(line.account, -signed(line));
-    if (!others.length) continue;
-    if (cash === 0 && !working.length) {
-      // A non-cash charge such as depreciation: shown as the expense added back.
-      for (const line of known) if (role.get(line.account) === "income") adjustments.add(line.account, signed(line));
-    } else {
-      for (const line of others) adjustments.add(line.account, -signed(line));
+    // No cash and no effect on net income: an exchange of investing or financing items, disclosed separately.
+    if (cash === 0) {
+      const income = known.reduce((sum, l) => (info.get(l.account)!.role === "income" ? sum + signed(l) : sum), 0);
+      if (income === 0 && (investing || financing)) nonCashActivities.push(ref);
     }
   }
 
@@ -243,11 +480,39 @@ function compute(book: Book, at: At, infer: boolean): { direct: DirectCashFlow; 
     total: 0,
   };
   indirect.total = netIncome + total(indirect.adjustments) + total(indirect.currentAssets) + total(indirect.currentLiabilities);
-  return { direct: { method: "direct", operating, ...base }, indirect: { method: "indirect", operating: indirect, ...base } };
+  return { direct: { method: "direct", operating, ...base }, indirect: { method: "indirect", operating: indirect, ...base }, placed };
 }
 
-const inferring = memo((book: Book, at: At) => compute(book, at, true));
-const tagsOnly = memo((book: Book, at: At) => compute(book, at, false));
+const analyses = new Map<string, (book: Book, at?: number) => Analysis>();
+
+function analysed(book: Book, at: number | undefined, settings: EntrypadSettings): Analysis {
+  // Settings saved before a setting existed leave it out: it takes its default.
+  const o: Options = {
+    infer: settings.cashFlow?.inferSections !== false,
+    split: settings.cashFlow?.splitEntries !== false,
+    trace: settings.cashFlow?.traceBalances !== false,
+  };
+  const key = `${+o.infer}${+o.split}${+o.trace}`;
+  let analyse = analyses.get(key);
+  if (!analyse) analyses.set(key, (analyse = memo((b: Book, a: At) => compute(b, a, o))));
+  return analyse(book, at);
+}
+
+/**
+ * Where each entry that moves cash goes on the statement of cash flows, by
+ * entry id. The opening balances and closing entries are left out, as are
+ * entries whose cash lines net to zero, such as a transfer between bank accounts.
+ *
+ * A section tag puts all of an entry's cash in that section. Otherwise, with
+ * `cashFlow.inferSections` on, each of the entry's other lines has a section
+ * and the cash is split between them, so a loan payment's interest is
+ * operating and its principal financing (see `docs/shorthand.md`). With
+ * `cashFlow.splitEntries` off, all of the cash goes to the section with the
+ * largest share; with `cashFlow.inferSections` off, untagged entries are operating.
+ */
+export function cashSections(book: Book, settings: EntrypadSettings = defaultSettings(), at?: number): Map<string, CashSection> {
+  return analysed(book, at, settings).placed;
+}
 
 /**
  * The statement of cash flows after the first `at` entries, by the direct
@@ -260,6 +525,6 @@ export function cashFlow(book: Book, method: "direct", at?: number, settings?: E
 export function cashFlow(book: Book, method: "indirect", at?: number, settings?: EntrypadSettings): IndirectCashFlow;
 export function cashFlow(book: Book, method: CashFlowMethod, at?: number, settings?: EntrypadSettings): CashFlow;
 export function cashFlow(book: Book, method: CashFlowMethod, at?: number, settings: EntrypadSettings = defaultSettings()): CashFlow {
-  const both = (settings.cashFlow.inferSections ? inferring : tagsOnly)(book, at);
+  const both = analysed(book, at, settings);
   return method === "direct" ? both.direct : both.indirect;
 }

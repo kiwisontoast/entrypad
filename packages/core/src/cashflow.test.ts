@@ -187,6 +187,335 @@ describe("cashFlow, indirect method", () => {
   });
 });
 
+const sections = (flow: { operating: { total: number }; investing: { total: number }; financing: { total: number } }) => [
+  flow.operating.total,
+  flow.investing.total,
+  flow.financing.total,
+];
+const settingsWith = (changes: Record<string, boolean>) => Object.entries(changes).reduce((s, [k, v]) => setSetting(s, k, v), defaultSettings());
+const everySetting = [true, false].flatMap((infer) =>
+  [true, false].flatMap((split) =>
+    [true, false].map((trace) => settingsWith({ "cashFlow.inferSections": infer, "cashFlow.splitEntries": split, "cashFlow.traceBalances": trace })),
+  ),
+);
+const hintsFor = (b: Book, settings = defaultSettings()) =>
+  diagnose(b, settings)
+    .filter((d) => d.code === "inferred-cash-section")
+    .map((d) => [d.target.entry, d.message]);
+
+describe("entries whose cash belongs to more than one section", () => {
+  const loan = read(`book "B" period 2026-01-01..2026-12-31
+open Cash 10,000
+open Notes Payable 10,000
+
+Mar 31 Loan payment
+  Notes Payable      900
+  Interest Expense   100
+      Cash               1,000
+`);
+
+  it("puts the interest in a loan payment under operating activities and the principal under financing", () => {
+    const flow = cashFlow(loan, "direct");
+    expect(sections(flow)).toEqual([-100_00, 0, -900_00]);
+    expect(flow.operating.items).toEqual([expect.objectContaining({ entryId: "e1", amount: -100_00, inferred: true, split: true })]);
+    expect(flow.financing.items).toEqual([expect.objectContaining({ entryId: "e1", amount: -900_00, basis: expect.objectContaining({ id: "notes-payable" }) })]);
+    expect(cashSections(loan).get("e1")).toMatchObject({ section: "financing", inferred: true, shares: [{ section: "operating", amount: -100_00 }, { section: "financing", amount: -900_00 }] });
+    const indirect = cashFlow(loan, "indirect").operating;
+    expect([indirect.netIncome, indirect.adjustments, indirect.total]).toEqual([-100_00, [], -100_00]);
+  });
+
+  it("says how a split entry's cash was divided, and offers the largest share's tag first", () => {
+    const [hint] = diagnose(loan).filter((d) => d.code === "inferred-cash-section");
+    expect(hint!.message).toBe("This entry has no cash flow tag, so its cash is split by its lines: $100 under operating activities and $900 under financing activities");
+    expect(hint!.fixes!.map((f) => f.label)).toEqual(["Tag it [financing]", "Tag it [operating]", "Tag it [investing]"]);
+  });
+
+  it("puts all of the cash in one section when the entry is tagged, or when splitting is off", () => {
+    const tagged = read("open Cash 10,000\nopen Notes Payable 10,000\n\nMar 31 Loan payment [operating]: Notes Payable 900, Interest Expense 100 / Cash 1,000\n");
+    expect(sections(cashFlow(tagged, "direct"))).toEqual([-1_000_00, 0, 0]);
+    expect(cashFlow(tagged, "indirect").operating.adjustments.map((l) => [l.account.id, l.amount])).toEqual([["notes-payable", -900_00]]);
+    const whole = settingsWith({ "cashFlow.splitEntries": false });
+    expect(sections(cashFlow(loan, "direct", undefined, whole))).toEqual([0, 0, -1_000_00]);
+    expect(cashSections(loan, whole).get("e1")).toMatchObject({ section: "financing", basis: { id: "notes-payable" }, shares: [{ section: "financing", amount: -1_000_00 }] });
+    expect(hintsFor(loan, whole)).toEqual([["e1", "This entry has no cash flow tag, so it's shown under financing activities because of Notes Payable"]]);
+  });
+
+  it("puts bond interest paid under operating activities when the entry amortises a discount", () => {
+    const book = read(`book "B" period 2026-01-01..2026-12-31
+account "Discount on Bonds Payable" liability contra "Bonds Payable"
+open Cash 10,000
+open Equipment 100,000
+open Discount on Bonds Payable 5,000
+open Bonds Payable 100,000
+open Common Stock 15,000
+
+Jun 30 Semiannual bond interest
+  Interest Expense   4,200
+      Cash                         4,000
+      Discount on Bonds Payable      200
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([-4_000_00, 0, 0]);
+    const indirect = cashFlow(book, "indirect").operating;
+    // The amortisation is added back, as the textbooks show it.
+    expect(amounts(indirect.adjustments)).toEqual([["discount-on-bonds-payable", 200_00]]);
+    expect(indirect.total).toBe(-4_000_00);
+    expect(hintsFor(book)).toEqual([["e1", "This entry has no cash flow tag, so it's shown under operating activities"]]);
+  });
+
+  it("treats a premium's amortisation like a discount's, so the whole coupon is operating", () => {
+    const book = read(`account "Premium on Bonds Payable" liability group long-term-liabilities
+open Cash 10,000
+open Equipment 93,000
+open Premium on Bonds Payable 3,000
+open Bonds Payable 100,000
+
+Jun 30 Semiannual bond interest
+  Interest Expense           3,800
+  Premium on Bonds Payable     200
+      Cash                         4,000
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([-4_000_00, 0, 0]);
+    expect(amounts(cashFlow(book, "indirect").operating.adjustments)).toEqual([["premium-on-bonds-payable", -200_00]]);
+  });
+
+  it("keeps the principal of a payment that also amortises a discount on the note apart from the interest", () => {
+    const book = read(`account "Discount on Notes Payable" liability contra "Notes Payable"
+open Cash 5,000
+open Notes Payable 5,000
+
+Mar 31 Pay the note's first instalment
+  Notes Payable                900
+  Interest Expense             120
+      Discount on Notes Payable       20
+      Cash                         1,000
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([-100_00, 0, -900_00]);
+  });
+
+  it("keeps a gain or a loss on a sale with the investing proceeds, without a tag", () => {
+    const book = read(`account "Gain on Sale of Equipment" revenue group other-revenue
+account "Loss on Sale of Equipment" expense group other-expenses
+open Cash 1,000
+open Equipment 6,000
+open Accumulated Depreciation, Equipment 2,000
+open Common Stock 5,000
+
+Mar 1 Sell the old oven
+  Cash 2,500
+  Accumulated Depreciation, Equipment 1,000
+      Equipment 3,000
+      Gain on Sale of Equipment 500
+
+Mar 2 Sell the old mixer
+  Cash 1,500
+  Accumulated Depreciation, Equipment 1,000
+  Loss on Sale of Equipment 500
+      Equipment 3,000
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([0, 4_000_00, 0]);
+    const indirect = cashFlow(book, "indirect").operating;
+    expect(amounts(indirect.adjustments)).toEqual([
+      ["gain-on-sale-of-equipment", -500_00],
+      ["loss-on-sale-of-equipment", 500_00],
+    ]);
+    expect(indirect.total).toBe(0);
+  });
+
+  it("keeps the cash from a sale with the investing proceeds when a selling cost is taken out of it", () => {
+    const book = read(`account "Commission Expense" expense
+open Cash 1,000
+open Equipment 3,000
+open Common Stock 4,000
+
+Mar 1 Sell the old oven, less the dealer's fee
+  Cash 2,900
+  Commission Expense 100
+      Equipment 3,000
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([0, 2_900_00, 0]);
+    expect(amounts(cashFlow(book, "indirect").operating.adjustments)).toEqual([["commission-expense", 100_00]]);
+  });
+});
+
+describe("payments and collections of current balances", () => {
+  it("classifies paying a declared dividend as financing, with no change in Dividends Payable", () => {
+    const book = read(`book "B" period 2026-01-01..2026-12-31
+account "Dividends Payable" liability
+open Cash 10,000
+open Common Stock 10,000
+
+Mar 1 Declare a dividend
+  Dividends    1,000
+      Dividends Payable   1,000
+
+Mar 20 Pay the dividend
+  Dividends Payable   1,000
+      Cash                1,000
+`);
+    const flow = cashFlow(book, "indirect");
+    expect(sections(flow)).toEqual([0, 0, -1_000_00]);
+    expect(flow.operating.currentLiabilities).toEqual([]);
+    expect(hintsFor(book)).toEqual([["e2", "This entry has no cash flow tag, so it's shown under financing activities because the Dividends Payable it settles was for Dividends"]]);
+  });
+
+  it("classifies paying for equipment bought on account as investing", () => {
+    const book = read(`book "B" period 2026-01-01..2026-12-31
+open Cash 10,000
+open Common Stock 10,000
+
+Mar 1 Buy equipment on account
+  Equipment    4,000
+      Accounts Payable   4,000
+
+Mar 20 Pay for the equipment
+  Accounts Payable   4,000
+      Cash               4,000
+`);
+    const flow = cashFlow(book, "indirect");
+    expect(sections(flow)).toEqual([0, -4_000_00, 0]);
+    expect(flow.operating.currentLiabilities).toEqual([]);
+    expect(cashSections(book).get("e2")).toMatchObject({ section: "investing", basis: { id: "equipment" }, via: { id: "accounts-payable" } });
+  });
+
+  it("settles the amount one entry added when a payment matches it, and otherwise the oldest amounts first", () => {
+    const book = read(`open Cash 20,000
+open Common Stock 20,000
+
+Mar 1 Flour on account: Supplies 2,000 / Accounts Payable 2,000
+
+Mar 2 Oven on account: Equipment 4,000 / Accounts Payable 4,000
+
+Mar 3 Sugar on account: Supplies 1,000 / Accounts Payable 1,000
+
+Mar 10 Pay for the oven: Accounts Payable 4,000 / Cash 4,000
+
+Mar 12 Pay for the flour: Accounts Payable 1,500 / Cash 1,500
+
+Mar 14 Mixer on account: Equipment 3,000 / Accounts Payable 3,000
+
+Mar 20 Pay the rest: Accounts Payable 4,500 / Cash 4,500
+`);
+    const placed = cashSections(book);
+    expect(placed.get("e4")!.shares).toEqual([expect.objectContaining({ section: "investing", amount: -4_000_00 })]);
+    expect(placed.get("e5")!.shares).toEqual([{ section: "operating", amount: -1_500_00 }]);
+    // The 500 of flour and the 1,000 of sugar are older than the mixer.
+    expect(placed.get("e7")!.shares.map((s) => [s.section, s.amount])).toEqual([
+      ["operating", -1_500_00],
+      ["investing", -3_000_00],
+    ]);
+    const flow = cashFlow(book, "indirect");
+    expect(sections(flow)).toEqual([-3_000_00, -7_000_00, 0]);
+    expect(amounts(flow.operating.currentAssets)).toEqual([["supplies", -3_000_00]]);
+    expect(flow.operating.currentLiabilities).toEqual([]);
+  });
+
+  it("treats an opening balance of dividends payable as financing, and other opening balances as operating", () => {
+    const book = read(`account "Dividends Payable" liability
+open Cash 5,000
+open Dividends Payable 800
+open Accounts Payable 300
+open Common Stock 3,900
+
+Jan 5 Pay last year's dividend: Dividends Payable 800 / Cash 800
+
+Jan 6 Pay the supplier: Accounts Payable 300 / Cash 300
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([-300_00, 0, -800_00]);
+    expect(hintsFor(book)[0]).toEqual(["e1", "This entry has no cash flow tag, so it's shown under financing activities because of Dividends Payable"]);
+    expect(amounts(cashFlow(book, "indirect").operating.currentLiabilities)).toEqual([["accounts-payable", -300_00]]);
+  });
+
+  it("classifies collecting a note taken for equipment sold as investing", () => {
+    const book = read(`open Cash 1,000
+open Equipment 3,000
+open Accumulated Depreciation, Equipment 1,000
+open Common Stock 3,000
+
+Mar 1 Sell the old van for a note: Notes Receivable 2,000, Accumulated Depreciation, Equipment 1,000 / Equipment 3,000
+
+Jun 1 Collect the note: Cash 2,000 / Notes Receivable 2,000
+`);
+    const flow = cashFlow(book, "indirect");
+    expect(sections(flow)).toEqual([0, 2_000_00, 0]);
+    expect(flow.operating.currentAssets).toEqual([]);
+  });
+
+  it("classifies these payments as operating when tracing is off", () => {
+    const book = read("open Cash 9,000\nopen Common Stock 9,000\n\nMar 1 Oven on account: Equipment 4,000 / Accounts Payable 4,000\n\nMar 20 Pay for the oven: Accounts Payable 4,000 / Cash 4,000\n");
+    const off = settingsWith({ "cashFlow.traceBalances": false });
+    const flow = cashFlow(book, "indirect", undefined, off);
+    expect(sections(flow)).toEqual([-4_000_00, 0, 0]);
+    expect(amounts(flow.operating.currentLiabilities)).toEqual([["accounts-payable", -4_000_00]]);
+  });
+});
+
+describe("the direct and indirect methods", () => {
+  const mixed = read(`account "Discount on Bonds Payable" liability contra "Bonds Payable"
+account "Dividends Payable" liability
+account "Gain on Sale of Equipment" revenue group other-revenue
+open Cash 50,000
+open Equipment 20,000
+open Accumulated Depreciation, Equipment 4,000
+open Discount on Bonds Payable 2,000
+open Bonds Payable 40,000
+open Notes Payable 10,000
+open Accounts Payable 1,000
+open Dividends Payable 500
+open Retained Earnings 16,500
+
+Jan 3 Loan payment: Notes Payable 900, Interest Expense 100 / Cash 1,000
+
+Jan 4 Oven, part cash, part on account and part on a note: Equipment 9,000 / Cash 3,000, Accounts Payable 2,000, Notes Payable 4,000
+
+Jan 5 Supplies on account: Supplies 700 / Accounts Payable 700
+
+Jan 9 Pay the supplier: Accounts Payable 3,000 / Cash 3,000
+
+Jan 12 Sales: Cash 6,000, Accounts Receivable 1,000 / Sales Revenue 7,000
+
+Jan 15 Bond interest: Interest Expense 2,100 / Cash 2,000, Discount on Bonds Payable 100
+
+Jan 18 Declare a dividend: Retained Earnings 1,200 / Dividends Payable 1,200
+
+Jan 20 Pay the dividends: Dividends Payable 1,700 / Cash 1,700
+
+Jan 25 Sell a truck: Cash 3,500, Accumulated Depreciation, Equipment 2,000 / Equipment 5,000, Gain on Sale of Equipment 500
+
+Jan 31 Depreciation: Depreciation Expense 300 / Accumulated Depreciation, Equipment 300
+
+Jan 31 Wages: Wages Expense 2,000 / Cash 1,600, Wages Payable 400
+`);
+
+  it("agree after every entry, whatever the settings", () => {
+    for (const settings of everySetting) {
+      for (let at = 0; at <= mixed.entries.length; at++) {
+        const direct = cashFlow(mixed, "direct", at, settings);
+        const indirect = cashFlow(mixed, "indirect", at, settings);
+        expect(indirect.operating.total, `after ${at}`).toBe(direct.operating.total);
+        expect(direct.endingCash, `after ${at}`).toBe(ledger(mixed, at).get("cash")!.balance);
+        for (const [id, placed] of cashSections(mixed, settings, at)) {
+          const entry = mixed.entries.find((e) => e.id === id)!;
+          const cash = entry.lines.filter((l) => l.account === "cash").reduce((s, l) => s + (l.side === "dr" ? l.amount : -l.amount), 0);
+          expect(placed.shares.reduce((s, share) => s + share.amount, 0), id).toBe(cash);
+          for (const share of placed.shares) expect(Math.sign(share.amount), id).toBe(Math.sign(cash));
+        }
+      }
+    }
+  });
+
+  it("split this book's entries as an accountant would", () => {
+    const flow = cashFlow(mixed, "indirect");
+    expect(sections(flow)).toEqual([
+      // 6,000 of sales, less 100 and 2,000 of interest, the 1,000 owed to the supplier at the start, and 1,600 of wages.
+      6_000_00 - 100_00 - 2_000_00 - 1_000_00 - 1_600_00,
+      // The oven's 3,000 in cash and the 2,000 owed for it, which the supplier's payment settles after the 1,000, less the truck's 3,500.
+      -3_000_00 - 2_000_00 + 3_500_00,
+      // The note's 900, and 1,700 of dividends.
+      -900_00 - 1_700_00,
+    ]);
+  });
+});
+
 describe("inferred-cash-section", () => {
   const src = "Jan 2 Buy a van: Equipment 12,000 / Cash 12,000\n\nJan 3 Pay rent [operating]: Rent Expense 500 / Cash 500\n\nJan 4 Wages: Wages Expense 300 / Cash 300\n";
   const b = read(src);

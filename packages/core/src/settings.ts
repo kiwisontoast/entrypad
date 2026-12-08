@@ -76,6 +76,10 @@ export interface EntrypadSettings {
   cashFlow: {
     /** Place an untagged entry that moves cash by the accounts on its other side. */
     inferSections: boolean;
+    /** Split an untagged entry's cash between sections by its lines, rather than putting all of it in the section with the largest share. */
+    splitEntries: boolean;
+    /** A payment or collection of a current balance takes the section of the entry that created the balance, rather than operating. */
+    traceBalances: boolean;
   };
   spreadsheet: {
     /** How pasted rows are grouped into entries. */
@@ -185,7 +189,7 @@ function coreDefaults(): EntrypadSettings {
       exportCurrencySymbol: true,
     },
     balanceSheet: { overdrafts: "per-account" },
-    cashFlow: { inferSections: true },
+    cashFlow: { inferSections: true, splitEntries: true, traceBalances: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: {
       showDiagnostics: true,
@@ -477,6 +481,24 @@ export const settingsSpec: readonly SettingSpec[] = [
     label: "Infer the cash flow section of untagged entries",
     description:
       "An entry that moves cash without an operating, investing or financing tag is placed by the accounts on its other side. When off, it is shown under operating activities.",
+    scope: "file",
+    ...onOff,
+  },
+  {
+    key: "cashFlow.splitEntries",
+    group: "Statements",
+    label: "Split an entry's cash between sections by its lines",
+    description:
+      "A loan payment's interest is shown under operating activities and its principal under financing activities. When off, all of an untagged entry's cash goes to the section with the largest share.",
+    scope: "file",
+    ...onOff,
+  },
+  {
+    key: "cashFlow.traceBalances",
+    group: "Statements",
+    label: "Classify payments of payables and receivables by where they came from",
+    description:
+      "Paying for equipment bought on account is an investing activity, and paying a declared dividend is a financing activity. When off, paying or collecting any current balance is an operating activity.",
     scope: "file",
     ...onOff,
   },

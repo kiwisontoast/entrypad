@@ -316,15 +316,30 @@ Cash overdrawn at the bank is a liability under US GAAP, not negative cash. A `c
 
 The statement of cash flows covers every entry that moves cash, meaning one whose lines on `cash` accounts don't net to zero. Cash from the opening balances is the beginning cash, and beginning cash plus the net change is the ending cash. Closing entries are left out.
 
-Each entry that moves cash falls in one section: operating, investing or financing. The `operating`, `investing` or `financing` tag on the entry decides it. An entry without one of these tags is placed by the accounts on its other side:
+An `operating`, `investing` or `financing` tag on an entry puts all of its cash in that section. In an entry without one of these tags, each line other than cash has a section, from its account's statement group:
 
-| Other side includes | Section |
+| Account | Section |
 | --- | --- |
 | A `property-plant-equipment`, `investments` or `intangible-assets` account | Investing |
 | A `short-term-debt`, `long-term-liabilities`, `contributed-capital`, `retained-earnings` or `dividends` account | Financing |
-| Anything else | Operating |
+| Revenue and expenses, current assets and liabilities, and anything else | Operating |
 
-Investing is checked first, so a purchase of equipment paid partly with a note is investing. Each untagged entry gets an `inferred-cash-section` hint, with fixes that add the tag. With `cashFlow.inferSections` off, untagged entries are operating.
+The entry's cash is then split between the sections, each taking the cash its own lines account for. This follows US GAAP, under which interest paid is an operating cash flow and repaying the principal of a loan is a financing one, so this payment is 100 under operating activities and 900 under financing activities:
+
+```
+Mar 31 Loan payment
+  Notes Payable          900
+  Interest Expense       100
+      Cash                     1,000
+```
+
+Three kinds of line take their section from the rest of the entry, or from an earlier one:
+
+- A gain or a loss, meaning a revenue or expense account with "Gain" or "Loss" in its name, goes with the investing or financing lines of its entry. All of the cash from selling equipment is then investing.
+- The amortisation of a discount or premium on debt goes with the interest in its entry, so the whole coupon paid on a bond is operating. A discount or premium is a liability that is a contra account of another liability, or that has "Discount" or "Premium" in its name.
+- Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance: paying for equipment bought on account is investing, and paying a declared dividend is financing. A payment that matches the amount one entry added to the balance, such as one invoice, settles that amount; otherwise the oldest amounts are settled first. Opening balances are operating, apart from a liability with "Dividend" in its name, which is financing.
+
+Some entries are partly settled without cash, such as a van bought partly with a note. When lines in different sections go opposite ways, they are set against each other before the cash is split: investing lines against financing lines first, then an addition to a current balance against what it pays for or came from, then other operating lines against investing or financing lines, as depreciation is set against accumulated depreciation, or a dealer's fee against the sale it was taken out of.
 
 ```
 Mar 4  Buy a delivery van, part on a note
@@ -337,13 +352,15 @@ Mar 9  Customer deposits for spring orders   [operating]
       Unearned Revenue            2,500
 ```
 
-The 4 March entry has no tag, so it is shown under investing activities because of Equipment. The 9 March entry is operating because its tag says so.
+The 4 March entry has no tag, so its 6,000 of cash is shown under investing activities because of Equipment, and the note pays for the rest. The 9 March entry is operating because its tag says so.
 
-The direct method lists each entry's cash under its section. The indirect method builds the operating section from net income instead:
+Each untagged entry gets an `inferred-cash-section` hint that says where its cash went and why, with fixes that add a tag. With `cashFlow.splitEntries` off, all of an untagged entry's cash goes to the section with the largest share. With `cashFlow.traceBalances` off, paying or collecting a current balance is operating. With `cashFlow.inferSections` off, untagged entries are operating.
+
+The direct method lists each entry's cash under its section, with a line in each section for an entry whose cash is split. The indirect method builds the operating section from net income instead:
 
 - Net income, from the income statement.
-- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account. Income from entries shown under investing or financing, such as a gain on the sale of equipment, is taken off.
-- Changes in current assets other than cash, and in current liabilities other than short-term debt. These come from the operating entries and from entries that don't move cash, so a liability taken on to buy equipment isn't counted as an operating change.
+- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off.
+- Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
 
 Both methods give the same operating total, and so the same net change in cash. An entry that doesn't move cash and doesn't affect net income, but involves an investing or financing account, such as land bought by issuing stock, is listed separately as a non-cash investing and financing activity.
 
@@ -412,7 +429,9 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `autofix.inferBlankAmount` | `on` | The one blank amount in an entry is filled in. When off, it stays blank and the entry is flagged as unbalanced. |
 | `diagnostics.<code>` | as listed under [Errors](#errors-and-how-the-parser-recovers) | The severity of each check: `error`, `warning`, `hint` or `off`. |
 | `balanceSheet.overdrafts` | `per-account` | Each overdrawn `cash` account is shown as a bank overdraft under current liabilities, or the cash accounts are offset against each other and only a negative total is (`net`). |
-| `cashFlow.inferSections` | `on` | An untagged entry that moves cash is placed in a cash flow section by the accounts on its other side. When off, it is operating. |
+| `cashFlow.inferSections` | `on` | An untagged entry that moves cash is placed in a cash flow section by its other lines. When off, it is operating. |
+| `cashFlow.splitEntries` | `on` | An untagged entry's cash is split between sections by its lines, so a loan payment's interest is operating and its principal financing. When off, all of it goes to the section with the largest share. |
+| `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance. When off, it is operating. |
 | `schedules.firstMonth` | `full-month` | The month an asset is placed in service is depreciated in full, or depreciation starts the month after (`next-month`). |
 | `hledger.importMatch` | `last-segment` | Imported account names match by their last part, or by the `full-name`. |
 | `hledger.keepUnsupportedAsComments` | `on` | Unused imported directives are kept as comments rather than dropped. |

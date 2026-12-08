@@ -272,10 +272,18 @@ const inferredCashSection: Rule<Book> = {
     for (const [id, placed] of cashSections(book, settings)) {
       if (!placed.inferred) continue;
       const entry = byId.get(id)!;
-      const because = placed.basis ? ` because of ${placed.basis.name}` : "";
+      const because = !placed.basis
+        ? ""
+        : placed.via
+          ? ` because the ${placed.via.name} it settles was for ${placed.basis.name}`
+          : ` because of ${placed.basis.name}`;
+      const shares = placed.shares.map((s) => `${dollars(Math.abs(s.amount))} under ${s.section} activities`);
       const order = [placed.section, ...cashFlowSections.filter((s) => s !== placed.section)];
       out.push({
-        message: `This entry has no cash flow tag, so it's shown under ${placed.section} activities${because}`,
+        message:
+          shares.length > 1
+            ? `This entry has no cash flow tag, so its cash is split by its lines: ${shares.slice(0, -1).join(", ")} and ${shares.at(-1)}`
+            : `This entry has no cash flow tag, so it's shown under ${placed.section} activities${because}`,
         target: entryTarget(entry),
         fixes: order.map((section) => ({
           label: `Tag it [${section}]`,
