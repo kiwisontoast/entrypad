@@ -1,5 +1,5 @@
-import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import { isGroupFor } from "./groups.js";
+import { defaultChart } from "./packs.js";
 import { groupThousands } from "./money.js";
 import { looksLikeAmount } from "./parse/amount.js";
 import { assetKeywords } from "./parse/asset.js";
@@ -16,7 +16,7 @@ export interface FormatOptions {
   settings?: EntrypadSettings;
   /** `show` lines, written at the end. */
   shows?: readonly Show[];
-  /** The chart the book started from; only accounts that differ from it get `account` lines. Defaults to the US GAAP intro chart. */
+  /** The chart the book started from; only accounts that differ from it get `account` lines. Defaults to the US GAAP intro chart with the registered packs' accounts. */
   baseChart?: readonly Account[];
   newline?: "\n" | "\r\n";
 }
@@ -210,7 +210,7 @@ export function formatShow(show: Show): string {
 export function format(book: Book, options: FormatOptions = {}): string {
   const nl = options.newline ?? "\n";
   const settings = options.settings ?? defaultSettings();
-  const baseChart = options.baseChart ?? usGaapIntroChart;
+  const baseChart = options.baseChart ?? defaultChart();
   const sections: string[] = [];
 
   const head: string[] = [];

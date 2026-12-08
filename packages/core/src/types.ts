@@ -15,6 +15,14 @@ export interface Account {
   contraOf?: string;
   /** Other names the parser accepts, e.g. "A/R". */
   aliases?: string[];
+  /**
+   * True when the account's balance can fall on either side, as a cost
+   * variance's can (a favourable variance credits it). `normal` still sets
+   * which side counts as positive in balances and statements, but the
+   * `odd-side` and `abnormal-balance` checks leave the account alone. Set by
+   * packs (`Pack.accounts`); an `account` line doesn't.
+   */
+  eitherSide?: boolean;
 }
 
 export interface Line {

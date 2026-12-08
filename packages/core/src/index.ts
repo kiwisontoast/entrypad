@@ -14,7 +14,7 @@ export type {
   SourceRange,
 } from "./types.js";
 export { registerPack } from "./register.js";
-export { registeredPacks, unregisterPack } from "./packs.js";
+export { defaultChart, registeredPacks, unregisterPack } from "./packs.js";
 export type {
   BlockReader,
   DirectiveReader,

@@ -1,10 +1,10 @@
 import { matchAccount } from "./accounts.js";
 import { joinBlocks } from "./blocks.js";
 import type { BlockLine } from "./blocks.js";
-import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "./diagnostics.js";
 import { formatAmount, formatEntry } from "./format.js";
 import type { EntryContext } from "./format.js";
+import { defaultChart } from "./packs.js";
 import { looksLikeAmount, parseAmount } from "./parse/amount.js";
 import { inferYear, isoDate, isRealDate, readDateMark } from "./parse/date.js";
 import { parse } from "./parse/parse.js";
@@ -65,6 +65,7 @@ export interface RowImportOptions {
   mapping?: RowMapping;
   /** Whether the first row is a header. Detected when left out. */
   header?: boolean;
+  /** The chart to match account names against. Defaults to the US GAAP intro chart with the registered packs' accounts. */
   chart?: readonly Account[];
   /** The period of the book the rows go into, for dates written without a year. */
   period?: { start: string; end: string };
@@ -381,7 +382,7 @@ export function readBack(shorthand: string, settings: EntrypadSettings, chart: r
  * reported and left out, and the rest are imported.
  */
 export function importRows(text: string, settings: EntrypadSettings = defaultSettings(), options: RowImportOptions = {}): RowImport {
-  const chart = options.chart ?? usGaapIntroChart;
+  const chart = options.chart ?? defaultChart();
   const findings: Finding[] = [];
   const ambiguous: RowAmbiguity[] = [];
   const start = text.startsWith(BOM) ? 1 : 0;

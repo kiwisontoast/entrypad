@@ -165,7 +165,7 @@ const abnormalBalance: Rule<Book> = {
     const out: RuleFinding[] = [];
     const byEntry = new Map(book.entries.map((e) => [e.id, e]));
     for (const row of balances(book).values()) {
-      if (row.balance >= 0) continue;
+      if (row.balance >= 0 || row.account.eitherSide) continue;
       // Point at the posting after which the balance turned abnormal for good.
       let running = 0;
       let culprit = row.postings[0];
@@ -200,7 +200,7 @@ const oddSide: Rule<Book> = {
       if (entry.tags?.includes("closing")) continue;
       entry.lines.forEach((line, index) => {
         const account = chart.get(line.account);
-        if (!account || (account.type !== "revenue" && account.type !== "expense")) return;
+        if (!account || account.eitherSide || (account.type !== "revenue" && account.type !== "expense")) return;
         const normal = account.normal === "debit" ? "dr" : "cr";
         if (line.side === normal) return;
         const verb = line.side === "dr" ? "debited" : "credited";

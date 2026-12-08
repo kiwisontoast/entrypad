@@ -1,10 +1,9 @@
 import { matchAccount, normaliser } from "../accounts.js";
 import { groupsFor, isGroupFor } from "../groups.js";
-import { usGaapIntroChart } from "../charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "../diagnostics.js";
 import { defaultSettings, parseSettingText, setSetting, settingSpec } from "../settings.js";
 import type { EntrypadSettings, SettingValue } from "../settings.js";
-import { packBlockReaders, packDirectiveReaders, registeredPacks } from "../packs.js";
+import { defaultChart, packBlockReaders, packDirectiveReaders, registeredPacks } from "../packs.js";
 import type { PackLine, ReadContext } from "../packs.js";
 import type { Account, AccountType, Book, Entry, EntryTag, Line, Model, Side, SourceRange } from "../types.js";
 import { looksLikeAmount, parseAmount } from "./amount.js";
@@ -38,7 +37,7 @@ export interface ParseResult {
 }
 
 export interface ParseOptions {
-  /** The starting chart of accounts. Defaults to the US GAAP intro chart. */
+  /** The starting chart of accounts. Defaults to the US GAAP intro chart with the registered packs' accounts (`defaultChart`). */
   chart?: readonly Account[];
   /** Today's date, for the year of a date when nothing else gives one. */
   today?: Date;
@@ -382,7 +381,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   const lines = raw.map((l) => classifyLine(l, s));
 
   const book: Book = {
-    chart: [...(options.chart ?? usGaapIntroChart)],
+    chart: [...(options.chart ?? defaultChart())],
     entries: [],
     settings: { standard: "us-gaap", currency: "USD", decimals: s.book.decimals, overdrafts: s.balanceSheet?.overdrafts ?? "per-account" },
   };

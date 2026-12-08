@@ -2,10 +2,10 @@ import { matchAccount } from "./accounts.js";
 import { joinBlocks } from "./blocks.js";
 import { readBack } from "./rows.js";
 import type { BlockLine } from "./blocks.js";
-import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, DiagnosticCode } from "./diagnostics.js";
 import { formatAmount, formatEntry } from "./format.js";
 import type { EntryContext } from "./format.js";
+import { defaultChart } from "./packs.js";
 import { parseAmount } from "./parse/amount.js";
 import { isoDate, isRealDate } from "./parse/date.js";
 import { entryTags, OPENING_ENTRY_ID } from "./parse/parse.js";
@@ -52,6 +52,7 @@ export interface HledgerImport {
 }
 
 export interface HledgerOptions {
+  /** The chart to match account names against. Defaults to the US GAAP intro chart with the registered packs' accounts. */
   chart?: readonly Account[];
   /** The period of the book the entries go into: dates inside it are written without a year. */
   period?: { start: string; end: string };
@@ -119,7 +120,7 @@ export function importHledger(
   settings: EntrypadSettings = defaultSettings(),
   options: HledgerOptions = {},
 ): HledgerImport {
-  const chart = options.chart ?? usGaapIntroChart;
+  const chart = options.chart ?? defaultChart();
   const findings: Finding[] = [];
   const keep = settings.hledger.keepUnsupportedAsComments;
   const blocks: string[] = [];

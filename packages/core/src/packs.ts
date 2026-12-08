@@ -5,15 +5,17 @@
  * A pack is a plain value. Registering it adds its settings and checks to
  * the registry (so `set` lines, `resolveSettings` and the settings screen
  * know them), its block and directive keywords to the parser, its visuals to
- * the names a `show` line accepts, and its rules to `diagnose` and
- * `diagnoseModels`. Nothing is registered on import: an app calls
- * `registerPack` once, before it reads any text.
+ * the names a `show` line accepts, its accounts to the default chart, and
+ * its rules to `diagnose` and `diagnoseModels`. Nothing is registered on
+ * import: an app calls `registerPack` once, before it reads any text.
  */
+import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, Severity } from "./diagnostics.js";
 import type { TextChange } from "./edit.js";
+import { groupsFor, isGroupFor } from "./groups.js";
 import type { Rule } from "./rules.js";
 import type { EntrypadSettings, SettingSpec, SettingValue } from "./settings.js";
-import type { Book, Model, SourceRange } from "./types.js";
+import type { Account, AccountType, Book, Model, SourceRange } from "./types.js";
 
 /** A pack's setting: a registry entry with its default. */
 export type PackSetting = SettingSpec & { default: SettingValue };
@@ -125,6 +127,15 @@ export interface Pack {
   directives?: readonly DirectiveReader[];
   /** Names a `show` line can use, e.g. "dcf". */
   visuals?: readonly string[];
+  /**
+   * Accounts the pack adds to the default chart (see `defaultChart`) while
+   * it is registered, after core's, each with its type, normal side and
+   * usually a statement group. A `contraOf` can name an account in core's
+   * chart, this pack or another registered pack, of the same type. Names,
+   * aliases and ids can't repeat ones core or another pack already has,
+   * ignoring case and spacing.
+   */
+  accounts?: readonly Account[];
   bookRules?: readonly Rule<Book>[];
   modelRules?: readonly Rule<ModelSubject>[];
 }
@@ -181,9 +192,75 @@ export function addPack(pack: Pack, coreNames: CoreNames) {
   }
   for (const c of own.checks) taken("check code", c, coreNames.checks, checksOf);
   for (const v of own.visuals) taken("visual", v, coreNames.visuals, visualsOf);
+  checkAccounts(pack, others);
 
   packs = [...others, pack];
   version++;
+}
+
+const ACCOUNT_TYPES: readonly AccountType[] = ["asset", "liability", "equity", "revenue", "expense"];
+/** How account names are compared for clashes: as matching does by default, ignoring case and runs of spaces. */
+const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Throws if a pack's accounts are malformed or would clash with core's chart or another pack's accounts. */
+function checkAccounts(pack: Pack, others: readonly Pack[]) {
+  const accounts = pack.accounts ?? [];
+  if (!accounts.length) return;
+  const fail = (message: string): never => {
+    throw new Error(`Pack "${pack.id}" ${message}`);
+  };
+  // Who already has each id and each name or alias.
+  const ids = new Map<string, string>();
+  const names = new Map<string, string>();
+  const claim = (account: Account, owner: string) => {
+    ids.set(account.id, owner);
+    for (const n of [account.name, ...(account.aliases ?? [])]) names.set(nameKey(n), owner);
+  };
+  for (const a of usGaapIntroChart) claim(a, "core");
+  for (const p of others) for (const a of p.accounts ?? []) claim(a, `pack "${p.id}"`);
+
+  const self = `pack "${pack.id}"`;
+  for (const a of accounts) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.id)) fail(`has an account id that isn't lowercase words joined by hyphens: "${a.id}"`);
+    for (const n of [a.name, ...(a.aliases ?? [])]) {
+      if (!n.trim() || n !== n.trim() || n.includes('"')) fail(`has an account name or alias that is empty, has spaces around it or has a double quote: "${n}"`);
+    }
+    if (!ACCOUNT_TYPES.includes(a.type)) fail(`has an account of a type core doesn't know: "${a.name}" is "${a.type}"`);
+    if (a.normal !== "debit" && a.normal !== "credit") fail(`has an account whose normal side isn't debit or credit: "${a.name}"`);
+    if (a.group !== undefined && !isGroupFor(a.type, a.group)) {
+      fail(`puts "${a.name}" in "${a.group}", which isn't a group for ${a.type} accounts (${groupsFor(a.type).join(", ")})`);
+    }
+    const idOwner = ids.get(a.id);
+    if (idOwner) fail(`can't use the account id "${a.id}": ${idOwner === self ? "it lists it twice" : `${idOwner} already does`}`);
+    for (const n of [a.name, ...(a.aliases ?? [])]) {
+      const owner = names.get(nameKey(n));
+      if (owner) fail(`can't use the account name "${n}": ${owner === self ? "it lists it twice" : `${owner} already does`}`);
+    }
+    claim(a, self);
+  }
+  const all = [...usGaapIntroChart, ...others.flatMap((p) => p.accounts ?? []), ...accounts];
+  for (const a of accounts) {
+    if (a.contraOf === undefined) continue;
+    const base = all.find((b) => b.id === a.contraOf);
+    if (!base) fail(`makes "${a.name}" a contra account of "${a.contraOf}", which isn't an account core or a registered pack has`);
+    else if (base === a || base.type !== a.type) fail(`makes "${a.name}" a contra account of ${base.name}, which isn't another ${a.type} account`);
+  }
+}
+
+let chart: { version: number; accounts: readonly Account[] } | undefined;
+
+/**
+ * The chart a book starts from when none is given: core's US GAAP intro
+ * chart, then each registered pack's accounts. The same array comes back
+ * until the registry changes, so account lookups, which are cached per
+ * chart array, stay cached.
+ */
+export function defaultChart(): readonly Account[] {
+  if (chart?.version !== version) {
+    const added = packs.flatMap((p) => p.accounts ?? []);
+    chart = { version, accounts: added.length ? [...usGaapIntroChart, ...added] : usGaapIntroChart };
+  }
+  return chart.accounts;
 }
 
 /** Removes a pack. Mainly for tests. */

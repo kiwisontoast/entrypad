@@ -158,7 +158,7 @@ Put an account name in double quotes when it would otherwise be misread: when it
 
 Inside double quotes, in a posting or in a directive, two double quotes stand for one, as in a CSV file: `"""Big"" Co" 500` is the account `"Big" Co`.
 
-Entrypad comes with a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own.
+Entrypad comes with a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own. A registered pack can add accounts of its own to the default chart; an `account` line can redefine those as it can core's.
 
 ## Directives
 
@@ -579,7 +579,7 @@ Diagnostics from the book rules (see `diagnose()`):
 | `inferred-cash-section` | hint | An entry moves cash but has no `operating`, `investing` or `financing` tag, so its cash flow section was inferred |
 | `depreciation-mismatch` | hint | The depreciation credited to an accumulated depreciation account differs from the schedules of its assets, or scheduled depreciation isn't recorded (see [Checking depreciation entries](#checking-depreciation-entries)) |
 
-An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]`.
+An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]`. Neither `odd-side` nor `abnormal-balance` looks at an account a pack marks as able to fall on either side, such as a cost variance.
 
 Diagnostics from the parser itself:
 
