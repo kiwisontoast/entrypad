@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { applyChanges, defaultSettings, diagnoseModels, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model, ParseResult } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { projectShorthand } from "../../../../examples/projects.ts";
+import { projectSamples } from "../../../../examples/projects.ts";
 import type { ProjectSample } from "../../../../examples/projects.ts";
 import { financePack } from "../index.js";
 import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "../rates.js";
@@ -80,8 +80,11 @@ describe("docs/finance.md, projects section", () => {
 });
 
 describe("the project goldens in examples/projects.entrypad", () => {
-  it("is what the generator writes", () => {
-    expect(goldenText.replace(/\r\n/g, "\n")).toBe(projectShorthand());
+  // The generator works out the expected figures by scanning every basis point, which takes a second or two.
+  it("is what the generator writes, expected figures included", { timeout: 30_000 }, () => {
+    const [sample] = projectSamples();
+    expect(goldenText.replace(/\r\n/g, "\n")).toBe(sample!.text);
+    expect(golden).toEqual(sample!.expected);
   });
 
   let r: ParseResult;
