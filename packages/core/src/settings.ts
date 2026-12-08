@@ -121,6 +121,10 @@ export interface EntrypadSettings {
     /** Suggest a file instead of a link above this many characters. */
     linkWarningLength: number;
   };
+  editor: {
+    /** Keep a copy of the text in the browser tab, so a reload or a failure in the page doesn't lose it. */
+    keepTextInTab: boolean;
+  };
 }
 
 /** Settings that change how a book is read travel with the file; the rest are personal. */
@@ -205,6 +209,7 @@ function coreDefaults(): EntrypadSettings {
     },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5 },
     sharing: { linkWarningLength: 8000 },
+    editor: { keepTextInTab: true },
   };
 }
 
@@ -671,6 +676,15 @@ export const settingsSpec: readonly SettingSpec[] = [
     min: 1000,
     max: 64000,
     step: 500,
+  },
+  {
+    key: "editor.keepTextInTab",
+    group: "Editor",
+    label: "Keep the text if the page reloads",
+    description:
+      "The editor keeps a copy of the book's text in this browser tab, so reloading the page, or a failure in Entrypad, doesn't lose it. The copy never leaves your browser and is cleared when the tab closes.",
+    scope: "app",
+    ...onOff,
   },
 ];
 

@@ -6,11 +6,14 @@ import { matchAccount, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
+import { Boundary } from "../boundary.js";
+import { fault } from "../faults.js";
 import "../typography.js";
 import { analyse, lintDiagnostics, writeBook } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
@@ -45,6 +48,44 @@ if (shared.kind === "book") EXAMPLES.shared = { label: "Shared book", text: shar
 if (shared.kind === "broken") window.history.replaceState(window.history.state, "", location.pathname + location.search);
 const firstExample = shared.kind === "book" ? "shared" : (params.get("example") ?? "bakery");
 const STORAGE_KEY = "entrypad.editor.settings";
+
+/**
+ * The copy of the text kept in the browser tab (`editor.keepTextInTab`), so
+ * a reload or a failure in the page doesn't lose it. It is restored only at
+ * the address it was kept for: a different share link opens that link.
+ */
+const TEXT_KEY = "entrypad.editor.text";
+const kept = { address: location.pathname + location.search + location.hash, text: "", example: "", on: false, timer: 0 };
+
+function readKept(): { text: string; example: string } | undefined {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(TEXT_KEY) ?? "null");
+    if (saved && typeof saved === "object") {
+      const { address: at, text, example } = saved as Record<string, unknown>;
+      if (at === kept.address && typeof text === "string" && typeof example === "string") return { text, example };
+    }
+  } catch {
+    // Unreadable or unavailable storage: start as if nothing was kept.
+  }
+  return undefined;
+}
+
+function writeKept(): void {
+  clearTimeout(kept.timer);
+  try {
+    if (kept.on) sessionStorage.setItem(TEXT_KEY, JSON.stringify({ address: kept.address, example: kept.example, text: kept.text }));
+    else sessionStorage.removeItem(TEXT_KEY);
+  } catch {
+    // Storage can be full or blocked; the text then lasts as long as the page.
+  }
+}
+
+/** Keeps the text a moment after typing stops, rather than on every keystroke. */
+function keepSoon(): void {
+  clearTimeout(kept.timer);
+  kept.timer = window.setTimeout(writeKept, 300);
+}
+addEventListener("pagehide", writeKept);
 
 function loadSettings(): EntrypadSettings {
   try {
@@ -105,13 +146,78 @@ declare global {
   }
 }
 
+/** A failure while drawing one visual shows this in its place; the rest of the page keeps working. */
+function Guarded({ part, text, resetKeys, children }: { part: string; text: string; resetKeys: readonly unknown[]; children: ReactNode }) {
+  return (
+    <Boundary
+      resetKeys={resetKeys}
+      fallback={
+        <p className="visual-failed" role="alert">
+          This visual couldn&apos;t be drawn because of a bug in Entrypad. The rest of the page still works, and the details are in your
+          browser&apos;s console.
+        </p>
+      }
+    >
+      <Fault part={part} text={text} />
+      {children}
+    </Boundary>
+  );
+}
+
+function Fault({ part, text }: { part: string; text: string }) {
+  fault(part, text);
+  return null;
+}
+
+/** Clears the saved settings, in case one of them is what made the editor fail, and starts again. */
+function resetAndReload(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable: there are no saved settings to clear.
+  }
+  location.reload();
+}
+
+/** What the page shows if the editor itself fails: the text, to copy, and a way back. */
+function Crashed() {
+  useEffect(writeKept, []);
+  return (
+    <main className="crashed" role="alert">
+      <h1>The editor stopped because of a bug in Entrypad</h1>
+      <p>
+        Your text is below, so you can copy it.{" "}
+        {kept.on ? "Reloading the editor opens it again." : "Copy it before reloading the editor."} The details are in your browser&apos;s console.
+      </p>
+      <textarea readOnly value={kept.text} aria-label="Book text" spellCheck={false} />
+      <p>
+        <button type="button" onClick={() => location.reload()}>
+          Reload the editor
+        </button>{" "}
+        <button type="button" onClick={resetAndReload}>
+          Reset settings and reload
+        </button>{" "}
+        <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
+      </p>
+    </main>
+  );
+}
+
 function App() {
   const [settings, setSettings] = useState<EntrypadSettings>(loadSettings);
+  // A broken link opens the example it names, not a kept text, as its message says.
+  const [restored] = useState(() => (settings.editor.keepTextInTab && shared.kind !== "broken" ? readKept() : undefined));
   // CodeMirror keeps lines joined by "\n" whatever the source used, and the
   // text kept here must match it exactly, or drags can't find their entries.
-  const [text, setText] = useState(() => (EXAMPLES[firstExample]?.text ?? EXAMPLES.bakery!.text).replace(/\r\n?/g, "\n"));
-  const [example, setExample] = useState(EXAMPLES[firstExample] ? firstExample : "bakery");
-  const [linkBroken, setLinkBroken] = useState(shared.kind === "broken");
+  // It also starts the copy kept in the tab; later changes reach that copy through the update listener.
+  const [text, setText] = useState(() => (kept.text = (restored?.text ?? EXAMPLES[firstExample]?.text ?? EXAMPLES.bakery!.text).replace(/\r\n?/g, "\n")));
+  const [example, setExample] = useState(() =>
+    restored && (restored.example === "file" || EXAMPLES[restored.example]) ? restored.example : EXAMPLES[firstExample] ? firstExample : "bakery",
+  );
+  // After a link that can't be read: which book is open instead.
+  const [linkNote, setLinkNote] = useState<"example" | undefined>(shared.kind === "broken" ? "example" : undefined);
+  kept.example = example;
+  kept.on = settings.editor.keepTextInTab;
   const [at, setAt] = useState<number | undefined>(undefined);
   // A first guess at the visuals column, from the layout in editor.css (62% beside the text, full width when
   // stacked), so the first draw is already the right size and nothing jumps when it is measured.
@@ -145,6 +251,7 @@ function App() {
 
   const analysis = analyse(text, settings);
   const { book, findings, resolved } = analysis;
+  fault("page", text);
 
   useEffect(() => {
     const view = new EditorView({
@@ -169,7 +276,11 @@ function App() {
           lintGutter(),
           importInput(importHooks),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) setText(update.state.doc.toString());
+            if (!update.docChanged) return;
+            // Kept before the page draws the new text, in case drawing it fails.
+            kept.text = update.state.doc.toString();
+            keepSoon();
+            setText(kept.text);
           }),
           EditorView.contentAttributes.of({ "aria-label": "Book text", spellcheck: "false" }),
           editorTheme,
@@ -200,9 +311,18 @@ function App() {
     return () => observer.disconnect();
   }, []);
 
+  // Settings are saved only once the page has drawn with them, so a setting
+  // that made the page fail can't fail every later visit too.
+  const firstSettings = useRef(settings);
+  useEffect(() => {
+    if (settings === firstSettings.current) return;
+    storeSettings(settings);
+    writeKept();
+  }, [settings]);
+
   const updateSettings = (next: EntrypadSettings) => {
     setSettings(next);
-    storeSettings(next);
+    kept.on = next.editor.keepTextInTab;
   };
 
   const loadExample = (key: string) => {
@@ -210,7 +330,8 @@ function App() {
     const next = EXAMPLES[key];
     if (!view || !next) return;
     setExample(key);
-    setLinkBroken(false);
+    kept.example = key;
+    setLinkNote(undefined);
     setAt(undefined);
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text } });
   };
@@ -276,6 +397,8 @@ function App() {
   };
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.filter((f) => f.severity === "warning").length;
+  // A visual that failed to draw tries again when anything it draws from changes.
+  const redraw = [analysis, shownAt, width, settings];
 
   return (
     <HighlightProvider>
@@ -283,13 +406,22 @@ function App() {
         Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
         change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
       </p>
-      {linkBroken && (
+      {linkNote && (
         <p id="link-note" className="page-note" role="alert">
-          This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file. The{" "}
-          {EXAMPLES[example]?.label ?? "Sunrise Bakery"} example is open instead.{" "}
-          <button type="button" onClick={() => setLinkBroken(false)}>
+          This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file.{" "}
+          {`The ${EXAMPLES[example]?.label ?? "Sunrise Bakery"} example is open instead.`}{" "}
+          <button type="button" onClick={() => setLinkNote(undefined)}>
             Dismiss
           </button>
+        </p>
+      )}
+      {analysis.failed && (
+        <p id="failure-note" className="page-note" role="alert">
+          {analysis.failed === "reading"
+            ? "Entrypad hit a bug while reading this book, so the visuals are empty."
+            : "Entrypad hit a bug while checking this book, so some problems may not be marked."}{" "}
+          Your text is safe, and you can keep editing it. The details are in your browser&apos;s console.{" "}
+          <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
         </p>
       )}
       <header>
@@ -360,120 +492,109 @@ function App() {
         <div className="editor" ref={editorEl} />
         <div className="visuals" ref={visualsEl}>
           <section id="equation" ref={equationEl}>
-            <Equation book={book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
-            <ExportMenu
-              section={equationEl}
-              fileName={slug(book.name ?? "book", "equation")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <Equation book={book} at={n} showDiagnostics={false} maxWidth={width} />}
-            />
+            <Guarded part="equation" text={text} resetKeys={redraw}>
+              <Equation book={book} {...(shownAt !== undefined && { at: shownAt })} showDiagnostics={display.showDiagnostics} maxWidth={width} />
+              <ExportMenu
+                section={equationEl}
+                fileName={slug(book.name ?? "book", "equation")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <Equation book={book} at={n} showDiagnostics={false} maxWidth={width} />}
+              />
+            </Guarded>
           </section>
           <section id="t-accounts" ref={tAccountsEl}>
-            <TAccount
-              book={book}
-              onBookChange={onBookChange}
-              {...(shownAt !== undefined && { at: shownAt })}
-              {...(tAccounts && { accounts: tAccounts })}
-              showDiagnostics={display.showDiagnostics}
-              diagnostics={findings}
-              maxWidth={width}
-              {...interaction}
-            />
-            <ExportMenu
-              section={tAccountsEl}
-              fileName={slug(book.name ?? "book", "t-accounts")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <TAccount book={book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
-            />
-          </section>
-          <section id="cards" ref={cardsEl}>
-            <EntryCards
-              book={book}
-              onBookChange={onBookChange}
-              {...(shownAt !== undefined && { at: shownAt })}
-              showDiagnostics={display.showDiagnostics}
-              diagnostics={findings}
-              maxWidth={width}
-              {...interaction}
-            />
-            <ExportMenu
-              section={cardsEl}
-              fileName={slug(book.name ?? "book", "entries")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <EntryCards book={book} at={n} maxWidth={width} />}
-            />
-          </section>
-          <section id="trial-balance" ref={trialBalanceEl}>
-            <TrialBalance
-              book={book}
-              {...(shownAt !== undefined && { at: shownAt })}
-              {...(tbAccounts && { accounts: tbAccounts })}
-              showDiagnostics={display.showDiagnostics}
-              footColumns={display.footColumns}
-              maxWidth={width}
-            />
-            <ExportMenu
-              section={trialBalanceEl}
-              fileName={slug(book.name ?? "book", "trial-balance")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
-            />
-          </section>
-          <section id="statement-flow" ref={statementFlowEl}>
-            <StatementFlow
-              book={book}
-              onBookChange={onBookChange}
-              {...(shownAt !== undefined && { at: shownAt })}
-              showDiagnostics={display.showDiagnostics}
-              footColumns={display.footColumns}
-              maxWidth={width}
-              {...interaction}
-            />
-            <ExportMenu
-              section={statementFlowEl}
-              fileName={slug(book.name ?? "book", "statements")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <StatementFlow book={book} at={n} footColumns={display.footColumns} maxWidth={width} />}
-            />
-          </section>
-          <section id="cash-flow" ref={cashFlowEl}>
-            <CashFlow
-              book={book}
-              onBookChange={onBookChange}
-              {...(shownAt !== undefined && { at: shownAt })}
-              method={cashFlowMethod}
-              settings={resolved}
-              showDiagnostics={display.showDiagnostics}
-              diagnostics={findings}
-              maxWidth={width}
-              {...interaction}
-            />
-            <ExportMenu
-              section={cashFlowEl}
-              fileName={slug(book.name ?? "book", "cash-flow")}
-              settings={settings}
-              count={count}
-              shareLink={shareLink}
-              renderAt={(n) => <CashFlow book={book} at={n} method={cashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
-            />
-          </section>
-          {book.assets?.length ? (
-            <section id="schedule" ref={scheduleEl}>
-              <Schedule
+            <Guarded part="t-accounts" text={text} resetKeys={redraw}>
+              <TAccount
                 book={book}
                 onBookChange={onBookChange}
                 {...(shownAt !== undefined && { at: shownAt })}
-                grain={display.scheduleGrain}
+                {...(tAccounts && { accounts: tAccounts })}
+                showDiagnostics={display.showDiagnostics}
+                diagnostics={findings}
+                maxWidth={width}
+                {...interaction}
+              />
+              <ExportMenu
+                section={tAccountsEl}
+                fileName={slug(book.name ?? "book", "t-accounts")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <TAccount book={book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
+              />
+            </Guarded>
+          </section>
+          <section id="cards" ref={cardsEl}>
+            <Guarded part="cards" text={text} resetKeys={redraw}>
+              <EntryCards
+                book={book}
+                onBookChange={onBookChange}
+                {...(shownAt !== undefined && { at: shownAt })}
+                showDiagnostics={display.showDiagnostics}
+                diagnostics={findings}
+                maxWidth={width}
+                {...interaction}
+              />
+              <ExportMenu
+                section={cardsEl}
+                fileName={slug(book.name ?? "book", "entries")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <EntryCards book={book} at={n} maxWidth={width} />}
+              />
+            </Guarded>
+          </section>
+          <section id="trial-balance" ref={trialBalanceEl}>
+            <Guarded part="trial-balance" text={text} resetKeys={redraw}>
+              <TrialBalance
+                book={book}
+                {...(shownAt !== undefined && { at: shownAt })}
+                {...(tbAccounts && { accounts: tbAccounts })}
+                showDiagnostics={display.showDiagnostics}
+                footColumns={display.footColumns}
+                maxWidth={width}
+              />
+              <ExportMenu
+                section={trialBalanceEl}
+                fileName={slug(book.name ?? "book", "trial-balance")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <TrialBalance book={book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
+              />
+            </Guarded>
+          </section>
+          <section id="statement-flow" ref={statementFlowEl}>
+            <Guarded part="statement-flow" text={text} resetKeys={redraw}>
+              <StatementFlow
+                book={book}
+                onBookChange={onBookChange}
+                {...(shownAt !== undefined && { at: shownAt })}
+                showDiagnostics={display.showDiagnostics}
+                footColumns={display.footColumns}
+                maxWidth={width}
+                {...interaction}
+              />
+              <ExportMenu
+                section={statementFlowEl}
+                fileName={slug(book.name ?? "book", "statements")}
+                settings={settings}
+                count={count}
+                shareLink={shareLink}
+                renderAt={(n) => <StatementFlow book={book} at={n} footColumns={display.footColumns} maxWidth={width} />}
+              />
+            </Guarded>
+          </section>
+          <section id="cash-flow" ref={cashFlowEl}>
+            <Guarded part="cash-flow" text={text} resetKeys={redraw}>
+              <CashFlow
+                book={book}
+                onBookChange={onBookChange}
+                {...(shownAt !== undefined && { at: shownAt })}
+                method={cashFlowMethod}
                 settings={resolved}
                 showDiagnostics={display.showDiagnostics}
                 diagnostics={findings}
@@ -481,13 +602,38 @@ function App() {
                 {...interaction}
               />
               <ExportMenu
-                section={scheduleEl}
-                fileName={slug(book.name ?? "book", "schedule")}
+                section={cashFlowEl}
+                fileName={slug(book.name ?? "book", "cash-flow")}
                 settings={settings}
                 count={count}
                 shareLink={shareLink}
-                renderAt={(n) => <Schedule book={book} at={n} grain={display.scheduleGrain} settings={resolved} controls={false} maxWidth={width} />}
+                renderAt={(n) => <CashFlow book={book} at={n} method={cashFlowMethod} settings={resolved} controls={false} maxWidth={width} />}
               />
+            </Guarded>
+          </section>
+          {book.assets?.length ? (
+            <section id="schedule" ref={scheduleEl}>
+              <Guarded part="schedule" text={text} resetKeys={redraw}>
+                <Schedule
+                  book={book}
+                  onBookChange={onBookChange}
+                  {...(shownAt !== undefined && { at: shownAt })}
+                  grain={display.scheduleGrain}
+                  settings={resolved}
+                  showDiagnostics={display.showDiagnostics}
+                  diagnostics={findings}
+                  maxWidth={width}
+                  {...interaction}
+                />
+                <ExportMenu
+                  section={scheduleEl}
+                  fileName={slug(book.name ?? "book", "schedule")}
+                  settings={settings}
+                  count={count}
+                  shareLink={shareLink}
+                  renderAt={(n) => <Schedule book={book} at={n} grain={display.scheduleGrain} settings={resolved} controls={false} maxWidth={width} />}
+                />
+              </Guarded>
             </section>
           ) : null}
         </div>
@@ -509,6 +655,8 @@ function App() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Boundary resetKeys={[]} fallback={<Crashed />}>
+      <App />
+    </Boundary>
   </StrictMode>,
 );

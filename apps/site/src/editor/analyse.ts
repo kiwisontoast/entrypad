@@ -3,6 +3,7 @@ import type { Book, Diagnostic, EntrypadSettings, ParseResult, TextChange } from
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
+import { fault } from "../faults.js";
 
 // Models, projects and loans in a file are read and checked like the book.
 registerPack(financePack);
@@ -11,21 +12,54 @@ export interface Analysis extends ParseResult {
   text: string;
   /** What the parser found, then what the book rules found, in text order. */
   findings: Diagnostic[];
+  /**
+   * Set when Entrypad itself failed: `reading` when the text couldn't be
+   * read at all (the book is then empty), `checking` when the book was read
+   * but the checks didn't finish (some findings may be missing).
+   */
+  failed?: "reading" | "checking";
 }
 
 let last: { text: string; settings: EntrypadSettings; analysis: Analysis } | undefined;
 
+const inTextOrder = (a: Diagnostic, b: Diagnostic) => (a.target.source?.from ?? Infinity) - (b.target.source?.from ?? Infinity);
+
+/** What an analysis holds when the text couldn't be read: an empty book. */
+function emptyResult(settings: EntrypadSettings): ParseResult {
+  return {
+    book: { chart: [], entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: settings.book.decimals } },
+    models: [],
+    diagnostics: [],
+    shows: [],
+    settings: {},
+    resolved: settings,
+  };
+}
+
 /**
  * Reads and checks the text. The page and the linter both ask for the same
  * text in quick succession, so the last result is kept.
+ *
+ * Never throws. Reading and checking run while the page draws, so an
+ * exception from either would blank the whole editor and lose the text in
+ * it; instead the analysis is marked `failed`, the page says so, and the
+ * error goes to the console.
  */
 export function analyse(text: string, settings: EntrypadSettings): Analysis {
   if (last && last.text === text && last.settings === settings) return last.analysis;
-  const result = parse(text, settings);
-  const findings = [...result.diagnostics, ...diagnose(result.book, result.resolved), ...diagnoseModels(result.models, result.book, result.resolved)].sort(
-    (a, b) => (a.target.source?.from ?? Infinity) - (b.target.source?.from ?? Infinity),
-  );
-  const analysis = { ...result, text, findings };
+  let analysis: Analysis;
+  let result: ParseResult | undefined;
+  try {
+    fault("reading", text);
+    result = parse(text, settings);
+    fault("checking", text);
+    const findings = [...result.diagnostics, ...diagnose(result.book, result.resolved), ...diagnoseModels(result.models, result.book, result.resolved)];
+    analysis = { ...result, text, findings: findings.sort(inTextOrder) };
+  } catch (error) {
+    const failed = result ? "checking" : "reading";
+    console.error(`Entrypad failed while ${failed} the book.`, error);
+    analysis = result ? { ...result, text, findings: [...result.diagnostics].sort(inTextOrder), failed } : { ...emptyResult(settings), text, findings: [], failed };
+  }
   last = { text, settings, analysis };
   return analysis;
 }

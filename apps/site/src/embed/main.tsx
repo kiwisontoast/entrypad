@@ -1,9 +1,11 @@
 import { matchAccount, parse, registerPack } from "@entrypad/core";
-import type { Book } from "@entrypad/core";
+import type { Book, ParseResult } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { Boundary } from "../boundary.js";
+import { fault } from "../faults.js";
 import { decodeBook } from "../share.js";
 import "../typography.js";
 import "./embed.css";
@@ -30,7 +32,19 @@ const isVisual = (v: string | null | undefined): v is VisualName => VISUALS.incl
 
 const params = new URLSearchParams(location.search);
 const shared = decodeBook(location.hash);
-const parsed = shared.kind === "book" ? parse(shared.text) : undefined;
+const text = shared.kind === "book" ? shared.text : "";
+/** The book, read once. Reading runs before anything is drawn, so a failure in it is caught here rather than blanking the page. */
+let parsed: ParseResult | undefined;
+let unreadable = false;
+if (shared.kind === "book") {
+  try {
+    fault("reading", text);
+    parsed = parse(text);
+  } catch (error) {
+    console.error("Entrypad failed while reading the book.", error);
+    unreadable = true;
+  }
+}
 const visual: VisualName = isVisual(params.get("visual"))
   ? (params.get("visual") as VisualName)
   : (parsed?.shows.map((s) => s.visual).find(isVisual) ?? "t-accounts");
@@ -119,7 +133,19 @@ function Player({ initial }: { initial: Book }) {
 
   return (
     <main>
-      <div className="visual">{view[visual]()}</div>
+      <div className="visual">
+        <Boundary
+          resetKeys={[book, at, width]}
+          fallback={
+            <p className="empty" role="alert">
+              This visual couldn&apos;t be drawn because of a bug in Entrypad. The details are in your browser&apos;s console.
+            </p>
+          }
+        >
+          <Fault />
+          {view[visual]()}
+        </Boundary>
+      </div>
       {count > 0 && (
         <nav className="steps" aria-label="Step through the entries">
           <button type="button" id="prev" onClick={() => step(-1)} disabled={at === 0} aria-label="Previous entry">
@@ -135,6 +161,11 @@ function Player({ initial }: { initial: Book }) {
       )}
     </main>
   );
+}
+
+function Fault() {
+  fault("embed", text);
+  return null;
 }
 
 /** The page when there is no visual to show. */
@@ -155,6 +186,13 @@ function Page() {
     return (
       <Message title="This link couldn't be read">
         It may have been cut off when it was copied. Copy the embed link from the Entrypad editor again and use that instead.
+      </Message>
+    );
+  }
+  if (unreadable) {
+    return (
+      <Message title="This book couldn't be shown">
+        Entrypad hit a bug while reading it. The details are in your browser&apos;s console.
       </Message>
     );
   }
