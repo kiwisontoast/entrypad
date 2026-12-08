@@ -533,6 +533,9 @@ function makeDraggable(
 
 const DEFAULTS = defaultSettings();
 
+/** The findings the schedule draws: accumulated depreciation that doesn't match the schedule. */
+const drawnHere = (f: Diagnostic) => f.code === "depreciation-mismatch";
+
 /**
  * The schedule as a table, for screen readers: Dragology lifts each figure
  * out of its row's group, so the drawing alone reads as loose numbers.
@@ -598,7 +601,7 @@ export function Schedule(props: ScheduleProps) {
   useEffect(() => {
     if (props.grain) setGrain(props.grain);
   }, [props.grain]);
-  const findings = useFindings(book, props.diagnostics, showDiagnostics);
+  const findings = useFindings(book, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;

@@ -51,3 +51,22 @@ export function sameContent(a: unknown, b: unknown): boolean {
 export function keep<T>(previous: T | undefined, next: T): T {
   return previous !== undefined && sameContent(previous, next) ? previous : next;
 }
+
+const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && Object.getPrototypeOf(v) === Object.prototype;
+
+/**
+ * `next`, with every part that has the same content as the matching part of
+ * `previous` (by key, or by position in an array) replaced by that part. So
+ * when one entry changes, the chart and every other entry are still the
+ * objects the visuals already have.
+ */
+export function share<T>(previous: T | undefined, next: T): T {
+  if (previous === undefined || sameContent(previous, next)) return previous ?? next;
+  if (Array.isArray(previous) && Array.isArray(next)) return next.map((item, i) => share(previous[i], item)) as T;
+  if (isPlain(previous) && isPlain(next)) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(next)) out[key] = Object.hasOwn(previous, key) ? share(previous[key], next[key]) : next[key];
+    return out as T;
+  }
+  return next;
+}

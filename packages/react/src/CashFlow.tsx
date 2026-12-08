@@ -601,6 +601,9 @@ function makeDraggable(
 const DEFAULTS = defaultSettings();
 const isActivation = (e: KeyboardEvent) => e.key === "Enter" || e.key === " ";
 
+/** The findings the statement draws: a hint on each item whose section was inferred. */
+const drawnHere = (f: Diagnostic) => f.code === "inferred-cash-section" && f.target.entry !== undefined;
+
 /**
  * The statement of cash flows: operating, investing and financing
  * activities, then the net change, beginning and ending cash. The indirect
@@ -636,7 +639,7 @@ export function CashFlow(props: CashFlowProps) {
   const [pick, setPick] = useState<{ entryId: string; book: Book } | null>(null);
   const picking = pick?.book === book ? pick.entryId : null;
   const setPicking = (entryId: string | null) => setPick(entryId === null ? null : { entryId, book });
-  const findings = useFindings(book, props.diagnostics, showDiagnostics);
+  const findings = useFindings(book, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;

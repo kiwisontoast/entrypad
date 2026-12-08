@@ -96,19 +96,50 @@ export function viewBook(book: Book, at?: number): Book {
   return at === undefined || at >= book.entries.length ? book : { ...book, entries: book.entries.slice(0, Math.max(0, at)) };
 }
 
-/** The findings to draw: the ones given, or the book's own. */
-export function useFindings(book: Book, given: readonly Diagnostic[] | undefined, show: boolean): readonly Diagnostic[] {
-  return useMemo(() => (!show ? [] : (given ?? diagnose(book))), [book, given, show]);
+/** Whether two findings draw the same squiggle: visuals use only these fields. */
+const drawnAlike = (a: Diagnostic, b: Diagnostic) =>
+  a.code === b.code &&
+  a.severity === b.severity &&
+  a.message === b.message &&
+  a.target.entry === b.target.entry &&
+  a.target.line === b.target.line &&
+  a.target.account === b.target.account;
+
+/**
+ * `next`, or the array the last render returned when the two hold the same
+ * items in the same order. A visual rebuilds its drawing whenever such an
+ * array is new, so one with the same items must not be.
+ */
+function useSameItems<T>(next: readonly T[], alike: (a: T, b: T) => boolean = Object.is): readonly T[] {
+  const kept = useRef(next);
+  const was = kept.current;
+  if (was !== next && (was.length !== next.length || was.some((item, i) => !alike(item, next[i]!)))) kept.current = next;
+  return kept.current;
+}
+
+/**
+ * The findings to draw: the ones given, or the book's own, and of those only
+ * the ones `relevant` picks (a module-level function, so it keeps its
+ * identity). The same array as last time while they would draw the same.
+ */
+export function useFindings(book: Book, given: readonly Diagnostic[] | undefined, show: boolean, relevant?: (f: Diagnostic) => boolean): readonly Diagnostic[] {
+  const findings = useMemo(() => {
+    if (!show) return [];
+    const all = given ?? diagnose(book);
+    return relevant ? all.filter(relevant) : all;
+  }, [book, given, show, relevant]);
+  return useSameItems(findings, drawnAlike);
 }
 
 /** The accounts a visual draws: those asked for, or else every account the book uses, in chart order. */
-export function useVisibleAccounts(book: Book, ids: readonly string[] | undefined): Account[] {
-  return useMemo(() => {
+export function useVisibleAccounts(book: Book, ids: readonly string[] | undefined): readonly Account[] {
+  const accounts = useMemo(() => {
     const byId = new Map(book.chart.map((a) => [a.id, a]));
     if (ids) return ids.map((id) => byId.get(id)).filter((a): a is Account => a !== undefined);
     const used = new Set(book.entries.flatMap((e) => e.lines.map((l) => l.account)));
     return book.chart.filter((a) => used.has(a.id));
   }, [book.chart, book.entries, ids]);
+  return useSameItems(accounts);
 }
 
 export const money = (cents: number, book: Book) => formatCents(cents, book.settings.decimals);

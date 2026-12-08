@@ -396,6 +396,8 @@ function LedgerTable({ view, accounts }: { view: Book; accounts: readonly Accoun
     </table>
   );
 }
+/** The findings a T-account draws: a squiggle under a balance on the wrong side. */
+const drawnHere = (f: Diagnostic) => f.code === "abnormal-balance" && f.target.account !== undefined;
 
 /**
  * A grid of T-accounts with every posting, a running total and the balance.
@@ -421,7 +423,7 @@ export function TAccount(props: TAccountProps) {
   const theme = resolveTheme(props.theme);
   const accounts = useVisibleAccounts(book, props.accounts);
   const view = useMemo(() => viewBook(book, at), [book, at]);
-  const findings = useFindings(view, props.diagnostics, showDiagnostics);
+  const findings = useFindings(view, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
   // A pick belongs to the book it was made on: once the book changes (another
   // example, an edit), "e3:0" may be a different posting, so it is dropped.

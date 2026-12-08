@@ -4,7 +4,7 @@ import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
 import { fault } from "../faults.js";
-import { keep } from "./stable.js";
+import { keep, share } from "./stable.js";
 
 // Models, projects and loans in a file are read and checked like the book.
 registerPack(financePack);
@@ -65,7 +65,11 @@ export function analyse(text: string, settings: EntrypadSettings): Analysis {
   return analysis;
 }
 
-/** What the visuals are given, kept the same objects while their content doesn't change (see stable.ts). */
+/**
+ * What the visuals are given: the same objects while their content doesn't
+ * change, and for the book, the same objects for every part that didn't
+ * change (see stable.ts).
+ */
 export interface VisualInputs {
   book: Book;
   /** The findings without their quick fixes, which only the text editor offers. */
@@ -97,7 +101,7 @@ export function forVisuals(analysis: Analysis): VisualInputs {
   if (inputs) return inputs;
   const was = lastInputs;
   inputs = {
-    book: keep(was?.book, analysis.book),
+    book: share(was?.book, analysis.book),
     findings: keep(
       was?.findings,
       analysis.findings.map(({ fixes: _fixes, ...finding }) => finding),

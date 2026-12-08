@@ -362,6 +362,9 @@ function MonthPicker({ months, index, theme, onPick }: PickerProps): ReactElemen
   );
 }
 
+/** The findings the cards draw: those about an entry or one of its lines. */
+const drawnHere = (f: Diagnostic) => f.target.entry !== undefined;
+
 /**
  * Each entry as a card: date, memo, tags, then its debit and credit lines.
  * Drag a line across to the other amount column to flip its side, or focus
@@ -389,7 +392,7 @@ export function EntryCards(props: EntryCardsProps) {
   } = props;
   const theme = resolveTheme(props.theme);
   const view = useMemo(() => viewBook(book, at), [book, at]);
-  const findings = useFindings(view, props.diagnostics, showDiagnostics);
+  const findings = useFindings(view, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
 

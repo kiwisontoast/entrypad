@@ -3,7 +3,7 @@ import { bookChanges, resolveSettings } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { describe, expect, it } from "vitest";
 import { analyse, forVisuals } from "./analyse.js";
-import { keep, sameContent } from "./stable.js";
+import { keep, sameContent, share } from "./stable.js";
 
 const year = readFileSync(new URL("../../../../examples/sunrise-bakery-2026.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
 const settings = resolveSettings().settings;
@@ -73,6 +73,43 @@ describe("sameContent", () => {
   });
 });
 
+describe("share", () => {
+  const before = {
+    chart: [{ id: "cash", name: "Cash" }],
+    entries: [
+      { id: "e1", amount: 1, source: { from: 0, to: 5 } },
+      { id: "e2", amount: 2, source: { from: 6, to: 9 } },
+    ],
+    name: "Bakery",
+  };
+
+  it("keeps every unchanged part and takes the changed ones", () => {
+    const after = {
+      chart: [{ id: "cash", name: "Cash" }],
+      entries: [
+        { id: "e1", amount: 5, source: { from: 0, to: 5 } },
+        { id: "e2", amount: 2, source: { from: 7, to: 10 } },
+      ],
+      name: "Bakery",
+    };
+    const shared = share(before, after);
+    expect(shared).not.toBe(before);
+    expect(shared.chart).toBe(before.chart);
+    expect(shared.entries[0]).toEqual(after.entries[0]);
+    expect(shared.entries[1]).toBe(before.entries[1]);
+    expect(withoutSources(shared)).toBe(withoutSources(after));
+  });
+
+  it("follows the new value's keys and length", () => {
+    const after = { chart: [{ id: "cash", name: "Cash" }], entries: [{ id: "e1", amount: 1 }, before.entries[1]!, { id: "e3", amount: 3 }], period: "2026" };
+    const shared = share<object>(before, after);
+    expect(Object.keys(shared)).toEqual(["chart", "entries", "period"]);
+    expect(withoutSources(shared)).toBe(withoutSources(after));
+    expect(share(before, before)).toBe(before);
+    expect(share(undefined, after)).toBe(after);
+  });
+});
+
 describe("forVisuals", () => {
   it("gives the visuals the same objects after a keystroke that changes nothing they draw", () => {
     const first = forVisuals(analyse(year, settings));
@@ -97,6 +134,7 @@ describe("forVisuals", () => {
     let text = year;
     const history: string[] = [];
     let kept = 0;
+    let previous: ReturnType<typeof forVisuals> | undefined;
     for (let step = 0; step < 300; step++) {
       const at = Math.floor(next() * (text.length + 1));
       const roll = next();
@@ -122,6 +160,15 @@ describe("forVisuals", () => {
           );
         }
       }
+      // Every part that reads the same as before is the object the visuals already have.
+      if (previous) {
+        if (sameContent(previous.book.chart, analysis.book.chart)) expect(visual.book.chart).toBe(previous.book.chart);
+        analysis.book.entries.forEach((entry, i) => {
+          const was = previous!.book.entries[i];
+          if (was && sameContent(was, entry)) expect(visual.book.entries[i]).toBe(was);
+        });
+      }
+      previous = visual;
       if (visual.book !== analysis.book) kept++;
     }
     // The run must exercise both cases: some edits kept the earlier book.
