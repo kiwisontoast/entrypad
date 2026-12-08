@@ -156,7 +156,7 @@ select:hover {
   font-size: 13px;
 }
 
-.export-items button:disabled {
+.export-items button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
 }

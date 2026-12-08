@@ -52,12 +52,12 @@ main {
   cursor: pointer;
 }
 
-.steps button:hover:not(:disabled),
+.steps button:hover:not([aria-disabled="true"]),
 .steps button:focus-visible {
   background: #e3effb;
 }
 
-.steps button:disabled {
+.steps button[aria-disabled="true"] {
   color: #d0d7de;
   cursor: default;
 }

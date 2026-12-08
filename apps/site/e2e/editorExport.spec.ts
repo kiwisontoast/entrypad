@@ -114,6 +114,18 @@ test.describe("editor export", () => {
     expect(first).toContain("Mixer: depreciation schedule");
     expect(first).toContain(">Month<");
   });
+
+  test("an export by keyboard leaves the focus on its button", async ({ page }) => {
+    await openEditor(page);
+    await page.locator("#t-accounts .export summary").focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#t-accounts .export-svg").focus();
+    const download = page.waitForEvent("download");
+    await page.keyboard.press("Enter");
+    await download;
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.activeElement?.className)).toBe("export-svg");
+  });
 });
 
 /** Records every SVG the export serialises, in order. */

@@ -2,7 +2,7 @@ import type { EntrypadSettings } from "@entrypad/core";
 import { copyPng, encodeGif, gifBlob, serializeSvgWithFonts, svgBlob, svgSize, svgToCanvas, svgToPng } from "@entrypad/export";
 import type { Fetcher, GifFrame } from "@entrypad/export";
 import { theme } from "@entrypad/react";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -128,6 +128,8 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
 export function ExportMenu({ section, fileName, settings, count, renderAt, shareLink }: ExportMenuProps) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  // Read by the click handlers, so a second click in the same moment can't start another export.
+  const busyRef = useRef(false);
 
   const currentSvg = () => {
     const svg = section.current?.querySelector("svg");
@@ -136,6 +138,8 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
   };
 
   const run = (label: string, task: () => Promise<string>) => async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setStatus(label);
     try {
@@ -143,6 +147,7 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Export failed");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -200,7 +205,14 @@ export function ExportMenu({ section, fileName, settings, count, renderAt, share
       <summary>Export</summary>
       <div className="export-items">
         {items.map(([id, label, task]) => (
-          <button key={id} type="button" className={id} disabled={busy} onClick={run(id.startsWith("export-gif") ? "Making the GIF…" : "Exporting…", task)}>
+          // aria-disabled rather than disabled, so a button pressed from the keyboard keeps the focus while it works.
+          <button
+            key={id}
+            type="button"
+            className={id}
+            aria-disabled={busy || undefined}
+            onClick={run(id.startsWith("export-gif") ? "Making the GIF…" : "Exporting…", task)}
+          >
             {label}
           </button>
         ))}

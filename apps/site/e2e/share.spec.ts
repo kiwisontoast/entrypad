@@ -129,6 +129,25 @@ test.describe("embed", () => {
     await expect(frame.locator("#position")).toHaveText("19 of 20");
   });
 
+  test("Previous and Next keep the focus at either end", async ({ page, context }) => {
+    await openEmbed(page, await embedLink(page, context));
+    const lost = () => page.evaluate(() => document.activeElement === document.body || document.activeElement === null);
+    await page.locator("#prev").focus();
+    for (let i = 0; i < 25 && !(await page.locator("#prev").isDisabled()); i++) await page.keyboard.press("Enter");
+    await expect(page.locator("#position")).toHaveText("0 of 20");
+    await expect(page.locator("#prev")).toHaveAttribute("aria-disabled", "true");
+    expect(await lost()).toBe(false);
+    // Enter on the end button does nothing more.
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#position")).toHaveText("0 of 20");
+
+    await page.locator("#next").focus();
+    for (let i = 0; i < 25 && !(await page.locator("#next").isDisabled()); i++) await page.keyboard.press("Enter");
+    await expect(page.locator("#position")).toHaveText("All 20 entries");
+    expect(await lost()).toBe(false);
+    await expect(page.locator("#prev")).not.toHaveAttribute("aria-disabled");
+  });
+
   test("explains itself when the link has no book", async ({ page }) => {
     await page.goto("/embed/");
     await expect(page.locator("h1")).toHaveText("No book to show");

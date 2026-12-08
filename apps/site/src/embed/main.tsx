@@ -148,13 +148,14 @@ function Player({ initial }: { initial: Book }) {
       </div>
       {count > 0 && (
         <nav className="steps" aria-label="Step through the entries">
-          <button type="button" id="prev" onClick={() => step(-1)} disabled={at === 0} aria-label="Previous entry">
+          {/* aria-disabled rather than disabled, so the focus stays on a button that reaches the end. */}
+          <button type="button" id="prev" onClick={() => step(-1)} aria-disabled={at === 0 || undefined} aria-label="Previous entry">
             ←
           </button>
           <span id="position" aria-live="polite">
             {at >= count ? `All ${count} entries` : `${at} of ${count}`}
           </span>
-          <button type="button" id="next" onClick={() => step(1)} disabled={at >= count} aria-label="Next entry">
+          <button type="button" id="next" onClick={() => step(1)} aria-disabled={at >= count || undefined} aria-label="Next entry">
             →
           </button>
         </nav>
