@@ -166,6 +166,27 @@ describe("unknown-account", () => {
     const d = check("Jan 1 x\n  Cash 100\n    Comon Stock 100\n", s("autofix.suggestNearestAccount", false)).findings[0]!;
     expect(d.fixes).toBeUndefined();
   });
+
+  it("stays quick when names and aliases are tens of thousands of characters long", () => {
+    // Each check used to compare every unknown name with every name and alias in full.
+    const lines = [`account "X" asset alias "${"b".repeat(20_000)}"`, ""];
+    for (let n = 0; n < 10; n++) lines.push(`Jan ${n + 1} x`, `  ${"a".repeat(20_000)} 10`, "      Cash 10", "");
+    for (let n = 0; n < 200; n++) lines.push(`Jan 20 y`, `  ${"a".repeat(99)}${n} 10`, "      Cash 10", "");
+    const start = performance.now();
+    const { findings } = check(lines.join("\n"));
+    expect(findings.filter((f) => f.code === "unknown-account")).toHaveLength(210);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("stays quick with thousands of different unknown names against thousands of accounts", () => {
+    const name = (n: number) => `${"a".repeat(54)}${String(n).padStart(6, "0")}`;
+    const lines = Array.from({ length: 3_000 }, (_, n) => `account "${name(n)}" asset`);
+    for (let n = 0; n < 3_000; n++) lines.push("", "Jan 2 x", `  b${name(500_000 + n).slice(1)} 10`, "      Cash 10");
+    const start = performance.now();
+    const { findings } = check(lines.join("\n"));
+    expect(findings.filter((f) => f.code === "unknown-account")).toHaveLength(3_000);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
 });
 
 describe("single-line-entry and ambiguous-blank", () => {

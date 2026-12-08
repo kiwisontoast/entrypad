@@ -1,4 +1,4 @@
-import { suggestAccounts } from "./accounts.js";
+import { accountSuggester } from "./accounts.js";
 import { balances } from "./balances.js";
 import { cashFlowSections, cashSections } from "./cashflow.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -103,10 +103,11 @@ const unknownAccount: Rule<Book> = {
   check(book, { settings }) {
     const chart = accountsById(book);
     const out: RuleFinding[] = [];
+    const suggest = accountSuggester(book.chart);
     for (const entry of book.entries) {
       entry.lines.forEach((line, index) => {
         if (chart.has(line.account)) return;
-        const suggestions = settings.autofix.suggestNearestAccount ? suggestAccounts(line.account, book.chart) : [];
+        const suggestions = settings.autofix.suggestNearestAccount ? suggest(line.account) : [];
         out.push({
           message: `"${line.account}" isn't in the chart of accounts`,
           target: lineTarget(entry, index, line.source?.account),
