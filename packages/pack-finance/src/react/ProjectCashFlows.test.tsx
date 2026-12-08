@@ -35,6 +35,14 @@ describe("ProjectCashFlows, drawn statically", () => {
     expect(none).not.toContain('id="npv-irr-0"');
   });
 
+  it("says when NPV and the present values are too large to show, rather than failing", () => {
+    const flows = Array.from({ length: 30 }, (_, i) => `  ${2026 + i}  ${i ? "4,000" : "-50,000"}`).join("\n");
+    const html = renderToStaticMarkup(<ProjectCashFlows model={project(`project "Long lease" rate -90%\n${flows}\n`)} showDiagnostics staticRender />);
+    expect(html).toContain("Too large to show");
+    expect(html).toContain("At -90%, NPV comes to more than $90,071,992,547,409.91, the most Entrypad can show");
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
   it("draws a squiggle for the project's findings only when asked", () => {
     const quarry = project('project "Quarry" rate 8%\n  2026 -50,000\n  2027 40,000\n  2028 40,000\n  2029 -20,000\n');
     expect(renderToStaticMarkup(<ProjectCashFlows model={quarry} staticRender />)).not.toContain("dx-project");

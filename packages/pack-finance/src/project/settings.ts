@@ -1,7 +1,7 @@
-import { getSetting } from "@entrypad/core";
+import { formatCents, getSetting } from "@entrypad/core";
 import type { EntrypadSettings, Model, PackCheck, PackSetting, Rule, ModelSubject } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
-import { formatIrrs, irrs, signChanges, timedFlows } from "./figures.js";
+import { formatPercent, MAX_CENTS, parsePercent } from "../rates.js";
+import { formatIrrs, irrs, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 
 const GROUP = "Projects";
@@ -37,6 +37,7 @@ export const projectSettingSpecs: readonly PackSetting[] = [
 export const projectChecks: readonly PackCheck[] = [
   { code: "project-multiple-irr", severity: "hint", label: "A project's NPV is zero at more than one rate, so it has more than one IRR" },
   { code: "project-no-irr", severity: "hint", label: "A project's NPV is never zero from -99.99% to 1,000%, so it shows no IRR" },
+  { code: "project-too-large", severity: "error", label: "A project's NPV or a present value is too large to show" },
 ];
 
 /** The project settings as numbers: decimal places, and the rate step in basis points. */
@@ -75,6 +76,23 @@ export const projectRules: readonly Rule<ModelSubject>[] = [
         {
           message: "NPV is never zero from -99.99% to 1,000%, so no IRR is shown",
           target: { source: model.data.sources.header },
+        },
+      ];
+    },
+  },
+  {
+    // A figure beyond what Entrypad can show exactly (more than `MAX_CENTS`).
+    code: "project-too-large",
+    severity: "error",
+    check: ({ model }) => {
+      if (!isProject(model)) return [];
+      const figures = projectFigures(model.data);
+      if (figures.presentValues) return [];
+      const what = figures.npv === undefined ? "NPV" : "a present value";
+      return [
+        {
+          message: `At ${formatPercent(model.data.rate)}, ${what} comes to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show`,
+          target: { source: model.data.sources.rate },
         },
       ];
     },

@@ -7,7 +7,7 @@ import type { ProjectSample } from "../../../../examples/projects.ts";
 import { financePack } from "../index.js";
 import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "../rates.js";
 import { projectChanges } from "./edit.js";
-import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, npvExact, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
+import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, npvExact, npvProfile, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { TimedFlow } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 import { projectSettings } from "./settings.js";
@@ -38,7 +38,7 @@ describe("docs/finance.md, projects section", () => {
       expect(p).toMatchObject({ name: "Second oven", data: { rate: 900 } });
       expect(r.shows.map((s) => s.visual)).toEqual(["npv"]);
       const f = projectFigures(p!.data);
-      expect([dollars(f.npv), formatIrrs(f.irrs), formatYears(f.payback!, 1), formatYears(f.discountedPayback!, 1)]).toEqual([
+      expect([dollars(f.npv!), formatIrrs(f.irrs), formatYears(f.payback!, 1), formatYears(f.discountedPayback!, 1)]).toEqual([
         "711.32",
         "9.68%",
         "3.0",
@@ -100,13 +100,13 @@ describe("the project goldens in examples/projects.entrypad", () => {
       const f = projectFigures(p.data);
       const years = (v: ReturnType<typeof payback>, places: number) => (v === undefined ? null : formatYears(v, places));
       expect({
-        npv: dollars(f.npv),
+        npv: dollars(f.npv!),
         irrs: f.irrs.map(formatIrr),
         payback: years(f.payback, 1),
         discountedPayback: years(f.discountedPayback, 1),
         paybackFine: years(f.payback, 4),
         discountedPaybackFine: years(f.discountedPayback, 4),
-        presentValues: f.presentValues.map(dollars),
+        presentValues: f.presentValues!.map(dollars),
         signChanges: f.signChanges,
       }).toEqual({
         npv: want.npv,
@@ -232,6 +232,18 @@ describe("NPV", () => {
     }
   }, 60_000);
 
+  it("is undefined, not a failure, when too large to show, and runs off the profile on its own side", () => {
+    // 30 years of income discounted at -90%: each later year is worth ten times the one before.
+    const long = flows([0, -5_000_000], ...Array.from({ length: 29 }, (_, i): [number, number] => [i + 1, 400_000]));
+    expect(npv(long, -9_000)).toBeUndefined();
+    expect(npv(long, -1_000)).toBe(75_923_370);
+    expect(npvProfile(long, [-9_000, -1_000])).toEqual([
+      { rate: -9_000, npv: Infinity },
+      { rate: -1_000, npv: 75_923_370 },
+    ]);
+    expect(npvProfile(flows([0, 5_000_000], ...Array.from({ length: 29 }, (_, i): [number, number] => [i + 1, -400_000])), [-9_000])[0]!.npv).toBe(-Infinity);
+  });
+
   it("is the plain sum at 0%", () => {
     expect(npv(flows([0, -$(48_000)], [1, $(14_000)], [2, $(16_000)], [3, $(18_000)], [4, $(12_000)]), 0)).toBe($(12_000));
   });
@@ -340,6 +352,20 @@ describe("settings", () => {
   it("turns the checks off", () => {
     const r = parse('set diagnostics.project-multiple-irr off\n\nproject "Q" rate 8%\n  2026 -500\n  2027 400\n  2028 400\n  2029 -200\n');
     expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+  });
+
+  it("flags NPV too large to show as an error on the rate, which a set line can soften", () => {
+    const text = `project "Long lease" rate -90%\n${Array.from({ length: 30 }, (_, i) => `  ${2026 + i}  ${i ? "4,000" : "-50,000"}`).join("\n")}\n`;
+    const r = parse(text);
+    expect(r.diagnostics).toEqual([]);
+    const figures = projectFigures(projects(r)[0]!.data);
+    expect([figures.npv, figures.presentValues]).toEqual([undefined, undefined]);
+    const found = diagnoseModels(r.models, r.book, r.resolved).filter((d) => d.code === "project-too-large");
+    expect(found.map((d) => [d.severity, d.message, text.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
+      ["error", "At -90%, NPV comes to more than $90,071,992,547,409.91, the most Entrypad can show", "-90%"],
+    ]);
+    const softer = parse(`set diagnostics.project-too-large warning\n\n${text}`);
+    expect(diagnoseModels(softer.models, softer.book, softer.resolved).find((d) => d.code === "project-too-large")?.severity).toBe("warning");
   });
 
   it("hints when the IRR lies above 1,000%, and underlines the project line", () => {

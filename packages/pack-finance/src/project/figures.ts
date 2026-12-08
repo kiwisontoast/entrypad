@@ -4,7 +4,7 @@
  * basis points, every discount factor an exact fraction of BigInts, and
  * each figure is rounded once at the end. Floating point decides nothing.
  */
-import { add, discountFactor, div, footCents, formatDecimal, fraction, mul, neg, roundHalfUp, sum, ZERO } from "../rates.js";
+import { add, discountFactor, div, footCentsIfSafe, formatDecimal, fraction, mul, neg, roundIfSafe, ZERO } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { ProjectInputs } from "./read.js";
 import { allRoots } from "./roots.js";
@@ -77,9 +77,13 @@ function presentValuesOf(flows: readonly TimedFlow[], bp: number): Fraction[] {
   return flows.map((f) => ({ num: BigInt(f.amount) * ups[f.t]! * downs[last - f.t]!, den: downs[last]! }));
 }
 
-/** NPV at a rate in basis points, in cents, rounded once, half up. */
-export function npv(flows: readonly TimedFlow[], bp: number): number {
-  return roundHalfUp(npvUnreduced(flows, bp));
+/**
+ * NPV at a rate in basis points, in cents, rounded once, half up. Undefined
+ * when it is too large to show (more than `MAX_CENTS` either way), as a long
+ * project at a rate well below zero can be.
+ */
+export function npv(flows: readonly TimedFlow[], bp: number): number | undefined {
+  return roundIfSafe(npvUnreduced(flows, bp));
 }
 
 /** How often the cash flows change sign, in time order, skipping zeros. */
@@ -149,8 +153,8 @@ export function discountedPayback(flows: readonly TimedFlow[], bp: number): Frac
 
 /** Everything the `project` block reports. */
 export interface ProjectFigures {
-  /** Cents, rounded once, half up. */
-  npv: number;
+  /** Cents, rounded once, half up; undefined when too large to show (see `npv`). */
+  npv: number | undefined;
   /** Every IRR in basis points, ascending; empty when there is none. */
   irrs: number[];
   /** Years, exact. */
@@ -158,9 +162,10 @@ export interface ProjectFigures {
   discountedPayback: Fraction | undefined;
   /**
    * Present value of each flow, in cents, footed so the column adds up to
-   * NPV as shown, which is rounded once (see `footCents`).
+   * NPV as shown, which is rounded once (see `footCents`). Undefined when
+   * any of them, or NPV, is too large to show.
    */
-  presentValues: number[];
+  presentValues: number[] | undefined;
   /** How often the flows change sign. */
   signChanges: number;
 }
@@ -172,14 +177,21 @@ export function projectFigures(inputs: ProjectInputs, bp: number = inputs.rate):
     irrs: irrs(flows),
     payback: payback(flows),
     discountedPayback: discountedPayback(flows, bp),
-    presentValues: footCents(presentValuesOf(flows, bp)).parts,
+    presentValues: footCentsIfSafe(presentValuesOf(flows, bp))?.parts,
     signChanges: signChanges(flows),
   };
 }
 
-/** NPV in cents at each rate given (basis points), for the NPV profile chart. */
+/**
+ * NPV in cents at each rate given (basis points), for the NPV profile chart.
+ * Where it is too large to show it is Infinity or -Infinity: off any chart,
+ * on the side it lies.
+ */
 export function npvProfile(flows: readonly TimedFlow[], rates: readonly number[]): { rate: number; npv: number }[] {
-  return rates.map((rate) => ({ rate, npv: npv(flows, rate) }));
+  return rates.map((rate) => {
+    const exact = npvUnreduced(flows, rate);
+    return { rate, npv: roundIfSafe(exact) ?? (exact.num < 0n ? -Infinity : Infinity) };
+  });
 }
 
 /** A payback in years to a number of decimal places, rounded half up: "2.4". */

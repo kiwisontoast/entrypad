@@ -73,6 +73,8 @@ For the model above, 2027's revenue is 1,296,000 and its free cash flow 123,240 
 
 Each figure is rounded to the cent once, from the exact value. The lines that build up free cash flow add up to it, and the present values of the cash flows and of the terminal value add up to enterprise value: where rounding would leave them a cent apart, the line whose rounding went furthest takes the difference.
 
+A figure can be at most $90,071,992,547,409.91, the largest number of cents Entrypad holds exactly. A larger one is never shown rounded or cut short; a `model-too-large` error names it instead. If it is in a projected year, or is the present value of the cash flows together, none of the model's figures are shown. If it is the terminal value, its present value, enterprise value or equity value, the years are shown but the value is not, as when terminal growth reaches the WACC.
+
 The sensitivity grid (`dcfGrid`) values the model at several WACCs, one per row, and several terminal growth rates or exit multiples, one per column, centred on the model's own. Each cell is the value per share, or the equity value when the model gives no shares. `dcf.gridSize` sets the number of rows and columns, and the step settings how far apart they are.
 
 ### Mid-year discounting
@@ -139,6 +141,8 @@ A project reports four figures:
 
 Paybacks are shown to one decimal place, rounded half up; `project.paybackDecimals` changes that.
 
+NPV and the present values have the same limit as a model's figures, $90,071,992,547,409.91. A long project discounted at a rate well below zero can pass it; a `project-too-large` error then says so, the figure reads "Too large to show", and the NPV profile runs off the chart there.
+
 To check a project in Excel, put the cash flows for every year in A1 to An (0 for a missing year) and the rate in B1. Then `=A1 + NPV(B1, A2:An)` gives NPV, since Excel's `NPV` discounts its first value by one year, and `=IRR(A1:An)` gives an IRR. Rounded with `ROUND(..., 2)` and `ROUND(..., 4)`, they match Entrypad's figures. Excel's `IRR` returns one rate only, the one nearest its starting guess, so for a project with several IRRs give it a guess near each one in turn: `=IRR(A1:An, 20%)`.
 
 When the cash flows change sign more than once, more than one rate can make NPV zero:
@@ -181,7 +185,9 @@ These settings can be written in a file with `set`, like the core settings in th
 | `terminal-value-share` | hint | A terminal value worth more than `dcf.terminalShareHint` of enterprise value |
 | `short-base-year` | hint | A linked book that covers less than a year |
 | `base-year-gap` | warning | A model whose first year isn't the year after its linked book's period |
+| `model-too-large` | error | A model's figure is more than $90,071,992,547,409.91, too large to show |
 | `project-multiple-irr` | hint | A project's NPV is zero at more than one rate, so it has more than one IRR |
 | `project-no-irr` | hint | A project's NPV is never zero from -99.99% to 1,000%, so it shows no IRR |
+| `project-too-large` | error | A project's NPV or a present value at its rate is more than $90,071,992,547,409.91, too large to show |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

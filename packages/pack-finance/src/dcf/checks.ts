@@ -1,10 +1,26 @@
-import type { ModelSubject, Rule, RuleFinding } from "@entrypad/core";
-import { formatPercent } from "../rates.js";
+import { formatCents } from "@entrypad/core";
+import type { Book, EntrypadSettings, ModelSubject, Rule, RuleFinding } from "@entrypad/core";
+import { formatPercent, MAX_CENTS } from "../rates.js";
 import { dcf } from "./dcf.js";
+import type { DcfResult } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 import { dcfSettings } from "./settings.js";
 
 const inputsOf = (subject: ModelSubject): DcfInputs | undefined => (subject.model.kind === "model" ? (subject.model.data as DcfInputs) : undefined);
+
+/** A linked model with no book to link to has nothing to value. */
+const unlinked = (m: DcfInputs, subject: ModelSubject) => m.baseYearBook !== undefined && !subject.book.name;
+
+const valuations = new WeakMap<DcfInputs, { book: Book; settings: EntrypadSettings; result: DcfResult }>();
+
+/** The model's valuation, worked out once for the checks that read it. */
+function valued(m: DcfInputs, book: Book, settings: EntrypadSettings): DcfResult {
+  const kept = valuations.get(m);
+  if (kept && kept.book === book && kept.settings === settings) return kept.result;
+  const result = dcf(m, book, settings);
+  valuations.set(m, { book, settings, result });
+  return result;
+}
 
 /** Terminal growth at or above the WACC: the growing perpetuity has no value. */
 const growthAtWacc: Rule<ModelSubject> = {
@@ -45,15 +61,37 @@ const terminalShare: Rule<ModelSubject> = {
   severity: "hint",
   check(subject, { settings }) {
     const m = inputsOf(subject);
-    if (!m || (m.baseYearBook !== undefined && !subject.book.name)) return [];
+    if (!m || unlinked(m, subject)) return [];
     const limit = dcfSettings(settings).terminalShareHint;
-    const result = dcf(m, subject.book, settings);
+    const result = valued(m, subject.book, settings);
     if (result.terminalShare === undefined || result.terminalShare <= limit) return [];
     const source = m.sources[result.terminal.method === "perpetuity" ? "terminal-growth" : "multiple"];
     return [
       {
         message: `The terminal value is ${formatPercent(result.terminalShare)} of enterprise value, so the valuation rests mostly on what happens after ${m.lastYear}`,
         target: source ? { source } : { source: subject.model.source },
+      },
+    ];
+  },
+};
+
+/** A figure beyond what Entrypad can show exactly (more than `MAX_CENTS`). */
+const tooLarge: Rule<ModelSubject> = {
+  code: "model-too-large",
+  severity: "error",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    if (!m || unlinked(m, subject)) return [];
+    const result = valued(m, subject.book, settings);
+    const big = result.tooLarge;
+    if (!big) return [];
+    const figure = big.year === undefined ? `The ${big.figure}` : `The ${big.figure} for ${big.year}`;
+    const outcome = big.part === "projection" ? "so none of this model's figures are shown" : "so this model shows no value";
+    const source = big.part === "projection" ? (m.sources.revenue ?? m.sources["growth.0"]) : m.sources[result.terminal.method === "perpetuity" ? "terminal-growth" : "multiple"];
+    return [
+      {
+        message: `${figure} comes to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, ${outcome}`,
+        target: { source: source ?? subject.model.source },
       },
     ];
   },
@@ -109,4 +147,4 @@ const baseYearGap: Rule<ModelSubject> = {
   },
 };
 
-export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, shortBaseYear, baseYearGap];
+export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, shortBaseYear, baseYearGap, tooLarge];

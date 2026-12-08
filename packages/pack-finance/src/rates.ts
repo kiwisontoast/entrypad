@@ -75,9 +75,22 @@ export function rate(bp: number): Fraction {
  * `roundToUnit` round. Throws if the result isn't a safe integer.
  */
 export function roundHalfUp(value: Fraction): number {
+  const rounded = roundIfSafe(value);
+  if (rounded === undefined) throw new RangeError("The amount is too large to show");
+  return rounded;
+}
+
+/**
+ * The most cents a figure can show: the largest whole number a JavaScript
+ * number holds exactly, so $90,071,992,547,409.91.
+ */
+export const MAX_CENTS = Number.MAX_SAFE_INTEGER;
+
+/** Rounds as `roundHalfUp` does, or gives undefined when the result is more than `MAX_CENTS` either way. */
+export function roundIfSafe(value: Fraction): number | undefined {
   const q = (2n * abs(value.num) + value.den) / (2n * value.den);
+  if (q > BigInt(MAX_CENTS)) return undefined;
   const rounded = Number(value.num < 0n ? -q : q);
-  if (!Number.isSafeInteger(rounded)) throw new RangeError("The amount is too large to show");
   return rounded === 0 ? 0 : rounded;
 }
 
@@ -177,6 +190,18 @@ export function footCents(parts: readonly Fraction[], total: number = roundHalfU
     }
   }
   return { parts: rounded, total };
+}
+
+/**
+ * As `footCents`, or undefined when a part, the total or a part once footed
+ * is more than `MAX_CENTS` either way, so too large to show.
+ */
+export function footCentsIfSafe(parts: readonly Fraction[], total?: number): { parts: number[]; total: number } | undefined {
+  if (parts.some((p) => roundIfSafe(p) === undefined)) return undefined;
+  const reached = total ?? roundIfSafe(sum(parts));
+  if (reached === undefined || !Number.isSafeInteger(reached)) return undefined;
+  const footed = footCents(parts, reached);
+  return footed.parts.every(Number.isSafeInteger) ? footed : undefined;
 }
 
 const absFraction = (a: Fraction): Fraction => (a.num < 0n ? neg(a) : a);

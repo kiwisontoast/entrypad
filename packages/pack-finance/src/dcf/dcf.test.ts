@@ -154,6 +154,84 @@ describe("DCF checks", () => {
   });
 });
 
+describe("figures too large to show", () => {
+  const LARGE = 'model "Large Co" years 2027..2031\nrevenue 100,000,000,000 growth 5%\noperating-margin 20%\ntax 21%\nwacc 9%\nterminal growth 8.99%\n';
+  const MOST = "$90,071,992,547,409.91";
+  const findings = (text: string) => {
+    const r = parse(text);
+    expect(r.diagnostics).toEqual([]);
+    return diagnoseModels(r.models, r.book, r.resolved)
+      .filter((d) => d.code === "model-too-large")
+      .map((d) => [d.severity, d.message, text.slice(d.target.source!.from, d.target.source!.to)]);
+  };
+  const valued = (text: string) => {
+    const r = parse(text);
+    return { r, got: dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved) };
+  };
+
+  it("reports a terminal value too large to show, and shows the years without a value", () => {
+    expect(findings(LARGE)).toEqual([["error", `The terminal value comes to more than ${MOST}, the most Entrypad can show, so this model shows no value`, "8.99%"]]);
+    const { r, got } = valued(LARGE);
+    expect(got.tooLarge).toEqual({ figure: "terminal value", part: "value" });
+    expect(got.years[0]!.revenue).toBe(10_500_000_000_000);
+    expect([got.terminal.value, got.terminal.pv, got.enterpriseValue, got.equityValue, got.perShare]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(got.years.reduce((s, y) => s + y.pv, 0)).toBe(got.pvCashFlows);
+    expect(dcfGrid(got.projection, r.resolved).cells[2]![2]).toBeUndefined();
+    // Growth a little further below the WACC brings the value back within reach.
+    expect(findings(LARGE.replace("8.99%", "8.9%"))).toEqual([]);
+  });
+
+  it("reports an exit multiple's terminal value too large to show", () => {
+    const text = LARGE.replace("revenue 100,000,000,000", "revenue 1,000,000,000,000").replace("terminal growth 8.99%", "terminal multiple 9999x");
+    expect(findings(text)).toEqual([["error", `The terminal value comes to more than ${MOST}, the most Entrypad can show, so this model shows no value`, "9999x"]]);
+  });
+
+  it("reports a projected year too large to show, and then shows none of the model's figures", () => {
+    const text = LARGE.replace("100,000,000,000", "90,000,000,000,000");
+    expect(findings(text)).toEqual([
+      ["error", `The revenue for 2027 comes to more than ${MOST}, the most Entrypad can show, so none of this model's figures are shown`, "90,000,000,000,000"],
+    ]);
+    const { got } = valued(text);
+    expect(got.tooLarge).toEqual({ figure: "revenue", year: 2027, part: "projection" });
+    expect(got.years.map((y) => [y.revenue, y.fcf, y.pv])).toEqual(got.years.map(() => [0, 0, 0]));
+    expect([got.pvCashFlows, got.enterpriseValue]).toEqual([0, undefined]);
+  });
+
+  it("never fails to value or check a model it reads, whatever its assumptions", () => {
+    let seed = 3;
+    const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+    const rates = ["0%", "-0%", "5%", "-5%", "-99.99%", "-100%", "-150%", "99.99%", "100%", "250%", "8.99%", "9%", "0.01%"];
+    // Mostly rates the lines that refuse negatives accept, so most models are read.
+    const share = () => (random() < 0.1 ? pick(rates) : pick(["0%", "5%", "99.99%", "100%", "250%", "8.99%", "9%", "0.01%"]));
+    let read = 0;
+    for (let i = 0; i < 250; i++) {
+      const linked = random() < 0.15;
+      const lines = [
+        `model "F" years 2027..${2027 + Math.floor(random() * 50)}`,
+        linked ? `base-year from book\nrevenue growth ${pick(rates)} ${pick(rates)}` : `revenue ${pick(["1", "1,200,000", "90,000,000,000,000", "0"])} growth ${pick(rates)} ${pick(rates)}`,
+        `operating-margin ${share()}`,
+        `tax ${share()}`,
+        `d&a ${share()} of revenue`,
+        `capex ${share()} of revenue`,
+        `working-capital ${share()} of revenue`,
+        `wacc ${share()}`,
+        random() < 0.5 ? `terminal growth ${pick(rates)}` : `terminal multiple ${pick(["0.5x", "8x", "100x", "9999x"])}`,
+        `net-debt ${pick(["0", "-1,000", "300,000"])}`,
+        `shares ${pick(["1", "100,000"])}`,
+      ];
+      const text = `${random() < 0.3 ? "set dcf.midYear on\n\n" : ""}${linked ? `${yearBook}\n` : ""}${lines.join("\n")}\n`;
+      const r = parse(text);
+      const model = r.models.find((m) => m.kind === "model") as Model<DcfInputs> | undefined;
+      if (!model) continue;
+      read++;
+      expect(() => diagnoseModels(r.models, r.book, r.resolved), text).not.toThrow();
+      expect(() => dcfGrid(dcf(model, r.book, r.resolved).projection, r.resolved), text).not.toThrow();
+    }
+    expect(read).toBeGreaterThan(80);
+  }, 120_000);
+});
+
 describe("reading a model", () => {
   const problems = (text: string) => parse(text).diagnostics.map((d) => d.message);
 

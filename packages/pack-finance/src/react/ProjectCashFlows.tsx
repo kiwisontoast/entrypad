@@ -55,6 +55,9 @@ const MAX_W = 720;
 const POINTS = 60;
 const ROW_H = 20;
 
+/** A figure in cents to two places, or what stands in for one too large to show. */
+const shownCents = (cents: number | undefined, tooLarge = "Too large") => (cents === undefined ? tooLarge : formatCents(cents, 2));
+
 /** The smallest of 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten that is at least `n`. */
 function niceCeil(n: number): number {
   if (n <= 0) return 1;
@@ -275,7 +278,7 @@ function makeDraggable(
 
     const stats: [string, string, string][] = [
       // NPV is rounded to the cent once, from the exact value, so it is shown with its cents.
-      ["npv", "NPV", formatCents(figures.npv, 2)],
+      ["npv", "NPV", shownCents(figures.npv, "Too large to show")],
       ["irr", figures.irrs.length > 1 ? "IRRs" : "IRR", formatIrrs(figures.irrs)],
       ["payback", "Payback", figures.payback === undefined ? "Never" : `${formatYears(figures.payback, paybackDecimals)} years`],
       [
@@ -304,11 +307,15 @@ function makeDraggable(
     });
 
     // The table: each listed year with its cash flow, present value and the running total of present values.
-    let cumulative = 0;
+    // Present values too large to show leave their cells saying so.
+    let cumulative: number | undefined = 0;
     const rows = inputs.flows.map((f, i) => {
-      cumulative += figures.presentValues[i]!;
-      return { year: f.year, amount: f.amount, pv: figures.presentValues[i]!, cumulative };
+      const pv = figures.presentValues?.[i];
+      cumulative = pv === undefined || cumulative === undefined ? undefined : cumulative + pv;
+      return { year: f.year, amount: f.amount, pv, cumulative };
     });
+    // NPV too large to show sits off the profile, on its side of zero.
+    const npvAtRate = figures.npv ?? npvProfile(flows, [inputs.rate])[0]!.npv;
     const heads: [string, string][] = [
       ["", "Cash flow"],
       ["Present", "value"],
@@ -386,9 +393,9 @@ function makeDraggable(
           const id = `npv-bar-${f.year}`;
           const yTop = Math.min(zeroY, yFlow(f.amount));
           const h = Math.max(1, Math.abs(yFlow(f.amount) - zeroY));
-          const pv = figures.presentValues[i]!;
-          const pvTop = Math.min(zeroY, yFlow(pv));
-          const pvH = Math.abs(yFlow(pv) - zeroY);
+          const pv = figures.presentValues?.[i];
+          const pvTop = pv === undefined ? zeroY : Math.min(zeroY, yFlow(pv));
+          const pvH = pv === undefined ? 0 : Math.abs(yFlow(pv) - zeroY);
           // The label sits outside the bar's end: above an inflow, below an outflow.
           const labelY = f.amount >= 0 ? yTop - 6 : yTop + h + 14;
           return (
@@ -399,7 +406,7 @@ function makeDraggable(
               {...slider(`flow-${i}`, `Cash flow, ${f.year}`, f.amount / 100, -axis.bottom / 100, axis.top / 100)}
               {...(editable && { dragologyOnDrag: () => dragBar(d, state, i, perCent) })}
             >
-              <title>{`${f.year}: cash flow ${money(f.amount)}, present value ${formatCents(pv, 2)}${hint("up or down", "the cash flow")}`}</title>
+              <title>{`${f.year}: cash flow ${money(f.amount)}, present value ${shownCents(pv, "too large to show")}${hint("up or down", "the cash flow")}`}</title>
               <rect transform={translate(-barW / 2 - 4, g.barsTop - 4)} width={barW + 8} height={g.barsH + 8} fill="transparent" />
               <rect transform={translate(-barW / 2, yTop)} width={barW} height={h} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1.25} />
               <rect transform={translate(-barW / 4, pvTop)} width={barW / 2} height={pvH} fill={theme.accent} />
@@ -444,9 +451,9 @@ function makeDraggable(
           </g>
         ))}
         <g id="npv-now" dragologyZIndex={3} transform={translate(xRate(inputs.rate), 0)}>
-          <title>{`At ${formatPercent(inputs.rate)}, NPV is ${formatCents(figures.npv, 2)}`}</title>
+          <title>{`At ${formatPercent(inputs.rate)}, NPV is ${shownCents(figures.npv, "too large to show")}`}</title>
           <line x1={0} x2={0} y1={g.profileTop} y2={profBase} stroke={theme.ink} strokeWidth={0.75} strokeDasharray="2 3" />
-          <circle transform={translate(0, yNpv(figures.npv))} r={4} fill={theme.accent} />
+          <circle transform={translate(0, yNpv(npvAtRate))} r={4} fill={theme.accent} />
         </g>
         <g
           id="npv-handle-rate"
@@ -480,11 +487,11 @@ function makeDraggable(
         </g>
         {rows.map((r, k) => (
           <g id={`npv-row-${r.year}`} transform={translate(0, g.tableTop + 36 + k * ROW_H)}>
-            <title>{`${r.year}: cash flow ${money(r.amount)}, present value ${formatCents(r.pv, 2)}, cumulative present value ${formatCents(r.cumulative, 2)}`}</title>
+            <title>{`${r.year}: cash flow ${money(r.amount)}, present value ${shownCents(r.pv, "too large to show")}, cumulative present value ${shownCents(r.cumulative, "too large to show")}`}</title>
             <text transform={translate(g.pad + 8, 14)} fontSize={12} fill={theme.ink}>
               {String(r.year)}
             </text>
-            {[money(r.amount), formatCents(r.pv, 2), formatCents(r.cumulative, 2)].map((v, i) => (
+            {[money(r.amount), shownCents(r.pv), shownCents(r.cumulative)].map((v, i) => (
               <text id={`npv-row-${r.year}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
                 {v}
               </text>

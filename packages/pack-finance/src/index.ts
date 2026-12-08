@@ -12,7 +12,7 @@ import { projectPart } from "./project/part.js";
 export const financePack: Pack = joinParts("finance", [dcfPart, projectPart, loanPart]);
 
 export { bookBase, dcf, dcfGrid, project, valueProjection } from "./dcf/dcf.js";
-export type { DcfBase, DcfGrid, DcfOverrides, DcfResult, DcfTerminal, DcfValuation, DcfYear, ExactYear, Projection, TerminalMethod } from "./dcf/dcf.js";
+export type { DcfBase, DcfGrid, DcfOverrides, DcfResult, DcfTerminal, DcfTooLarge, DcfValuation, DcfYear, ExactYear, Projection, TerminalMethod } from "./dcf/dcf.js";
 export { formatMultiple, parseMultiple } from "./dcf/read.js";
 export type { DcfInputs } from "./dcf/read.js";
 export { dcfSettings } from "./dcf/settings.js";
@@ -26,11 +26,13 @@ export {
   div,
   formatDecimal,
   footCents,
+  footCentsIfSafe,
   formatPercent,
   fraction,
   growthFactor,
   halfGrowthFactor,
   isqrt,
+  MAX_CENTS,
   midYearDiscountFactor,
   mul,
   neg,
@@ -39,6 +41,7 @@ export {
   presentValue,
   rate,
   roundHalfUp,
+  roundIfSafe,
   sign,
   sub,
   sum,

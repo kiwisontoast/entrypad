@@ -19,13 +19,14 @@ import {
   cents,
   discountFactor,
   div,
-  footCents,
+  footCentsIfSafe,
   fraction,
   growthFactor,
   midYearDiscountFactor,
   mul,
+  neg,
   rate,
-  roundHalfUp,
+  roundIfSafe,
   sign,
   sub,
   sum,
@@ -141,6 +142,26 @@ export interface DcfValuation {
   perShare?: number;
   /** The present value of the terminal value as a share of enterprise value, in basis points. */
   terminalShare?: number;
+  /** Set when a figure is too large to show; see `DcfTooLarge`. */
+  tooLarge?: DcfTooLarge;
+}
+
+/**
+ * A figure too large to show: more than $90,071,992,547,409.91, the most
+ * whole cents a JavaScript number holds exactly (`MAX_CENTS`). Nothing is
+ * shown in its place. When it is in the projection (a year's figure, or the
+ * present value of the cash flows together), none of the model's figures can
+ * be trusted to be shown, so every year's figures are 0 and the value bridge
+ * is left out. When it is in the value bridge (the terminal value, its present
+ * value, enterprise value or equity value), the years are shown and the bridge
+ * is left out, as when terminal growth reaches the WACC.
+ */
+export interface DcfTooLarge {
+  /** In plain words, for a message: "terminal value", "free cash flow". */
+  figure: string;
+  /** The projected year it falls in, if it belongs to one. */
+  year?: number;
+  part: "projection" | "value";
 }
 
 export interface DcfResult extends DcfValuation {
@@ -162,10 +183,11 @@ export function bookBase(book: Book, year: number, settings: EntrypadSettings = 
   }
   const total = (lines: readonly { amount: number }[]) => lines.reduce((s, l) => s + l.amount, 0);
   const op = cf.operating;
+  // Totals past the safe range are still whole numbers; a projection too large to show is caught later.
   return {
     year,
-    revenue: cents(is.revenue.total),
-    nwc: cents(nwc),
+    revenue: fraction(is.revenue.total),
+    nwc: fraction(nwc),
     book: {
       name: book.name ?? "",
       ...(book.period && { period: book.period }),
@@ -257,7 +279,11 @@ function methodOf(inputs: DcfInputs, settings: EntrypadSettings, override?: Term
   return dcfSettings(settings).terminalMethod;
 }
 
-/** Rounds an exact valuation for display, footing the build-up and the bridge. */
+/**
+ * Rounds an exact valuation for display, footing the build-up and the
+ * bridge. A figure too large to show is reported in `tooLarge` and not shown
+ * (see `DcfTooLarge`), so this never fails.
+ */
 function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | undefined): DcfValuation {
   const t = v.terminal;
   const terminal: DcfTerminal = {
@@ -265,51 +291,87 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
     factor: t.factor,
     ...(t.growth !== undefined && { growth: t.growth }),
     ...(t.multiple !== undefined && { multiple: t.multiple }),
-    ...(t.nextFcf && { nextFcf: roundHalfUp(t.nextFcf) }),
-    ...(t.ebitda && { ebitda: roundHalfUp(t.ebitda) }),
-    ...(t.value && { value: roundHalfUp(t.value) }),
   };
-  let pvParts: number[];
-  let pvCashFlows: number;
-  const out: Partial<DcfValuation> = {};
-  if (v.ev && t.pv) {
-    // The bridge foots: PV of cash flows + PV of terminal value = enterprise value.
-    const bridge = footCents([sum(v.pvs), t.pv]);
-    pvCashFlows = bridge.parts[0]!;
-    terminal.pv = bridge.parts[1]!;
-    out.enterpriseValue = bridge.total;
-    out.equityValue = bridge.total - netDebt;
-    if (shares) out.perShare = roundHalfUp(div(sub(v.ev, cents(netDebt)), fraction(shares)));
-    if (sign(v.ev) > 0) out.terminalShare = roundHalfUp(mul(div(t.pv, v.ev), fraction(10_000)));
-    pvParts = footCents(v.pvs, pvCashFlows).parts;
-  } else {
-    const foot = footCents(v.pvs);
-    pvParts = foot.parts;
-    pvCashFlows = foot.total;
-  }
-  const years = p.years.map((y, i): DcfYear => {
-    // The build-up foots: NOPAT + D&A - capex - change in NWC = FCF.
-    const build = footCents([y.nopat, y.da, mul(y.capex, fraction(-1)), mul(y.deltaNwc, fraction(-1))]);
-    const ebit = roundHalfUp(y.ebit);
-    return {
-      year: y.year,
-      growth: y.growth,
-      margin: y.margin,
-      revenue: roundHalfUp(y.revenue),
-      ebit,
-      ebitda: roundHalfUp(add(y.ebit, y.da)),
-      tax: ebit - build.parts[0]!,
-      nopat: build.parts[0]!,
-      da: build.parts[1]!,
-      capex: -build.parts[2]!,
-      nwc: roundHalfUp(y.nwc),
-      deltaNwc: -build.parts[3]!,
-      fcf: build.total,
-      factor: v.factors[i]!,
-      pv: pvParts[i]!,
-    };
+  const valuation = (years: DcfYear[], pvCashFlows: number, rest: Partial<DcfValuation> = {}): DcfValuation => ({
+    wacc: v.wacc,
+    midYear: v.midYear,
+    years,
+    terminal,
+    pvCashFlows,
+    netDebt,
+    ...rest,
   });
-  return { wacc: v.wacc, midYear: v.midYear, years, terminal, pvCashFlows, netDebt, ...out };
+  /** A projection too large to show: every figure 0, and no bridge. */
+  const nothing = (tooLarge: DcfTooLarge) =>
+    valuation(
+      p.years.map((y, i) => ({ year: y.year, growth: y.growth, margin: y.margin, revenue: 0, ebit: 0, ebitda: 0, tax: 0, nopat: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 0, fcf: 0, factor: v.factors[i]!, pv: 0 })),
+      0,
+      { tooLarge },
+    );
+
+  const years: Omit<DcfYear, "pv">[] = [];
+  for (const [i, y] of p.years.entries()) {
+    // The build-up foots: NOPAT + D&A - capex - change in NWC = FCF.
+    const build = footCentsIfSafe([y.nopat, y.da, neg(y.capex), neg(y.deltaNwc)]);
+    const revenue = roundIfSafe(y.revenue);
+    const ebit = roundIfSafe(y.ebit);
+    const ebitda = roundIfSafe(add(y.ebit, y.da));
+    const nwc = roundIfSafe(y.nwc);
+    if (revenue === undefined || ebit === undefined || ebitda === undefined || nwc === undefined || !build) {
+      const figure = revenue === undefined ? "revenue" : ebit === undefined ? "EBIT" : ebitda === undefined ? "EBITDA" : nwc === undefined ? "working capital" : "free cash flow";
+      return nothing({ figure, year: y.year, part: "projection" });
+    }
+    const [nopat, da, capex, deltaNwc] = build.parts as [number, number, number, number];
+    years.push({ year: y.year, growth: y.growth, margin: y.margin, revenue, ebit, ebitda, tax: ebit - nopat, nopat, da, capex: -capex, nwc, deltaNwc: -deltaNwc, fcf: build.total, factor: v.factors[i]! });
+  }
+
+  /** The years with their present values footed to `total` (or to their own total), or the projection too large to show. */
+  const withPresentValues = (total: number | undefined, rest: Partial<DcfValuation> = {}): DcfValuation => {
+    const foot = footCentsIfSafe(v.pvs, total);
+    if (!foot) {
+      const i = v.pvs.findIndex((pv) => roundIfSafe(pv) === undefined);
+      return nothing(i >= 0 ? { figure: "present value", year: p.years[i]!.year, part: "projection" } : { figure: "present value of the cash flows", part: "projection" });
+    }
+    return valuation(
+      years.map((y, i) => ({ ...y, pv: foot.parts[i]! })),
+      foot.total,
+      rest,
+    );
+  };
+  const noValue = (figure: string) => withPresentValues(undefined, { tooLarge: { figure, part: "value" } });
+
+  // The terminal figures are shown together, or not at all.
+  const nextFcf = t.nextFcf ? roundIfSafe(t.nextFcf) : undefined;
+  if (t.nextFcf && nextFcf === undefined) return noValue("free cash flow after the final year");
+  const value = t.value ? roundIfSafe(t.value) : undefined;
+  if (t.value && value === undefined) return noValue("terminal value");
+  const ebitda = t.ebitda ? roundIfSafe(t.ebitda) : undefined;
+  const figures: Partial<DcfTerminal> = {
+    ...(nextFcf !== undefined && { nextFcf }),
+    ...(ebitda !== undefined && { ebitda }),
+    ...(value !== undefined && { value }),
+  };
+  if (!v.ev || !t.pv) {
+    Object.assign(terminal, figures);
+    return withPresentValues(undefined);
+  }
+
+  // The bridge foots: PV of cash flows + PV of terminal value = enterprise value.
+  const cashFlows = sum(v.pvs);
+  if (roundIfSafe(cashFlows) === undefined) return withPresentValues(undefined);
+  const bridge = footCentsIfSafe([cashFlows, t.pv]);
+  if (!bridge) return noValue(roundIfSafe(t.pv) === undefined ? "present value of the terminal value" : "enterprise value");
+  const equityValue = bridge.total - netDebt;
+  if (!Number.isSafeInteger(equityValue)) return noValue("equity value");
+  const perShare = shares ? roundIfSafe(div(sub(v.ev, cents(netDebt)), fraction(shares))) : undefined;
+  const terminalShare = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
+  Object.assign(terminal, figures, { pv: bridge.parts[1]! });
+  return withPresentValues(bridge.parts[0]!, {
+    enterpriseValue: bridge.total,
+    equityValue,
+    ...(perShare !== undefined && { perShare }),
+    ...(terminalShare !== undefined && { terminalShare }),
+  });
 }
 
 /**
@@ -343,7 +405,7 @@ export interface DcfGrid {
   /** What the columns vary: terminal growth (basis points) or the exit multiple (hundredths). */
   axis: "growth" | "multiple";
   columns: number[];
-  /** Value per share when the model gives shares, otherwise equity value, in cents; undefined where no value exists. */
+  /** Value per share when the model gives shares, otherwise equity value, in cents; undefined where no value exists or it is too large to show. */
   cells: (number | undefined)[][];
   measure: "per-share" | "equity";
   /** The row and column of the model's own assumptions. */
@@ -374,7 +436,8 @@ export function dcfGrid(projection: Projection, settings: EntrypadSettings = def
       const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, midYear);
       if (!v.ev) return undefined;
       const equity = sub(v.ev, cents(inputs.netDebt));
-      return roundHalfUp(inputs.shares ? div(equity, fraction(inputs.shares)) : equity);
+      // A value too large to show leaves the cell empty.
+      return roundIfSafe(inputs.shares ? div(equity, fraction(inputs.shares)) : equity);
     }),
   );
   return { waccs, axis, columns, cells, measure, current: { row: centre, column: centre } };

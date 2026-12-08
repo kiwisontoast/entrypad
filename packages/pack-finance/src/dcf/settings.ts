@@ -110,6 +110,7 @@ export const dcfChecks: readonly PackCheck[] = [
   { code: "terminal-value-share", severity: "hint", label: "The terminal value is most of the enterprise value" },
   { code: "short-base-year", severity: "hint", label: "A linked book covers less than a year" },
   { code: "base-year-gap", severity: "warning", label: "A model's first year doesn't follow its linked book" },
+  { code: "model-too-large", severity: "error", label: "A model's figure is too large to show" },
 ];
 
 export interface DcfSettings {
