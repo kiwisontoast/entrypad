@@ -35,7 +35,7 @@ show t-accounts: Cash, Equipment, Notes Payable
 show equation
 ```
 
-The Jan 15 entry leaves the Service Revenue amount blank, so Entrypad fills in 3,000 to balance the entry and shows a hint with the value it used.
+The 15 January entry leaves the Service Revenue amount blank, so Entrypad fills in 3,000 to balance the entry and shows a hint with the value it used.
 
 ## Lines
 
@@ -145,7 +145,7 @@ A name that matches nothing is kept as written and flagged `unknown-account`, wi
 
 Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Series 2027 Notes" 5,000`), or when it starts with `open` at the first column (`"Open Orders" 500`). Most other names that start with a directive word read as postings anyway; see [Directives](#directives).
 
-Phase 1 ships a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own.
+Entrypad comes with a default US GAAP chart of about 40 accounts. Use the `account` directive to add your own.
 
 ## Directives
 
@@ -233,7 +233,13 @@ show equation
 show cash-flow: indirect
 ```
 
-This picks the visuals a slide displays, in order. The Phase 1 visuals are `entry-cards`, `t-accounts`, `equation`, `statement-flow`, `cash-flow`, `trial-balance` and `schedule`. Options follow a colon. For `t-accounts` they are the accounts to draw, and for `trial-balance` the accounts to list; for `cash-flow` they are `direct` or `indirect`. Without any `show` lines, the editor chooses a default view.
+This names a visual: `entry-cards`, `t-accounts`, `equation`, `statement-flow`, `cash-flow`, `trial-balance` or `schedule`. Options follow a colon. For `t-accounts` they are the accounts to draw, and for `trial-balance` the accounts to list; for `cash-flow` they are `direct` or `indirect`.
+
+What a `show` line changes depends on where the book is drawn:
+
+- An `entrypad` code block in Markdown (`@entrypad/markdown`) draws the visuals its `show` lines name, in order, and T-accounts when there are none.
+- The embed player draws one visual: the one its link names, or else the first one a `show` line names, or else T-accounts.
+- The editor always draws all of its visuals in the same order, the depreciation schedule only when the book has an asset. There, `show` lines choose the accounts in the T-accounts and the trial balance and the cash flow statement's method, and the first one sets the visual an embed link opens with.
 
 ### `set`
 
@@ -331,7 +337,7 @@ Mar 9  Customer deposits for spring orders   [operating]
       Unearned Revenue            2,500
 ```
 
-The Mar 4 entry has no tag, so it is shown under investing activities because of Equipment. The Mar 9 entry is operating because its tag says so.
+The 4 March entry has no tag, so it is shown under investing activities because of Equipment. The 9 March entry is operating because its tag says so.
 
 The direct method lists each entry's cash under its section. The indirect method builds the operating section from net income instead:
 
@@ -387,7 +393,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | --- | --- | --- |
 | `book.decimals` | `0` | Show whole dollars (`0`) or dollars and cents (`2`). Amounts are always stored exactly. |
 | `parsing.tabWidth` | `4` | A tab advances to the next multiple of this many columns. |
-| `parsing.dateOrder` | `month-first` | Whether `1/3` is January 3 or 1 March (`day-first`). |
+| `parsing.dateOrder` | `month-first` | Whether `1/3` is 3 January or 1 March (`day-first`). |
 | `parsing.yearFromPeriod` | `on` | A date without a year takes the year that puts it inside the period. |
 | `parsing.yearFromPreviousEntry` | `on` | Otherwise it takes the year of the nearest dated entry above. |
 | `parsing.hashComments` | `on` | Lines starting with `#` are comments. |
@@ -548,6 +554,12 @@ Diagnostics from the parser itself:
 | `duplicate-book` | warning | A file has more than one `book` line |
 | `unknown-setting` | warning | A `set` line names a setting or value Entrypad doesn't know |
 
+Diagnostics from importing an hledger or ledger journal (see [Import](#import)):
+
+| Code | Severity | Raised when |
+| --- | --- | --- |
+| `unsupported-directive` | hint | A directive, balance assertion, posting price or virtual posting Entrypad doesn't use was kept as a comment or dropped |
+
 ## Spreadsheet paste
 
 Rows copied from Excel or Google Sheets can be pasted into the editor, and a `.csv`, `.tsv` or `.txt` file can be dropped on it or opened with Open file. The rows are turned into entries written in the shorthand, laid out as the formatter writes them, and inserted at the cursor (or after the entry the cursor is in, so no entry is split). The spreadsheet is only an input: once the rows are imported, the shorthand text is the book, and a single undo takes the import out again.
@@ -587,7 +599,7 @@ Jan 3  Buy oven
 
 ### Columns
 
-The first row is the header when at least one of its cells is a column name from the table below and none of its cells reads as a date or an amount. Entrypad looks for the header among the first 10 rows that aren't blank, so a title above it is skipped. Names are matched without regard to case, spaces or punctuation: `Dr.`, `DR` and `dr` are the same, `#` reads as "no" (so `JE #` matches `JE No`), and a trailing `USD` is ignored.
+The first row is the header when at least one of its cells is a column name from the table below and none of its cells reads as a date or an amount. Entrypad looks for the header among the first 10 rows that aren't blank, so a title above it is skipped. Names are matched without regard to case or punctuation, and any run of spaces and punctuation counts as one space: `Dr.`, `DR` and `dr` are the same, as are `Debit_Amount` and `Debit Amount`. A name written without its spaces, such as `DebitAmount`, isn't recognised unless the table lists it (`DrCr` is). `#` reads as "no" (so `JE #` matches `JE No`), and a trailing `USD` is ignored.
 
 | Column | Names it is found by |
 | --- | --- |
@@ -643,7 +655,7 @@ Jan 15 Bill a catering client
 
 ### Dates
 
-A Date cell is read as an entry header's date is in the shorthand: `1/3` is January 3 (`parsing.dateOrder`), and `Jan 3`, `1/3/2026` and `2026-01-03` work too. A date without a year takes its year from the book's period, as in the shorthand. A blank Date cell means the same date as the row above, so a date written only on the first row of each entry is enough.
+A Date cell is read as an entry header's date is in the shorthand: `1/3` is 3 January (`parsing.dateOrder`), and `Jan 3`, `1/3/2026` and `2026-01-03` work too. A date without a year takes its year from the book's period, as in the shorthand. A blank Date cell means the same date as the row above, so a date written only on the first row of each entry is enough.
 
 ### Grouping rows into entries
 
