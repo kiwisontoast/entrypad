@@ -312,6 +312,9 @@ describe("reading a model", () => {
     expect(problems('model "M"\n')).toEqual(['Write the model line as: model "Name" years 2027..2031']);
     expect(problems(dcfCases[0]!.text.replace("wacc 9%", "wacc 9.125%"))[0]).toMatch(/hundredth/);
     expect(problems(dcfCases[0]!.text.replace("tax 25%", "taxes 25%"))[0]).toMatch(/isn't part of a model/);
+    for (const word of ["constructor", "__proto__", "toString"]) {
+      expect(problems(`${dcfCases[0]!.text}${word} anything\n`)[0], word).toMatch(/isn't part of a model/);
+    }
     expect(problems(dcfCases[0]!.text.replace("operating-margin 15%", "operating-margin 15% 16% 17% 18% 19% 20%"))[0]).toMatch(/at most 5 rates/);
     expect(problems(`${dcfCases[0]!.text}base-year from book\n`)).toEqual([
       'The file has no book line to link to. Add one, e.g. book "Sunrise Bakery" period 2026-01-01..2026-12-31',

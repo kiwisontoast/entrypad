@@ -70,19 +70,20 @@ export function formatMultiple(hundredths: number): string {
 
 const SHARES = /^\d{1,3}(,\d{3})*$|^\d+$/;
 
-const FORMS: Record<string, string> = {
-  revenue: "revenue 1,200,000 growth 8%, or revenue growth 8% with a linked book; growth can list one rate per year",
-  "operating-margin": "operating-margin 15%, or one rate per year",
-  tax: "tax 25%",
-  "d&a": "d&a 4% of revenue",
-  capex: "capex 5% of revenue",
-  "working-capital": "working-capital 10% of revenue",
-  wacc: "wacc 9%",
-  terminal: "terminal growth 2.5% or terminal multiple 8x",
-  "net-debt": "net-debt 300,000",
-  shares: "shares 100,000",
-  "base-year": 'base-year from book "Sunrise Bakery"',
-};
+/** Each model line's first word and how it is written. A Map, since the words come from the book: a plain object would also take constructor and __proto__ lines. */
+const FORMS = new Map<string, string>([
+  ["revenue", "revenue 1,200,000 growth 8%, or revenue growth 8% with a linked book; growth can list one rate per year"],
+  ["operating-margin", "operating-margin 15%, or one rate per year"],
+  ["tax", "tax 25%"],
+  ["d&a", "d&a 4% of revenue"],
+  ["capex", "capex 5% of revenue"],
+  ["working-capital", "working-capital 10% of revenue"],
+  ["wacc", "wacc 9%"],
+  ["terminal", "terminal growth 2.5% or terminal multiple 8x"],
+  ["net-debt", "net-debt 300,000"],
+  ["shares", "shares 100,000"],
+  ["base-year", 'base-year from book "Sunrise Bakery"'],
+]);
 
 const HEADER = 'Write the model line as: model "Name" years 2027..2031';
 
@@ -178,7 +179,7 @@ export const modelReader: BlockReader = {
     for (const line of block.body) {
       const tokens = tokenize(line.text, { from: line.start, to: line.end });
       const word = tokens?.[0]?.quoted ? undefined : tokens?.[0]?.text.toLowerCase();
-      const form = word !== undefined ? FORMS[word] : undefined;
+      const form = word !== undefined ? FORMS.get(word) : undefined;
       if (!tokens || !form) {
         fail(lineRange(line), `This line isn't part of a model. The lines are revenue, operating-margin, tax, d&a, capex, working-capital, wacc, terminal, net-debt, shares and base-year.`);
         ok = false;

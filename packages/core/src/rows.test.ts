@@ -131,6 +131,13 @@ describe("importRows: columns", () => {
     expect(entries("Sunrise Bakery\nAccount,Debit,Credit\nCash,5,\nSupplies,,5\n")).toEqual([["dr cash 5", "cr supplies 5"]]);
   });
 
+  it("knows no column by the names every object has, such as Constructor", () => {
+    for (const name of ["Constructor", "__proto__", "toString", "hasOwnProperty"]) expect(columnField(name), name).toBeUndefined();
+    const r = rows("Constructor,Account,Debit,Credit\nx,Cash,100,\nx,Service Revenue,,100\n");
+    expect(r.mapping).toEqual({ account: 1, debit: 2, credit: 3 });
+    expect(r.ambiguous.map((a) => a.message)).toEqual([`The "Constructor" column isn't a column Entrypad knows, so it was left out`]);
+  });
+
   it("flags an unknown column and leaves it out", () => {
     const r = rows("Date,Account,Debit,Credit,Department\n1/5,Cash,100,,Retail\n1/5,Service Revenue,,100,Retail\n");
     expect(r.ambiguous.map((a) => [a.kind, a.columns, a.message])).toEqual([

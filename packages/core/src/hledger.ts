@@ -15,19 +15,19 @@ import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
 import type { Account, AccountType, Book, Entry, EntryTag, Line, SourceRange } from "./types.js";
 
-/** hledger's top-level account names, and the types they hold. */
-const TOP_LEVEL: Record<string, AccountType> = {
-  assets: "asset",
-  asset: "asset",
-  liabilities: "liability",
-  liability: "liability",
-  equity: "equity",
-  revenues: "revenue",
-  revenue: "revenue",
-  income: "revenue",
-  expenses: "expense",
-  expense: "expense",
-};
+/** hledger's top-level account names, and the types they hold. A Map, since the names come from the journal: a plain object would also "hold" constructor and __proto__. */
+const TOP_LEVEL = new Map<string, AccountType>([
+  ["assets", "asset"],
+  ["asset", "asset"],
+  ["liabilities", "liability"],
+  ["liability", "liability"],
+  ["equity", "equity"],
+  ["revenues", "revenue"],
+  ["revenue", "revenue"],
+  ["income", "revenue"],
+  ["expenses", "expense"],
+  ["expense", "expense"],
+]);
 const PREFIX: Record<AccountType, string> = {
   asset: "assets",
   liability: "liabilities",
@@ -86,7 +86,7 @@ export function matchHledgerAccount(name: string, chart: readonly Account[], set
   const last = parts[parts.length - 1]!.trim();
   const direct = matchAccount(last, chart, settings);
   if (direct || parts.length < 2) return direct;
-  const type = TOP_LEVEL[parts[0]!.trim().toLowerCase()];
+  const type = TOP_LEVEL.get(parts[0]!.trim().toLowerCase());
   const needle = last.toLowerCase().replace(/\s+/g, " ");
   const candidates = chart.filter((a) => (!type || a.type === type) && wholeWords(a.name.toLowerCase(), needle));
   return candidates.length === 1 ? candidates[0] : undefined;

@@ -71,9 +71,12 @@ export interface RowImportOptions {
   today?: Date;
 }
 
-/** Header names, after `headerKey`, and the field each one means. American spellings: people type these. */
-const HEADER_NAMES: Record<string, RowField> = {};
-const names = (field: RowField, list: string[]) => list.forEach((n) => (HEADER_NAMES[n] = field));
+/**
+ * Header names, after `headerKey`, and the field each one means. American spellings: people type these.
+ * A Map, since the names come from the rows: a plain object would also "know" Constructor and __proto__.
+ */
+const HEADER_NAMES = new Map<string, RowField>();
+const names = (field: RowField, list: string[]) => list.forEach((n) => HEADER_NAMES.set(n, field));
 names("date", ["date", "entry date", "posting date", "post date", "transaction date", "trans date", "txn date", "journal date", "gl date", "effective date"]);
 names("ref", [
   "ref", "ref no", "reference", "reference no", "reference number", "entry", "entry no", "entry number", "entry id",
@@ -101,7 +104,7 @@ const FIELD_NAMES: Record<RowField, string> = {
 
 /** The field a column's header names, if it is a name Entrypad knows. */
 export function columnField(header: string): RowField | undefined {
-  return HEADER_NAMES[headerKey(header)];
+  return HEADER_NAMES.get(headerKey(header));
 }
 
 /** Case and punctuation don't matter, `#` reads as "no", and a trailing USD is dropped: `JE #` is `je no`. */
@@ -228,7 +231,7 @@ const isDateCell = (text: string, settings: EntrypadSettings) => {
 /** A header row has a known column name and no cell that reads as a date or an amount. */
 function isHeaderRow(cells: string[], settings: EntrypadSettings): boolean {
   return (
-    cells.some((c) => HEADER_NAMES[headerKey(c)] !== undefined) &&
+    cells.some((c) => HEADER_NAMES.has(headerKey(c))) &&
     !cells.some((c) => c && (looksLikeAmountCell(c) || isDateCell(c, settings)))
   );
 }
@@ -241,7 +244,7 @@ const HEADER_SEARCH = 10;
 function mappingFromHeader(header: string[], data: string[][], ambiguous: RowAmbiguity[], label: (c: number) => string): RowMapping {
   const mapping: RowMapping = {};
   header.forEach((name, c) => {
-    const field = HEADER_NAMES[headerKey(name)];
+    const field = HEADER_NAMES.get(headerKey(name));
     if (field === undefined) {
       if (name || data.some((r) => r[c])) {
         ambiguous.push({ kind: "unknown-column", columns: [c], message: `${label(c)} isn't a column Entrypad knows, so it was left out` });

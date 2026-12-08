@@ -35,6 +35,13 @@ describe("matchHledgerAccount", () => {
     expect(id("assets:delivery vans")).toBeUndefined();
   });
 
+  it("reads a first part such as constructor as no account type at all", () => {
+    expect(id("other:unearned")).toBe("unearned-revenue");
+    expect(id("assets:unearned")).toBeUndefined();
+    expect(id("constructor:unearned")).toBe("unearned-revenue");
+    expect(id("__proto__:unearned")).toBe("unearned-revenue");
+  });
+
   it("can match by the full name instead", () => {
     expect(id("assets:cash", s("hledger.importMatch", "full-name"))).toBeUndefined();
     expect(id("Cash", s("hledger.importMatch", "full-name"))).toBe("cash");
