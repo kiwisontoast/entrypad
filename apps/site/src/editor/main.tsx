@@ -4,8 +4,9 @@ import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { monthOfEntry, resolveSettings } from "@entrypad/core";
-import type { Book, EntrypadSettings } from "@entrypad/core";
+import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
+import type { PackVisual } from "@entrypad/react";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,10 +17,11 @@ import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import "../typography.js";
-import { analyse, forVisuals, lintDiagnostics, writeBook } from "./analyse.js";
+import { analyse, forVisuals, lintDiagnostics, writeBook, writeChanges } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
 import { useLagging } from "./offscreen.js";
 import { ImportDialog } from "./importDialog.js";
+import { PACK_VISUALS, PackSection, packSections } from "./packSections.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
@@ -127,7 +129,7 @@ function download(blob: Blob, name: string): void {
 }
 
 /** The visual an embed link shows, from the book's first show line it can draw. */
-const EMBEDDABLE = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
+const EMBEDDABLE = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule", ...Object.keys(PACK_VISUALS)];
 
 /**
  * A view that a visual's own controls can change, such as the cash flow
@@ -519,6 +521,12 @@ function App() {
     writeBook(view, current, next, settingsRef.current);
   }, []);
 
+  /** A drag in a pack visual's model (a project's cash flows, say): write just the values it changed. */
+  const onModelChange = (visual: PackVisual, model: Model, next: unknown) => {
+    if (viewRef.current && visual.modelChanges) writeChanges(viewRef.current, analysis, visual.modelChanges(analysis.text, model, next));
+  };
+  const packs = packSections(analysis);
+
   // `show t-accounts: ...` lines pick the T-accounts; otherwise every account in use.
   const tAccounts = visual.tAccounts;
   // `show trial-balance: ...` lines pick its rows the same way; otherwise every account with a balance.
@@ -875,6 +883,20 @@ function App() {
               </Guarded>
             </section>
           ) : null}
+          {packs.map((name) => (
+            <PackSection
+              key={name}
+              name={name}
+              analysis={analysis}
+              settings={settings}
+              at={shownAt}
+              width={width}
+              interaction={interaction}
+              shareLink={shareLink}
+              onBookChange={(next) => onBookChange(visual.book, next)}
+              onModelChange={onModelChange}
+            />
+          ))}
         </div>
       </main>
       {importRequest && viewRef.current && (

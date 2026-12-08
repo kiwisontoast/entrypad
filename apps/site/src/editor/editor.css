@@ -253,3 +253,7 @@ select:hover {
 .crashed a {
   color: var(--accent);
 }
+.pack-pick {
+  margin: 0 0 6px;
+  font-size: 13px;
+}

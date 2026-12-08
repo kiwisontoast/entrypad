@@ -122,6 +122,12 @@ export function writeBook(view: EditorView, analysis: Analysis, next: Book, sett
   if (changes.length) view.dispatch({ changes, userEvent: "input.entrypad" });
 }
 
+/** Writes text changes from a visual (a model block's new inputs, say) into the editor, if the text is still the one they were made for. */
+export function writeChanges(view: EditorView, analysis: Analysis, changes: readonly TextChange[]): void {
+  if (view.state.doc.toString() !== analysis.text || !changes.length) return;
+  view.dispatch({ changes: [...changes], userEvent: "input.entrypad" });
+}
+
 /** A finding about a whole entry underlines only its first line, not every posting. */
 function range(text: string, from: number, to: number): { from: number; to: number } {
   const nl = text.indexOf("\n", from);

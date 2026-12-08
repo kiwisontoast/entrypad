@@ -30,6 +30,8 @@ export interface ExportMenuProps {
   shareLink: () => string;
   /** What the menu exports, as it reads after "Export": "T-accounts". Tells the menus apart for screen readers. */
   name?: string;
+  /** Offer the step-through GIFs. Off for visuals that don't follow the entries, such as a project's NPV. */
+  stepThrough?: boolean;
 }
 
 /** "Sunrise Bakery" and "T-accounts" -> "sunrise-bakery-t-accounts". */
@@ -146,7 +148,7 @@ export async function stepThroughGif(renderAt: (at: number) => ReactElement, cou
   return gifBlob(encodeGif(frames));
 }
 
-export function ExportMenu({ section, fileName, settings, count, oneMonth = false, renderAt, shareLink, name }: ExportMenuProps) {
+export function ExportMenu({ section, fileName, settings, count, oneMonth = false, renderAt, shareLink, name, stepThrough = true }: ExportMenuProps) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   // Read by the click handlers, so a second click in the same moment can't start another export.
@@ -205,7 +207,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     }
   };
 
-  const items: [string, string, () => Promise<string>][] = [
+  const all: [string, string, () => Promise<string>][] = [
     [
       "export-svg",
       "Download SVG",
@@ -252,6 +254,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
       },
     ],
   ];
+  const items = stepThrough ? all : all.filter(([id]) => !id.startsWith("export-gif"));
 
   return (
     <details className="export" onKeyDown={onKeyDown}>

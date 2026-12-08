@@ -1,0 +1,98 @@
+import type { Book, EntrypadSettings, Model } from "@entrypad/core";
+import { financeVisuals } from "@entrypad/pack-finance/react";
+import type { InteractionProps, PackFile, PackVisual } from "@entrypad/react";
+import { useRef, useState } from "react";
+import type { Analysis } from "./analyse.js";
+import { ExportMenu, slug } from "./exportMenu.js";
+
+/**
+ * The packs' visuals in the editor, by the names `show` lines use. Adding a
+ * pack visual to `financeVisuals` (or another pack's map here) is all it
+ * takes for the editor, the embed player and its links to draw it.
+ */
+export const PACK_VISUALS: Readonly<Record<string, PackVisual>> = financeVisuals;
+
+/** What a file gives the pack visuals: its book, its model blocks and the settings it was read with. */
+export const packFile = (analysis: Analysis): PackFile => ({ book: analysis.book, models: analysis.models, settings: analysis.resolved });
+
+/**
+ * The pack visuals the editor draws for a file, like the asset schedule:
+ * every one with something to draw, those the `show` lines name first, in
+ * the order named. One section each, drawing one subject at a time, so no
+ * visual appears twice on the page and no element id is used twice.
+ */
+export function packSections(analysis: Analysis): string[] {
+  const file = packFile(analysis);
+  const drawable = Object.keys(PACK_VISUALS).filter((name) => PACK_VISUALS[name]!.subjects(file).length > 0);
+  const named = analysis.shows.map((s) => s.visual).filter((v) => drawable.includes(v));
+  return [...new Set([...named, ...drawable])];
+}
+
+export interface PackSectionProps {
+  name: string;
+  analysis: Analysis;
+  settings: EntrypadSettings;
+  at: number | undefined;
+  width: number;
+  interaction: InteractionProps;
+  shareLink: () => string;
+  onBookChange: (book: Book) => void;
+  onModelChange: (visual: PackVisual, model: Model, next: unknown) => void;
+}
+
+/**
+ * One pack visual with its export menu. When the file has several things
+ * it can draw (two projects, say) and the visual has no menu of its own, a
+ * menu above it picks one; it starts on the one the first `show` line
+ * names.
+ */
+export function PackSection({ name, analysis, settings, at, width, interaction, shareLink, onBookChange, onModelChange }: PackSectionProps) {
+  const visual = PACK_VISUALS[name]!;
+  const ref = useRef<HTMLElement>(null);
+  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const file = packFile(analysis);
+  const subjects = visual.subjects(file);
+  const subject = chosen !== undefined && subjects.some((s) => s.key === chosen) ? chosen : visual.pick(file, analysis.shows.find((s) => s.visual === name));
+  const label = subjects.find((s) => s.key === subject)?.label;
+  const display = settings.display;
+  const stepAt = visual.stepsThrough && at !== undefined ? { at } : {};
+
+  return (
+    <section id={name} ref={ref}>
+      {subjects.length > 1 && !visual.picksItself && (
+        <div className="pack-pick">
+          <label>
+            {visual.label}{" "}
+            <select id={`${name}-pick`} value={subject} onChange={(e) => setChosen(e.target.value)}>
+              {subjects.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {visual.render({
+        file,
+        ...(subject !== undefined && { subject }),
+        onModelChange: (model, next) => onModelChange(visual, model, next),
+        onBookChange,
+        ...stepAt,
+        showDiagnostics: display.showDiagnostics,
+        diagnostics: analysis.findings,
+        maxWidth: width,
+        ...interaction,
+      })}
+      <ExportMenu
+        section={ref}
+        fileName={slug(label ?? analysis.book.name ?? "book", visual.label)}
+        settings={settings}
+        count={analysis.book.entries.length}
+        stepThrough={visual.stepsThrough}
+        shareLink={shareLink}
+        renderAt={(n) => visual.render({ file, ...(subject !== undefined && { subject }), at: n, controls: false, maxWidth: width })}
+      />
+    </section>
+  );
+}
