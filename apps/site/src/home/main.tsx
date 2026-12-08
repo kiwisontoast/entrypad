@@ -128,6 +128,7 @@ function Hero() {
           accounts={["cash", "supplies", "accounts-payable", "rent-expense"]}
           showDiagnostics={false}
           maxWidth={width}
+          idPrefix="hero-"
         />
       )}
     </Island>
@@ -141,7 +142,7 @@ const STEP_ACCOUNTS = ["cash", "equipment", "notes-payable", "sales-revenue"];
 
 function StepDrag() {
   const [book, setBook] = useState<Book>(sampleBook);
-  return <Island>{(width) => <TAccount book={book} onBookChange={setBook} accounts={STEP_ACCOUNTS} maxWidth={width} />}</Island>;
+  return <Island>{(width) => <TAccount book={book} onBookChange={setBook} accounts={STEP_ACCOUNTS} maxWidth={width} idPrefix="drag-" />}</Island>;
 }
 
 // The gallery: each visual on the bakery's month, live in place.
@@ -207,8 +208,8 @@ function TryIt() {
       </label>
       <textarea id="try-text" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} rows={18} />
       <HighlightProvider>
-        <Island>{(width) => <TAccount book={book} maxWidth={width} />}</Island>
-        <Island>{(width) => <Equation book={book} maxWidth={Math.min(width, 520)} />}</Island>
+        <Island>{(width) => <TAccount book={book} maxWidth={width} idPrefix="try-" />}</Island>
+        <Island>{(width) => <Equation book={book} maxWidth={Math.min(width, 520)} idPrefix="try-" />}</Island>
       </HighlightProvider>
       <a className="open" href={bookUrl("/editor/", text)}>
         Open these entries in the full editor
@@ -223,7 +224,8 @@ const devExample = document.getElementById("dev-example");
 if (devExample) devExample.textContent = DEV_EXAMPLE;
 
 mount("hero-demo", <Hero />);
-mountNear("step-books", <Island>{(width) => <TAccount book={sampleBook} accounts={STEP_ACCOUNTS} maxWidth={width} />}</Island>);
+// Every island on the page has its own id prefix, so no two elements share an id.
+mountNear("step-books", <Island>{(width) => <TAccount book={sampleBook} accounts={STEP_ACCOUNTS} maxWidth={width} idPrefix="books-" />}</Island>);
 mountNear("step-drag", <StepDrag />);
 mountNear("gallery", <Gallery />);
 mountNear("try", <TryIt />);

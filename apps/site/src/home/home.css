@@ -153,6 +153,13 @@ h3 {
   }
 }
 
+/* The narrowest phones get one column of T-accounts. */
+@media (max-width: 359px) {
+  #hero-demo {
+    min-height: 960px;
+  }
+}
+
 .demo figcaption {
   max-width: var(--column);
   margin: 0.75rem auto 0;
@@ -260,6 +267,8 @@ code {
 .card-figure {
   flex: 1;
   min-width: 0;
+  /* A statement too wide for a phone scrolls inside its card, never the page. */
+  overflow-x: auto;
 }
 
 .open {

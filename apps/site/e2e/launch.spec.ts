@@ -54,8 +54,8 @@ for (const size of [
       await page.goto(LANDING);
       const hero = page.locator("#hero-demo");
       await hero.locator("svg").waitFor();
-      const card = hero.locator("#card-rent");
-      const target = hero.locator("#t-rent-expense");
+      const card = hero.locator("#hero-card-rent");
+      const target = hero.locator("#hero-t-rent-expense");
       // The whole board fits on a phone screen once it is scrolled to the top.
       const board = (await hero.locator("svg").boundingBox())!;
       await page.evaluate((y) => window.scrollBy(0, y), board.y);

@@ -36,12 +36,12 @@ test.describe("landing page", () => {
     await page.goto("/");
     const hero = page.locator("#hero-demo");
     await hero.locator("svg").waitFor();
-    await mouseDrag(page, await grabPoint(hero.locator("#card-rent")), await center(hero.locator("#t-rent-expense")));
-    await expect(hero.locator("#t-rent-expense")).toContainText("1,200");
-    await expect(hero.locator("#t-cash")).toContainText("8,800");
+    await mouseDrag(page, await grabPoint(hero.locator("#hero-card-rent")), await center(hero.locator("#hero-t-rent-expense")));
+    await expect(hero.locator("#hero-t-rent-expense")).toContainText("1,200");
+    await expect(hero.locator("#hero-t-cash")).toContainText("8,800");
     await page.locator("#hero-reset").click();
-    await expect(hero.locator("#t-cash")).toContainText("10,000");
-    await expect(hero.locator("#card-rent")).toHaveCount(1);
+    await expect(hero.locator("#hero-t-cash")).toContainText("10,000");
+    await expect(hero.locator("#hero-card-rent")).toHaveCount(1);
   });
 
   test("the third step's T-accounts take an amount change from the keyboard", async ({ page }) => {
@@ -49,17 +49,17 @@ test.describe("landing page", () => {
     const step = page.locator("#step-drag");
     await step.scrollIntoViewIfNeeded();
     // Jan 9 cash sales, 3,654: one step is $10.
-    await step.locator("#p-e3-1").focus();
+    await step.locator("#drag-p-e3-1").focus();
     await page.keyboard.press("ArrowUp");
-    await expect(step.locator("#t-sales-revenue")).toContainText("3,664");
-    await expect(step.locator("#t-cash")).toContainText("22,664");
+    await expect(step.locator("#drag-t-sales-revenue")).toContainText("3,664");
+    await expect(step.locator("#drag-t-cash")).toContainText("22,664");
   });
 
   test("the sample books read with no problems and balance, in Try it and in the editor", async ({ page }) => {
     await page.goto("/");
     const tryIt = page.locator("#try");
     await tryIt.scrollIntoViewIfNeeded();
-    await expect(tryIt.locator("#t-accumulated-depreciation-equipment")).toContainText("200");
+    await expect(tryIt.locator("#try-t-accumulated-depreciation-equipment")).toContainText("200");
     const href = await tryIt.locator("a.open").getAttribute("href");
     await page.goto(href!);
     await expect(page.locator("#status")).toHaveText("No problems");
@@ -71,8 +71,8 @@ test.describe("landing page", () => {
     const box = page.locator("#try-text");
     await box.fill("Jan 1 Owner invests: Cash 5,000 / Common Stock 5,000\n");
     const tryIt = page.locator("#try");
-    await expect(tryIt.locator("#t-cash")).toContainText("5,000");
-    await expect(tryIt.locator("#t-equipment")).toHaveCount(0);
+    await expect(tryIt.locator("#try-t-cash")).toContainText("5,000");
+    await expect(tryIt.locator("#try-t-equipment")).toHaveCount(0);
     const href = await tryIt.locator("a.open").getAttribute("href");
     expect(href).toMatch(/\/editor\/#v2:/);
   });

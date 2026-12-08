@@ -4,3 +4,24 @@
   --font-text: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, Consolas, "SF Mono", Menlo, monospace;
 }
+
+/* Read by screen readers, hidden from sight. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A visible focus on the controls inside the visuals, on every page. */
+svg [role="button"]:focus-visible,
+svg [role="slider"]:focus-visible,
+svg [role="spinbutton"]:focus-visible {
+  outline: 2px solid #0b5cad;
+  outline-offset: 1px;
+}
