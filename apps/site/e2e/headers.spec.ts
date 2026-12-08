@@ -136,7 +136,8 @@ test.describe("security headers", () => {
       const res = await fetch(`${local}${path}`);
       const policy = res.headers.get("content-security-policy")!;
       expect(policy, path).toContain("default-src 'self'; script-src 'self';");
-      expect(policy, path).toMatch(path === "/embed/" ? /frame-ancestors \*$/ : /frame-ancestors 'none'$/);
+      if (path === "/embed/") expect(policy, path).not.toContain("frame-ancestors");
+      else expect(policy, path).toMatch(/frame-ancestors 'none'$/);
       expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
       expect(res.headers.get("referrer-policy"), path).toBe("strict-origin-when-cross-origin");
     }
