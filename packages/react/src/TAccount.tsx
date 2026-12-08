@@ -304,7 +304,7 @@ function makeDraggable(
       <g>
         <rect width={layout.width} height={layout.height} fill={theme.canvas} />
         {accounts.map((a, i) => drawT(a, rows.get(a.id) ?? { account: a, rows: [], debits: 0, credits: 0, balance: 0 }, i))}
-        <g id="t-diagnostics" data-entrypad-layer="diagnostics" dragologyZIndex={2}>
+        <g id="t--diagnostics" data-entrypad-layer="diagnostics" dragologyZIndex={2}>
           {squiggles}
         </g>
       </g>

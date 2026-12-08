@@ -124,7 +124,7 @@ test.describe("drag performance", () => {
       await page.waitForFunction(() => window.__visuals !== undefined);
       const ids = await page
         .locator('#t-accounts svg [id^="t-"]')
-        .evaluateAll((els) => els.map((e) => e.id).filter((id) => id !== "t-diagnostics"));
+        .evaluateAll((els) => els.map((e) => e.id).filter((id) => id !== "t--diagnostics"));
       expect(ids.length).toBe(30);
       const path: Point[] = [];
       for (const id of ids) path.push(await center(page.locator(`#${id}`)));

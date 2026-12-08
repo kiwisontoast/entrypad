@@ -2,7 +2,7 @@ import { balanceSheet, effectiveGroup, groupLabels, incomeStatement, retainedEar
 import type { Book, FootNode, Line, StatementSection } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, Svgx } from "dragology";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { createElement, memo, useEffect, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { useHighlight } from "./highlight.js";
 import type { Highlight } from "./highlight.js";
@@ -492,10 +492,16 @@ const TITLES: Record<CardId, string> = { is: "Income Statement", re: "Statement 
 
 /** A statement's frame, heading, labels, rules and fixed figures. Opaque to Dragology (Phase 0 rule 2). */
 const StatementCard = memo(function StatementCard(props: CardProps) {
-  return statementCard(props);
+  return statementCard(props, true);
 });
 
-function statementCard({ card, book, lit, live, theme }: CardProps): Svgx {
+/**
+ * One statement's static parts. As a memoised component (`keyed`) the parts
+ * are a keyed list, as React wants; drawn inline for the drag engine they
+ * carry no keys, because the engine refuses an element with a key prop.
+ */
+function statementCard({ card, book, lit, live, theme }: CardProps, keyed = false): Svgx {
+  const k = (key: string) => (keyed ? key : undefined);
   const litSet = new Set(lit ? lit.split("|") : []);
   const liveSet = new Set(live ? live.split("|") : []);
   const parts: Svgx[] = [];
@@ -504,21 +510,21 @@ function statementCard({ card, book, lit, live, theme }: CardProps): Svgx {
     const x = SIDE + r.indent * INDENT;
     const right = colRight(card, r.col);
     const on = r.account !== undefined && litSet.has(r.account);
-    if (on) parts.push(<rect key={`${r.key}-lit`} x={6} y={y - 13} width={card.width - 12} height={ROW_H - 1} rx={3} fill={theme.accentSoft} />);
+    if (on) parts.push(<rect key={k(`${r.key}-lit`)} x={6} y={y - 13} width={card.width - 12} height={ROW_H - 1} rx={3} fill={theme.accentSoft} />);
     const max = r.amount === undefined ? card.width - SIDE - x : right - card.colW - 8 - x;
     const label = fitText(r.label, max, 12, r.strong);
     parts.push(
-      <text key={`${r.key}-label`} x={x} y={y} fontSize={12} fontWeight={r.strong ? 600 : 400} fill={theme.ink}>
+      <text key={k(`${r.key}-label`)} x={x} y={y} fontSize={12} fontWeight={r.strong ? 600 : 400} fill={theme.ink}>
         {label !== r.label && <title>{r.label}</title>}
         {label}
       </text>,
     );
-    if (r.rule) parts.push(ruleAbove(colRight(card, r.rule), card.colW, y, theme, `${r.key}-rule`));
+    if (r.rule) parts.push(ruleAbove(colRight(card, r.rule), card.colW, y, theme, k(`${r.key}-rule`)));
     if (r.shown !== undefined && !liveSet.has(r.key)) {
       const carried = r.carry !== undefined;
       parts.push(
         <text
-          key={`${r.key}-amount`}
+          key={k(`${r.key}-amount`)}
           x={right}
           y={y}
           textAnchor="end"
@@ -531,15 +537,21 @@ function statementCard({ card, book, lit, live, theme }: CardProps): Svgx {
         </text>,
       );
     }
-    if (r.double) parts.push(doubleBelow(right, card.colW, y, theme, `${r.key}-double`));
+    if (r.double) parts.push(doubleBelow(right, card.colW, y, theme, k(`${r.key}-double`)));
   });
-  return (
-    <g>
-      <rect width={card.width} height={card.height} rx={6} fill={theme.surface} stroke={theme.border} />
-      <StatementHeading lines={card.lines} named={card.named} width={card.width} theme={theme} />
-      {parts}
-    </g>
-  );
+  const frame = <rect width={card.width} height={card.height} rx={6} fill={theme.surface} stroke={theme.border} />;
+  const heading = <StatementHeading lines={card.lines} named={card.named} width={card.width} theme={theme} />;
+  if (keyed) {
+    return (
+      <g>
+        {frame}
+        {heading}
+        {parts}
+      </g>
+    );
+  }
+  // Passed as separate children, the unkeyed parts need no keys.
+  return createElement("g", null, frame, heading, ...parts);
 }
 
 interface ConnectorProps {
