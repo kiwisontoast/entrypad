@@ -148,6 +148,8 @@ interface Row {
   strong?: boolean;
   head?: boolean;
   account?: string;
+  /** Every account a line nets together, when there are several, such as cash accounts netted into one overdraft. */
+  accounts?: readonly string[];
   /** Income statement lines: the side whose postings raise the figure. */
   raise?: "dr" | "cr";
   carry?: Carry;
@@ -164,7 +166,16 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
   const indent = (base + 1) as 1 | 2;
   const single = s.lines.length === 1;
   for (const l of s.lines) {
-    rows.push({ key: l.account.id, label: l.account.name, indent, amount: l.amount, col: single ? "outer" : "inner", account: l.account.id, ...(raise && { raise }) });
+    rows.push({
+      key: l.account.id,
+      label: l.label ?? l.account.name,
+      indent,
+      amount: l.amount,
+      col: single ? "outer" : "inner",
+      account: l.account.id,
+      ...(l.accounts && { accounts: l.accounts.map((a) => a.id) }),
+      ...(raise && { raise }),
+    });
   }
   if (!single) rows.push({ key: `${s.id}-total`, label: total, indent: 1, amount: s.total, col: "outer", rule: "inner" });
   return true;
@@ -533,7 +544,7 @@ function statementCard({ card, book, lit, live, theme }: CardProps, keyed = fals
     const y = card.baselines[i]!;
     const x = SIDE + r.indent * INDENT;
     const right = colRight(card, r.col);
-    const on = r.account !== undefined && litSet.has(r.account);
+    const on = (r.accounts ?? (r.account !== undefined ? [r.account] : [])).some((a) => litSet.has(a));
     if (on) parts.push(<rect key={k(`${r.key}-lit`)} x={6} y={y - 13} width={card.width - 12} height={ROW_H - 1} rx={3} fill={theme.accentSoft} />);
     const max = r.amount === undefined ? card.width - SIDE - x : right - card.colW - 8 - x;
     const label = fitText(r.label, max, 12, r.strong);

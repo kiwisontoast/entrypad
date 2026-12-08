@@ -302,7 +302,9 @@ Beginning retained earnings, plus net income, less dividends, gives ending retai
 
 ### Balance sheet
 
-A classified balance sheet. Assets are shown as current assets (the `cash` accounts first), investments, property, plant and equipment, intangible assets and other assets. Liabilities are shown as current liabilities (short-term debt included) and long-term liabilities. Equity is the `contributed-capital` accounts plus ending retained earnings from the statement above, so income not yet closed is included and the balance sheet balances whenever the entries do. Contra accounts are shown as negative lines within their section.
+A classified balance sheet. Assets are shown as current assets (the `cash` accounts first), investments, property, plant and equipment, intangible assets and other assets. Liabilities are shown as current liabilities (any bank overdraft first, short-term debt included) and long-term liabilities. Equity is the `contributed-capital` accounts plus ending retained earnings from the statement above, so income not yet closed is included and the balance sheet balances whenever the entries do. Contra accounts are shown as negative lines within their section.
+
+Cash overdrawn at the bank is a liability under US GAAP, not negative cash. A `cash` account with a credit balance is therefore left out of the assets and shown as "Bank overdraft", first among the current liabilities, so total assets are never negative because of it. Each account is taken on its own, since accounts at different banks can't be offset against each other: with Cash at 8,000 and an overdrawn payroll account at (3,500), the balance sheet shows Cash of 8,000 and a bank overdraft of 3,500. When more than one account is overdrawn, each line names its account, such as "Bank overdraft, Payroll Account". With `balanceSheet.overdrafts` set to `net`, the cash accounts are offset against each other instead, as accounts at one bank with a right of offset can be: they stay in the assets while their total is positive, and only a negative total is shown, as one bank overdraft.
 
 ### Cash flow statement
 
@@ -403,6 +405,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `accounts.matchIds` | `on` | Ids such as `accounts-receivable` match. |
 | `autofix.inferBlankAmount` | `on` | The one blank amount in an entry is filled in. When off, it stays blank and the entry is flagged as unbalanced. |
 | `diagnostics.<code>` | as listed under [Errors](#errors-and-how-the-parser-recovers) | The severity of each check: `error`, `warning`, `hint` or `off`. |
+| `balanceSheet.overdrafts` | `per-account` | Each overdrawn `cash` account is shown as a bank overdraft under current liabilities, or the cash accounts are offset against each other and only a negative total is (`net`). |
 | `cashFlow.inferSections` | `on` | An untagged entry that moves cash is placed in a cash flow section by the accounts on its other side. When off, it is operating. |
 | `schedules.firstMonth` | `full-month` | The month an asset is placed in service is depreciated in full, or depreciation starts the month after (`next-month`). |
 | `hledger.importMatch` | `last-segment` | Imported account names match by their last part, or by the `full-name`. |

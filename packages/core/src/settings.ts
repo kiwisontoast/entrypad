@@ -69,6 +69,10 @@ export interface EntrypadSettings {
     /** Write a $ before exported amounts. */
     exportCurrencySymbol: boolean;
   };
+  balanceSheet: {
+    /** Show each overdrawn cash account as a bank overdraft, or net the cash accounts and show one only when their total is negative. */
+    overdrafts: "per-account" | "net";
+  };
   cashFlow: {
     /** Place an untagged entry that moves cash by the accounts on its other side. */
     inferSections: boolean;
@@ -180,6 +184,7 @@ function coreDefaults(): EntrypadSettings {
       exportAccountNames: "type-prefixed",
       exportCurrencySymbol: true,
     },
+    balanceSheet: { overdrafts: "per-account" },
     cashFlow: { inferSections: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: {
@@ -452,6 +457,19 @@ export const settingsSpec: readonly SettingSpec[] = [
     description: "",
     scope: "file",
     ...onOff,
+  },
+  {
+    key: "balanceSheet.overdrafts",
+    group: "Statements",
+    label: "Overdrawn cash accounts",
+    description:
+      "A cash account with a credit balance is shown as a bank overdraft under current liabilities, not as negative cash. Net the accounts only if they are at the same bank, with a right of offset.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "per-account", label: "Show each overdrawn account as a bank overdraft" },
+      { value: "net", label: "Net all cash accounts, and show an overdraft only if the total is negative" },
+    ],
   },
   {
     key: "cashFlow.inferSections",

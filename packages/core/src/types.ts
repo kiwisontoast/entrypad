@@ -70,6 +70,8 @@ export interface BookSettings {
   standard: "us-gaap";
   currency: "USD";
   decimals: 0 | 2;
+  /** How the balance sheet shows overdrawn cash accounts (the `balanceSheet.overdrafts` setting). Absent means `per-account`. */
+  overdrafts?: "per-account" | "net";
 }
 
 export interface Book {

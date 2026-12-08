@@ -28,6 +28,10 @@ export interface StatementLine {
    * account such as accumulated depreciation is negative.
    */
   amount: number;
+  /** What the line is called when it isn't the account's name: "Bank overdraft" for overdrawn cash shown as a liability. */
+  label?: string;
+  /** Every account the line nets together, when there are several; `account` is the first of them. */
+  accounts?: Account[];
 }
 
 export interface StatementSection {
@@ -76,7 +80,7 @@ export interface BalanceSheet {
   /** Current assets (cash first), investments, property, plant, and equipment, and so on. Empty sections are left out. */
   assets: StatementSection[];
   totalAssets: number;
-  /** Current liabilities (short-term debt included), then long-term liabilities. Empty sections are left out. */
+  /** Current liabilities (bank overdrafts first, short-term debt included), then long-term liabilities. Empty sections are left out. */
   liabilities: StatementSection[];
   totalLiabilities: number;
   contributedCapital: StatementSection;
@@ -197,19 +201,25 @@ export const retainedEarnings = memo((book: Book, at: At): RetainedEarningsState
  * The classified balance sheet after the first `at` entries. Retained
  * earnings come from the statement of retained earnings, so the sheet
  * balances before closing as well as after, as the equation does.
+ * Overdrawn cash is a current liability (see `withOverdrafts`).
  */
 export const balanceSheet = memo((book: Book, at: At): BalanceSheet => {
   const net = new Map<string, number>();
   for (const [id, row] of ledger(book, at)) net.set(id, row.debits - row.credits);
-  const assets = [
+  const [currentAssets, currentLiabilities] = withOverdrafts(
+    book,
     section(book, net, "current-assets", ["cash", "current-assets"], 1),
+    section(book, net, "current-liabilities", ["current-liabilities", "short-term-debt"], -1),
+  );
+  const assets = [
+    currentAssets,
     section(book, net, "investments", ["investments"], 1),
     section(book, net, "property-plant-equipment", ["property-plant-equipment"], 1),
     section(book, net, "intangible-assets", ["intangible-assets"], 1),
     section(book, net, "other-assets", ["other-assets"], 1),
   ].filter((s) => s.lines.length);
   const liabilities = [
-    section(book, net, "current-liabilities", ["current-liabilities", "short-term-debt"], -1),
+    currentLiabilities,
     section(book, net, "long-term-liabilities", ["long-term-liabilities"], -1),
   ].filter((s) => s.lines.length);
   const contributedCapital = section(book, net, "contributed-capital", ["contributed-capital"], -1);
@@ -230,3 +240,36 @@ export const balanceSheet = memo((book: Book, at: At): BalanceSheet => {
     balanced: totalAssets === totalLiabilitiesAndEquity,
   };
 });
+
+const OVERDRAFT = "Bank overdraft";
+
+/**
+ * Takes overdrawn cash out of current assets and shows it as a bank
+ * overdraft, first among the current liabilities: under US GAAP, cash
+ * overdrawn at the bank is a liability, not negative cash. With the
+ * `balanceSheet.overdrafts` setting at `per-account` (the default), each
+ * cash account with a credit balance is taken out on its own, since accounts
+ * at different banks can't be offset; when several are, each line names its
+ * account. With `net`, the cash accounts are offset against each other, as
+ * accounts at one bank with a right of offset can be, and only a negative
+ * total is shown, as one overdraft.
+ */
+function withOverdrafts(book: Book, current: StatementSection, owed: StatementSection): [StatementSection, StatementSection] {
+  const groupOf = groupsOf(book.chart);
+  const cash = current.lines.filter((l) => groupOf.get(l.account.id) === "cash");
+  const net = book.settings.overdrafts === "net";
+  const cashTotal = cash.reduce((sum, l) => sum + l.amount, 0);
+  const overdrawn = net ? (cashTotal < 0 ? cash : []) : cash.filter((l) => l.amount < 0);
+  if (!overdrawn.length) return [current, owed];
+  const several = overdrawn.length > 1;
+  const overdrafts: StatementLine[] = net
+    ? [{ account: overdrawn[0]!.account, amount: -cashTotal, label: OVERDRAFT, ...(several && { accounts: overdrawn.map((l) => l.account) }) }]
+    : overdrawn.map((l) => ({ account: l.account, amount: -l.amount, label: several ? `${OVERDRAFT}, ${l.account.name}` : OVERDRAFT }));
+  const assets = current.lines.filter((l) => !overdrawn.includes(l));
+  const liabilities = [...overdrafts, ...owed.lines];
+  const total = (lines: readonly StatementLine[]) => lines.reduce((sum, l) => sum + l.amount, 0);
+  return [
+    { ...current, lines: assets, total: total(assets) },
+    { ...owed, lines: liabilities, total: total(liabilities) },
+  ];
+}

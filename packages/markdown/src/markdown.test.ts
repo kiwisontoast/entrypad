@@ -142,6 +142,27 @@ show cash-flow: indirect
     expect(after(t, "Cash at end of period")).toBe(2_301);
   });
 
+  it("draws overdrawn cash as a bank overdraft under current liabilities", () => {
+    const t = [
+      ...renderBlock(`book "B" period 2026-01-01..2026-12-31
+open Cash 1,000
+open Common Stock 1,000
+
+Jan 7 Rent: Rent Expense 6,000 / Cash 6,000
+
+show statement-flow
+`).matchAll(/<text[^>]*>([^<]*)<\/text>/g),
+    ].map((m) => m[1]!.trim());
+    const balanceSheet = t.slice(t.indexOf("Balance Sheet"));
+    expect(balanceSheet.slice(balanceSheet.indexOf("Current liabilities"), balanceSheet.indexOf("Current liabilities") + 3)).toEqual([
+      "Current liabilities",
+      "Bank overdraft",
+      "5,000",
+    ]);
+    expect(balanceSheet[balanceSheet.indexOf("Total assets") + 1]).toBe("0");
+    expect(balanceSheet).not.toContain("Cash");
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");

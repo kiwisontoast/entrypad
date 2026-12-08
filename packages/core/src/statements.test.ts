@@ -135,6 +135,84 @@ describe("retainedEarnings and balanceSheet", () => {
     expect([bs.totalAssets, bs.totalLiabilities, bs.totalEquity]).toEqual([eq.assets, eq.liabilities, eq.equity]);
   });
 
+  it("shows an overdrawn cash account as a bank overdraft under current liabilities, not as negative cash", () => {
+    const bs = balanceSheet(
+      read(`book "B" period 2026-01-01..2026-12-31
+open Cash 1,000
+open Common Stock 1,000
+
+Jan 7 Rent: Rent Expense 6,000 / Cash 6,000
+`),
+    );
+    expect(bs.assets).toEqual([]);
+    expect(bs.totalAssets).toBe(0);
+    expect(bs.liabilities.map((s) => [s.id, s.lines.map((l) => [l.account.id, l.label, l.amount])])).toEqual([
+      ["current-liabilities", [["cash", "Bank overdraft", 5_000_00]]],
+    ]);
+    expect(bs.totalLiabilities).toBe(5_000_00);
+    expect(bs.totalEquity).toBe(-5_000_00);
+    expect(bs.balanced).toBe(true);
+  });
+
+  // Cash opens at 10,000; wages are paid from the payroll account, rent from Cash.
+  const twoAccounts = (wages: string, rent: string, set = "") =>
+    read(`${set}account "Payroll Account" asset group cash
+open Cash 10,000
+open Common Stock 10,000
+
+Jan 7 Payroll: Wages Expense ${wages} / Payroll Account ${wages}
+
+Jan 9 Rent: Rent Expense ${rent} / Cash ${rent}
+`);
+  const shape = (bs: ReturnType<typeof balanceSheet>) => ({
+    assets: bs.assets.map((s) => [s.id, s.lines.map((l) => [l.account.id, l.amount])]),
+    liabilities: bs.liabilities.map((s) => [s.id, s.lines.map((l) => [l.label ?? l.account.name, l.amount, ...(l.accounts ? [l.accounts.map((a) => a.id)] : [])])]),
+    balanced: bs.balanced,
+  });
+
+  it("takes each overdrawn cash account out of assets on its own by default, naming each when there are several", () => {
+    expect(shape(balanceSheet(twoAccounts("3,500", "2,000")))).toEqual({
+      assets: [["current-assets", [["cash", 8_000_00]]]],
+      liabilities: [["current-liabilities", [["Bank overdraft", 3_500_00]]]],
+      balanced: true,
+    });
+    expect(shape(balanceSheet(twoAccounts("3,500", "10,050", "set balanceSheet.overdrafts per-account\n")))).toEqual({
+      assets: [],
+      liabilities: [
+        [
+          "current-liabilities",
+          [
+            ["Bank overdraft, Cash", 50_00],
+            ["Bank overdraft, Payroll Account", 3_500_00],
+          ],
+        ],
+      ],
+      balanced: true,
+    });
+  });
+
+  it("nets the cash accounts against each other with balanceSheet.overdrafts net, showing an overdraft only when their total is negative", () => {
+    const net = "set balanceSheet.overdrafts net\n";
+    expect(shape(balanceSheet(twoAccounts("3,500", "2,000", net)))).toEqual({
+      assets: [
+        [
+          "current-assets",
+          [
+            ["cash", 8_000_00],
+            ["payroll-account", -3_500_00],
+          ],
+        ],
+      ],
+      liabilities: [],
+      balanced: true,
+    });
+    expect(shape(balanceSheet(twoAccounts("3,500", "7,000", net)))).toEqual({
+      assets: [],
+      liabilities: [["current-liabilities", [["Bank overdraft", 500_00, ["cash", "payroll-account"]]]]],
+      balanced: true,
+    });
+  });
+
   it("balances after every entry", () => {
     for (let at = 0; at <= shop.entries.length; at++) expect(balanceSheet(shop, at).balanced, `after ${at}`).toBe(true);
   });

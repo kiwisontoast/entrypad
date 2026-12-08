@@ -347,7 +347,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   const book: Book = {
     chart: [...(options.chart ?? usGaapIntroChart)],
     entries: [],
-    settings: { standard: "us-gaap", currency: "USD", decimals: s.book.decimals },
+    settings: { standard: "us-gaap", currency: "USD", decimals: s.book.decimals, overdrafts: s.balanceSheet?.overdrafts ?? "per-account" },
   };
   const shows: Show[] = [];
 
