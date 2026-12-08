@@ -60,7 +60,8 @@ export function quoteName(name: string, { sideWordLast = false, inList = false, 
     (inList && /,[ \t]/.test(name)) ||
     (endOfLineComments && /[ \t][#;]/.test(name)) ||
     /^[#;"]/.test(name) ||
-    name !== name.trim();
+    // A name is read without the spaces and tabs around it, and a carriage return before a line break ends the line.
+    /^[ \t]|[ \t\r]$/.test(name);
   return risky ? quoted(name) : name;
 }
 

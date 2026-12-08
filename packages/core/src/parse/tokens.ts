@@ -53,7 +53,8 @@ export function readName(text: string, span: Span): NameResult {
   const close = closingQuote(text, span.from, span.to);
   if (close === undefined) return { ok: false, problem: "This quoted account name has no closing quote." };
   if (close !== span.to - 1) return { ok: false, problem: "Only an amount can follow a quoted account name." };
-  const name = unquote(text, span.from, close).trim();
+  // Trimmed of spaces and tabs only, as a name without quotes is.
+  const name = unquote(text, span.from, close).replace(/^[ \t]+|[ \t]+$/g, "");
   if (!name) return { ok: false, problem: "This quoted account name is empty." };
   return { ok: true, name, span };
 }

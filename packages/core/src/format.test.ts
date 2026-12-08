@@ -458,3 +458,12 @@ describe("writing memos and names the shorthand must hold exactly", () => {
     expect(read(format(book)).book.chart.slice(-2)).toEqual(chart.slice(-2));
   });
 });
+
+describe("names with a carriage return in them", () => {
+  it("quotes a name ending in a carriage return, and reads a quoted one trimmed of spaces and tabs only", () => {
+    expect(quoteName("Petty Cash 12,000\r")).toBe('"Petty Cash 12,000\r"');
+    expect(quoteName("\rdr AR")).toBe("\rdr AR");
+    const text = 'Jan 5 x\n  " Widget\r " 5\n      Common Stock 5\n';
+    expect(read(text).book.entries[0]!.lines[0]!.account).toBe("Widget\r");
+  });
+});
