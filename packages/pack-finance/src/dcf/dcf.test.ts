@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { dcfCases, expectedDcf, linkedBase } from "../../../../examples/dcf.ts";
 import { financePack } from "../index.js";
 import { formatDecimal } from "../rates.js";
-import { dcf, dcfGrid } from "./dcf.js";
+import { dcf, dcfGrid, valueProjection } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
 const examples = new URL("../../../../examples/", import.meta.url);
@@ -103,6 +103,24 @@ describe("the sensitivity grid", () => {
     const grid = dcfGrid(projection, result.resolved, { wacc: 350 });
     expect(grid.cells[0]![2]).toBeUndefined();
   });
+
+  it("leaves a cell empty where terminal growth falls to -100% or below, rather than failing", () => {
+    const r = parse(`set dcf.growthStep 1%\n\n${dcfCases[0]!.text.replace("terminal growth 2.5%", "terminal growth -99%")}`);
+    expect(r.diagnostics).toEqual([]);
+    const projection = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved).projection;
+    const grid = dcfGrid(projection, r.resolved);
+    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700]);
+    for (const row of grid.cells) {
+      expect(row.slice(0, 2)).toEqual([undefined, undefined]);
+      for (const cell of row.slice(2)) expect(cell).toEqual(expect.any(Number));
+    }
+  });
+
+  it("has no terminal value when a drag takes growth to -100%", () => {
+    const { result, model } = readCase(dcfCases[0]!);
+    const v = valueProjection(dcf(model, result.book, result.resolved).projection, result.resolved, { terminalGrowth: -10_000 });
+    expect([v.terminal.value, v.enterpriseValue]).toEqual([undefined, undefined]);
+  });
 });
 
 describe("DCF checks", () => {
@@ -149,6 +167,41 @@ describe("reading a model", () => {
     expect(problems(dcfCases[0]!.text.replace("operating-margin 15%", "operating-margin 15% 16% 17% 18% 19% 20%"))[0]).toMatch(/at most 5 rates/);
     expect(problems(`${dcfCases[0]!.text}base-year from book\n`)).toEqual([
       'The file has no book line to link to. Add one, e.g. book "Sunrise Bakery" period 2026-01-01..2026-12-31',
+    ]);
+  });
+
+  it("refuses growth of -100% or less, underlining the rate, so its checks can always value the model", () => {
+    const text = dcfCases[0]!.text;
+    const cases = [
+      [text.replace("growth 8%", "growth -100%"), "-100%"],
+      [text.replace("growth 8%", "growth 8% -150%"), "-150%"],
+      [text.replace("terminal growth 2.5%", "terminal growth -100%"), "-100%"],
+    ] as const;
+    for (const [model, rate] of cases) {
+      const r = parse(model);
+      expect(r.diagnostics.map((d) => [d.code, d.message, model.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
+        ["invalid-amount", "Growth must be above -100%", rate],
+      ]);
+      expect(r.models).toEqual([]);
+      expect(() => diagnoseModels(r.models, r.book, r.resolved)).not.toThrow();
+    }
+    const nearly = parse(text.replace("growth 8%", "growth -99.99%"));
+    expect(nearly.diagnostics).toEqual([]);
+    expect(() => diagnoseModels(nearly.models, nearly.book, nearly.resolved)).not.toThrow();
+  });
+
+  it("refuses a tax rate above 100%", () => {
+    const text = dcfCases[0]!.text.replace("tax 25%", "tax 100.01%");
+    const r = parse(text);
+    expect(r.diagnostics.map((d) => [d.code, d.message, text.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
+      ["invalid-amount", "A tax rate can't be above 100%", "100.01%"],
+    ]);
+    expect(parse(dcfCases[0]!.text.replace("tax 25%", "tax 100%")).diagnostics).toEqual([]);
+  });
+
+  it("refuses an exit multiple too large to hold exactly", () => {
+    expect(problems(dcfCases[0]!.text.replace("terminal growth 2.5%", `terminal multiple ${"9".repeat(20)}x`))).toEqual([
+      `"${"9".repeat(20)}x" isn't a multiple, e.g. 8x or 8.5x`,
     ]);
   });
 

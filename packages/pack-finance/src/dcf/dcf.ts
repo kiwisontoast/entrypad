@@ -230,8 +230,11 @@ function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growt
     const g = growth ?? 0;
     // A perpetuity follows the cash flows it continues, so it is discounted mid-year too.
     out.terminal = { growth: g, factor: factor(n) };
-    out.terminal.nextFcf = mul(last.fcf, growthFactor(g, 1));
-    if (g < wacc) out.terminal.value = div(out.terminal.nextFcf, sub(rate(wacc), rate(g)));
+    // The reader refuses growth of -100% or less, but a drag or a grid column can reach it: no value then.
+    if (g > -10_000) {
+      out.terminal.nextFcf = mul(last.fcf, growthFactor(g, 1));
+      if (g < wacc) out.terminal.value = div(out.terminal.nextFcf, sub(rate(wacc), rate(g)));
+    }
   } else {
     const m = multiple ?? 0;
     out.terminal.multiple = m;

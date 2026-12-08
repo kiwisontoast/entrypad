@@ -58,7 +58,8 @@ const MULTIPLE = /^(\d+)(?:\.(\d{1,2}))?x$/i;
 export function parseMultiple(text: string): number | undefined {
   const m = MULTIPLE.exec(text.trim());
   if (!m) return undefined;
-  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  const hundredths = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(hundredths) ? hundredths : undefined;
 }
 
 /** Writes hundredths of a times as a multiple: 850 is "8.5x". */
@@ -130,6 +131,13 @@ export const modelReader: BlockReader = {
       }
       if (read.bp < 0 && what !== "growth") {
         report({ code: "invalid-amount", message: `${what} can't be negative`, target: { source: at(line, t) } });
+        ok = false;
+        return undefined;
+      }
+      // Growth of -100% or less leaves nothing to grow, and tax above 100% takes more than the profit.
+      const limit = what === "growth" && read.bp <= -10_000 ? "Growth must be above -100%" : what === "A tax rate" && read.bp > 10_000 ? "A tax rate can't be above 100%" : undefined;
+      if (limit) {
+        report({ code: "invalid-amount", message: limit, target: { source: at(line, t) } });
         ok = false;
         return undefined;
       }

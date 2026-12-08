@@ -40,14 +40,14 @@ show dcf
 | Line | Meaning |
 | --- | --- |
 | `model "<Name>" years <first>..<last>` | Starts the block. The years are the projected ones, at most 50; the year before the first is the base year. |
-| `revenue <amount> growth <rate>` | Revenue in the base year, and how fast it grows. Required. Give one growth rate for every year, or several (`growth 12% 10% 8%`): a short list repeats its last rate. |
+| `revenue <amount> growth <rate>` | Revenue in the base year, and how fast it grows. Required. Give one growth rate for every year, or several (`growth 12% 10% 8%`): a short list repeats its last rate. Growth must be above -100%. |
 | `operating-margin <rate>` | Operating income (EBIT) as a share of revenue. Required. Can list a rate per year, like growth. |
-| `tax <rate>` | The tax rate on operating income. Required. |
+| `tax <rate>` | The tax rate on operating income, from 0% to 100%. Required. |
 | `d&a <rate> of revenue` | Depreciation and amortisation. Optional; 0 if left out. |
 | `capex <rate> of revenue` | Capital spending. Optional; 0 if left out. |
 | `working-capital <rate> of revenue` | Net working capital held at the end of each year. Optional; 0 if left out. |
 | `wacc <rate>` | The discount rate. Required. |
-| `terminal growth <rate>` or `terminal multiple <n>x` | How the years after the last are valued: a growing perpetuity, or a multiple of the final year's EBITDA. At least one is required; when both are given, `dcf.terminalMethod` picks one. |
+| `terminal growth <rate>` or `terminal multiple <n>x` | How the years after the last are valued: a growing perpetuity (growth above -100%), or a multiple of the final year's EBITDA. At least one is required; when both are given, `dcf.terminalMethod` picks one. |
 | `net-debt <amount>` | Debt less cash, subtracted from enterprise value to reach equity value. Optional; a negative amount is net cash. |
 | `shares <n>` | Shares outstanding, for a value per share. Optional. |
 | `base-year from book "<Name>"` | Takes the base year from the book in the same file (see below). |
