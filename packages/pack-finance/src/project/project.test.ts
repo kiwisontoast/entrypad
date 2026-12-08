@@ -28,7 +28,8 @@ const dollars = (cents: number) =>
   `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(cents) / 100).toLocaleString("en-US")}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;
 
 describe("docs/finance.md, projects section", () => {
-  const section = doc.slice(doc.indexOf("## Projects: NPV and IRR"), doc.indexOf("## Loans"));
+  const start = doc.indexOf("## Projects: NPV and IRR");
+  const section = doc.slice(start, doc.indexOf("\n## ", start + 3));
   const blocks = [...section.matchAll(/^```(\w*)\r?\n([\s\S]*?)^```/gm)].map((m) => m[2]!);
 
   const expectations: ((r: ParseResult) => void)[] = [

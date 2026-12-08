@@ -1,6 +1,6 @@
 # The corporate finance pack
 
-The finance pack (`@entrypad/pack-finance`) adds three things to the shorthand: discounted cash flow models, single projects with their NPV and IRR, and loans in a book. Register it once before reading any text:
+The finance pack (`@entrypad/pack-finance`) adds two things to the shorthand: discounted cash flow models, and single projects with their NPV and IRR. Register it once before reading any text:
 
 ```ts
 import { registerPack } from "@entrypad/core";
@@ -9,11 +9,13 @@ import { financePack } from "@entrypad/pack-finance";
 registerPack(financePack);
 ```
 
-A model or a project is a block: a keyword line, then lines of assumptions below it, up to the next blank line or directive. It sits in the same `.entrypad` file as a book and posts nothing to it. A loan is a directive in the book, like `asset`.
+A model or a project is a block: a keyword line, then lines of assumptions below it, up to the next blank line or directive. It sits in the same `.entrypad` file as a book and posts nothing to it.
 
 The keyword starts a block only when the name follows it in double quotes, so a posting such as `Project Costs 500`, written as a debit at the first column, is still a posting. A keyword line that leaves out the quotes is still read as the block, and flagged with how to write it, when it doesn't end in an amount and the block's other word follows in lower case (`years` for a model, `rate` for a project).
 
 Every figure is worked out exactly. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
+
+The editor and the embed player read models and projects, and the editor underlines what the checks below find in them. The pack's visuals are still to come, so a `show dcf` or `show npv` line is accepted without a warning but draws nothing yet.
 
 ## Discounted cash flow models
 
@@ -45,7 +47,7 @@ show dcf
 | `capex <rate> of revenue` | Capital spending. Optional; 0 if left out. |
 | `working-capital <rate> of revenue` | Net working capital held at the end of each year. Optional; 0 if left out. |
 | `wacc <rate>` | The discount rate. Required. |
-| `terminal growth <rate>` or `terminal multiple <n>x` | How the years after the last are valued: a growing perpetuity, or a multiple of the final year's EBITDA. At least one is required; when both are given, `dcf.terminalMethod` picks one and the visual can switch. |
+| `terminal growth <rate>` or `terminal multiple <n>x` | How the years after the last are valued: a growing perpetuity, or a multiple of the final year's EBITDA. At least one is required; when both are given, `dcf.terminalMethod` picks one. |
 | `net-debt <amount>` | Debt less cash, subtracted from enterprise value to reach equity value. Optional; a negative amount is net cash. |
 | `shares <n>` | Shares outstanding, for a value per share. Optional. |
 | `base-year from book "<Name>"` | Takes the base year from the book in the same file (see below). |
@@ -70,6 +72,8 @@ The terminal value is either the final year's free cash flow grown once more and
 For the model above, 2027's revenue is 1,296,000 and its free cash flow 123,240 (NOPAT 145,800, D&A 51,840, capital spending 64,800, working capital up 9,600). The terminal value is 2,643,974.24, enterprise value 2,273,444.81, equity value 1,973,444.81 and value per share 19.73. The terminal value is 75.59% of enterprise value, so the model gets a `terminal-value-share` hint.
 
 Each figure is rounded to the cent once, from the exact value. The lines that build up free cash flow add up to it, and the present values of the cash flows and of the terminal value add up to enterprise value: where rounding would leave them a cent apart, the line whose rounding went furthest takes the difference.
+
+The sensitivity grid (`dcfGrid`) values the model at several WACCs, one per row, and several terminal growth rates or exit multiples, one per column, centred on the model's own. Each cell is the value per share, or the equity value when the model gives no shares. `dcf.gridSize` sets the number of rows and columns, and the step settings how far apart they are.
 
 ### Mid-year discounting
 
@@ -149,9 +153,7 @@ project "Quarry extension" rate 8%
 
 The quarry's restoration costs at the end make NPV negative at -99.99% and at 1,000%, but it is positive at 0%, so it is zero at two rates in between: its IRRs are -58.32% and 18.98%. A `project-multiple-irr` hint points this out, since neither rate is a sound hurdle on its own; NPV is the figure to rely on for such a project. When NPV is never zero in the range, as when a project's IRR lies above 1,000%, a `project-no-irr` hint says why no IRR is shown.
 
-`show npv` draws the `ProjectCashFlows` visual for the project above it, or for a project named in its option, as in `show npv: Second oven`. The visual has a bar for each year to drag up or down, a handle for the rate, the four figures, and the NPV profile: NPV against the rate, with each IRR marked where it crosses zero. Every drag has a keyboard equivalent, and the rate handle moves in steps of `project.rateStep`. A drag rewrites only the value it changes in the block's text.
-
-## Loans
+A `show npv` line refers to the project above it, or to the one its option names, as in `show npv: Second oven`. Nothing draws it yet, since the project visual is still to come.
 
 ## Settings
 
@@ -167,8 +169,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | `dcf.waccStep` | `1%` | WACC step between rows of the grid: `0.25%`, `0.5%`, `1%` or `2%` |
 | `dcf.growthStep` | `0.5%` | Terminal growth step between columns: `0.25%`, `0.5%` or `1%` |
 | `dcf.multipleStep` | `0.5x` | Exit multiple step between columns, when the terminal value is a multiple: `0.5x`, `1x` or `2x` |
-| `project.paybackDecimals` | 1 | Decimal places for payback and discounted payback, 0 to 4 |
-| `project.rateStep` | 0.25% | How far the rate handle moves per arrow key press, and the steps a drag snaps to: 0.01%, 0.05%, 0.1%, 0.25%, 0.5% or 1% |
+| `project.paybackDecimals` | `1` | Decimal places for payback and discounted payback, `0` to `4` |
+| `project.rateStep` | `0.25%` | In the project visual, how far the rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 
 ## Checks
 

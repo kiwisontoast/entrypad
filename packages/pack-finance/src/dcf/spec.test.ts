@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parse, registerPack, unregisterPack } from "@entrypad/core";
+import { diagnoseModels, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
@@ -38,6 +38,11 @@ describe("docs/finance.md: discounted cash flow models", () => {
     expect(section).toContain("1,973,444.81");
     expect(section).toContain("19.73");
     expect(section).toContain("75.59%");
+    // "so the model gets a `terminal-value-share` hint", and nothing else.
+    const findings = diagnoseModels(r.models, r.book, r.resolved);
+    expect(findings.map((f) => [f.code, f.severity])).toEqual([["terminal-value-share", "hint"]]);
+    expect(findings[0]!.message).toContain("75.59%");
+    expect(section).toContain("so the model gets a `terminal-value-share` hint");
   });
 
   it("links the second example to the book above it", () => {
