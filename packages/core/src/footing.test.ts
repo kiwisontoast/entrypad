@@ -247,6 +247,121 @@ describe("footTree", () => {
     ]);
   });
 
+  it("keeps the lines beside a fixed figure within a unit of their amounts when the total above pulls the other way", () => {
+    // A cash flow statement: net income (1,000.50) keeps its own rounding, 1,001, inside operating
+    // activities. Operating (1,100.55) and investing (200.55) both round up, a dollar more than the net
+    // change (1,301.10) shows. Operating can't give the dollar back without depreciation (100.05)
+    // showing 99, so investing gives it back.
+    const tree: FootNode = {
+      id: "net-change",
+      value: 130110,
+      parts: [
+        {
+          id: "operating",
+          value: 110055,
+          parts: [
+            { id: "net-income", value: 100050, fixed: true },
+            { id: "adjustments", value: 10005, parts: [{ id: "depreciation", value: 10005 }] },
+          ],
+        },
+        { id: "investing", value: 20055, parts: [{ id: "sale", value: 20055 }] },
+      ],
+    };
+    const shown = footTree(tree, 0);
+    expect(shown.get("net-change")).toBe(130100);
+    expect(shown.get("net-income")).toBe(100100);
+    expect(shown.get("depreciation")).toBe(10000);
+    expect(shown.get("operating")).toBe(110100);
+    expect(shown.get("investing")).toBe(20000);
+    expectFooted(tree, shown);
+  });
+
+  it("lets a total go further than a unit from its amount before a line does", () => {
+    // Two fixed figures of 0.50 each show 1, so their 1.00 total has to show 2 for the
+    // line of 0.40 beside them to show 0 or 1 and the root (2.40) its own 2.
+    const tree: FootNode = {
+      id: "root",
+      value: 240,
+      parts: [
+        {
+          id: "fixed",
+          value: 100,
+          parts: [
+            { id: "a", value: 50, fixed: true },
+            { id: "b", value: 50, fixed: true },
+          ],
+        },
+        { id: "line", value: 40 },
+      ],
+    };
+    const shown = footTree(tree, 0);
+    expect([shown.get("a"), shown.get("b"), shown.get("fixed"), shown.get("line"), shown.get("root")]).toEqual([100, 100, 200, 0, 200]);
+  });
+
+  it("shows every line as a rounding of its amount whenever the fixed figures allow one", () => {
+    // Checked against every way of rounding the lines: when some way shows each line a unit below
+    // or above its amount, each fixed figure and the root at their own rounding, footTree finds one.
+    const next = random(20261207);
+    let n = 0;
+    const leaf = (): FootNode => {
+      // Small amounts, so that roundings often pull against each other.
+      const v = Math.floor(next() * 2_000) - 500;
+      return { id: `n${n++}`, value: v, ...(next() < 0.25 && { fixed: true }) };
+    };
+    const build = (depth: number): FootNode => {
+      if (depth === 0 || next() < 0.3) return leaf();
+      const parts = Array.from({ length: 1 + Math.floor(next() * 4) }, () => {
+        const p = build(depth - 1);
+        return next() < 0.25 ? { ...p, sign: -1 as const } : p;
+      });
+      return { id: `n${n++}`, value: sum(parts.map((p) => (p.sign ?? 1) * p.value)), parts, ...(next() < 0.2 && { fixed: true }) };
+    };
+    const leaves = (node: FootNode, sign: number, out: { node: FootNode; sign: number }[] = []) => {
+      if (!node.parts?.length) out.push({ node, sign });
+      else for (const p of node.parts) leaves(p, sign * (p.sign ?? 1), out);
+      return out;
+    };
+    const fixedTotals = (node: FootNode, out: FootNode[] = []): FootNode[] => {
+      if (node.parts?.length) {
+        if (node.fixed) out.push(node);
+        node.parts.forEach((p) => fixedTotals(p, out));
+      }
+      return out;
+    };
+    let feasible = 0;
+    for (let run = 0; run < 1500; run++) {
+      const root = build(3);
+      const all = leaves(root, 1);
+      if (all.length > 10) continue;
+      const choices = all.map(({ node }) =>
+        node.fixed ? [roundToUnit(node.value, 0)] : [...new Set([Math.floor(node.value / 100) * 100, Math.ceil(node.value / 100) * 100])],
+      );
+      // Whether some choice of a figure per line adds up to each fixed total's own rounding and the root's.
+      const totalsOf = (node: FootNode, pick: Map<FootNode, number>): number =>
+        node.parts?.length ? sum(node.parts.map((p) => (p.sign ?? 1) * totalsOf(p, pick))) : pick.get(node)!;
+      const fixed = [root, ...fixedTotals(root)];
+      let found = false;
+      const pick = new Map<FootNode, number>();
+      const search = (i: number): boolean => {
+        if (i === all.length) return fixed.every((t) => totalsOf(t, pick) === roundToUnit(t.value, 0));
+        for (const c of choices[i]!) {
+          pick.set(all[i]!.node, c);
+          if (search(i + 1)) return true;
+        }
+        return false;
+      };
+      found = search(0);
+      const shown = footTree(root, 0);
+      expect(shown.get(root.id)).toBe(roundToUnit(root.value, 0));
+      expectFooted(root, shown);
+      if (!found) continue;
+      feasible++;
+      all.forEach(({ node }, i) => expect(choices[i], node.id).toContain(shown.get(node.id)));
+      for (const t of fixed) expect(shown.get(t.id)).toBe(roundToUnit(t.value, 0));
+    }
+    expect(feasible).toBeGreaterThan(500);
+  });
+
   it("foots random nested statements at every level, with the root at its own rounding", () => {
     const next = random(1122);
     let n = 0;

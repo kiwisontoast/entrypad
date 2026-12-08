@@ -181,7 +181,8 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
 // which is the cash flow statement's ending cash), which are fixed; `footTree`
 // then rounds each level so it adds up to the figure above it. Any
 // difference goes to the figure that rounding moved furthest the other way,
-// and only to one with cents in it: a line in whole dollars, such as common
+// and only to one with room to take it without a line inside it moving more
+// than a dollar from its amount: a line in whole dollars, such as common
 // stock, never moves while another can. When subtotals don't add up to their
 // total, the chosen subtotal takes the unit and its own lines are footed to
 // that, so the unit ends up on a line inside it.

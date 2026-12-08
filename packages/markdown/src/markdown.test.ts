@@ -116,6 +116,32 @@ show cash-flow
     expect(after(t, "Total assets")).toBe(221);
   });
 
+  it("keeps every cash flow line within a dollar of its amount when net income's own rounding pulls the other way", () => {
+    const texts = (html: string) => [...html.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim()).filter(Boolean);
+    const after = (t: string[], label: string) => Number(t[t.indexOf(label) + 1]!.replace(/,/g, ""));
+    // Net income (1,000.50) keeps its own rounding, 1,001. Operating (1,100.55) and investing (200.55)
+    // both round up, one more than the net change (1,301.10) shows, so one of them has to give a dollar back.
+    const t = texts(
+      renderBlock(`book "B" period 2026-01-01..2026-12-31
+open Cash 1,000
+open Equipment 5,000
+open Common Stock 6,000
+
+Jan 10 Fees: Cash 1,100.55 / Service Revenue 1,100.55
+
+Jun 1 Sell equipment at its cost [investing]: Cash 200.55 / Equipment 200.55
+
+Dec 31 Depreciation [adjusting]: Depreciation Expense 100.05 / Accumulated Depreciation, Equipment 100.05
+
+show cash-flow: indirect
+`),
+    );
+    expect(after(t, "Net income")).toBe(1_001);
+    // Depreciation of 100.05 shows as 100 or 101, never 99.
+    expect([100, 101]).toContain(after(t, "Depreciation Expense"));
+    expect(after(t, "Cash at end of period")).toBe(2_301);
+  });
+
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");
