@@ -79,3 +79,17 @@ export type {
   YearAmounts,
 } from "./tax/read.js";
 export { taxSettings } from "./tax/settings.js";
+
+export { allocate, largestRemainder, residualSsp } from "./revenue/allocate.js";
+export type { ObligationAllocation } from "./revenue/allocate.js";
+export { contractDates, contractFigures, monthEnds } from "./revenue/balances.js";
+export type { ContractFigures, ContractPosition } from "./revenue/balances.js";
+export { contractChanges } from "./revenue/edit.js";
+export { autoMethod, expectedValue, methodOf, mostLikely, outcomesOf, transactionPrice } from "./revenue/price.js";
+export type { TransactionPrice, VariableEstimate } from "./revenue/price.js";
+export { contractLineWords, contractReader } from "./revenue/read.js";
+export type { ContractInputs, Movement, Obligation, Outcome, ProgressPoint, Satisfaction, Variable, VariableMethod } from "./revenue/read.js";
+export { firstDateOf, lastDateOf, monthsStarted, recognizedBy, satisfiedShare } from "./revenue/recognize.js";
+export { revenueSettings } from "./revenue/settings.js";
+export type { RevenueOptions } from "./revenue/settings.js";
+export { contractForShow } from "./revenue/show.js";

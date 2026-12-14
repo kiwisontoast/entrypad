@@ -1,0 +1,2070 @@
+{
+  "contracts": [
+    {
+      "name": "Boat and mooring",
+      "price": "32,500.00",
+      "variables": [],
+      "transactionPrice": "32,500.00",
+      "obligations": [
+        {
+          "name": "Boat",
+          "ssp": "30,000.00",
+          "residual": false,
+          "allocated": "27,857.14",
+          "footing": "0.00"
+        },
+        {
+          "name": "Mooring",
+          "ssp": "5,000.00",
+          "residual": false,
+          "allocated": "4,642.86",
+          "footing": "0.00"
+        }
+      ],
+      "positions": [
+        {
+          "date": "2026-03-01",
+          "byObligation": [
+            "27,857.14",
+            "12.72"
+          ],
+          "revenue": "27,869.86",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,630.14"
+        },
+        {
+          "date": "2026-03-31",
+          "byObligation": [
+            "27,857.14",
+            "394.33"
+          ],
+          "revenue": "28,251.47",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,248.53"
+        },
+        {
+          "date": "2026-04-30",
+          "byObligation": [
+            "27,857.14",
+            "775.93"
+          ],
+          "revenue": "28,633.07",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,866.93"
+        },
+        {
+          "date": "2026-05-31",
+          "byObligation": [
+            "27,857.14",
+            "1,170.26"
+          ],
+          "revenue": "29,027.40",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,472.60"
+        },
+        {
+          "date": "2026-06-30",
+          "byObligation": [
+            "27,857.14",
+            "1,551.86"
+          ],
+          "revenue": "29,409.00",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,091.00"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "27,857.14",
+            "1,946.19"
+          ],
+          "revenue": "29,803.33",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,696.67"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "27,857.14",
+            "2,340.51"
+          ],
+          "revenue": "30,197.65",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,302.35"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "27,857.14",
+            "2,722.12"
+          ],
+          "revenue": "30,579.26",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,920.74"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "27,857.14",
+            "3,116.44"
+          ],
+          "revenue": "30,973.58",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,526.42"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "27,857.14",
+            "3,498.05"
+          ],
+          "revenue": "31,355.19",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,144.81"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "27,857.14",
+            "3,892.37"
+          ],
+          "revenue": "31,749.51",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "750.49"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "27,857.14",
+            "4,286.70"
+          ],
+          "revenue": "32,143.84",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "356.16"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "27,857.14",
+            "4,642.86"
+          ],
+          "revenue": "32,500.00",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "positionsByMonths": [
+        {
+          "date": "2026-03-01",
+          "byObligation": [
+            "27,857.14",
+            "386.91"
+          ],
+          "revenue": "28,244.05",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,255.95"
+        },
+        {
+          "date": "2026-03-31",
+          "byObligation": [
+            "27,857.14",
+            "386.91"
+          ],
+          "revenue": "28,244.05",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,255.95"
+        },
+        {
+          "date": "2026-04-30",
+          "byObligation": [
+            "27,857.14",
+            "773.81"
+          ],
+          "revenue": "28,630.95",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,869.05"
+        },
+        {
+          "date": "2026-05-31",
+          "byObligation": [
+            "27,857.14",
+            "1,160.72"
+          ],
+          "revenue": "29,017.86",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,482.14"
+        },
+        {
+          "date": "2026-06-30",
+          "byObligation": [
+            "27,857.14",
+            "1,547.62"
+          ],
+          "revenue": "29,404.76",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,095.24"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "27,857.14",
+            "1,934.53"
+          ],
+          "revenue": "29,791.67",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,708.33"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "27,857.14",
+            "2,321.43"
+          ],
+          "revenue": "30,178.57",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,321.43"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "27,857.14",
+            "2,708.34"
+          ],
+          "revenue": "30,565.48",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,934.52"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "27,857.14",
+            "3,095.24"
+          ],
+          "revenue": "30,952.38",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,547.62"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "27,857.14",
+            "3,482.15"
+          ],
+          "revenue": "31,339.29",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,160.71"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "27,857.14",
+            "3,869.05"
+          ],
+          "revenue": "31,726.19",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "773.81"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "27,857.14",
+            "4,255.96"
+          ],
+          "revenue": "32,113.10",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "386.90"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "27,857.14",
+            "4,642.86"
+          ],
+          "revenue": "32,500.00",
+          "billed": "32,500.00",
+          "collected": "0.00",
+          "receivable": "32,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "note": "PwC Viewpoint RR 5-1: a discount spread over a boat and a year of mooring by relative standalone selling price."
+    },
+    {
+      "name": "Riverside canopy",
+      "price": "100,000.00",
+      "variables": [
+        {
+          "name": "Completion bonus",
+          "method": "expected-value",
+          "estimate": "47,500.00",
+          "included": "47,500.00"
+        }
+      ],
+      "transactionPrice": "147,500.00",
+      "obligations": [
+        {
+          "name": "Canopy",
+          "ssp": "147,500.00",
+          "residual": false,
+          "allocated": "147,500.00",
+          "footing": "0.00"
+        }
+      ],
+      "positions": [
+        {
+          "date": "2026-07-01",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-10-01",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-03-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-04-01",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-04-30",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-05-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-06-30",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-07-31",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-08-31",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-09-30",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "47,500.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-10-01",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "147,500.00",
+          "collected": "0.00",
+          "receivable": "147,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-10-31",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "147,500.00",
+          "collected": "0.00",
+          "receivable": "147,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "positionsByMonths": [
+        {
+          "date": "2026-07-01",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "0.00",
+          "collected": "0.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-10-01",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "50,000.00"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-03-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "50,000.00",
+          "collected": "0.00",
+          "receivable": "50,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,750.00"
+        },
+        {
+          "date": "2027-04-01",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-04-30",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-05-31",
+          "byObligation": [
+            "44,250.00"
+          ],
+          "revenue": "44,250.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "55,750.00"
+        },
+        {
+          "date": "2027-06-30",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-07-31",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-08-31",
+          "byObligation": [
+            "118,000.00"
+          ],
+          "revenue": "118,000.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "18,000.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-09-30",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "47,500.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-10-01",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "147,500.00",
+          "collected": "0.00",
+          "receivable": "147,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-10-31",
+          "byObligation": [
+            "147,500.00"
+          ],
+          "revenue": "147,500.00",
+          "billed": "147,500.00",
+          "collected": "0.00",
+          "receivable": "147,500.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "note": "The outcomes of PwC Viewpoint RR 4-1, three of them, so expected value; recognized by measured progress."
+    },
+    {
+      "name": "Workshop series",
+      "price": "10,000.00",
+      "variables": [],
+      "transactionPrice": "10,000.00",
+      "obligations": [
+        {
+          "name": "Workshop 1",
+          "ssp": "4,000.00",
+          "residual": false,
+          "allocated": "3,333.34",
+          "footing": "0.01"
+        },
+        {
+          "name": "Workshop 2",
+          "ssp": "4,000.00",
+          "residual": false,
+          "allocated": "3,333.33",
+          "footing": "0.00"
+        },
+        {
+          "name": "Workshop 3",
+          "ssp": "4,000.00",
+          "residual": false,
+          "allocated": "3,333.33",
+          "footing": "0.00"
+        }
+      ],
+      "positions": [
+        {
+          "date": "2026-09-01",
+          "byObligation": [
+            "0.00",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "10,000.00",
+          "collected": "0.00",
+          "receivable": "10,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "10,000.00"
+        },
+        {
+          "date": "2026-09-15",
+          "byObligation": [
+            "3,333.34",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "3,333.34",
+          "billed": "10,000.00",
+          "collected": "0.00",
+          "receivable": "10,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,666.66"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "3,333.34",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "3,333.34",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,666.66"
+        },
+        {
+          "date": "2026-10-15",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "0.00"
+          ],
+          "revenue": "6,666.67",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,333.33"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "0.00"
+          ],
+          "revenue": "6,666.67",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,333.33"
+        },
+        {
+          "date": "2026-11-15",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "3,333.33"
+          ],
+          "revenue": "10,000.00",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "3,333.33"
+          ],
+          "revenue": "10,000.00",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "positionsByMonths": [
+        {
+          "date": "2026-09-01",
+          "byObligation": [
+            "0.00",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "0.00",
+          "billed": "10,000.00",
+          "collected": "0.00",
+          "receivable": "10,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "10,000.00"
+        },
+        {
+          "date": "2026-09-15",
+          "byObligation": [
+            "3,333.34",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "3,333.34",
+          "billed": "10,000.00",
+          "collected": "0.00",
+          "receivable": "10,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,666.66"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "3,333.34",
+            "0.00",
+            "0.00"
+          ],
+          "revenue": "3,333.34",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,666.66"
+        },
+        {
+          "date": "2026-10-15",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "0.00"
+          ],
+          "revenue": "6,666.67",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,333.33"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "0.00"
+          ],
+          "revenue": "6,666.67",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,333.33"
+        },
+        {
+          "date": "2026-11-15",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "3,333.33"
+          ],
+          "revenue": "10,000.00",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "3,333.34",
+            "3,333.33",
+            "3,333.33"
+          ],
+          "revenue": "10,000.00",
+          "billed": "10,000.00",
+          "collected": "10,000.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "note": "Three equal shares of a third of a cent each: the footing gives the missing cent to the earliest."
+    },
+    {
+      "name": "Shop software",
+      "price": "100,000.00",
+      "variables": [
+        {
+          "name": "Go-live bonus",
+          "method": "most-likely",
+          "estimate": "6,000.00",
+          "included": "6,000.00"
+        }
+      ],
+      "transactionPrice": "106,000.00",
+      "obligations": [
+        {
+          "name": "License",
+          "ssp": "70,000.00",
+          "residual": true,
+          "allocated": "70,000.00",
+          "footing": "0.00"
+        },
+        {
+          "name": "Installation",
+          "ssp": "10,000.00",
+          "residual": false,
+          "allocated": "16,000.00",
+          "footing": "0.00"
+        },
+        {
+          "name": "Support",
+          "ssp": "20,000.00",
+          "residual": false,
+          "allocated": "20,000.00",
+          "footing": "0.00"
+        }
+      ],
+      "positions": [
+        {
+          "date": "2026-07-01",
+          "byObligation": [
+            "70,000.00",
+            "0.00",
+            "54.79"
+          ],
+          "revenue": "70,054.79",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "29,945.21"
+        },
+        {
+          "date": "2026-07-15",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "821.92"
+          ],
+          "revenue": "86,821.92",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "19,178.08"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "1,698.63"
+          ],
+          "revenue": "87,698.63",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "18,301.37"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "3,397.26"
+          ],
+          "revenue": "89,397.26",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "16,602.74"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "5,041.10"
+          ],
+          "revenue": "91,041.10",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "14,958.90"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "6,739.73"
+          ],
+          "revenue": "92,739.73",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "13,260.27"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "8,383.56"
+          ],
+          "revenue": "94,383.56",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "11,616.44"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "10,082.19"
+          ],
+          "revenue": "96,082.19",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "9,917.81"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "11,780.82"
+          ],
+          "revenue": "97,780.82",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "8,219.18"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "13,315.07"
+          ],
+          "revenue": "99,315.07",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,684.93"
+        },
+        {
+          "date": "2027-03-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "15,013.70"
+          ],
+          "revenue": "101,013.70",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,986.30"
+        },
+        {
+          "date": "2027-04-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "16,657.53"
+          ],
+          "revenue": "102,657.53",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,342.47"
+        },
+        {
+          "date": "2027-05-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "18,356.16"
+          ],
+          "revenue": "104,356.16",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,643.84"
+        },
+        {
+          "date": "2027-06-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "20,000.00"
+          ],
+          "revenue": "106,000.00",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "positionsByMonths": [
+        {
+          "date": "2026-07-01",
+          "byObligation": [
+            "70,000.00",
+            "0.00",
+            "1,666.67"
+          ],
+          "revenue": "71,666.67",
+          "billed": "100,000.00",
+          "collected": "0.00",
+          "receivable": "100,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "28,333.33"
+        },
+        {
+          "date": "2026-07-15",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "1,666.67"
+          ],
+          "revenue": "87,666.67",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "18,333.33"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "1,666.67"
+          ],
+          "revenue": "87,666.67",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "18,333.33"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "3,333.33"
+          ],
+          "revenue": "89,333.33",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "16,666.67"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "5,000.00"
+          ],
+          "revenue": "91,000.00",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "15,000.00"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "6,666.67"
+          ],
+          "revenue": "92,666.67",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "13,333.33"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "8,333.33"
+          ],
+          "revenue": "94,333.33",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "11,666.67"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "10,000.00"
+          ],
+          "revenue": "96,000.00",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "10,000.00"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "11,666.67"
+          ],
+          "revenue": "97,666.67",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "8,333.33"
+        },
+        {
+          "date": "2027-02-28",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "13,333.33"
+          ],
+          "revenue": "99,333.33",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,666.67"
+        },
+        {
+          "date": "2027-03-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "15,000.00"
+          ],
+          "revenue": "101,000.00",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,000.00"
+        },
+        {
+          "date": "2027-04-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "16,666.67"
+          ],
+          "revenue": "102,666.67",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,333.33"
+        },
+        {
+          "date": "2027-05-31",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "18,333.33"
+          ],
+          "revenue": "104,333.33",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,666.67"
+        },
+        {
+          "date": "2027-06-30",
+          "byObligation": [
+            "70,000.00",
+            "16,000.00",
+            "20,000.00"
+          ],
+          "revenue": "106,000.00",
+          "billed": "106,000.00",
+          "collected": "0.00",
+          "receivable": "106,000.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "note": "A residual SSP, a bonus with two outcomes (so most likely amount) directed to one obligation."
+    },
+    {
+      "name": "Fleet maintenance",
+      "price": "24,000.00",
+      "variables": [
+        {
+          "name": "Uptime bonus",
+          "method": "expected-value",
+          "estimate": "1,950.00",
+          "included": "1,000.00"
+        }
+      ],
+      "transactionPrice": "25,000.00",
+      "obligations": [
+        {
+          "name": "Maintenance",
+          "ssp": "24,000.00",
+          "residual": false,
+          "allocated": "25,000.00",
+          "footing": "0.00"
+        }
+      ],
+      "positions": [
+        {
+          "date": "2026-01-15",
+          "byObligation": [
+            "68.49"
+          ],
+          "revenue": "68.49",
+          "billed": "6,250.00",
+          "collected": "0.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,181.51"
+        },
+        {
+          "date": "2026-01-31",
+          "byObligation": [
+            "1,164.38"
+          ],
+          "revenue": "1,164.38",
+          "billed": "6,250.00",
+          "collected": "0.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,085.62"
+        },
+        {
+          "date": "2026-02-14",
+          "byObligation": [
+            "2,123.29"
+          ],
+          "revenue": "2,123.29",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,126.71"
+        },
+        {
+          "date": "2026-02-28",
+          "byObligation": [
+            "3,082.19"
+          ],
+          "revenue": "3,082.19",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,167.81"
+        },
+        {
+          "date": "2026-03-31",
+          "byObligation": [
+            "5,205.48"
+          ],
+          "revenue": "5,205.48",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,044.52"
+        },
+        {
+          "date": "2026-04-15",
+          "byObligation": [
+            "6,232.88"
+          ],
+          "revenue": "6,232.88",
+          "billed": "12,500.00",
+          "collected": "6,250.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,267.12"
+        },
+        {
+          "date": "2026-04-30",
+          "byObligation": [
+            "7,260.27"
+          ],
+          "revenue": "7,260.27",
+          "billed": "12,500.00",
+          "collected": "6,250.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,239.73"
+        },
+        {
+          "date": "2026-05-15",
+          "byObligation": [
+            "8,287.67"
+          ],
+          "revenue": "8,287.67",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,212.33"
+        },
+        {
+          "date": "2026-05-31",
+          "byObligation": [
+            "9,383.56"
+          ],
+          "revenue": "9,383.56",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,116.44"
+        },
+        {
+          "date": "2026-06-30",
+          "byObligation": [
+            "11,438.36"
+          ],
+          "revenue": "11,438.36",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,061.64"
+        },
+        {
+          "date": "2026-07-15",
+          "byObligation": [
+            "12,465.75"
+          ],
+          "revenue": "12,465.75",
+          "billed": "18,750.00",
+          "collected": "12,500.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,284.25"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "13,561.64"
+          ],
+          "revenue": "13,561.64",
+          "billed": "18,750.00",
+          "collected": "12,500.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,188.36"
+        },
+        {
+          "date": "2026-08-14",
+          "byObligation": [
+            "14,520.55"
+          ],
+          "revenue": "14,520.55",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,229.45"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "15,684.93"
+          ],
+          "revenue": "15,684.93",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,065.07"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "17,739.73"
+          ],
+          "revenue": "17,739.73",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "1,010.27"
+        },
+        {
+          "date": "2026-10-15",
+          "byObligation": [
+            "18,767.12"
+          ],
+          "revenue": "18,767.12",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "6,232.88"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "19,863.01"
+          ],
+          "revenue": "19,863.01",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "5,136.99"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "21,917.81"
+          ],
+          "revenue": "21,917.81",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "3,082.19"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "24,041.10"
+          ],
+          "revenue": "24,041.10",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "958.90"
+        },
+        {
+          "date": "2027-01-14",
+          "byObligation": [
+            "25,000.00"
+          ],
+          "revenue": "25,000.00",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "25,000.00"
+          ],
+          "revenue": "25,000.00",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "positionsByMonths": [
+        {
+          "date": "2026-01-15",
+          "byObligation": [
+            "2,083.33"
+          ],
+          "revenue": "2,083.33",
+          "billed": "6,250.00",
+          "collected": "0.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-01-31",
+          "byObligation": [
+            "2,083.33"
+          ],
+          "revenue": "2,083.33",
+          "billed": "6,250.00",
+          "collected": "0.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-02-14",
+          "byObligation": [
+            "2,083.33"
+          ],
+          "revenue": "2,083.33",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-02-28",
+          "byObligation": [
+            "4,166.67"
+          ],
+          "revenue": "4,166.67",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,083.33"
+        },
+        {
+          "date": "2026-03-31",
+          "byObligation": [
+            "6,250.00"
+          ],
+          "revenue": "6,250.00",
+          "billed": "6,250.00",
+          "collected": "6,250.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-04-15",
+          "byObligation": [
+            "8,333.33"
+          ],
+          "revenue": "8,333.33",
+          "billed": "12,500.00",
+          "collected": "6,250.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-04-30",
+          "byObligation": [
+            "8,333.33"
+          ],
+          "revenue": "8,333.33",
+          "billed": "12,500.00",
+          "collected": "6,250.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-05-15",
+          "byObligation": [
+            "10,416.67"
+          ],
+          "revenue": "10,416.67",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,083.33"
+        },
+        {
+          "date": "2026-05-31",
+          "byObligation": [
+            "10,416.67"
+          ],
+          "revenue": "10,416.67",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,083.33"
+        },
+        {
+          "date": "2026-06-30",
+          "byObligation": [
+            "12,500.00"
+          ],
+          "revenue": "12,500.00",
+          "billed": "12,500.00",
+          "collected": "12,500.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-07-15",
+          "byObligation": [
+            "14,583.33"
+          ],
+          "revenue": "14,583.33",
+          "billed": "18,750.00",
+          "collected": "12,500.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-07-31",
+          "byObligation": [
+            "14,583.33"
+          ],
+          "revenue": "14,583.33",
+          "billed": "18,750.00",
+          "collected": "12,500.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-08-14",
+          "byObligation": [
+            "14,583.33"
+          ],
+          "revenue": "14,583.33",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-08-31",
+          "byObligation": [
+            "16,666.67"
+          ],
+          "revenue": "16,666.67",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,083.33"
+        },
+        {
+          "date": "2026-09-30",
+          "byObligation": [
+            "18,750.00"
+          ],
+          "revenue": "18,750.00",
+          "billed": "18,750.00",
+          "collected": "18,750.00",
+          "receivable": "0.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2026-10-15",
+          "byObligation": [
+            "20,833.33"
+          ],
+          "revenue": "20,833.33",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-10-31",
+          "byObligation": [
+            "20,833.33"
+          ],
+          "revenue": "20,833.33",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "4,166.67"
+        },
+        {
+          "date": "2026-11-30",
+          "byObligation": [
+            "22,916.67"
+          ],
+          "revenue": "22,916.67",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "2,083.33"
+        },
+        {
+          "date": "2026-12-31",
+          "byObligation": [
+            "25,000.00"
+          ],
+          "revenue": "25,000.00",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-01-14",
+          "byObligation": [
+            "25,000.00"
+          ],
+          "revenue": "25,000.00",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        },
+        {
+          "date": "2027-01-31",
+          "byObligation": [
+            "25,000.00"
+          ],
+          "revenue": "25,000.00",
+          "billed": "25,000.00",
+          "collected": "18,750.00",
+          "receivable": "6,250.00",
+          "contractAsset": "0.00",
+          "contractLiability": "0.00"
+        }
+      ],
+      "note": "Own case: an expected value of 1,950 constrained to 1,000, a service starting mid-month, and collections."
+    }
+  ]
+}

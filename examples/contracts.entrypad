@@ -1,0 +1,49 @@
+# Customer contracts for the intermediate pack (ASC 606): allocation, recognition and contract balances.
+
+# PwC Viewpoint RR 5-1: a discount spread over a boat and a year of mooring by relative standalone selling price.
+contract "Boat and mooring" price 32,500 from 2026-03-01
+obligation "Boat" ssp 30,000 at 2026-03-01
+obligation "Mooring" ssp 5,000 over 2026-03-01..2027-02-28
+bill 32,500 on 2026-03-01
+show contract
+
+# The outcomes of PwC Viewpoint RR 4-1, three of them, so expected value; recognized by measured progress.
+contract "Riverside canopy" price 100,000 from 2026-07-01
+obligation "Canopy" ssp 147,500 progress 30% at 2026-12-31, 80% at 2027-06-30, 100% at 2027-09-30
+variable "Completion bonus" 50,000 60% 45,000 30% 40,000 10%
+bill 50,000 on 2026-10-01
+bill 50,000 on 2027-04-01
+bill 47,500 on 2027-10-01
+show contract
+
+# Three equal shares of a third of a cent each: the footing gives the missing cent to the earliest.
+contract "Workshop series" price 10,000 from 2026-09-01
+obligation "Workshop 1" ssp 4,000 at 2026-09-15
+obligation "Workshop 2" ssp 4,000 at 2026-10-15
+obligation "Workshop 3" ssp 4,000 at 2026-11-15
+bill 10,000 on 2026-09-01
+collect 10,000 on 2026-09-30
+show contract
+
+# A residual SSP, a bonus with two outcomes (so most likely amount) directed to one obligation.
+contract "Shop software" price 100,000 from 2026-07-01
+obligation "License" ssp residual at 2026-07-01
+obligation "Installation" ssp 10,000 at 2026-07-15
+obligation "Support" ssp 20,000 over 2026-07-01..2027-06-30
+variable "Go-live bonus" 6,000 85% to "Installation"
+bill 100,000 on 2026-07-01
+bill 6,000 on 2026-07-15
+show contract
+
+# Own case: an expected value of 1,950 constrained to 1,000, a service starting mid-month, and collections.
+contract "Fleet maintenance" price 24,000 from 2026-01-15
+obligation "Maintenance" ssp 24,000 over 2026-01-15..2027-01-14
+variable "Uptime bonus" 3,000 50% 1,500 30% 0 20% constrain 1,000
+bill 6,250 on 2026-01-15
+bill 6,250 on 2026-04-15
+bill 6,250 on 2026-07-15
+bill 6,250 on 2026-10-15
+collect 6,250 on 2026-02-14
+collect 6,250 on 2026-05-15
+collect 6,250 on 2026-08-14
+show contract

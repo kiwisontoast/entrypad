@@ -621,6 +621,167 @@ With a year's taxable income in B1 and its rate in B2, current tax is `=ROUND(B1
 
 ## Revenue from contracts
 
+A `contract` block describes one contract with a customer under ASC 606: its price, its performance obligations with their standalone selling prices, any variable consideration, and what has been billed and collected. Deciding that there is a contract and which promises are distinct performance obligations (steps 1 and 2 of the standard) is the accountant's judgement, written as the block's lines. Entrypad does steps 3 to 5, the transaction price, its allocation and the revenue recognised, and works out the contract asset or contract liability at any date. Like the other blocks, it posts nothing.
+
+```entrypad
+contract "Boat and mooring" price 32,500 from 2026-03-01
+obligation "Boat" ssp 30,000 at 2026-03-01
+obligation "Mooring" ssp 5,000 over 2026-03-01..2027-02-28
+bill 32,500 on 2026-03-01
+show contract
+```
+
+This is PwC's example RR 5-1: a boat sold with a year's mooring for 32,500, when the two would sell for 35,000 separately.
+
+| Line | What it says |
+| --- | --- |
+| `contract "Boat and mooring" price 32,500 from 2026-03-01` | Starts the block: the name in double quotes, the fixed consideration, and optionally the contract's inception. Without `from`, the inception is the earliest date in the block. |
+| `obligation "Boat" ssp 30,000 at 2026-03-01` | A performance obligation, its standalone selling price (`ssp`), and when it is satisfied: `at` a date, `over` a range of dates, or by `progress` (below). `ssp residual` takes the residual approach. An optional `account` part names the revenue account, which is Sales Revenue otherwise. |
+| `variable "Bonus" 5,000 80%` | Variable consideration: the possible amounts and how likely each is (below). |
+| `bill 32,500 on 2026-03-01` | An invoice, or any other unconditional right to payment. |
+| `collect 32,500 on 2026-03-20` | Cash received against what has been billed. |
+| `contract-asset`, `contract-liability`, `receivable` | Optional lines naming the accounts the contract's balances are kept in, as in `contract-liability Deferred Revenue`. The defaults are Contract Asset, Contract Liability and Accounts Receivable. |
+
+The lines below the contract line come in any order, up to the next blank line or directive. Amounts are read as in entries. Dates are written in full, in any form an entry accepts (`2026-03-01`, `3/1/2026` or `Mar 1, 2026`), and a drag writes them back as ISO dates. A block that can't be read is flagged at the line and part at fault, and nothing is drawn from it. The reader refuses likelihoods that don't add up to 100% (or a single outcome at 100%), more than one `ssp residual`, a residual selling price of zero or less, progress that falls or goes above 100%, a `to` naming an obligation the contract doesn't have, and an `over` range that ends before it starts.
+
+### The transaction price
+
+The transaction price is the fixed price plus the amount included for each `variable` line. A line lists the outcomes it can lead to, each an amount and its likelihood:
+
+```entrypad
+contract "Riverside canopy" price 100,000 from 2026-07-01
+variable "Completion bonus" 50,000 60% 45,000 30% 40,000 10%
+obligation "Canopy" ssp 147,500 progress 30% at 2026-12-31, 80% at 2027-06-30, 100% at 2027-09-30
+bill 50,000 on 2026-10-01
+bill 50,000 on 2027-04-01
+bill 47,500 on 2027-10-01
+```
+
+With more than one outcome the likelihoods must add up to 100%. A single outcome, such as `variable "Bonus" 5,000 80%`, means that amount at 80% and nothing otherwise. Amounts are zero or more: a rebate, refund or penalty that reduces the price isn't modelled.
+
+ASC 606-10-32-8 allows two ways to estimate the amount, and asks for whichever better predicts it. It isn't a policy choice.
+
+- **Expected value**: the sum of each amount times its likelihood, worked out exactly and rounded to the cent once.
+- **Most likely amount**: the outcome with the highest likelihood, the larger amount on a tie.
+
+By default (`revenue.variableMethod` set to `auto`) Entrypad uses the most likely amount when there are two outcomes, a single listed outcome and nothing counting as two, and the expected value when there are more. A line can name its method with `method expected-value` or `method most-likely`, and the setting can change the default for the file. The `contract-variable-method` hint flags a line whose own method differs from the one its outcomes suggest, as a prompt to check that it predicts better.
+
+The canopy's bonus has three outcomes, so its expected value is used: 50,000 × 60% + 45,000 × 30% + 40,000 × 10% = 47,500, and the transaction price is 147,500. These are the outcomes of PwC's example RR 4-1.
+
+The constraint on variable consideration (ASC 606-10-32-11) is a judgement about whether a significant reversal is probable, so Entrypad doesn't compute it. `constrain <amount>` records it: the amount included is the estimate or the constraint, whichever is lower, and the visual shows both.
+
+```entrypad
+contract "Fleet maintenance" price 24,000 from 2026-01-15
+obligation "Maintenance" ssp 24,000 over 2026-01-15..2027-01-14
+variable "Uptime bonus" 3,000 50% 1,500 30% 0 20% constrain 1,000
+bill 6,250 on 2026-01-15
+bill 6,250 on 2026-04-15
+bill 6,250 on 2026-07-15
+bill 6,250 on 2026-10-15
+```
+
+The bonus's expected value is 1,950.00, of which 1,000.00 is included, so the transaction price is 25,000.00.
+
+### Allocation
+
+The transaction price is allocated to the obligations in proportion to their standalone selling prices. Each obligation's share is the price times its selling price over the total of the selling prices, an exact fraction. The shares are then rounded down to the cent, and the cents left over go one at a time to the shares that rounding down cut the most, so they add up to the transaction price exactly. On a tie the larger share takes the cent, and then the earlier line.
+
+The boat and mooring share 32,500 as 32,500 × 30,000 / 35,000 = 27,857.142857, so 27,857.14, and 32,500 × 5,000 / 35,000 = 4,642.857143, so 4,642.86. They add up to 32,500.00 without any adjustment (PwC rounds them to 27,857 and 4,643). Three workshops sold for 10,000, each with a selling price of 4,000, show the footing at work:
+
+```entrypad
+contract "Workshop series" price 10,000 from 2026-09-01
+obligation "Workshop 1" ssp 4,000 at 2026-09-15
+obligation "Workshop 2" ssp 4,000 at 2026-10-15
+obligation "Workshop 3" ssp 4,000 at 2026-11-15
+bill 10,000 on 2026-09-01
+collect 10,000 on 2026-09-30
+```
+
+Each share is 3,333.3333, which rounds to 3,333.33 three times and leaves a cent over. The shares are equal, so the earliest line takes it: 3,333.34, 3,333.33 and 3,333.33.
+
+An obligation whose selling price is highly variable or uncertain can take `ssp residual` (ASC 606-10-32-34(c)). Its selling price is the transaction price less the other obligations' selling prices, and less any variable consideration allocated elsewhere with `to`. At most one obligation can be residual, and its selling price must come out above zero.
+
+Variable consideration that relates to particular obligations (ASC 606-10-32-40) is allocated to them alone with `to "<Obligation>"`, or `to "<Obligation>", "<Obligation>"` for several, split between them by their selling prices in the same way. Everything else, the price and any variable consideration without `to`, is shared by all the obligations.
+
+```entrypad
+contract "Shop software" price 100,000 from 2026-07-01
+obligation "License" ssp residual at 2026-07-01
+obligation "Installation" ssp 10,000 at 2026-07-15
+obligation "Support" ssp 20,000 over 2026-07-01..2027-06-30
+variable "Go-live bonus" 6,000 85% to "Installation"
+bill 100,000 on 2026-07-01
+bill 6,000 on 2026-07-15
+```
+
+The bonus has two outcomes, 6,000 or nothing, so the most likely amount is used: 6,000, all of it to the installation. The licence's residual selling price is 100,000 - 10,000 - 20,000 = 70,000, so the 100,000 is allocated 70,000.00, 10,000.00 and 20,000.00, and the installation's 16,000.00 includes the bonus.
+
+### Recognition
+
+Revenue to a date is worked out on the cumulative amount and rounded once, and each period's revenue is the change in it, so the periods always add up to the allocation.
+
+- **At a point in time** (`at <date>`): the whole allocation on that date.
+- **Over time** (`over <start>..<end>`): evenly by days, both ends included. The allocation times the days from the start to the date over the days in the range. With `revenue.overTimeBasis` set to `months`, it goes by months instead, a whole month for each month started: the months are counted from the start date, so a range from 15 July has months starting on the 15th, and a range from 31 January has months starting on 28 February and 31 March.
+- **By measured progress** (`progress 30% at <date>, 80% at <date>, ...`): the allocation times the latest progress measured on or before the date. Progress can stay level or rise, and can't go above 100%.
+
+The mooring runs for 365 days from 1 March 2026, and 306 of them have passed by 31 December 2026: 4,642.86 × 306 / 365 = 3,892.3735, so 3,892.37 has been recognised. By months, 10 of its 12 months have started, so it is 3,869.05.
+
+### Contract balances
+
+A contract's position at a date is the revenue recognised to date less the amount billed to date, as one net figure per contract (ASC 606-10-45-1 to 45-3). A positive position is a contract asset, a negative one a contract liability. The receivable is the amount billed less the amount collected. A date's own bills, collections and points in time count toward it.
+
+At 31 December 2026 the boat and mooring have earned 27,857.14 + 3,892.37 = 31,749.51 against 32,500.00 billed, a contract liability of 750.49. The canopy moves between the two:
+
+| Date | Progress | Revenue to date | Billed to date | Position |
+| --- | --- | --- | --- | --- |
+| 31 December 2026 | 30% | 44,250.00 | 50,000.00 | contract liability 5,750.00 |
+| 30 June 2027 | 80% | 118,000.00 | 100,000.00 | contract asset 18,000.00 |
+| 30 September 2027 | 100% | 147,500.00 | 100,000.00 | contract asset 47,500.00 |
+| 1 October 2027 | 100% | 147,500.00 | 147,500.00 | nil |
+
+The workshops' contract liability is 10,000.00 once billed, then 6,666.66, 3,333.33 and nil after each workshop. The shop software has recognised 70,000.00 + 16,000.00 + 10,082.19 = 96,082.19 by 31 December 2026 (184 of the support's 365 days have passed), against 106,000.00 billed, a contract liability of 9,917.81.
+
+To cross-check a contract in Excel or Google Sheets, with the price to allocate in B1 and the selling prices in B2 to Bn:
+
+| Figure | Formula |
+| --- | --- |
+| An obligation's allocation | `=ROUND(B1*B2/SUM(B$2:B$n), 2)`, then the footing by hand: the cent left over or short goes to the line with the largest remainder |
+| Revenue over time by days | `=ROUND(allocation*(MIN(date, end) - start + 1)/(end - start + 1), 2)` |
+| Expected value | `=SUMPRODUCT(amounts, likelihoods)` |
+
+### Matching the book
+
+`contract-mismatch` compares the contract with the book at the book's latest month end: the date of the latest entry when that is the last day of a month, and otherwise the last day of the month before it.
+
+- The balances of the contract asset and contract liability accounts at that date, the opening balances included, are compared with the contract's position. Each account is compared only when no other contract in the file uses it, since one account can't tell two contracts apart.
+- For an obligation that names its own revenue account, used by no other obligation in the file, the revenue in that account in each month the book covers, up to that date, is compared with the revenue the obligation recognises in the month. Closing entries are left out.
+
+```entrypad
+book "Harbor Marine" period 2026-01-01..2026-12-31
+
+Mar 1 Sell a boat with a year's mooring
+  Accounts Receivable  32,500
+    Contract Liability
+
+Mar 1 Deliver the boat
+  Contract Liability  27,857.14
+    Sales Revenue
+
+Dec 31 Mooring revenue to date   [adjusting]
+  Contract Liability  3,800
+    Sales Revenue
+
+contract "Boat and mooring" price 32,500 from 2026-03-01
+obligation "Boat" ssp 30,000 at 2026-03-01
+obligation "Mooring" ssp 5,000 over 2026-03-01..2027-02-28
+bill 32,500 on 2026-03-01
+```
+
+The book has recognised 3,800 of the mooring by the year end where the contract has 3,892.37, so its contract liability is 842.86, and the hint says: "At December 31, 2026 the Boat and mooring contract is a contract liability of $750.49, and the book shows $842.86 in Contract Liability". When one entry on that date posts to the balance account at fault and to the contract's revenue account, the fix changes it so the balance is right. Otherwise the fix adds an adjusting entry that brings each balance to the contract's position, the difference going to revenue. Neither is offered when the contract's obligations use more than one revenue account. For a month's revenue, the fix changes the one entry that records it, or adds a month-end entry when there is none.
+
+### The visual
+
+`show contract` draws the `ContractRevenue` visual for the contract above it, or for the one its option names, as in `show contract: Boat and mooring`. It sets out the five steps side by side, stacked on a phone: the contract; its obligations, a dot for a point in time and a bar for a range or progress; the transaction price, with any constrained part cut off and labelled; the allocation, each selling price beside the amount allocated on the same scale; and recognition over time, with the cumulative revenue of each obligation, the bills, and a band above the axis for a contract asset or below it for a contract liability. Drag a selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount, and the allocation and balances follow. Every handle also moves with the arrow keys, and a drag rewrites only the value it changes in the block's text.
+
 ## Settings
 
 These settings can be written in a file with `set`, like the core settings in the [shorthand reference](shorthand.md).
@@ -640,6 +801,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 | `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |
+| `revenue.variableMethod` | `auto` | How a variable line is estimated when it names no method: `auto` (the most likely amount for two outcomes, the expected value for more), `expected-value` or `most-likely` |
+| `revenue.overTimeBasis` | `days` | How an obligation satisfied over a range is recognised: evenly by `days`, or by `months`, a whole month for each month started |
 
 ## Checks
 
@@ -654,5 +817,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `deferred-tax-mismatch` | hint | The book's deferred tax liability, asset or allowance at its period end, or its income tax expense for the period, differs from its deferred-tax block |
 | `deferred-tax-allowance` | warning | A valuation allowance larger than the gross deferred tax asset it reduces |
 | `deferred-tax-loss` | warning | Negative taxable income, shown as a refund since loss carryforwards aren't modelled |
+| `contract-mismatch` | hint | A contract asset or contract liability balance at the book's latest month end, or an obligation's revenue for a month, that differs from the contract |
+| `contract-variable-method` | hint | A variable line that names a method other than the one its number of outcomes suggests |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

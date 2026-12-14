@@ -54,14 +54,6 @@ describe("postings whose account starts with an intermediate keyword, with the p
     const tax = read('deferred-tax "Copperline" years 2026..2029\npretax-income 200,000 200,000 200,000 200,000\nrate 21%\n');
     expect(tax.diagnostics).toEqual([]);
     expect(tax.models.map((m) => [m.kind, m.pack, m.name])).toEqual([["deferred-tax", "intermediate", "Copperline"]]);
-    for (const [text, keyword] of [
-      ['contract "Boat and mooring" price 32,500 from 2026-03-01\nbill 32,500 on 2026-03-01\n', "contract"],
-    ] as const) {
-      const findings = read(text).diagnostics;
-      // Until each area is built, its reader flags the line as not read yet (`notReadYet`).
-      expect(findings.map((d) => d.code), keyword).toEqual(["unreadable-line"]);
-      expect(findings[0]!.message, keyword).toContain(`(${keyword})`);
-    }
   });
 
   it("hands a bond line with a quoted name to the bond reader", () => {
@@ -75,6 +67,15 @@ describe("postings whose account starts with an intermediate keyword, with the p
     const findings = read("bond Series A notes face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01\n").diagnostics;
     expect(findings.map((d) => d.code)).toEqual(["unreadable-line"]);
     expect(findings[0]!.message).toContain('bond "Series A notes"');
+  });
+
+  it("hands a contract block to the revenue reader", () => {
+    const result = read('contract "Boat and mooring" price 32,500 from 2026-03-01\nobligation "Boat" ssp 30,000 at 2026-03-01\nbill 32,500 on 2026-03-01\n');
+    expect(result.diagnostics).toEqual([]);
+    expect(result.models.map((m) => [m.kind, m.pack, m.name])).toEqual([["contract", "intermediate", "Boat and mooring"]]);
+    const unquoted = read("contract Boat and mooring price 32,500 from 2026-03-01\n").diagnostics;
+    expect(unquoted.map((d) => d.code)).toEqual(["unreadable-line"]);
+    expect(unquoted[0]!.message).toContain('contract "Boat and mooring" price 32,500');
   });
 
   it("hands a line that leaves out the quotes to the reader when one of its words follows, so it can say how to write it", () => {
