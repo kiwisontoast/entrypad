@@ -16,8 +16,8 @@
  * Meeting any one makes a finance lease; otherwise it is operating. A
  * `type` the line states wins, since classification is a judgement, and the
  * `lease-classification` hint says when it disagrees with the tests. The
- * 75% and 90% defaults are the bright lines ASC 842-10-55-2 calls one
- * reasonable approach (as PwC's and EY's guides read it).
+ * 75% and 90% defaults are common practice, not bright lines, so both
+ * are settings.
  */
 import { roundHalfUp } from "../rates.js";
 import type { Fraction } from "../rates.js";

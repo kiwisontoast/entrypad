@@ -35,7 +35,7 @@ export const leaseSettingSpecs: readonly PackSetting[] = [
     group: GROUP,
     label: "Major part of the asset's life",
     description:
-      "A lease term at or above this share of the asset's remaining economic life points to a finance lease. ASC 842-10-55-2 calls 75% one reasonable approach.",
+      "A lease term at or above this share of the asset's remaining economic life points to a finance lease. 75% is common practice, not a bright line.",
     scope: "file",
     type: "choice",
     choices: percents(50, 90).map((v) => ({ value: v, label: v })),
@@ -46,7 +46,7 @@ export const leaseSettingSpecs: readonly PackSetting[] = [
     group: GROUP,
     label: "Substantially all of the fair value",
     description:
-      "Payments whose present value is at or above this share of the asset's fair value point to a finance lease. ASC 842-10-55-2 calls 90% one reasonable approach.",
+      "Payments whose present value is at or above this share of the asset's fair value point to a finance lease. 90% is common practice, not a bright line.",
     scope: "file",
     type: "choice",
     choices: percents(75, 100).map((v) => ({ value: v, label: v })),
@@ -67,7 +67,7 @@ export const leaseSettingSpecs: readonly PackSetting[] = [
     group: GROUP,
     label: "Finance lease payment at commencement",
     description:
-      "Where the entry a fix adds for a finance lease's commencement shows a payment made at commencement on the cash flow statement. Investing is the default; financing is also accepted in practice.",
+      "Where the entry a fix adds for a finance lease's commencement shows a payment made at commencement on the cash flow statement: investing, as a payment for the right-of-use asset, or financing, with the lease's principal payments. Presentation varies in practice.",
     scope: "file",
     type: "choice",
     choices: [

@@ -206,7 +206,7 @@ describe("classification", () => {
     expect(classify("")).toMatchObject({ tested: false, classifiedAs: "operating", type: "operating" });
   });
 
-  it("compares the bright lines exactly, and never shows a figure that contradicts its test", () => {
+  it("compares the thresholds exactly, and never shows a figure that contradicts its test", () => {
     const c = classify("fair-value 4,000.01");
     // 3,600 / 4,000.01 is 89.99978%, which rounds to 90.00% but is below 90%.
     expect(formatShare(c.presentValue!)).toBe("89.99%");
