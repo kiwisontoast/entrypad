@@ -4,6 +4,15 @@
  * enacted for the reversal years, the gross and net balances, and
  * deferred tax expense with the effect of a rate change shown apart.
  *
+ * A year with negative taxable income has no current tax: its loss is a
+ * net operating loss, carried forward (IRC section 172(b)(1)(A)) and used
+ * against later years' taxable income, oldest first (172(b)(2)), up to
+ * `deferredTax.lossLimit` of a year's taxable income in years from 2021 on
+ * (172(a)(2)). What is left at a year end is a deferred tax asset,
+ * measured at the rates for the years it is expected to be used in, which
+ * are those the block's later taxable income uses it in, and the year after
+ * the block for the rest.
+ *
  * Every figure is integer cents. Each difference's deferred tax is one
  * exact fraction rounded once, half up; the gross balances
  * are sums of those, and deferred tax expense is the change in them, so
@@ -14,6 +23,7 @@ import type { Book, EntrypadSettings, Model, Show } from "@entrypad/core";
 import { applyRate, div, formatDecimal, fraction, mul, roundHalfUp, sum } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { balanceAt, differenceTracks, reversalSchedule } from "./differences.js";
+import { taxSettings } from "./settings.js";
 import type { DifferenceTrack } from "./differences.js";
 import type { DeferredTaxInputs, TaxRate } from "./read.js";
 
@@ -68,6 +78,8 @@ export interface DeferredBalances {
   allowance: number;
   /** Liability less asset plus allowance: positive is a net liability. */
   net: number;
+  /** The deferred tax asset on the loss carryforward, part of `asset`. */
+  lossAsset: number;
 }
 
 export interface DeferredTaxYear extends DeferredBalances {
@@ -81,10 +93,15 @@ export interface DeferredTaxYear extends DeferredBalances {
   taxExempt: number;
   /** The change in the temporary differences, added up (taken off taxable income). */
   temporary: number;
+  /** Taxable income before any loss carryforward is used; negative is a net operating loss. */
   taxableIncome: number;
+  /** The loss carryforward used against this year's taxable income. */
+  lossUsed: number;
+  /** The loss carried forward at the year end. */
+  lossCarryforward: number;
   /** The year's rate as enacted at its end, in basis points. */
   rate: number;
-  /** Taxable income times the rate, rounded once; negative is a refund. */
+  /** Taxable income less the loss used, times the rate, rounded once; nothing in a loss year. */
   current: number;
   differenceYears: DifferenceYear[];
   /** Deferred tax expense: the change in the liability, less the change in the asset, plus the change in the allowance. */
@@ -120,16 +137,55 @@ function measure(track: DifferenceTrack, rates: readonly TaxRate[], t: number, k
   return { reversals, deferred: roundHalfUp(exact) };
 }
 
-function balancesOf(deferred: number[], balances: number[], allowance: number): DeferredBalances {
+function balancesOf(deferred: number[], balances: number[], allowance: number, lossAsset = 0): DeferredBalances {
   const liability = deferred.reduce((s, d) => (d > 0 ? s + d : s), 0);
-  const asset = deferred.reduce((s, d) => (d < 0 ? s - d : s), 0);
+  const asset = deferred.reduce((s, d) => (d < 0 ? s - d : s), 0) + lossAsset;
   return {
     differences: deferred.map((d, i) => ({ balance: balances[i]!, deferred: d })),
     liability,
     asset,
     allowance,
     net: liability - asset + allowance,
+    lossAsset,
   };
+}
+
+/** Each year's loss carryforward use and what is left, from taxable income before any loss (`taxable[i]` for year `first + i`). */
+function carryLosses(taxable: readonly number[], first: number, limit: number): { used: number[]; left: number[] } {
+  const used: number[] = [];
+  const left: number[] = [];
+  let carried = 0;
+  taxable.forEach((income, i) => {
+    const use = income > 0 ? Math.min(carried, room(income, first + i, limit)) : 0;
+    carried += (income < 0 ? -income : 0) - use;
+    used.push(use);
+    left.push(carried);
+  });
+  return { used, left };
+}
+
+/** How much of a year's taxable income a loss carryforward can offset: all of it before 2021, `limit` of it from then on, to the cent below. */
+function room(income: number, year: number, limit: number): number {
+  return year >= 2021 ? Number((BigInt(income) * BigInt(limit)) / 10_000n) : income;
+}
+
+/**
+ * The deferred tax asset on `loss`, the carryforward left at the end of
+ * `t`: the later years' taxable income uses it first (it is older than any
+ * loss they make), each part at its year's rate as known at `known`, and
+ * the rest the year after the block. Rounded once.
+ */
+function lossAssetAt(loss: number, t: number, taxable: readonly number[], first: number, limit: number, rates: readonly TaxRate[], known: number): number {
+  const parts: Fraction[] = [];
+  let rest = loss;
+  for (let k = t + 1; k < first + taxable.length && rest > 0; k++) {
+    const income = taxable[k - first]!;
+    const use = income > 0 ? Math.min(rest, room(income, k, limit)) : 0;
+    if (use) parts.push(applyRate(use, rateAt(rates, k, known)));
+    rest -= use;
+  }
+  if (rest > 0) parts.push(applyRate(rest, rateAt(rates, Math.max(t, first + taxable.length - 1) + 1, known)));
+  return roundHalfUp(sum(parts));
 }
 
 /**
@@ -152,19 +208,32 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
     allowanceAt(-1),
   );
 
+  const count = inputs.lastYear - first + 1;
+  const pretaxOf = (i: number) => {
+    const written = inputs.pretax.values[i]!;
+    return written === "book" ? (book ? bookPretaxIncome(book) : 0) : written;
+  };
+  const changesOf = (t: number) => tracks.map((track) => balanceAt(track, t) - balanceAt(track, t - 1));
+  // Taxable income before any loss carryforward, every year: later years' income measures the loss left at a year end.
+  const taxable = Array.from({ length: count }, (_, i) => pretaxOf(i) + yearly("nondeductible", i) - yearly("tax-exempt", i) - changesOf(first + i).reduce((a, b) => a + b, 0));
+  const { lossLimit } = taxSettings(settings);
+  const losses = carryLosses(taxable, first, lossLimit);
+  const lossAsset = (t: number, known: number) => (t < first ? 0 : lossAssetAt(losses.left[t - first]!, t, taxable, first, lossLimit, rates, known));
+
   const years: DeferredTaxYear[] = [];
   let before = opening;
-  for (let i = 0; i <= inputs.lastYear - first; i++) {
+  for (let i = 0; i < count; i++) {
     const t = first + i;
     const written = inputs.pretax.values[i]!;
-    const pretax = written === "book" ? (book ? bookPretaxIncome(book) : 0) : written;
+    const pretax = pretaxOf(i);
     const nondeductible = yearly("nondeductible", i);
     const taxExempt = yearly("tax-exempt", i);
-    const changes = tracks.map((track) => balanceAt(track, t) - balanceAt(track, t - 1));
+    const changes = changesOf(t);
     const temporary = changes.reduce((a, b) => a + b, 0);
-    const taxableIncome = pretax + nondeductible - taxExempt - temporary;
+    const taxableIncome = taxable[i]!;
+    const lossUsed = losses.used[i]!;
     const rate = rateAt(rates, t, t);
-    const current = roundHalfUp(applyRate(taxableIncome, rate));
+    const current = taxableIncome > 0 ? roundHalfUp(applyRate(taxableIncome - lossUsed, rate)) : 0;
 
     const measured = tracks.map((track) => measure(track, rates, t, t));
     const differenceYears = tracks.map((track, d) => ({ balance: balanceAt(track, t), change: changes[d]!, ...measured[d]! }));
@@ -172,10 +241,12 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
       measured.map((m) => m.deferred),
       differenceYears.map((d) => d.balance),
       allowanceAt(i),
+      lossAsset(t, t),
     );
     const deferred = balances.liability - before.liability - (balances.asset - before.asset) + (balances.allowance - before.allowance);
     // A rate change: the balances at the end of the year before, remeasured at the rates known at the end of this one.
-    const rateChange = tracks.reduce((s, track, d) => s + measure(track, rates, t - 1, t).deferred - before.differences[d]!.deferred, 0);
+    const rateChange =
+      tracks.reduce((s, track, d) => s + measure(track, rates, t - 1, t).deferred - before.differences[d]!.deferred, 0) - (lossAsset(t - 1, t) - before.lossAsset);
     const allowanceChange = balances.allowance - before.allowance;
     years.push({
       year: t,
@@ -185,6 +256,8 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
       taxExempt,
       temporary,
       taxableIncome,
+      lossUsed,
+      lossCarryforward: losses.left[i]!,
       rate,
       current,
       differenceYears,

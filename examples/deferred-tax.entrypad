@@ -43,3 +43,10 @@ pretax-income 80,000 85,000 90,000 95,000 100,000 105,000
 rate 21%
 depreciation "Press brake" tax macrs 5-year
 show deferred-tax
+
+# D5: A loss in the first year, carried forward and used against later years' taxable income up to 80% of each, measured at the rate for the year it is used in: 21% in 2027, then the 25% enacted in 2026.
+deferred-tax "Startup loss" years 2026..2029
+pretax-income -100,000 50,000 60,000 90,000
+rate 21%
+rate 25% from 2028 enacted 2026
+show deferred-tax

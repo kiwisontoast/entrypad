@@ -76,9 +76,9 @@ describe("docs/intermediate.md", () => {
     const blocksIn = (s: string) => [...s.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)];
     const count = (title: string) => blocksIn(sections.find((s) => s.startsWith(`## ${title}\n`)) ?? "").length;
     // The spec tests in lease/, bond/, tax/ and revenue/ each check these counts against their own expectations.
-    expect([count("Leases"), count("Bonds"), count("Deferred tax"), count("Revenue from contracts")]).toEqual([7, 7, 5, 7]);
+    expect([count("Leases"), count("Bonds"), count("Deferred tax"), count("Revenue from contracts")]).toEqual([7, 7, 6, 7]);
     const all = blocksIn(text);
-    expect(all).toHaveLength(1 + 7 + 7 + 5 + 7);
+    expect(all).toHaveLength(1 + 7 + 7 + 6 + 7);
     // Every example names its language, and the only one outside the four areas is the opening registration.
     expect(all.filter((m) => m[1] === "")).toEqual([]);
     expect(all[0]![1]).toBe("ts");

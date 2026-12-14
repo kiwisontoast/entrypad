@@ -446,10 +446,10 @@ For each year:
 | Figure | Worked out as |
 | --- | --- |
 | Taxable income | Pretax income, plus nondeductible items, less tax-exempt items, less the change in each temporary difference's balance over the year |
-| Current tax | Taxable income times the year's rate as enacted by the year end, rounded to the cent once |
+| Current tax | Taxable income, less any loss carried forward and used in the year, times the year's rate as enacted by the year end, rounded to the cent once; nothing in a year with a loss (see "Losses and the valuation allowance") |
 | A difference's deferred tax | Each part of its year-end balance times the rate enacted for the year that part reverses in (see "Scheduling the reversals"), added up exactly and rounded to the cent once |
 | Gross deferred tax liability | The positive deferred taxes added up |
-| Gross deferred tax asset | The negative deferred taxes added up |
+| Gross deferred tax asset | The negative deferred taxes added up, and the deferred tax on any loss carried forward |
 | Net deferred tax | The liability less the asset, plus the allowance: positive is a net liability, presented as noncurrent (ASU 2015-17) |
 | Deferred tax expense | The change in the liability, less the change in the asset, plus the change in the allowance |
 | Total tax expense | Current plus deferred; the effective rate is total tax expense over pretax income, shown to 0.01% |
@@ -575,11 +575,37 @@ With one rate, total tax expense is pretax income times 21% to within a cent: ea
 
 `book` in place of an amount takes income before income taxes from the book's income statement. It can stand only for the year the book's `period` ends in, and the file needs a `book` line with a period.
 
-### The valuation allowance and losses
+### Losses and the valuation allowance
 
-The valuation allowance is entered by hand, as its balance at each year end: whether it is more likely than not that a deferred tax asset will be realised is a judgement the block doesn't make. A `deferred-tax-allowance` warning flags a year whose allowance is above the gross deferred tax asset it reduces.
+A year with negative taxable income has a net operating loss. It pays no current tax and gets no refund: the loss is carried forward and used against later years' taxable income, and the deferred tax on what is left of it is part of the gross deferred tax asset. The block follows section 172 of the Internal Revenue Code for losses arising in tax years beginning after 31 December 2017:
 
-Negative taxable income is shown as negative current tax, a refund, with a `deferred-tax-loss` warning: loss carryforwards and carrybacks aren't modelled.
+- A loss is carried forward to each later year with no time limit (section 172(b)(1)(A)(ii)). It is carried back only in the cases section 172(b)(1)(B) to (D) list, which the block doesn't model.
+- In a tax year beginning after 31 December 2020, the carryforward used is at most 80% of that year's taxable income before it (section 172(a)(2)). Earlier years have no such limit (section 172(a)(1)).
+- Losses are used in the order they arose, oldest first (section 172(b)(2)).
+
+The 80% is the `deferredTax.lossLimit` setting, and 100% removes the limit. Each year's use is rounded down to the cent, so it never goes over the limit. Taxable income in the tables is before any loss is used, and current tax is on what is left after it.
+
+The block leaves out the carrybacks: two years for farming losses and for insurance companies other than life insurers (section 172(b)(1)(B) and (C)), and the five years given to losses arising in 2018, 2019 and 2020 by the CARES Act (section 172(b)(1)(D)). It also leaves out losses arising before 2018, which follow earlier rules, and a carryforward from before the block's first year.
+
+The deferred tax asset on the carryforward at a year end measures each part at the rate for the year it is expected to be used in: the block's later years use it as far as their taxable income allows, and whatever is left after the last year is used in the year after.
+
+```entrypad
+deferred-tax "Startup loss" years 2026..2029
+pretax-income -100,000 50,000 60,000 90,000
+rate 21%
+rate 25% from 2028 enacted 2026
+```
+
+The company loses 100,000 in 2026 and pays no tax. Its later years use the loss 40,000 in 2027 (80% of 50,000), 48,000 in 2028 and the last 12,000 in 2029, so at the end of 2026 the asset is 40,000 × 21% + 60,000 × 25% = 23,400.00, a benefit of that much in 2026's tax expense. As the loss is used, the asset unwinds, and each year's total tax expense comes back to its pretax income times its rate:
+
+| Year | Taxable income | Loss used | Loss carried forward | Current tax | Deferred tax asset | Deferred tax expense | Total tax expense | Effective rate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026 | (100,000.00) | 0.00 | 100,000.00 | 0.00 | 23,400.00 | (23,400.00) | (23,400.00) | 23.40% |
+| 2027 | 50,000.00 | 40,000.00 | 60,000.00 | 2,100.00 | 15,000.00 | 8,400.00 | 10,500.00 | 21.00% |
+| 2028 | 60,000.00 | 48,000.00 | 12,000.00 | 3,000.00 | 3,000.00 | 12,000.00 | 15,000.00 | 25.00% |
+| 2029 | 90,000.00 | 12,000.00 | 0.00 | 19,500.00 | 0.00 | 3,000.00 | 22,500.00 | 25.00% |
+
+The valuation allowance is entered by hand, as its balance at each year end: whether it is more likely than not that a deferred tax asset will be realised, the carryforward's included, is a judgement the block doesn't make. A `deferred-tax-allowance` warning flags a year whose allowance is above the gross deferred tax asset it reduces.
 
 ### Matching the book
 
@@ -817,6 +843,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond.accruedInterest` | `interest-payable` | Where the accrued interest buyers pay on bonds sold between interest dates is credited: `interest-payable` or `interest-expense` |
 | `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
+| `deferredTax.lossLimit` | `80%` | The share of a year's taxable income a loss carryforward can offset, in tax years from 2021 on: `80%` or `100%` |
 | `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |
 | `revenue.variableMethod` | `auto` | How a variable line is estimated when it names no method: `auto` (the most likely amount for two outcomes, the expected value for more), `expected-value` or `most-likely` |
 | `revenue.overTimeBasis` | `days` | How an obligation satisfied over a range is recognised: evenly by `days`, or by `months`, an equal share for each month of the range that builds up over the month's days |
@@ -833,7 +860,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond-straight-line` | hint | Straight-line interest expense that differs from the effective interest figure by more than `bond.straightLineTolerance` in some period |
 | `deferred-tax-mismatch` | hint | The book's deferred tax liability, asset or allowance at its period end, or its income tax expense for the period, differs from its deferred-tax block |
 | `deferred-tax-allowance` | warning | A valuation allowance larger than the gross deferred tax asset it reduces |
-| `deferred-tax-loss` | warning | Negative taxable income, shown as a refund since loss carryforwards aren't modelled |
 | `contract-mismatch` | hint | A contract asset or contract liability balance at the book's latest month end, or an obligation's revenue for a month, that differs from the contract |
 | `contract-variable-method` | hint | A variable line that names a method other than the one its number of outcomes suggests |
 

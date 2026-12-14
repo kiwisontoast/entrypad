@@ -170,24 +170,4 @@ export const deferredTaxAllowance: Rule<ModelSubject> = {
   },
 };
 
-/** Negative taxable income in a year: shown as a refund, since loss carryforwards aren't modelled. */
-export const deferredTaxLoss: Rule<ModelSubject> = {
-  code: "deferred-tax-loss",
-  severity: "warning",
-  check({ model, book }, { settings }) {
-    if (!isTax(model)) return [];
-    const pretax = model.data.pretax;
-    return resultOf(model, book, settings).years.flatMap((y, i) =>
-      y.taxableIncome < 0
-        ? [
-            {
-              message: `Taxable income for ${y.year} is ${usd(y.taxableIncome)}, so current tax is shown as a refund of ${usd(-y.current)}. Loss carryforwards and carrybacks aren't modeled.`,
-              target: { source: pretax.sources[i]! },
-            },
-          ]
-        : [],
-    );
-  },
-};
-
-export const taxRules: readonly Rule<ModelSubject>[] = [deferredTaxMismatch, deferredTaxAllowance, deferredTaxLoss];
+export const taxRules: readonly Rule<ModelSubject>[] = [deferredTaxMismatch, deferredTaxAllowance];

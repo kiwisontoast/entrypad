@@ -46,7 +46,7 @@ const shown = (cents: number) => formatCents(cents, 2);
 /** Every example in the deferred tax section of docs/intermediate.md, checked against what the pack makes of it. */
 describe("docs/intermediate.md: deferred tax", () => {
   it("has the examples and tables these tests expect", () => {
-    expect(examples).toHaveLength(5);
+    expect(examples).toHaveLength(6);
     expect(tables.length).toBeGreaterThanOrEqual(7);
   });
 
@@ -130,8 +130,28 @@ describe("docs/intermediate.md: deferred tax", () => {
     }
   });
 
+  it("carries the startup's loss forward as its text and table say", () => {
+    const { r, result } = read(examples[4]!);
+    expect(r.diagnostics).toEqual([]);
+    expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+    const rows = (y: DeferredTaxYear) => [
+      String(y.year),
+      shown(y.taxableIncome),
+      shown(y.lossUsed),
+      shown(y.lossCarryforward),
+      shown(y.current),
+      shown(y.asset),
+      shown(y.deferred),
+      shown(y.total),
+      formatRatio(effectiveRate(y)),
+    ];
+    expect(tableStarting("Year | Taxable income | Loss used").slice(1)).toEqual(result.years.map(rows));
+    for (const t of ["40,000 in 2027 (80% of 50,000), 48,000 in 2028 and the last 12,000 in 2029", "40,000 × 21% + 60,000 × 25% = 23,400.00"]) expect(section).toContain(t);
+    for (const cite of ["section 172(b)(1)(A)(ii)", "section 172(a)(2)", "section 172(a)(1)", "section 172(b)(2)", "section 172(b)(1)(D)"]) expect(section).toContain(cite);
+  });
+
   it("flags the matching example's book as the text says, and its fix records the deferred tax", () => {
-    const { r } = read(examples[4]!);
+    const { r } = read(examples[5]!);
     expect(r.diagnostics).toEqual([]);
     const [d, ...rest] = diagnoseModels(r.models, r.book, r.resolved);
     expect(rest).toEqual([]);

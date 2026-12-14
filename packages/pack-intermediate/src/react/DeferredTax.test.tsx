@@ -73,7 +73,8 @@ describe("DeferredTax, drawn statically", () => {
     const html = renderToStaticMarkup(<DeferredTax {...read(D2)} staticRender />);
     expect(html).toContain("<caption>Deferred tax, Warranty and depreciation</caption>");
     expect(html).toContain('<th scope="col">Of which rate change</th>');
-    expect(html).toMatch(/<th scope="row">2027<\/th><td>120,000.00<\/td><td>113,000.00<\/td><td>25%<\/td><td>28,250.00<\/td><td>7,500.00<\/td><td>3,500.00<\/td><td>1,000.00<\/td><td>5,000.00<\/td><td>2,900.00<\/td><td>400.00<\/td><td>31,150.00<\/td><td>25.96%<\/td>/);
+    expect(html).toContain('<th scope="col">Loss carryforward used</th><th scope="col">Loss carried forward</th>');
+    expect(html).toMatch(/<th scope="row">2027<\/th><td>120,000.00<\/td><td>113,000.00<\/td><td>0.00<\/td><td>0.00<\/td><td>25%<\/td><td>28,250.00<\/td><td>7,500.00<\/td><td>3,500.00<\/td><td>1,000.00<\/td><td>5,000.00<\/td><td>2,900.00<\/td><td>400.00<\/td><td>31,150.00<\/td><td>25.96%<\/td>/);
   });
 
   it("fits a phone's width, with fewer table columns", () => {
@@ -86,11 +87,11 @@ describe("DeferredTax, drawn statically", () => {
   });
 
   it("draws a squiggle for the block's findings only when asked", () => {
-    const text = 'deferred-tax "Loss" years 2026..2027\npretax-income 10,000 -40,000\nrate 21%\n';
+    const text = 'deferred-tax "Allowance" years 2026..2027\npretax-income 100,000 100,000\nrate 20%\ndifference "Warranty" -5,000 -5,000\nvaluation-allowance 1,000 1,500\n';
     expect(renderToStaticMarkup(<DeferredTax {...read(text)} staticRender />)).not.toContain("dx-tax");
     const html = renderToStaticMarkup(<DeferredTax {...read(text)} showDiagnostics staticRender />);
-    expect(html).toContain('id="dx-tax-deferred-tax-loss"');
-    expect(html).toContain("Taxable income for 2027 is -$40,000.00");
+    expect(html).toContain('id="dx-tax-deferred-tax-allowance"');
+    expect(html).toContain("The valuation allowance at the end of 2027 ($1,500.00)");
   });
 
   it("follows the rate step setting only when editable, and draws the same either way", () => {

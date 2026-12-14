@@ -641,7 +641,7 @@ function makeDraggable(
           const fromBook = y.fromBook;
           const value = inputs.pretax.values[i];
           const draggable = editable && typeof value === "number";
-          const text = `${y.year}: pretax income ${money(y.pretax)}${fromBook ? " from the book" : ""}, permanent differences ${money(y.nondeductible - y.taxExempt)}, change in temporary differences ${money(-y.temporary)}, taxable income ${money(y.taxableIncome)}, current tax ${money(y.current)} at ${formatPercent(y.rate)}`;
+          const text = `${y.year}: pretax income ${money(y.pretax)}${fromBook ? " from the book" : ""}, permanent differences ${money(y.nondeductible - y.taxExempt)}, change in temporary differences ${money(-y.temporary)}, taxable income ${money(y.taxableIncome)}, current tax ${money(y.current)} at ${formatPercent(y.rate)}${y.lossUsed ? `, loss carryforward used ${money(y.lossUsed)}` : ""}${y.lossCarryforward ? `, loss carried forward ${money(y.lossCarryforward)}` : ""}`;
           return [
             <g
               id={id}
@@ -833,6 +833,8 @@ function ScreenReaderTable({ result, name }: { result: DeferredTaxResult; name: 
     "Year",
     "Pretax income",
     "Taxable income",
+    "Loss carryforward used",
+    "Loss carried forward",
     "Rate",
     "Current tax",
     "Deferred tax liability",
@@ -864,6 +866,8 @@ function ScreenReaderTable({ result, name }: { result: DeferredTaxResult; name: 
               <th scope="row">{y.year}</th>
               <td>{money(y.pretax)}</td>
               <td>{money(y.taxableIncome)}</td>
+              <td>{money(y.lossUsed)}</td>
+              <td>{money(y.lossCarryforward)}</td>
               <td>{formatPercent(y.rate)}</td>
               <td>{money(y.current)}</td>
               <td>{money(y.liability)}</td>

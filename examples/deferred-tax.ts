@@ -20,6 +20,15 @@
  * lines, and a linked asset's book depreciation is spread month by month
  * here, not taken from core.
  *
+ * A year with negative taxable income makes a net operating loss, carried
+ * forward and used against later years' taxable income, oldest loss first,
+ * up to 80% of a year's taxable income from 2021 on (IRC section 172(a) and
+ * (b)). Here every year's use is found by running the losses forward once
+ * from the first year, keeping each loss as a layer with its year; the
+ * deferred tax asset at a year end is then what the layers made by that
+ * year lose in each later year, at the rate for that year as known at the
+ * year end, with anything left after the last year used in the year after.
+ *
  * To cross-check a year in Excel or Google Sheets: with the year's taxable
  * income in B1 and its rate in B2, current tax is `=ROUND(B1*B2, 2)`; with
  * one difference's reversals in C1:Cn and the rate for each reversal year
@@ -80,6 +89,8 @@ export interface CaseSpec {
   nondeductible: Permanent[];
   taxExempt: Permanent[];
   allowance?: number[];
+  /** The share of a year's taxable income a loss carryforward can offset from 2021 on, in basis points; 80% unless given. */
+  lossLimit?: number;
 }
 
 const $ = (dollars: number) => Math.round(dollars * 100);
@@ -161,6 +172,18 @@ const CASES: CaseSpec[] = [
         percentages: MACRS_5,
       },
     ],
+    nondeductible: [],
+    taxExempt: [],
+  },
+  {
+    id: "D5",
+    name: "Startup loss",
+    note: "A loss in the first year, carried forward and used against later years' taxable income up to 80% of each, measured at the rate for the year it is used in: 21% in 2027, then the 25% enacted in 2026.",
+    first: 2026,
+    last: 2029,
+    pretax: [$(-100_000), $(50_000), $(60_000), $(90_000)],
+    rates: [{ bp: 2100 }, { bp: 2500, from: 2028, enacted: 2026 }],
+    differences: [],
     nondeductible: [],
     taxExempt: [],
   },
@@ -289,7 +312,13 @@ export interface ExpectedTaxYear {
   nondeductible: string;
   taxExempt: string;
   temporary: string;
+  /** Taxable income before any loss carryforward is used; negative is a loss. */
   taxableIncome: string;
+  /** The loss carryforward used this year, and what is left of it at the year end. */
+  lossUsed: string;
+  lossCarryforward: string;
+  /** The deferred tax asset on what is left, part of `asset`. */
+  lossAsset: string;
   rate: string;
   currentTax: string;
   /** Each difference's balance at the year end. */
@@ -326,6 +355,49 @@ export function expectedFor(c: CaseSpec): ExpectedTaxCase {
   const carried = tracks.map((track) => taxOf(scheduleOf(track, c.first - 1), c.rates, c.first - 1));
   const enactedIn = new Set(c.rates.map((r) => r.enacted).filter((y): y is number => y !== undefined));
   const years: ExpectedTaxYear[] = [];
+  // Taxable income before any loss is used, each year; then the losses run forward once.
+  const before = (t: number) => {
+    const i = t - c.first;
+    const permanent = c.nondeductible.reduce((s, p) => s + p.amounts[i]!, 0) - c.taxExempt.reduce((s, p) => s + p.amounts[i]!, 0);
+    return c.pretax[i]! + permanent - tracks.reduce((s, track) => s + track.at(t) - track.at(t - 1), 0);
+  };
+  const limit = c.lossLimit ?? 8000;
+  const layers: { vintage: number; amount: number }[] = [];
+  /** Per year: the loss used, and how much of it came from each earlier loss year. */
+  const used = new Map<number, Map<number, number>>();
+  const left = new Map<number, number>();
+  for (let t = c.first; t <= c.last; t++) {
+    const b = before(t);
+    const fromVintage = new Map<number, number>();
+    if (b < 0) layers.push({ vintage: t, amount: -b });
+    else {
+      let room = t >= 2021 ? Number((BigInt(b) * BigInt(limit)) / 10_000n) : b;
+      while (room && layers.length && layers[0]!.vintage < t) {
+        const x = Math.min(room, layers[0]!.amount);
+        fromVintage.set(layers[0]!.vintage, (fromVintage.get(layers[0]!.vintage) ?? 0) + x);
+        layers[0]!.amount -= x;
+        room -= x;
+        if (!layers[0]!.amount) layers.shift();
+      }
+    }
+    used.set(t, fromVintage);
+    left.set(t, layers.reduce((s, l) => s + l.amount, 0));
+  }
+  /** The loss left at the end of `t`, as the years it is used in: the layers made by then, as the run forward uses them. */
+  const lossParts = (t: number) => {
+    const parts: { year: number; amount: number }[] = [];
+    let unused = left.get(t) ?? 0;
+    for (let k = t + 1; k <= c.last; k++) {
+      const x = [...used.get(k)!].filter(([v]) => v <= t).reduce((s, [, a]) => s + a, 0);
+      if (x) parts.push({ year: k, amount: x });
+      unused -= x;
+    }
+    if (unused) parts.push({ year: Math.max(t, c.last) + 1, amount: unused });
+    return parts;
+  };
+  /** The deferred tax asset on the loss left at the end of `t`, each part at its year's rate as known at `known`, rounded once (negative, an asset). */
+  const lossTax = (t: number, known: number) => -roundHalf(lossParts(t).reduce((s, p) => s + BigInt(p.amount) * BigInt(knownRate(c.rates, p.year, known)), 0n), 10_000n);
+  let carriedLoss = 0n;
   let netBefore = carried.reduce((s, x) => s + x, 0n) + BigInt(allowance(c.first - 1));
 
   for (let t = c.first; t <= c.last; t++) {
@@ -335,8 +407,11 @@ export function expectedFor(c: CaseSpec): ExpectedTaxCase {
     const taxExempt = c.taxExempt.reduce((s, p) => s + p.amounts[i]!, 0);
     const temporary = tracks.reduce((s, track) => s + track.at(t) - track.at(t - 1), 0);
     const taxable = pretax + nondeductible - taxExempt - temporary;
+    if (taxable !== before(t)) throw new Error(`${c.id} ${t}: taxable income disagrees with the run forward`);
     const rate = knownRate(c.rates, t, t);
-    const current = roundHalf(BigInt(taxable) * BigInt(rate), 10_000n);
+    const lossUsed = [...used.get(t)!.values()].reduce((s, a) => s + a, 0);
+    // No refund: a loss year has no current tax, and the loss is carried forward.
+    const current = taxable > 0 ? roundHalf(BigInt(taxable - lossUsed) * BigInt(rate), 10_000n) : 0n;
 
     let rateChange = 0n;
     let originationReversal = 0n;
@@ -350,12 +425,19 @@ export function expectedFor(c: CaseSpec): ExpectedTaxCase {
       originationReversal += closing - remeasured;
       carried[d] = opening + (remeasured - opening) + (closing - remeasured);
     });
+    // The loss carryforward moves like a deductible difference: remeasured in a year a rate is enacted in, then its own change.
+    const lossRemeasured = enactedIn.has(t) ? (t - 1 < c.first ? 0n : lossTax(t - 1, t)) : carriedLoss;
+    if (!enactedIn.has(t) && t - 1 >= c.first && lossTax(t - 1, t) !== carriedLoss) throw new Error(`${c.id} ${t}: the loss's rates moved with nothing enacted`);
+    const lossClosing = lossTax(t, t);
+    rateChange += lossRemeasured - carriedLoss;
+    originationReversal += lossClosing - lossRemeasured;
+    carriedLoss = lossClosing;
     const allowanceChange = BigInt(allowance(t) - allowance(t - 1));
     const deferred = rateChange + originationReversal + allowanceChange;
 
     // The balance sheet, from the carried figures, which must have moved by exactly the year's deferred tax expense.
     const liability = carried.filter((x) => x > 0n).reduce((s, x) => s + x, 0n);
-    const asset = -carried.filter((x) => x < 0n).reduce((s, x) => s + x, 0n);
+    const asset = -carried.filter((x) => x < 0n).reduce((s, x) => s + x, 0n) - carriedLoss;
     if (liability - asset + BigInt(allowance(t)) - (netBefore + deferred) !== 0n) throw new Error(`${c.id} ${t}: the balances don't move by the deferred tax expense`);
     netBefore = liability - asset + BigInt(allowance(t));
     const total = current + deferred;
@@ -366,6 +448,9 @@ export function expectedFor(c: CaseSpec): ExpectedTaxCase {
       taxExempt: dollars(taxExempt),
       temporary: dollars(temporary),
       taxableIncome: dollars(taxable),
+      lossUsed: dollars(lossUsed),
+      lossCarryforward: dollars(left.get(t)!),
+      lossAsset: dollars(-carriedLoss),
       rate: percent(rate),
       currentTax: dollars(current),
       balances: tracks.map((track) => dollars(track.at(t))),
