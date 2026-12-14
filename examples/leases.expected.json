@@ -1,0 +1,1448 @@
+{
+  "leases": [
+    {
+      "name": "Delivery van",
+      "tests": {
+        "transfersOwnership": false,
+        "purchaseOption": false,
+        "term": "83.33%",
+        "presentValue": "96.52%",
+        "specialized": false
+      },
+      "classifiedAs": "finance",
+      "type": "finance",
+      "yearPayments": [
+        "1,100.00",
+        "1,100.00",
+        "1,100.00",
+        "1,100.00",
+        "1,100.00"
+      ],
+      "totalPayments": "5,500.00",
+      "presentValue": "4,825.93",
+      "liability": "3,725.93",
+      "rightOfUse": "4,825.93",
+      "totalExpense": "4,825.93",
+      "rows": [
+        {
+          "period": 1,
+          "date": "2027-01-01",
+          "opening": "3,725.93",
+          "interest": "260.82",
+          "payment": "1,100.00",
+          "closing": "2,886.75",
+          "amortization": "965.18",
+          "asset": "3,860.75",
+          "expense": "1,226.00"
+        },
+        {
+          "period": 2,
+          "date": "2028-01-01",
+          "opening": "2,886.75",
+          "interest": "202.07",
+          "payment": "1,100.00",
+          "closing": "1,988.82",
+          "amortization": "965.18",
+          "asset": "2,895.57",
+          "expense": "1,167.25"
+        },
+        {
+          "period": 3,
+          "date": "2029-01-01",
+          "opening": "1,988.82",
+          "interest": "139.22",
+          "payment": "1,100.00",
+          "closing": "1,028.04",
+          "amortization": "965.18",
+          "asset": "1,930.39",
+          "expense": "1,104.40"
+        },
+        {
+          "period": 4,
+          "date": "2030-01-01",
+          "opening": "1,028.04",
+          "interest": "71.96",
+          "payment": "1,100.00",
+          "closing": "0.00",
+          "amortization": "965.18",
+          "asset": "965.21",
+          "expense": "1,037.14"
+        },
+        {
+          "period": 5,
+          "date": "2031-01-01",
+          "opening": "0.00",
+          "interest": "0.00",
+          "payment": "0.00",
+          "closing": "0.00",
+          "amortization": "965.21",
+          "asset": "0.00",
+          "expense": "965.21"
+        }
+      ],
+      "years": [
+        {
+          "year": 1,
+          "interest": "260.82",
+          "payments": "1,100.00",
+          "amortization": "965.18",
+          "expense": "1,226.00",
+          "liability": "2,886.75",
+          "asset": "3,860.75"
+        },
+        {
+          "year": 2,
+          "interest": "202.07",
+          "payments": "1,100.00",
+          "amortization": "965.18",
+          "expense": "1,167.25",
+          "liability": "1,988.82",
+          "asset": "2,895.57"
+        },
+        {
+          "year": 3,
+          "interest": "139.22",
+          "payments": "1,100.00",
+          "amortization": "965.18",
+          "expense": "1,104.40",
+          "liability": "1,028.04",
+          "asset": "1,930.39"
+        },
+        {
+          "year": 4,
+          "interest": "71.96",
+          "payments": "1,100.00",
+          "amortization": "965.18",
+          "expense": "1,037.14",
+          "liability": "0.00",
+          "asset": "965.21"
+        },
+        {
+          "year": 5,
+          "interest": "0.00",
+          "payments": "0.00",
+          "amortization": "965.21",
+          "expense": "965.21",
+          "liability": "0.00",
+          "asset": "0.00"
+        }
+      ],
+      "excel": {
+        "cells": "B1 = 1100.00; B2 = 7%; B3 = 1; B4 = 5",
+        "liability": "=ROUND(PV(B2/B3, B4, -B1, 0, 1) - B1, 2)",
+        "presentValue": "=PV(B2/B3, B4, -B1, 0, 1)"
+      },
+      "note": "A finance lease, paid a year in advance: the present value of the payments is 96.52% of the fair value.",
+      "source": "PwC Viewpoint, Leases guide, examples LG 3-19, 4-2 and 4-11"
+    },
+    {
+      "name": "Company car",
+      "tests": {
+        "transfersOwnership": false,
+        "purchaseOption": false,
+        "term": "50.00%",
+        "presentValue": "55.06%",
+        "specialized": false
+      },
+      "classifiedAs": "operating",
+      "type": "operating",
+      "yearPayments": [
+        "500.00",
+        "500.00",
+        "500.00"
+      ],
+      "totalPayments": "18,000.00",
+      "presentValue": "16,517.69",
+      "liability": "16,017.69",
+      "rightOfUse": "16,517.69",
+      "totalExpense": "18,000.00",
+      "rows": [
+        {
+          "period": 1,
+          "date": "2026-02-01",
+          "opening": "16,017.69",
+          "interest": "80.09",
+          "payment": "500.00",
+          "closing": "15,597.78",
+          "amortization": "419.91",
+          "asset": "16,097.78",
+          "expense": "500.00"
+        },
+        {
+          "period": 2,
+          "date": "2026-03-01",
+          "opening": "15,597.78",
+          "interest": "77.99",
+          "payment": "500.00",
+          "closing": "15,175.77",
+          "amortization": "422.01",
+          "asset": "15,675.77",
+          "expense": "500.00"
+        },
+        {
+          "period": 3,
+          "date": "2026-04-01",
+          "opening": "15,175.77",
+          "interest": "75.88",
+          "payment": "500.00",
+          "closing": "14,751.65",
+          "amortization": "424.12",
+          "asset": "15,251.65",
+          "expense": "500.00"
+        },
+        {
+          "period": 4,
+          "date": "2026-05-01",
+          "opening": "14,751.65",
+          "interest": "73.76",
+          "payment": "500.00",
+          "closing": "14,325.41",
+          "amortization": "426.24",
+          "asset": "14,825.41",
+          "expense": "500.00"
+        },
+        {
+          "period": 5,
+          "date": "2026-06-01",
+          "opening": "14,325.41",
+          "interest": "71.63",
+          "payment": "500.00",
+          "closing": "13,897.04",
+          "amortization": "428.37",
+          "asset": "14,397.04",
+          "expense": "500.00"
+        },
+        {
+          "period": 6,
+          "date": "2026-07-01",
+          "opening": "13,897.04",
+          "interest": "69.49",
+          "payment": "500.00",
+          "closing": "13,466.53",
+          "amortization": "430.51",
+          "asset": "13,966.53",
+          "expense": "500.00"
+        },
+        {
+          "period": 7,
+          "date": "2026-08-01",
+          "opening": "13,466.53",
+          "interest": "67.33",
+          "payment": "500.00",
+          "closing": "13,033.86",
+          "amortization": "432.67",
+          "asset": "13,533.86",
+          "expense": "500.00"
+        },
+        {
+          "period": 8,
+          "date": "2026-09-01",
+          "opening": "13,033.86",
+          "interest": "65.17",
+          "payment": "500.00",
+          "closing": "12,599.03",
+          "amortization": "434.83",
+          "asset": "13,099.03",
+          "expense": "500.00"
+        },
+        {
+          "period": 9,
+          "date": "2026-10-01",
+          "opening": "12,599.03",
+          "interest": "63.00",
+          "payment": "500.00",
+          "closing": "12,162.03",
+          "amortization": "437.00",
+          "asset": "12,662.03",
+          "expense": "500.00"
+        },
+        {
+          "period": 10,
+          "date": "2026-11-01",
+          "opening": "12,162.03",
+          "interest": "60.81",
+          "payment": "500.00",
+          "closing": "11,722.84",
+          "amortization": "439.19",
+          "asset": "12,222.84",
+          "expense": "500.00"
+        },
+        {
+          "period": 11,
+          "date": "2026-12-01",
+          "opening": "11,722.84",
+          "interest": "58.61",
+          "payment": "500.00",
+          "closing": "11,281.45",
+          "amortization": "441.39",
+          "asset": "11,781.45",
+          "expense": "500.00"
+        },
+        {
+          "period": 12,
+          "date": "2027-01-01",
+          "opening": "11,281.45",
+          "interest": "56.41",
+          "payment": "500.00",
+          "closing": "10,837.86",
+          "amortization": "443.59",
+          "asset": "11,337.86",
+          "expense": "500.00"
+        },
+        {
+          "period": 13,
+          "date": "2027-02-01",
+          "opening": "10,837.86",
+          "interest": "54.19",
+          "payment": "500.00",
+          "closing": "10,392.05",
+          "amortization": "445.81",
+          "asset": "10,892.05",
+          "expense": "500.00"
+        },
+        {
+          "period": 14,
+          "date": "2027-03-01",
+          "opening": "10,392.05",
+          "interest": "51.96",
+          "payment": "500.00",
+          "closing": "9,944.01",
+          "amortization": "448.04",
+          "asset": "10,444.01",
+          "expense": "500.00"
+        },
+        {
+          "period": 15,
+          "date": "2027-04-01",
+          "opening": "9,944.01",
+          "interest": "49.72",
+          "payment": "500.00",
+          "closing": "9,493.73",
+          "amortization": "450.28",
+          "asset": "9,993.73",
+          "expense": "500.00"
+        },
+        {
+          "period": 16,
+          "date": "2027-05-01",
+          "opening": "9,493.73",
+          "interest": "47.47",
+          "payment": "500.00",
+          "closing": "9,041.20",
+          "amortization": "452.53",
+          "asset": "9,541.20",
+          "expense": "500.00"
+        },
+        {
+          "period": 17,
+          "date": "2027-06-01",
+          "opening": "9,041.20",
+          "interest": "45.21",
+          "payment": "500.00",
+          "closing": "8,586.41",
+          "amortization": "454.79",
+          "asset": "9,086.41",
+          "expense": "500.00"
+        },
+        {
+          "period": 18,
+          "date": "2027-07-01",
+          "opening": "8,586.41",
+          "interest": "42.93",
+          "payment": "500.00",
+          "closing": "8,129.34",
+          "amortization": "457.07",
+          "asset": "8,629.34",
+          "expense": "500.00"
+        },
+        {
+          "period": 19,
+          "date": "2027-08-01",
+          "opening": "8,129.34",
+          "interest": "40.65",
+          "payment": "500.00",
+          "closing": "7,669.99",
+          "amortization": "459.35",
+          "asset": "8,169.99",
+          "expense": "500.00"
+        },
+        {
+          "period": 20,
+          "date": "2027-09-01",
+          "opening": "7,669.99",
+          "interest": "38.35",
+          "payment": "500.00",
+          "closing": "7,208.34",
+          "amortization": "461.65",
+          "asset": "7,708.34",
+          "expense": "500.00"
+        },
+        {
+          "period": 21,
+          "date": "2027-10-01",
+          "opening": "7,208.34",
+          "interest": "36.04",
+          "payment": "500.00",
+          "closing": "6,744.38",
+          "amortization": "463.96",
+          "asset": "7,244.38",
+          "expense": "500.00"
+        },
+        {
+          "period": 22,
+          "date": "2027-11-01",
+          "opening": "6,744.38",
+          "interest": "33.72",
+          "payment": "500.00",
+          "closing": "6,278.10",
+          "amortization": "466.28",
+          "asset": "6,778.10",
+          "expense": "500.00"
+        },
+        {
+          "period": 23,
+          "date": "2027-12-01",
+          "opening": "6,278.10",
+          "interest": "31.39",
+          "payment": "500.00",
+          "closing": "5,809.49",
+          "amortization": "468.61",
+          "asset": "6,309.49",
+          "expense": "500.00"
+        },
+        {
+          "period": 24,
+          "date": "2028-01-01",
+          "opening": "5,809.49",
+          "interest": "29.05",
+          "payment": "500.00",
+          "closing": "5,338.54",
+          "amortization": "470.95",
+          "asset": "5,838.54",
+          "expense": "500.00"
+        },
+        {
+          "period": 25,
+          "date": "2028-02-01",
+          "opening": "5,338.54",
+          "interest": "26.69",
+          "payment": "500.00",
+          "closing": "4,865.23",
+          "amortization": "473.31",
+          "asset": "5,365.23",
+          "expense": "500.00"
+        },
+        {
+          "period": 26,
+          "date": "2028-03-01",
+          "opening": "4,865.23",
+          "interest": "24.33",
+          "payment": "500.00",
+          "closing": "4,389.56",
+          "amortization": "475.67",
+          "asset": "4,889.56",
+          "expense": "500.00"
+        },
+        {
+          "period": 27,
+          "date": "2028-04-01",
+          "opening": "4,389.56",
+          "interest": "21.95",
+          "payment": "500.00",
+          "closing": "3,911.51",
+          "amortization": "478.05",
+          "asset": "4,411.51",
+          "expense": "500.00"
+        },
+        {
+          "period": 28,
+          "date": "2028-05-01",
+          "opening": "3,911.51",
+          "interest": "19.56",
+          "payment": "500.00",
+          "closing": "3,431.07",
+          "amortization": "480.44",
+          "asset": "3,931.07",
+          "expense": "500.00"
+        },
+        {
+          "period": 29,
+          "date": "2028-06-01",
+          "opening": "3,431.07",
+          "interest": "17.16",
+          "payment": "500.00",
+          "closing": "2,948.23",
+          "amortization": "482.84",
+          "asset": "3,448.23",
+          "expense": "500.00"
+        },
+        {
+          "period": 30,
+          "date": "2028-07-01",
+          "opening": "2,948.23",
+          "interest": "14.74",
+          "payment": "500.00",
+          "closing": "2,462.97",
+          "amortization": "485.26",
+          "asset": "2,962.97",
+          "expense": "500.00"
+        },
+        {
+          "period": 31,
+          "date": "2028-08-01",
+          "opening": "2,462.97",
+          "interest": "12.31",
+          "payment": "500.00",
+          "closing": "1,975.28",
+          "amortization": "487.69",
+          "asset": "2,475.28",
+          "expense": "500.00"
+        },
+        {
+          "period": 32,
+          "date": "2028-09-01",
+          "opening": "1,975.28",
+          "interest": "9.88",
+          "payment": "500.00",
+          "closing": "1,485.16",
+          "amortization": "490.12",
+          "asset": "1,985.16",
+          "expense": "500.00"
+        },
+        {
+          "period": 33,
+          "date": "2028-10-01",
+          "opening": "1,485.16",
+          "interest": "7.43",
+          "payment": "500.00",
+          "closing": "992.59",
+          "amortization": "492.57",
+          "asset": "1,492.59",
+          "expense": "500.00"
+        },
+        {
+          "period": 34,
+          "date": "2028-11-01",
+          "opening": "992.59",
+          "interest": "4.96",
+          "payment": "500.00",
+          "closing": "497.55",
+          "amortization": "495.04",
+          "asset": "997.55",
+          "expense": "500.00"
+        },
+        {
+          "period": 35,
+          "date": "2028-12-01",
+          "opening": "497.55",
+          "interest": "2.45",
+          "payment": "500.00",
+          "closing": "0.00",
+          "amortization": "497.55",
+          "asset": "500.00",
+          "expense": "500.00"
+        },
+        {
+          "period": 36,
+          "date": "2029-01-01",
+          "opening": "0.00",
+          "interest": "0.00",
+          "payment": "0.00",
+          "closing": "0.00",
+          "amortization": "500.00",
+          "asset": "0.00",
+          "expense": "500.00"
+        }
+      ],
+      "years": [
+        {
+          "year": 1,
+          "interest": "820.17",
+          "payments": "6,000.00",
+          "amortization": "5,179.83",
+          "expense": "6,000.00",
+          "liability": "10,837.86",
+          "asset": "11,337.86"
+        },
+        {
+          "year": 2,
+          "interest": "500.68",
+          "payments": "6,000.00",
+          "amortization": "5,499.32",
+          "expense": "6,000.00",
+          "liability": "5,338.54",
+          "asset": "5,838.54"
+        },
+        {
+          "year": 3,
+          "interest": "161.46",
+          "payments": "5,500.00",
+          "amortization": "5,838.54",
+          "expense": "6,000.00",
+          "liability": "0.00",
+          "asset": "0.00"
+        }
+      ],
+      "excel": {
+        "cells": "B1 = 500.00; B2 = 6%; B3 = 12; B4 = 36",
+        "liability": "=ROUND(PV(B2/B3, B4, -B1, 0, 1) - B1, 2)",
+        "presentValue": "=PV(B2/B3, B4, -B1, 0, 1)"
+      },
+      "note": "An operating lease, paid monthly in advance: one straight-line cost of 500.00 a month.",
+      "source": "PwC Viewpoint, Leases guide, examples LG 3-21, 4-4 and 4-13"
+    },
+    {
+      "name": "Shop on Main Street",
+      "tests": {
+        "transfersOwnership": false,
+        "purchaseOption": false,
+        "term": "12.50%",
+        "presentValue": "12.47%",
+        "specialized": false
+      },
+      "classifiedAs": "operating",
+      "type": "operating",
+      "yearPayments": [
+        "2,000.00",
+        "2,060.00",
+        "2,121.80",
+        "2,185.45",
+        "2,251.02"
+      ],
+      "totalPayments": "127,419.24",
+      "presentValue": "112,202.63",
+      "liability": "112,202.63",
+      "rightOfUse": "107,702.63",
+      "totalExpense": "122,919.24",
+      "rows": [
+        {
+          "period": 1,
+          "date": "2026-02-01",
+          "opening": "112,202.63",
+          "interest": "467.51",
+          "payment": "2,000.00",
+          "closing": "110,670.14",
+          "amortization": "1,581.14",
+          "asset": "106,121.49",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 2,
+          "date": "2026-03-01",
+          "opening": "110,670.14",
+          "interest": "461.13",
+          "payment": "2,000.00",
+          "closing": "109,131.27",
+          "amortization": "1,587.52",
+          "asset": "104,533.97",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 3,
+          "date": "2026-04-01",
+          "opening": "109,131.27",
+          "interest": "454.71",
+          "payment": "2,000.00",
+          "closing": "107,585.98",
+          "amortization": "1,593.94",
+          "asset": "102,940.03",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 4,
+          "date": "2026-05-01",
+          "opening": "107,585.98",
+          "interest": "448.27",
+          "payment": "2,000.00",
+          "closing": "106,034.25",
+          "amortization": "1,600.38",
+          "asset": "101,339.65",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 5,
+          "date": "2026-06-01",
+          "opening": "106,034.25",
+          "interest": "441.81",
+          "payment": "2,000.00",
+          "closing": "104,476.06",
+          "amortization": "1,606.84",
+          "asset": "99,732.81",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 6,
+          "date": "2026-07-01",
+          "opening": "104,476.06",
+          "interest": "435.32",
+          "payment": "2,000.00",
+          "closing": "102,911.38",
+          "amortization": "1,613.33",
+          "asset": "98,119.48",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 7,
+          "date": "2026-08-01",
+          "opening": "102,911.38",
+          "interest": "428.80",
+          "payment": "2,000.00",
+          "closing": "101,340.18",
+          "amortization": "1,619.85",
+          "asset": "96,499.63",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 8,
+          "date": "2026-09-01",
+          "opening": "101,340.18",
+          "interest": "422.25",
+          "payment": "2,000.00",
+          "closing": "99,762.43",
+          "amortization": "1,626.40",
+          "asset": "94,873.23",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 9,
+          "date": "2026-10-01",
+          "opening": "99,762.43",
+          "interest": "415.68",
+          "payment": "2,000.00",
+          "closing": "98,178.11",
+          "amortization": "1,632.97",
+          "asset": "93,240.26",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 10,
+          "date": "2026-11-01",
+          "opening": "98,178.11",
+          "interest": "409.08",
+          "payment": "2,000.00",
+          "closing": "96,587.19",
+          "amortization": "1,639.57",
+          "asset": "91,600.69",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 11,
+          "date": "2026-12-01",
+          "opening": "96,587.19",
+          "interest": "402.45",
+          "payment": "2,000.00",
+          "closing": "94,989.64",
+          "amortization": "1,646.20",
+          "asset": "89,954.49",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 12,
+          "date": "2027-01-01",
+          "opening": "94,989.64",
+          "interest": "395.79",
+          "payment": "2,000.00",
+          "closing": "93,385.43",
+          "amortization": "1,652.86",
+          "asset": "88,301.63",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 13,
+          "date": "2027-02-01",
+          "opening": "93,385.43",
+          "interest": "389.11",
+          "payment": "2,060.00",
+          "closing": "91,714.54",
+          "amortization": "1,659.54",
+          "asset": "86,642.09",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 14,
+          "date": "2027-03-01",
+          "opening": "91,714.54",
+          "interest": "382.14",
+          "payment": "2,060.00",
+          "closing": "90,036.68",
+          "amortization": "1,666.51",
+          "asset": "84,975.58",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 15,
+          "date": "2027-04-01",
+          "opening": "90,036.68",
+          "interest": "375.15",
+          "payment": "2,060.00",
+          "closing": "88,351.83",
+          "amortization": "1,673.50",
+          "asset": "83,302.08",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 16,
+          "date": "2027-05-01",
+          "opening": "88,351.83",
+          "interest": "368.13",
+          "payment": "2,060.00",
+          "closing": "86,659.96",
+          "amortization": "1,680.52",
+          "asset": "81,621.56",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 17,
+          "date": "2027-06-01",
+          "opening": "86,659.96",
+          "interest": "361.08",
+          "payment": "2,060.00",
+          "closing": "84,961.04",
+          "amortization": "1,687.57",
+          "asset": "79,933.99",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 18,
+          "date": "2027-07-01",
+          "opening": "84,961.04",
+          "interest": "354.00",
+          "payment": "2,060.00",
+          "closing": "83,255.04",
+          "amortization": "1,694.65",
+          "asset": "78,239.34",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 19,
+          "date": "2027-08-01",
+          "opening": "83,255.04",
+          "interest": "346.90",
+          "payment": "2,060.00",
+          "closing": "81,541.94",
+          "amortization": "1,701.75",
+          "asset": "76,537.59",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 20,
+          "date": "2027-09-01",
+          "opening": "81,541.94",
+          "interest": "339.76",
+          "payment": "2,060.00",
+          "closing": "79,821.70",
+          "amortization": "1,708.89",
+          "asset": "74,828.70",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 21,
+          "date": "2027-10-01",
+          "opening": "79,821.70",
+          "interest": "332.59",
+          "payment": "2,060.00",
+          "closing": "78,094.29",
+          "amortization": "1,716.06",
+          "asset": "73,112.64",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 22,
+          "date": "2027-11-01",
+          "opening": "78,094.29",
+          "interest": "325.39",
+          "payment": "2,060.00",
+          "closing": "76,359.68",
+          "amortization": "1,723.26",
+          "asset": "71,389.38",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 23,
+          "date": "2027-12-01",
+          "opening": "76,359.68",
+          "interest": "318.17",
+          "payment": "2,060.00",
+          "closing": "74,617.85",
+          "amortization": "1,730.48",
+          "asset": "69,658.90",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 24,
+          "date": "2028-01-01",
+          "opening": "74,617.85",
+          "interest": "310.91",
+          "payment": "2,060.00",
+          "closing": "72,868.76",
+          "amortization": "1,737.74",
+          "asset": "67,921.16",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 25,
+          "date": "2028-02-01",
+          "opening": "72,868.76",
+          "interest": "303.62",
+          "payment": "2,121.80",
+          "closing": "71,050.58",
+          "amortization": "1,745.03",
+          "asset": "66,176.13",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 26,
+          "date": "2028-03-01",
+          "opening": "71,050.58",
+          "interest": "296.04",
+          "payment": "2,121.80",
+          "closing": "69,224.82",
+          "amortization": "1,752.61",
+          "asset": "64,423.52",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 27,
+          "date": "2028-04-01",
+          "opening": "69,224.82",
+          "interest": "288.44",
+          "payment": "2,121.80",
+          "closing": "67,391.46",
+          "amortization": "1,760.21",
+          "asset": "62,663.31",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 28,
+          "date": "2028-05-01",
+          "opening": "67,391.46",
+          "interest": "280.80",
+          "payment": "2,121.80",
+          "closing": "65,550.46",
+          "amortization": "1,767.85",
+          "asset": "60,895.46",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 29,
+          "date": "2028-06-01",
+          "opening": "65,550.46",
+          "interest": "273.13",
+          "payment": "2,121.80",
+          "closing": "63,701.79",
+          "amortization": "1,775.52",
+          "asset": "59,119.94",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 30,
+          "date": "2028-07-01",
+          "opening": "63,701.79",
+          "interest": "265.42",
+          "payment": "2,121.80",
+          "closing": "61,845.41",
+          "amortization": "1,783.23",
+          "asset": "57,336.71",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 31,
+          "date": "2028-08-01",
+          "opening": "61,845.41",
+          "interest": "257.69",
+          "payment": "2,121.80",
+          "closing": "59,981.30",
+          "amortization": "1,790.96",
+          "asset": "55,545.75",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 32,
+          "date": "2028-09-01",
+          "opening": "59,981.30",
+          "interest": "249.92",
+          "payment": "2,121.80",
+          "closing": "58,109.42",
+          "amortization": "1,798.73",
+          "asset": "53,747.02",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 33,
+          "date": "2028-10-01",
+          "opening": "58,109.42",
+          "interest": "242.12",
+          "payment": "2,121.80",
+          "closing": "56,229.74",
+          "amortization": "1,806.53",
+          "asset": "51,940.49",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 34,
+          "date": "2028-11-01",
+          "opening": "56,229.74",
+          "interest": "234.29",
+          "payment": "2,121.80",
+          "closing": "54,342.23",
+          "amortization": "1,814.36",
+          "asset": "50,126.13",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 35,
+          "date": "2028-12-01",
+          "opening": "54,342.23",
+          "interest": "226.43",
+          "payment": "2,121.80",
+          "closing": "52,446.86",
+          "amortization": "1,822.22",
+          "asset": "48,303.91",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 36,
+          "date": "2029-01-01",
+          "opening": "52,446.86",
+          "interest": "218.53",
+          "payment": "2,121.80",
+          "closing": "50,543.59",
+          "amortization": "1,830.12",
+          "asset": "46,473.79",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 37,
+          "date": "2029-02-01",
+          "opening": "50,543.59",
+          "interest": "210.60",
+          "payment": "2,185.45",
+          "closing": "48,568.74",
+          "amortization": "1,838.05",
+          "asset": "44,635.74",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 38,
+          "date": "2029-03-01",
+          "opening": "48,568.74",
+          "interest": "202.37",
+          "payment": "2,185.45",
+          "closing": "46,585.66",
+          "amortization": "1,846.28",
+          "asset": "42,789.46",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 39,
+          "date": "2029-04-01",
+          "opening": "46,585.66",
+          "interest": "194.11",
+          "payment": "2,185.45",
+          "closing": "44,594.32",
+          "amortization": "1,854.54",
+          "asset": "40,934.92",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 40,
+          "date": "2029-05-01",
+          "opening": "44,594.32",
+          "interest": "185.81",
+          "payment": "2,185.45",
+          "closing": "42,594.68",
+          "amortization": "1,862.84",
+          "asset": "39,072.08",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 41,
+          "date": "2029-06-01",
+          "opening": "42,594.68",
+          "interest": "177.48",
+          "payment": "2,185.45",
+          "closing": "40,586.71",
+          "amortization": "1,871.17",
+          "asset": "37,200.91",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 42,
+          "date": "2029-07-01",
+          "opening": "40,586.71",
+          "interest": "169.11",
+          "payment": "2,185.45",
+          "closing": "38,570.37",
+          "amortization": "1,879.54",
+          "asset": "35,321.37",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 43,
+          "date": "2029-08-01",
+          "opening": "38,570.37",
+          "interest": "160.71",
+          "payment": "2,185.45",
+          "closing": "36,545.63",
+          "amortization": "1,887.94",
+          "asset": "33,433.43",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 44,
+          "date": "2029-09-01",
+          "opening": "36,545.63",
+          "interest": "152.27",
+          "payment": "2,185.45",
+          "closing": "34,512.45",
+          "amortization": "1,896.38",
+          "asset": "31,537.05",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 45,
+          "date": "2029-10-01",
+          "opening": "34,512.45",
+          "interest": "143.80",
+          "payment": "2,185.45",
+          "closing": "32,470.80",
+          "amortization": "1,904.85",
+          "asset": "29,632.20",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 46,
+          "date": "2029-11-01",
+          "opening": "32,470.80",
+          "interest": "135.30",
+          "payment": "2,185.45",
+          "closing": "30,420.65",
+          "amortization": "1,913.35",
+          "asset": "27,718.85",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 47,
+          "date": "2029-12-01",
+          "opening": "30,420.65",
+          "interest": "126.75",
+          "payment": "2,185.45",
+          "closing": "28,361.95",
+          "amortization": "1,921.90",
+          "asset": "25,796.95",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 48,
+          "date": "2030-01-01",
+          "opening": "28,361.95",
+          "interest": "118.17",
+          "payment": "2,185.45",
+          "closing": "26,294.67",
+          "amortization": "1,930.48",
+          "asset": "23,866.47",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 49,
+          "date": "2030-02-01",
+          "opening": "26,294.67",
+          "interest": "109.56",
+          "payment": "2,251.02",
+          "closing": "24,153.21",
+          "amortization": "1,939.09",
+          "asset": "21,927.38",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 50,
+          "date": "2030-03-01",
+          "opening": "24,153.21",
+          "interest": "100.64",
+          "payment": "2,251.02",
+          "closing": "22,002.83",
+          "amortization": "1,948.01",
+          "asset": "19,979.37",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 51,
+          "date": "2030-04-01",
+          "opening": "22,002.83",
+          "interest": "91.68",
+          "payment": "2,251.02",
+          "closing": "19,843.49",
+          "amortization": "1,956.97",
+          "asset": "18,022.40",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 52,
+          "date": "2030-05-01",
+          "opening": "19,843.49",
+          "interest": "82.68",
+          "payment": "2,251.02",
+          "closing": "17,675.15",
+          "amortization": "1,965.97",
+          "asset": "16,056.43",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 53,
+          "date": "2030-06-01",
+          "opening": "17,675.15",
+          "interest": "73.65",
+          "payment": "2,251.02",
+          "closing": "15,497.78",
+          "amortization": "1,975.00",
+          "asset": "14,081.43",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 54,
+          "date": "2030-07-01",
+          "opening": "15,497.78",
+          "interest": "64.57",
+          "payment": "2,251.02",
+          "closing": "13,311.33",
+          "amortization": "1,984.08",
+          "asset": "12,097.35",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 55,
+          "date": "2030-08-01",
+          "opening": "13,311.33",
+          "interest": "55.46",
+          "payment": "2,251.02",
+          "closing": "11,115.77",
+          "amortization": "1,993.19",
+          "asset": "10,104.16",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 56,
+          "date": "2030-09-01",
+          "opening": "11,115.77",
+          "interest": "46.32",
+          "payment": "2,251.02",
+          "closing": "8,911.07",
+          "amortization": "2,002.33",
+          "asset": "8,101.83",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 57,
+          "date": "2030-10-01",
+          "opening": "8,911.07",
+          "interest": "37.13",
+          "payment": "2,251.02",
+          "closing": "6,697.18",
+          "amortization": "2,011.52",
+          "asset": "6,090.31",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 58,
+          "date": "2030-11-01",
+          "opening": "6,697.18",
+          "interest": "27.90",
+          "payment": "2,251.02",
+          "closing": "4,474.06",
+          "amortization": "2,020.75",
+          "asset": "4,069.56",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 59,
+          "date": "2030-12-01",
+          "opening": "4,474.06",
+          "interest": "18.64",
+          "payment": "2,251.02",
+          "closing": "2,241.68",
+          "amortization": "2,030.01",
+          "asset": "2,039.55",
+          "expense": "2,048.65"
+        },
+        {
+          "period": 60,
+          "date": "2031-01-01",
+          "opening": "2,241.68",
+          "interest": "9.34",
+          "payment": "2,251.02",
+          "closing": "0.00",
+          "amortization": "2,039.55",
+          "asset": "0.00",
+          "expense": "2,048.89"
+        }
+      ],
+      "years": [
+        {
+          "year": 1,
+          "interest": "5,182.80",
+          "payments": "24,000.00",
+          "amortization": "19,401.00",
+          "expense": "24,583.80",
+          "liability": "93,385.43",
+          "asset": "88,301.63"
+        },
+        {
+          "year": 2,
+          "interest": "4,203.33",
+          "payments": "24,720.00",
+          "amortization": "20,380.47",
+          "expense": "24,583.80",
+          "liability": "72,868.76",
+          "asset": "67,921.16"
+        },
+        {
+          "year": 3,
+          "interest": "3,136.43",
+          "payments": "25,461.60",
+          "amortization": "21,447.37",
+          "expense": "24,583.80",
+          "liability": "50,543.59",
+          "asset": "46,473.79"
+        },
+        {
+          "year": 4,
+          "interest": "1,976.48",
+          "payments": "26,225.40",
+          "amortization": "22,607.32",
+          "expense": "24,583.80",
+          "liability": "26,294.67",
+          "asset": "23,866.47"
+        },
+        {
+          "year": 5,
+          "interest": "717.57",
+          "payments": "27,012.24",
+          "amortization": "23,866.47",
+          "expense": "24,584.04",
+          "liability": "0.00",
+          "asset": "0.00"
+        }
+      ],
+      "excel": {
+        "cells": "B1 = 2000.00; B2 = 5%; B3 = 12; B4 = 60; the payments in C2:C61, each lease year's payment rounded to the cent",
+        "liability": "=ROUND(NPV(B2/B3, C2:C61), 2)",
+        "presentValue": "=NPV(B2/B3, C2:C61)"
+      },
+      "note": "An operating lease paid monthly in arrears, rising 3% a year, with initial direct costs and an incentive.",
+      "source": "Worked by hand for the plan"
+    },
+    {
+      "name": "Kiln",
+      "tests": {
+        "transfersOwnership": true,
+        "purchaseOption": false,
+        "term": "75.00%",
+        "presentValue": null,
+        "specialized": false
+      },
+      "classifiedAs": "finance",
+      "type": "finance",
+      "yearPayments": [
+        "10,000.00",
+        "10,000.00",
+        "10,000.00"
+      ],
+      "totalPayments": "30,000.00",
+      "presentValue": "25,770.97",
+      "liability": "25,770.97",
+      "rightOfUse": "25,770.97",
+      "totalExpense": "25,770.97",
+      "rows": [
+        {
+          "period": 1,
+          "date": "2027-01-01",
+          "opening": "25,770.97",
+          "interest": "2,061.68",
+          "payment": "10,000.00",
+          "closing": "17,832.65",
+          "amortization": "6,442.74",
+          "asset": "19,328.23",
+          "expense": "8,504.42"
+        },
+        {
+          "period": 2,
+          "date": "2028-01-01",
+          "opening": "17,832.65",
+          "interest": "1,426.61",
+          "payment": "10,000.00",
+          "closing": "9,259.26",
+          "amortization": "6,442.74",
+          "asset": "12,885.49",
+          "expense": "7,869.35"
+        },
+        {
+          "period": 3,
+          "date": "2029-01-01",
+          "opening": "9,259.26",
+          "interest": "740.74",
+          "payment": "10,000.00",
+          "closing": "0.00",
+          "amortization": "6,442.74",
+          "asset": "6,442.75",
+          "expense": "7,183.48"
+        },
+        {
+          "period": 4,
+          "date": "2030-01-01",
+          "opening": "0.00",
+          "interest": "0.00",
+          "payment": "0.00",
+          "closing": "0.00",
+          "amortization": "6,442.75",
+          "asset": "0.00",
+          "expense": "6,442.75"
+        }
+      ],
+      "years": [
+        {
+          "year": 1,
+          "interest": "2,061.68",
+          "payments": "10,000.00",
+          "amortization": "6,442.74",
+          "expense": "8,504.42",
+          "liability": "17,832.65",
+          "asset": "19,328.23"
+        },
+        {
+          "year": 2,
+          "interest": "1,426.61",
+          "payments": "10,000.00",
+          "amortization": "6,442.74",
+          "expense": "7,869.35",
+          "liability": "9,259.26",
+          "asset": "12,885.49"
+        },
+        {
+          "year": 3,
+          "interest": "740.74",
+          "payments": "10,000.00",
+          "amortization": "6,442.74",
+          "expense": "7,183.48",
+          "liability": "0.00",
+          "asset": "6,442.75"
+        },
+        {
+          "year": 4,
+          "interest": "0.00",
+          "payments": "0.00",
+          "amortization": "6,442.75",
+          "expense": "6,442.75",
+          "liability": "0.00",
+          "asset": "0.00"
+        }
+      ],
+      "excel": {
+        "cells": "B1 = 10000.00; B2 = 8%; B3 = 1; B4 = 3",
+        "liability": "=ROUND(PV(B2/B3, B4, -B1), 2)",
+        "presentValue": "=PV(B2/B3, B4, -B1)"
+      },
+      "note": "A finance lease because ownership transfers, so the asset is amortized over its 4-year life rather than the 3-year term.",
+      "source": "Worked by hand for the plan"
+    }
+  ]
+}

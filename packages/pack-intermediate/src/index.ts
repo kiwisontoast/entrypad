@@ -17,3 +17,28 @@ import { taxPart } from "./tax/part.js";
 export const intermediatePack: Pack = joinParts("intermediate", [leasePart, bondPart, taxPart, revenuePart]);
 
 export { intermediateAccounts } from "./accounts.js";
+
+export { formatLease, formatMonths, leaseLineChanges, leaseReader, leasesOf, leaseValueSpans, leaseWords, MAX_TERM as MAX_LEASE_TERM, readMonths, withLease } from "./lease/read.js";
+export type { Lease, LeaseFrequency, LeaseSpans, LeaseTiming, LeaseType } from "./lease/read.js";
+export { classifyLease, describeTest, formatShare } from "./lease/classify.js";
+export type { ClassifyOptions, LeaseClassification, RatioTest } from "./lease/classify.js";
+export {
+  commencementFigures,
+  isShortTerm,
+  leasePayments,
+  leasePortions,
+  leasePresentValue,
+  leaseSchedule,
+  leaseYears,
+  MONTHS_PER_PERIOD,
+  periodicRate,
+  periodsOf as leasePeriods,
+  PERIODS_PER_YEAR,
+  spread,
+  yearPayments,
+} from "./lease/schedule.js";
+export type { CommencementFigures, LeasePortions, LeaseRow, LeaseSchedule, LeaseYear, ScheduleOptions } from "./lease/schedule.js";
+export { classificationMessage, leaseAccountIds, leaseClassificationRule, leaseMismatch, leaseWindows } from "./lease/check.js";
+export type { LeaseAccountIds } from "./lease/check.js";
+export { leaseSettings, leaseSettingSpecs } from "./lease/settings.js";
+export type { LeaseSettings } from "./lease/settings.js";

@@ -48,8 +48,10 @@ describe("postings whose account starts with an intermediate keyword, with the p
   }
 
   it("hands a line with a quoted name to the area's reader", () => {
+    const lease = read('lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01\n');
+    expect(lease.diagnostics).toEqual([]);
+    expect((lease.book.directives?.lease ?? []).map((l) => (l as { name: string }).name)).toEqual(["Delivery van"]);
     for (const [text, keyword] of [
-      ['lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01\n', "lease"],
       ['bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01\n', "bond"],
       ['deferred-tax "Copperline" years 2026..2029\npretax-income 200,000 200,000 200,000 200,000\n', "deferred-tax"],
       ['contract "Boat and mooring" price 32,500 from 2026-03-01\nbill 32,500 on 2026-03-01\n', "contract"],
@@ -64,7 +66,7 @@ describe("postings whose account starts with an intermediate keyword, with the p
   it("hands a line that leaves out the quotes to the reader when one of its words follows, so it can say how to write it", () => {
     const findings = read("lease Delivery van payment 1,100 annually term 5 years rate 7% from 2026-01-01\n").diagnostics;
     expect(findings.map((d) => d.code)).toEqual(["unreadable-line"]);
-    expect(findings[0]!.message).toContain("(lease)");
+    expect(findings[0]!.message).toContain("Put the lease's name in double quotes");
   });
 });
 
