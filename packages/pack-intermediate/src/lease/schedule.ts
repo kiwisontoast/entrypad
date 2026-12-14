@@ -160,7 +160,7 @@ export function leasePresentValue(lease: Lease, payments: readonly number[] = le
   return { num: pv.num - BigInt(lease.incentive ?? 0) * pv.den, den: pv.den };
 }
 
-/** The figures at commencement, before any short-term election: steps 2 and 3. */
+/** The figures at commencement, before any short-term election: the payments, their present value, the liability and the right-of-use asset. */
 export interface CommencementFigures {
   payments: number[];
   /** The present value for classification, net of the incentive (see `leasePresentValue`). */

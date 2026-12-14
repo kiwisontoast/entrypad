@@ -89,7 +89,7 @@ export interface DeferredTaxYear extends DeferredBalances {
   differenceYears: DifferenceYear[];
   /** Deferred tax expense: the change in the liability, less the change in the asset, plus the change in the allowance. */
   deferred: number;
-  /** The part of `deferred` that remeasures the opening balances at rates enacted in the year (step 7). */
+  /** The part of `deferred` that remeasures the opening balances at rates enacted in the year. */
   rateChange: number;
   /** The part of `deferred` that is the change in the valuation allowance. */
   allowanceChange: number;
@@ -112,7 +112,7 @@ export function bookPretaxIncome(book: Book): number {
   return incomeStatement(book).incomeBeforeTaxes;
 }
 
-/** A difference's deferred tax at the end of `t` with each reversal measured at the rate for its year as known at `known` (step 4). */
+/** A difference's deferred tax at the end of `t` with each reversal measured at the rate for its year as known at `known`. */
 function measure(track: DifferenceTrack, rates: readonly TaxRate[], t: number, known: number): { reversals: MeasuredReversal[]; deferred: number } {
   const s = Math.sign(balanceAt(track, t));
   const reversals = reversalSchedule(track, t).map((r) => ({ ...r, rate: rateAt(rates, r.year, known) }));
@@ -174,7 +174,7 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
       allowanceAt(i),
     );
     const deferred = balances.liability - before.liability - (balances.asset - before.asset) + (balances.allowance - before.allowance);
-    // Step 7: the balances at the end of the year before, remeasured at the rates known at the end of this one.
+    // A rate change: the balances at the end of the year before, remeasured at the rates known at the end of this one.
     const rateChange = tracks.reduce((s, track, d) => s + measure(track, rates, t - 1, t).deferred - before.differences[d]!.deferred, 0);
     const allowanceChange = balances.allowance - before.allowance;
     years.push({
