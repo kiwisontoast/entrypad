@@ -284,17 +284,13 @@ importers:
         version: 5.1.0(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2))
 
   packages/pack-finance:
-    dependencies:
+    devDependencies:
       '@entrypad/core':
         specifier: workspace:^
         version: link:../core
       '@entrypad/react':
         specifier: workspace:^
         version: link:../react
-      dragology:
-        specifier: 0.2.0
-        version: 0.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-    devDependencies:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -321,20 +317,16 @@ importers:
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2))
 
   packages/pack-intermediate:
-    dependencies:
+    devDependencies:
       '@entrypad/core':
         specifier: workspace:^
         version: link:../core
-      '@entrypad/react':
-        specifier: workspace:^
-        version: link:../react
-      dragology:
-        specifier: 0.2.0
-        version: 0.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-    devDependencies:
       '@entrypad/pack-finance':
         specifier: workspace:^
         version: link:../pack-finance
+      '@entrypad/react':
+        specifier: workspace:^
+        version: link:../react
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

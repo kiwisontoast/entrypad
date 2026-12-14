@@ -22,23 +22,34 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsup src/index.ts src/react/index.ts --format esm --dts --clean --external react --external react-dom",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": {
+  "peerDependencies": {
     "@entrypad/core": "workspace:^",
     "@entrypad/react": "workspace:^",
-    "dragology": "0.2.0"
-  },
-  "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
+  "peerDependenciesMeta": {
+    "@entrypad/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@entrypad/core": "workspace:^",
+    "@entrypad/react": "workspace:^",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
