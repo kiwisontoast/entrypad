@@ -21,10 +21,21 @@ function isPosition(value: unknown): boolean {
   return isPosition(v.line) && isPosition(v.account) && (v.amount === undefined || isPosition(v.amount));
 }
 
+/** Whether a value is positions only: a position, or a record of them, as a model block's `sources`. */
+function isPositions(value: unknown): boolean {
+  if (isPosition(value)) return true;
+  if (!isPlain(value)) return false;
+  const values = Object.values(value);
+  return values.length > 0 && values.every(isPositions);
+}
+
+/** Whether a member is where something sits in the text: a `source`, or a model's `sources`. */
+const isPlace = (key: string, a: unknown, b: unknown) => (key === "source" || key === "sources") && isPositions(a) && isPositions(b);
+
 /**
- * Whether two values have the same content, apart from `source` positions.
- * Plain objects and arrays are compared member by member; anything else
- * (numbers, strings, functions) must be identical.
+ * Whether two values have the same content, apart from positions (`source`
+ * and `sources`). Plain objects and arrays are compared member by member;
+ * anything else (numbers, strings, functions) must be identical.
  */
 export function sameContent(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -41,7 +52,7 @@ export function sameContent(a: unknown, b: unknown): boolean {
   if (keys.length !== Object.keys(y).length) return false;
   for (const key of keys) {
     if (!Object.hasOwn(y, key)) return false;
-    if (key === "source" && isPosition(x[key]) && isPosition(y[key])) continue;
+    if (isPlace(key, x[key], y[key])) continue;
     if (!sameContent(x[key], y[key])) return false;
   }
   return true;
@@ -50,6 +61,62 @@ export function sameContent(a: unknown, b: unknown): boolean {
 /** `next`, or `previous` when the two have the same content (see `sameContent`). */
 export function keep<T>(previous: T | undefined, next: T): T {
   return previous !== undefined && sameContent(previous, next) ? previous : next;
+}
+
+/**
+ * Gives `kept` the positions of `next`, which has the same content, in
+ * place: each `source` and `sources` member is replaced by `next`'s. Only
+ * for values the visuals alone hold (`keepPlaced` makes them), since it
+ * changes them.
+ */
+function takePositions(kept: unknown, next: unknown): void {
+  if (Array.isArray(kept) && Array.isArray(next)) {
+    kept.forEach((item, i) => takePositions(item, next[i]));
+    return;
+  }
+  if (!isPlain(kept) || !isPlain(next)) return;
+  for (const key of Object.keys(next)) {
+    if (isPlace(key, kept[key], next[key])) kept[key] = next[key];
+    else takePositions(kept[key], next[key]);
+  }
+}
+
+/** The visuals' own copies of values, which `takePositions` may change. */
+const placed = new WeakSet<object>();
+
+/**
+ * As `keep` for a list (the findings, or the model blocks), but the values
+ * kept take the positions of the text as it now reads. Some visuals read
+ * positions as well as drawing the content: a project's findings are those
+ * inside its block, and a drag in a model is written back at its values'
+ * places. Each item is kept on its own, matched with the earlier item at the
+ * same place in the list or, failing that, any earlier one with the same
+ * content, so a block added above another doesn't make it new. The list is
+ * the earlier one when every item is.
+ *
+ * The values given out are copies the visuals alone hold, so moving their
+ * positions never changes a reading of the text.
+ */
+export function keepPlaced<T extends object>(previous: readonly T[] | undefined, next: readonly T[]): readonly T[] {
+  const unused = new Set(previous ?? []);
+  const take = (was: T | undefined, item: T): T | undefined => {
+    if (was === undefined || !unused.has(was) || !placed.has(was) || !sameContent(was, item)) return undefined;
+    unused.delete(was);
+    takePositions(was, item);
+    return was;
+  };
+  // Where an item would be had items been added or taken out before it.
+  const shift = (previous?.length ?? 0) - next.length;
+  const out = next.map((item, i) => {
+    // A long list (the findings) looks only there; a short one (the models) looks everywhere.
+    const elsewhere = () => (next.length > 20 ? undefined : [...unused].reduce<T | undefined>((found, was) => found ?? take(was, item), undefined));
+    const same = take(previous?.[i], item) ?? take(previous?.[i + shift], item) ?? elsewhere();
+    if (same) return same;
+    const copy = structuredClone(item);
+    placed.add(copy);
+    return copy;
+  });
+  return previous && out.length === previous.length && out.every((item, i) => item === previous[i]) ? previous : out;
 }
 
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && Object.getPrototypeOf(v) === Object.prototype;

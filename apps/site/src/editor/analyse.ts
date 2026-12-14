@@ -4,7 +4,7 @@ import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
 import { fault } from "../faults.js";
-import { keep, share } from "./stable.js";
+import { keep, keepPlaced, share } from "./stable.js";
 
 // Models, projects and loans in a file are read and checked like the book.
 registerPack(financePack);
@@ -72,8 +72,12 @@ export function analyse(text: string, settings: EntrypadSettings): Analysis {
  */
 export interface VisualInputs {
   book: Book;
-  /** The findings without their quick fixes, which only the text editor offers. */
-  findings: Diagnostic[];
+  /**
+   * The findings without their quick fixes, which only the text editor
+   * offers. Kept with the text's own positions, since a visual may pick its
+   * findings by where they are (a project's are those inside its block).
+   */
+  findings: readonly Diagnostic[];
   resolved: EntrypadSettings;
   /** The accounts the book's `show t-accounts` lines name, if any. */
   tAccounts: string[] | undefined;
@@ -102,7 +106,7 @@ export function forVisuals(analysis: Analysis): VisualInputs {
   const was = lastInputs;
   inputs = {
     book: share(was?.book, analysis.book),
-    findings: keep(
+    findings: keepPlaced(
       was?.findings,
       analysis.findings.map(({ fixes: _fixes, ...finding }) => finding),
     ),

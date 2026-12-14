@@ -28,6 +28,15 @@ const OVEN = `project "Second oven" rate 9%
 show npv
 `;
 
+/** A project whose cash flows change sign twice: two IRRs, and a hint on its project line. */
+const QUARRY = `project "Quarry extension" rate 8%
+  2026  -50,000
+  2027   40,000
+  2028   40,000
+  2029  -20,000
+show npv
+`;
+
 /** A model linked to the full-year book, as on the visuals page's DCF section. */
 const LINKED = `model "Sunrise Bakery, five years out" years 2027..2031
 base-year from book "Sunrise Bakery"
@@ -106,6 +115,16 @@ test.describe("finance visuals in the editor", () => {
     await openEditor(page, OVEN);
     await page.evaluate(() => window.__editor.setText(window.__editor.text().replace("  2030   12,000", "  2030  -60,000")));
     await expect(page.locator("#npv-bar-2030")).toContainText("(60,000)");
+    await expect(page.locator("#dx-project")).toHaveCount(1);
+  });
+
+  test("a project's hint stays under its title after an edit above the project", async ({ page }) => {
+    await openEditor(page, QUARRY);
+    await expect(page.locator("#dx-project")).toHaveCount(1);
+    await page.evaluate(() => window.__editor.setText(`; A note above the project, long enough to move it well down the text\n${window.__editor.text()}`));
+    await expect.poll(() => editorText(page)).toContain("A note above");
+    // Long enough for the visual to have redrawn, had it been going to.
+    await page.waitForTimeout(600);
     await expect(page.locator("#dx-project")).toHaveCount(1);
   });
 

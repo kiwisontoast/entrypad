@@ -8,6 +8,14 @@ import { keep, sameContent, share } from "./stable.js";
 const year = readFileSync(new URL("../../../../examples/sunrise-bakery-2026.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
 const settings = resolveSettings().settings;
 
+/** A project whose cash flows change sign twice, so it has two IRRs and a hint on its project line. */
+const QUARRY = `project "Quarry extension" rate 8%
+  2026  -50,000
+  2027   40,000
+  2028   40,000
+  2029  -20,000
+show npv
+`;
 /** A value with every `source` key taken out, written independently of `sameContent`. */
 const withoutSources = (value: unknown): string =>
   JSON.stringify(value, (key, v: unknown) => (key === "source" ? undefined : v));
@@ -149,7 +157,8 @@ describe("forVisuals", () => {
       const visual = forVisuals(analysis);
 
       expect(withoutSources(visual.book)).toBe(withoutSources(analysis.book));
-      expect(withoutSources(visual.findings)).toBe(withoutSources(analysis.findings.map(({ fixes: _f, ...f }) => f)));
+      // The findings are kept with the text's own positions, so they match a fresh reading exactly.
+      expect(visual.findings).toEqual(analysis.findings.map(({ fixes: _f, ...f }) => f));
       expect(visual.resolved).toEqual(analysis.resolved);
       expect(bookChanges(text, analysis.book, visual.book, settings)).toEqual([]);
       if (analysis.book.entries.length) {
@@ -175,4 +184,15 @@ describe("forVisuals", () => {
     expect(kept).toBeGreaterThan(10);
     // Each check of a drag reads the whole year book again, a few times.
   }, 120_000);
+});
+
+describe("what the visuals get, with the positions of the text as it now reads", () => {
+  it("keep the same findings, with the positions of the text as it now reads, after an edit above them", () => {
+    const first = forVisuals(analyse(QUARRY, settings));
+    expect(first.findings.map((f) => f.code)).toContain("project-multiple-irr");
+    const moved = analyse(`; A note above the project, long enough to move it well down the text\n${QUARRY}`, settings);
+    const next = forVisuals(moved);
+    expect(next.findings).toBe(first.findings);
+    expect(next.findings.map((f) => f.target.source)).toEqual(moved.findings.map((f) => f.target.source));
+  });
 });
