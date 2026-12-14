@@ -17,7 +17,7 @@
  * balance on, each year's increase a new layer at the back and each fall
  * taken from the front, and reading off what the layers made by a year end
  * lose in each later year. The rate for a year is found by sorting the rate
- * lines, and a linked asset's book depreciation is spread month by month
+ * lines, and a linked asset's book depreciation is shared out by year
  * here, not taken from core.
  *
  * A year with negative taxable income makes a net operating loss, carried
@@ -155,7 +155,7 @@ const CASES: CaseSpec[] = [
     id: "D3 linked",
     name: "Press brake",
     note:
-      "The same press brake linked to its asset line, so book depreciation is the asset's monthly straight-line schedule: 833.33 a month and 833.53 in the last, which is 9,999.96 a year for four years and 10,000.16 in 2030. The balances and figures move by cents from D3.",
+      "The same press brake linked to its asset line, so book depreciation is the asset's straight-line schedule: each year takes 10,000, as 833.33 a month with 833.37 in December. The balances and figures are D3's exactly.",
     first: 2026,
     last: 2031,
     pretax: [$(80_000), $(85_000), $(90_000), $(95_000), $(100_000), $(105_000)],
@@ -224,15 +224,27 @@ interface Track {
   depreciation?: { year: number; book: number; tax: number }[];
 }
 
-/** A linked asset: book straight-line month by month (each month rounded down, the last taking the rest), tax by the percentages. */
+/**
+ * A linked asset: book straight-line by fiscal year, tax by the percentages.
+ * The fiscal year is the calendar year: these books have no period, and
+ * Copperline's is the calendar year 2027. The in-service month counts in full; each year takes the cost times its months
+ * over the life, rounded to the cent, and the last year takes what is left.
+ * (Within a year each month takes the year's amount over its months rounded
+ * down, with the cents in the year's last month, so the months add up to it.)
+ */
 function linkedTrack(spec: LinkedSpec, first: number, last: number): Track {
-  const book = new Map<number, number>();
-  const each = Math.floor(spec.cost / spec.lifeMonths);
+  const months = new Map<number, number>();
   for (let m = 0; m < spec.lifeMonths; m++) {
-    const amount = m === spec.lifeMonths - 1 ? spec.cost - each * (spec.lifeMonths - 1) : each;
     const year = spec.inService[0] + Math.floor((spec.inService[1] - 1 + m) / 12);
-    book.set(year, (book.get(year) ?? 0) + amount);
+    months.set(year, (months.get(year) ?? 0) + 1);
   }
+  const book = new Map<number, number>();
+  let shared = 0;
+  [...months].forEach(([year, count], i, all) => {
+    const amount = i === all.length - 1 ? spec.cost - shared : Math.round((spec.cost * count) / spec.lifeMonths);
+    book.set(year, amount);
+    shared += amount;
+  });
   const tax = new Map<number, number>();
   let taken = 0;
   spec.percentages.forEach((bp, i) => {

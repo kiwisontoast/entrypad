@@ -62,7 +62,7 @@ test.describe("deferred tax", () => {
     }
     // Every figure, again, in the table for screen readers.
     await expect(page.locator("#deferred-tax table tbody tr")).toHaveCount(caseOf("D3 linked").years.length);
-    await expect(page.locator("#tax-dep-hit-1 title")).toContainText("2027: book depreciation 9,999.96, tax depreciation 16,000.00");
+    await expect(page.locator("#tax-dep-hit-1 title")).toContainText("2027: book depreciation 10,000.00, tax depreciation 16,000.00");
     expect(errors).toEqual([]);
   });
 

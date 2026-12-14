@@ -136,17 +136,18 @@ describe("the goldens match the hand-worked figures to the cent", () => {
     ]);
   });
 
-  it("D3 linked takes the book side from the asset's monthly schedule, so it moves by cents", () => {
+  it("D3 linked takes the book side from the asset's schedule, 10,000 each fiscal year, so it gives D3's listed balances exactly", () => {
     const linked = byId("D3 linked");
     expect(linked.depreciation).toEqual([
-      { year: 2026, book: "9,999.96", tax: "10,000.00" },
-      { year: 2027, book: "9,999.96", tax: "16,000.00" },
-      { year: 2028, book: "9,999.96", tax: "9,600.00" },
-      { year: 2029, book: "9,999.96", tax: "5,760.00" },
-      { year: 2030, book: "10,000.16", tax: "5,760.00" },
+      { year: 2026, book: "10,000.00", tax: "10,000.00" },
+      { year: 2027, book: "10,000.00", tax: "16,000.00" },
+      { year: 2028, book: "10,000.00", tax: "9,600.00" },
+      { year: 2029, book: "10,000.00", tax: "5,760.00" },
+      { year: 2030, book: "10,000.00", tax: "5,760.00" },
       { year: 2031, book: "0.00", tax: "2,880.00" },
     ]);
-    expect(linked.years.map((y) => y.balances[0])).toEqual(["0.04", "6,000.08", "5,600.12", "1,360.16", "-2,880.00", "0.00"]);
-    expect(linked.years.map((y) => y.total)).toEqual(["16,800.00", "17,850.00", "18,900.00", "19,949.99", "21,000.00", "22,050.00"]);
+    expect(linked.years.map((y) => y.balances[0])).toEqual(["0.00", "6,000.00", "5,600.00", "1,360.00", "-2,880.00", "0.00"]);
+    expect(linked.years).toEqual(byId("D3").years);
+    expect(linked.years.map((y) => y.total)).toEqual(["16,800.00", "17,850.00", "18,900.00", "19,950.00", "21,000.00", "22,050.00"]);
   });
 });

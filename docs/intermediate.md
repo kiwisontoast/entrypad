@@ -556,20 +556,20 @@ Tax years are calendar years, starting with the year the asset is placed in serv
 | 10 | | | | 6.55% |
 | 11 | | | | 3.28% |
 
-The balance at each year end is the asset's cumulative tax depreciation less its cumulative book depreciation, which is the book's carrying amount less the tax basis. Book depreciation is the asset's own schedule, the one `show schedule` draws, month by month and added up by calendar year, so it follows `schedules.firstMonth`. The years known for the reversals run to the end of both schedules, and a salvage value left on the book side stays as a taxable balance that reverses in the year after them.
+The balance at each year end is the asset's cumulative tax depreciation less its cumulative book depreciation, which is the book's carrying amount less the tax basis. Book depreciation is the asset's own schedule, the one `show schedule` draws, month by month and added up by calendar year, so it follows `schedules.firstMonth` and `schedules.fiscalYearStart` (each fiscal year takes its share of the cost, with the cents in its last month). The years known for the reversals run to the end of both schedules, and a salvage value left on the book side stays as a taxable balance that reverses in the year after them.
 
-The press brake's book schedule takes 833.33 a month and 833.53 in the last month, which is 9,999.96 a year for four years and 10,000.16 in 2030, while MACRS takes 10,000.00, 16,000.00, 9,600.00, 5,760.00, 5,760.00 and 2,880.00. The difference is 0.04, 6,000.08, 5,600.12 and 1,360.16 at the ends of 2026 to 2029, turns deductible at (2,880.00) at the end of 2030, when book depreciation continues after most of the tax depreciation is taken, and is gone at the end of 2031:
+The press brake's book schedule takes 10,000.00 a year, 833.33 a month with 833.37 in December, while MACRS takes 10,000.00, 16,000.00, 9,600.00, 5,760.00, 5,760.00 and 2,880.00. The difference is 0.00, 6,000.00, 5,600.00 and 1,360.00 at the ends of 2026 to 2029, turns deductible at (2,880.00) at the end of 2030, when book depreciation continues after most of the tax depreciation is taken, and is gone at the end of 2031:
 
 | Year | Pretax income | Taxable income | Current tax | Liability | Asset | Deferred tax expense | Total tax expense |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026 | 80,000.00 | 79,999.96 | 16,799.99 | 0.01 | 0.00 | 0.01 | 16,800.00 |
-| 2027 | 85,000.00 | 78,999.96 | 16,589.99 | 1,260.02 | 0.00 | 1,260.01 | 17,850.00 |
-| 2028 | 90,000.00 | 90,399.96 | 18,983.99 | 1,176.03 | 0.00 | (83.99) | 18,900.00 |
-| 2029 | 95,000.00 | 99,239.96 | 20,840.39 | 285.63 | 0.00 | (890.40) | 19,949.99 |
-| 2030 | 100,000.00 | 104,240.16 | 21,890.43 | 0.00 | 604.80 | (890.43) | 21,000.00 |
+| 2026 | 80,000.00 | 80,000.00 | 16,800.00 | 0.00 | 0.00 | 0.00 | 16,800.00 |
+| 2027 | 85,000.00 | 79,000.00 | 16,590.00 | 1,260.00 | 0.00 | 1,260.00 | 17,850.00 |
+| 2028 | 90,000.00 | 90,400.00 | 18,984.00 | 1,176.00 | 0.00 | (84.00) | 18,900.00 |
+| 2029 | 95,000.00 | 99,240.00 | 20,840.40 | 285.60 | 0.00 | (890.40) | 19,950.00 |
+| 2030 | 100,000.00 | 104,240.00 | 21,890.40 | 0.00 | 604.80 | (890.40) | 21,000.00 |
 | 2031 | 105,000.00 | 102,120.00 | 21,445.20 | 0.00 | 0.00 | 604.80 | 22,050.00 |
 
-With one rate, total tax expense is pretax income times 21% to within a cent: each figure is rounded once on its own, so 2029 comes to 19,949.99.
+With one rate, total tax expense here is exactly pretax income times 21%. In other cases it can be a cent out, since each figure is rounded once on its own.
 
 ### Pretax income from the book
 

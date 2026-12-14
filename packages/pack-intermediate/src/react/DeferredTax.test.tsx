@@ -65,7 +65,7 @@ describe("DeferredTax, drawn statically", () => {
   it("draws book against tax depreciation for a linked asset", () => {
     const html = renderToStaticMarkup(<DeferredTax {...read(PRESS)} staticRender />);
     expect(html).toContain("Book against tax depreciation: Press brake");
-    expect(html).toContain("2027: book depreciation 9,999.96, tax depreciation 16,000.00, difference at the year end 6,000.08");
+    expect(html).toContain("2027: book depreciation 10,000.00, tax depreciation 16,000.00, difference at the year end 6,000.00");
     expect(html).toContain('id="tax-dep-gap"');
   });
 

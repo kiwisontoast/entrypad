@@ -408,12 +408,18 @@ function build(): Built {
     ],
   });
 
-  // The plasma table, depreciated straight-line from its first month.
+  // The plasma table, depreciated straight-line from its first month, which counts in full. The
+  // book's period is the calendar year, so that is the fiscal year: this year takes the cost times
+  // its months over the life, rounded to the cent, and each month takes that over the months
+  // rounded down, with the cents in December.
   const machineMonth = +MACHINE.from.slice(5, 7);
   add({ month: machineMonth, day: 1, memo: "Buy a CNC plasma table", tags: ["investing"], activity: "investing", dr: [["Equipment", MACHINE.cost]], cr: [["Cash", MACHINE.cost]] });
-  const monthly = Math.floor(MACHINE.cost / MACHINE.lifeMonths);
+  const machineMonths = 12 - machineMonth + 1;
+  const machineYear = Math.round((MACHINE.cost * machineMonths) / MACHINE.lifeMonths);
+  const monthly = Math.floor(machineYear / machineMonths);
   for (let m = machineMonth; m <= 12; m++) {
-    add({ month: m, day: lastDay(m), memo: "Depreciate the plasma table", tags: ["adjusting"], activity: "operating", dr: [["Depreciation Expense", monthly]], cr: [["Accumulated Depreciation, Equipment", monthly]] });
+    const amount = m === 12 ? machineYear - monthly * (machineMonths - 1) : monthly;
+    add({ month: m, day: lastDay(m), memo: "Depreciate the plasma table", tags: ["adjusting"], activity: "operating", dr: [["Depreciation Expense", amount]], cr: [["Accumulated Depreciation, Equipment", amount]] });
   }
 
   // The gantry: billed for a deposit, delivered at the end of June, installed in July, then a year

@@ -225,17 +225,23 @@ describe("linking a difference to a book asset", () => {
   });
 
   it("measures the balance as tax depreciation less book depreciation, the book's from core's monthly schedule", () => {
-    const r = parse(`${ASSET}${head}depreciation "Press brake" tax straight-line 5 years\n`);
+    const r = parse(`${ASSET}${head}depreciation "Press brake" tax macrs 5-year\n`);
     const [track] = differenceTracks(blocks(r)[0]!.data, r.book, r.resolved);
-    // Tax takes 10,000 a year from 2026; the book takes 833.33 a month, with 833.53 in the last.
-    expect(track!.balances).toEqual([0, 4, 8, 12, 16, 0, 0]);
+    // The book takes 10,000 a year (833.33 a month, 833.37 in December); MACRS takes 20%, 32%, 19.2%, 11.52%, 11.52% and 5.76%.
+    expect(track!.balances).toEqual([0, 0, 600_000, 560_000, 136_000, -288_000, 0]);
     expect(track!.depreciation!.map((d) => [d.year, d.book, d.tax])).toEqual([
-      [2026, 999_996, 1_000_000],
-      [2027, 999_996, 1_000_000],
-      [2028, 999_996, 1_000_000],
-      [2029, 999_996, 1_000_000],
-      [2030, 1_000_016, 1_000_000],
+      [2026, 1_000_000, 1_000_000],
+      [2027, 1_000_000, 1_600_000],
+      [2028, 1_000_000, 960_000],
+      [2029, 1_000_000, 576_000],
+      [2030, 1_000_000, 576_000],
+      [2031, 0, 288_000],
     ]);
+    // In service from April, the first fiscal year takes nine months' share of the cost and the last three months'.
+    const april = parse(`${ASSET.replace("2026-01-01", "2026-04-01")}${head}depreciation "Press brake" tax straight-line 5 years\n`);
+    const [part] = differenceTracks(blocks(april)[0]!.data, april.book, april.resolved);
+    expect(part!.depreciation!.map((d) => d.book)).toEqual([750_000, 1_000_000, 1_000_000, 1_000_000, 1_000_000, 250_000]);
+    expect(part!.balances).toEqual([0, 250_000, 250_000, 250_000, 250_000, 250_000, 0]);
   });
 
   it("leaves a salvage value as a taxable balance that reverses the year after both schedules end", () => {
@@ -252,19 +258,19 @@ describe("linking a difference to a book asset", () => {
     const text = `${ASSET}deferred-tax "P" years 2028..2029\npretax-income 0 0\nrate 21%\ndepreciation "Press brake" tax macrs 5-year\n`;
     const r = parse(text);
     const f = deferredTax(blocks(r)[0]!.data, r.book, r.resolved);
-    // At the end of 2027: tax 26,000 against book 19,999.92.
-    expect(f.opening.differences[0]!.balance).toBe(600_008);
-    expect(f.opening.liability).toBe(126_002);
-    expect(f.years[0]!.temporary).toBe(560_012 - 600_008);
+    // At the end of 2027: tax 26,000 against book 20,000; at the end of 2028, 35,600 against 30,000.
+    expect(f.opening.differences[0]!.balance).toBe(600_000);
+    expect(f.opening.liability).toBe(126_000);
+    expect(f.years[0]!.temporary).toBe(560_000 - 600_000);
   });
 
   it("follows schedules.firstMonth for the book side", () => {
     const text = `${ASSET}${head}depreciation "Press brake" tax straight-line 5 years\n`;
     const r = parse(text, resolveSettings({ schedules: { firstMonth: "next-month" } }).settings);
     const [track] = differenceTracks(blocks(r)[0]!.data, r.book, r.resolved);
-    // Book depreciation starts in February, so 2026 has eleven months of it and 2031 one.
-    expect(track!.depreciation![0]).toEqual({ year: 2026, book: 916_663, tax: 1_000_000 });
-    expect(track!.depreciation![5]!.year).toBe(2031);
+    // Book depreciation starts in February, so 2026 takes eleven months' share of the cost, 50,000 x 11 / 60, and 2031 what is left.
+    expect(track!.depreciation![0]).toEqual({ year: 2026, book: 916_667, tax: 1_000_000 });
+    expect(track!.depreciation![5]).toEqual({ year: 2031, book: 83_333, tax: 0 });
   });
 });
 

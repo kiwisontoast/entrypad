@@ -109,17 +109,17 @@ describe("docs/intermediate.md: deferred tax", () => {
     expect(tableStarting("Year | Pretax income | Taxable income").slice(1)).toEqual(result.years.map(rows));
     const [track] = differenceTracks(model.data, r.book, r.resolved);
     expect(track!.depreciation!.map((d) => [d.book, d.tax])).toEqual([
-      [999_996, 1_000_000],
-      [999_996, 1_600_000],
-      [999_996, 960_000],
-      [999_996, 576_000],
-      [1_000_016, 576_000],
+      [1_000_000, 1_000_000],
+      [1_000_000, 1_600_000],
+      [1_000_000, 960_000],
+      [1_000_000, 576_000],
+      [1_000_000, 576_000],
       [0, 288_000],
     ]);
-    expect(section).toContain("833.33 a month and 833.53 in the last month, which is 9,999.96 a year for four years and 10,000.16 in 2030");
+    expect(section).toContain("10,000.00 a year, 833.33 a month with 833.37 in December");
     expect(section).toContain("10,000.00, 16,000.00, 9,600.00, 5,760.00, 5,760.00 and 2,880.00");
-    expect(result.years.map((y) => shown(y.differenceYears[0]!.balance))).toEqual(["0.04", "6,000.08", "5,600.12", "1,360.16", "(2,880.00)", "0.00"]);
-    expect(section).toContain("0.04, 6,000.08, 5,600.12 and 1,360.16 at the ends of 2026 to 2029, turns deductible at (2,880.00) at the end of 2030");
+    expect(result.years.map((y) => shown(y.differenceYears[0]!.balance))).toEqual(["0.00", "6,000.00", "5,600.00", "1,360.00", "(2,880.00)", "0.00"]);
+    expect(section).toContain("0.00, 6,000.00, 5,600.00 and 1,360.00 at the ends of 2026 to 2029, turns deductible at (2,880.00) at the end of 2030");
   });
 
   it("prints the MACRS table as the pack holds it", () => {

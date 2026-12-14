@@ -753,7 +753,7 @@
     {
       "id": "D3 linked",
       "name": "Press brake",
-      "note": "The same press brake linked to its asset line, so book depreciation is the asset's monthly straight-line schedule: 833.33 a month and 833.53 in the last, which is 9,999.96 a year for four years and 10,000.16 in 2030. The balances and figures move by cents from D3.",
+      "note": "The same press brake linked to its asset line, so book depreciation is the asset's straight-line schedule: each year takes 10,000, as 833.33 a month with 833.37 in December. The balances and figures are D3's exactly.",
       "differences": [
         "Press brake"
       ],
@@ -763,36 +763,30 @@
           "pretax": "80,000.00",
           "nondeductible": "0.00",
           "taxExempt": "0.00",
-          "temporary": "0.04",
-          "taxableIncome": "79,999.96",
+          "temporary": "0.00",
+          "taxableIncome": "80,000.00",
           "lossUsed": "0.00",
           "lossCarryforward": "0.00",
           "lossAsset": "0.00",
           "rate": "21%",
-          "currentTax": "16,799.99",
+          "currentTax": "16,800.00",
           "balances": [
-            "0.04"
+            "0.00"
           ],
           "differenceTax": [
-            "0.01"
+            "0.00"
           ],
           "reversals": [
-            [
-              {
-                "year": 2028,
-                "amount": "0.04",
-                "rate": "21%"
-              }
-            ]
+            []
           ],
-          "liability": "0.01",
+          "liability": "0.00",
           "asset": "0.00",
           "allowance": "0.00",
-          "net": "0.01",
-          "deferredExpense": "0.01",
+          "net": "0.00",
+          "deferredExpense": "0.00",
           "rateChange": "0.00",
           "allowanceChange": "0.00",
-          "originationReversal": "0.01",
+          "originationReversal": "0.00",
           "total": "16,800.00",
           "effectiveRate": "21.00%"
         },
@@ -801,46 +795,46 @@
           "pretax": "85,000.00",
           "nondeductible": "0.00",
           "taxExempt": "0.00",
-          "temporary": "6,000.04",
-          "taxableIncome": "78,999.96",
+          "temporary": "6,000.00",
+          "taxableIncome": "79,000.00",
           "lossUsed": "0.00",
           "lossCarryforward": "0.00",
           "lossAsset": "0.00",
           "rate": "21%",
-          "currentTax": "16,589.99",
+          "currentTax": "16,590.00",
           "balances": [
-            "6,000.08"
+            "6,000.00"
           ],
           "differenceTax": [
-            "1,260.02"
+            "1,260.00"
           ],
           "reversals": [
             [
               {
                 "year": 2028,
-                "amount": "399.96",
+                "amount": "400.00",
                 "rate": "21%"
               },
               {
                 "year": 2029,
-                "amount": "4,239.96",
+                "amount": "4,240.00",
                 "rate": "21%"
               },
               {
                 "year": 2030,
-                "amount": "1,360.16",
+                "amount": "1,360.00",
                 "rate": "21%"
               }
             ]
           ],
-          "liability": "1,260.02",
+          "liability": "1,260.00",
           "asset": "0.00",
           "allowance": "0.00",
-          "net": "1,260.02",
-          "deferredExpense": "1,260.01",
+          "net": "1,260.00",
+          "deferredExpense": "1,260.00",
           "rateChange": "0.00",
           "allowanceChange": "0.00",
-          "originationReversal": "1,260.01",
+          "originationReversal": "1,260.00",
           "total": "17,850.00",
           "effectiveRate": "21.00%"
         },
@@ -849,41 +843,41 @@
           "pretax": "90,000.00",
           "nondeductible": "0.00",
           "taxExempt": "0.00",
-          "temporary": "-399.96",
-          "taxableIncome": "90,399.96",
+          "temporary": "-400.00",
+          "taxableIncome": "90,400.00",
           "lossUsed": "0.00",
           "lossCarryforward": "0.00",
           "lossAsset": "0.00",
           "rate": "21%",
-          "currentTax": "18,983.99",
+          "currentTax": "18,984.00",
           "balances": [
-            "5,600.12"
+            "5,600.00"
           ],
           "differenceTax": [
-            "1,176.03"
+            "1,176.00"
           ],
           "reversals": [
             [
               {
                 "year": 2029,
-                "amount": "4,239.96",
+                "amount": "4,240.00",
                 "rate": "21%"
               },
               {
                 "year": 2030,
-                "amount": "1,360.16",
+                "amount": "1,360.00",
                 "rate": "21%"
               }
             ]
           ],
-          "liability": "1,176.03",
+          "liability": "1,176.00",
           "asset": "0.00",
           "allowance": "0.00",
-          "net": "1,176.03",
-          "deferredExpense": "-83.99",
+          "net": "1,176.00",
+          "deferredExpense": "-84.00",
           "rateChange": "0.00",
           "allowanceChange": "0.00",
-          "originationReversal": "-83.99",
+          "originationReversal": "-84.00",
           "total": "18,900.00",
           "effectiveRate": "21.00%"
         },
@@ -892,37 +886,37 @@
           "pretax": "95,000.00",
           "nondeductible": "0.00",
           "taxExempt": "0.00",
-          "temporary": "-4,239.96",
-          "taxableIncome": "99,239.96",
+          "temporary": "-4,240.00",
+          "taxableIncome": "99,240.00",
           "lossUsed": "0.00",
           "lossCarryforward": "0.00",
           "lossAsset": "0.00",
           "rate": "21%",
-          "currentTax": "20,840.39",
+          "currentTax": "20,840.40",
           "balances": [
-            "1,360.16"
+            "1,360.00"
           ],
           "differenceTax": [
-            "285.63"
+            "285.60"
           ],
           "reversals": [
             [
               {
                 "year": 2030,
-                "amount": "1,360.16",
+                "amount": "1,360.00",
                 "rate": "21%"
               }
             ]
           ],
-          "liability": "285.63",
+          "liability": "285.60",
           "asset": "0.00",
           "allowance": "0.00",
-          "net": "285.63",
+          "net": "285.60",
           "deferredExpense": "-890.40",
           "rateChange": "0.00",
           "allowanceChange": "0.00",
           "originationReversal": "-890.40",
-          "total": "19,949.99",
+          "total": "19,950.00",
           "effectiveRate": "21.00%"
         },
         {
@@ -930,13 +924,13 @@
           "pretax": "100,000.00",
           "nondeductible": "0.00",
           "taxExempt": "0.00",
-          "temporary": "-4,240.16",
-          "taxableIncome": "104,240.16",
+          "temporary": "-4,240.00",
+          "taxableIncome": "104,240.00",
           "lossUsed": "0.00",
           "lossCarryforward": "0.00",
           "lossAsset": "0.00",
           "rate": "21%",
-          "currentTax": "21,890.43",
+          "currentTax": "21,890.40",
           "balances": [
             "-2,880.00"
           ],
@@ -956,10 +950,10 @@
           "asset": "604.80",
           "allowance": "0.00",
           "net": "-604.80",
-          "deferredExpense": "-890.43",
+          "deferredExpense": "-890.40",
           "rateChange": "0.00",
           "allowanceChange": "0.00",
-          "originationReversal": "-890.43",
+          "originationReversal": "-890.40",
           "total": "21,000.00",
           "effectiveRate": "21.00%"
         },
@@ -999,27 +993,27 @@
       "depreciation": [
         {
           "year": 2026,
-          "book": "9,999.96",
+          "book": "10,000.00",
           "tax": "10,000.00"
         },
         {
           "year": 2027,
-          "book": "9,999.96",
+          "book": "10,000.00",
           "tax": "16,000.00"
         },
         {
           "year": 2028,
-          "book": "9,999.96",
+          "book": "10,000.00",
           "tax": "9,600.00"
         },
         {
           "year": 2029,
-          "book": "9,999.96",
+          "book": "10,000.00",
           "tax": "5,760.00"
         },
         {
           "year": 2030,
-          "book": "10,000.16",
+          "book": "10,000.00",
           "tax": "5,760.00"
         },
         {
