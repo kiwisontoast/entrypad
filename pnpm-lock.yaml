@@ -19,6 +19,9 @@ importers:
       '@entrypad/pack-finance':
         specifier: workspace:*
         version: link:../../packages/pack-finance
+      '@entrypad/pack-intermediate':
+        specifier: workspace:*
+        version: link:../../packages/pack-intermediate
       '@entrypad/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -231,6 +234,9 @@ importers:
       '@entrypad/pack-finance':
         specifier: workspace:*
         version: link:../pack-finance
+      '@entrypad/pack-intermediate':
+        specifier: workspace:*
+        version: link:../pack-intermediate
       '@marp-team/marp-core':
         specifier: 4.4.0
         version: 4.4.0

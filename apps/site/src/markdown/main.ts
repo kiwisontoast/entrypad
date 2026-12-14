@@ -3,6 +3,8 @@ import { markdownItEntrypad, registerBlockVisuals } from "@entrypad/markdown";
 import { hydrateEntrypad } from "@entrypad/markdown/client";
 import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
+import { intermediatePack } from "@entrypad/pack-intermediate";
+import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
 import MarkdownIt from "markdown-it";
 import "../typography.js";
 import "./markdown.css";
@@ -18,6 +20,8 @@ import "./markdown.css";
 
 registerPack(financePack);
 registerBlockVisuals(financeVisuals);
+registerPack(intermediatePack);
+registerBlockVisuals(intermediateVisuals);
 
 const params = new URLSearchParams(location.search);
 

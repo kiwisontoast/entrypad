@@ -3,11 +3,13 @@ import type { Book, Diagnostic, EntrypadSettings, Model, ParseResult, TextChange
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
+import { intermediatePack } from "@entrypad/pack-intermediate";
 import { fault } from "../faults.js";
 import { keep, keepPlaced, share } from "./stable.js";
 
-// Models, projects and loans in a file are read and checked like the book.
+// Models, projects, loans, leases, bonds, deferred tax and contracts in a file are read and checked like the book.
 registerPack(financePack);
+registerPack(intermediatePack);
 
 export interface Analysis extends ParseResult {
   text: string;

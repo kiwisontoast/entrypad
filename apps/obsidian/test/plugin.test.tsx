@@ -80,6 +80,25 @@ show npv
     expect(el.textContent).toContain("711.32");
   });
 
+  it("reads the intermediate pack's lines and blocks and draws its visuals by show name", async () => {
+    const block = `book "Harbor Marine" period 2026-01-01..2026-12-31
+lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
+
+contract "Boat and mooring" price 32,500 from 2026-03-01
+obligation "Boat" ssp 30,000 at 2026-03-01
+obligation "Mooring" ssp 5,000 over 2026-03-01..2027-02-28
+bill 32,500 on 2026-03-01
+show contract
+show lease
+`;
+    const { el } = await render(await loadPlugin(), block);
+    expect(visualsIn(el)).toEqual(["contract", "lease"]);
+    expect(el.querySelector(".entrypad-errors")).toBeNull();
+    // The reference's figures (docs/intermediate.md): the boat's allocation, and the van's lease liability at the end of 2026.
+    expect(el.textContent).toContain("27,857.14");
+    expect(el.textContent).toContain("2,886.75");
+  });
+
   it("uses the palette colours that styles.css maps to Obsidian's theme", async () => {
     const { el } = await render(await loadPlugin(), opening);
     const fills = new Set(Array.from(el.querySelectorAll("[fill]")).map((n) => n.getAttribute("fill")));

@@ -1,6 +1,8 @@
 import { parse, registerPack, unregisterPack } from "@entrypad/core";
 import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
+import { intermediatePack } from "@entrypad/pack-intermediate";
+import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
 import type { PackVisual } from "@entrypad/react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isBlockVisual, registerBlockVisuals, renderBlock, unregisterBlockVisuals, visualsFor } from "./render.js";
@@ -8,8 +10,12 @@ import { isBlockVisual, registerBlockVisuals, renderBlock, unregisterBlockVisual
 beforeAll(() => {
   registerPack(financePack);
   registerBlockVisuals(financeVisuals);
+  registerPack(intermediatePack);
+  registerBlockVisuals(intermediateVisuals);
 });
 afterAll(() => {
+  unregisterBlockVisuals(intermediateVisuals);
+  unregisterPack(intermediatePack.id);
   unregisterBlockVisuals(financeVisuals);
   unregisterPack(financePack.id);
 });
@@ -68,5 +74,40 @@ describe("pack visuals in entrypad blocks", () => {
     } finally {
       registerBlockVisuals(financeVisuals);
     }
+  });
+});
+
+describe("the intermediate pack's visuals in entrypad blocks", () => {
+  const BLOCK = `book "Copperline Fabrication" period 2026-01-01..2026-12-31
+lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
+bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01
+
+deferred-tax "Copperline Fabrication" years 2026..2029
+pretax-income 200,000 200,000 200,000 200,000
+rate 21%
+rate 25% from 2028 enacted 2026
+difference "Depreciation" 90,000 60,000 30,000 0
+show deferred-tax
+
+contract "Boat and mooring" price 32,500 from 2026-03-01
+obligation "Boat" ssp 30,000 at 2026-03-01
+obligation "Mooring" ssp 5,000 over 2026-03-01..2027-02-28
+bill 32,500 on 2026-03-01
+show contract
+show lease
+show bond
+`;
+
+  it("answers to each of its show names beside the finance pack's", () => {
+    for (const name of ["lease", "bond", "deferred-tax", "contract", "npv"]) expect(isBlockVisual(name), name).toBe(true);
+    expect(visualsFor(parse(BLOCK))).toEqual(["deferred-tax", "contract", "lease", "bond"]);
+  });
+
+  it("draws each as plain SVG with the reference's figures", () => {
+    const html = renderBlock(BLOCK);
+    for (const name of ["deferred-tax", "contract", "lease", "bond"]) expect(html.match(new RegExp(`data-visual="${name}"`, "g")), name).toHaveLength(1);
+    // docs/intermediate.md: the van's lease liability at the end of 2026, the notes' price, the boat's allocation and the 2026 deferred tax liability.
+    for (const figure of ["2,886.75", "92,278.27", "27,857.14", "21,300.00"]) expect(html, figure).toContain(figure);
+    expect(html).not.toMatch(/dragology|data-entrypad-handle|role="slider"/);
   });
 });

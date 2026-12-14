@@ -6,14 +6,21 @@ import { Finger } from "./finger.js";
 import { center, mouseDrag } from "./helpers.js";
 
 /**
- * The finance pack's visuals outside the visuals page: drawn by `show`
- * name in the editor (drags write back into the text), the embed player
- * and Markdown. Figures are checked against the independent goldens.
+ * The finance and intermediate packs' visuals outside the visuals page:
+ * drawn by `show` name in the editor (drags write back into the text), the
+ * embed player and Markdown. Figures are checked against the independent
+ * goldens.
  */
 
 const examples = new URL("../../../examples/", import.meta.url);
 const projectsText = readFileSync(new URL("projects.entrypad", examples), "utf8").replace(/\r\n/g, "\n");
 const yearBook = readFileSync(new URL("sunrise-bakery-2026.entrypad", examples), "utf8").replace(/\r\n/g, "\n");
+const copperline = readFileSync(new URL("copperline-fabrication-2027.entrypad", examples), "utf8").replace(/\r\n/g, "\n");
+const copperlineExpected = JSON.parse(readFileSync(new URL("copperline-fabrication-2027.expected.json", examples), "utf8")) as {
+  bond: { price: string };
+  contracts: { name: string; obligations: { allocated: string }[] }[];
+  deferredTax: { currentTax: string };
+};
 const expected = JSON.parse(readFileSync(new URL("projects.expected.json", examples), "utf8")) as { projects: { name: string; npv: string; irrs: string[] }[] };
 const golden = (name: string) => expected.projects.find((p) => p.name === name)!;
 /** A golden NPV as the visual shows it: negatives in parentheses. */
@@ -363,6 +370,75 @@ test.describe("finance visuals on a phone", () => {
     await page.goto("/markdown/?finance");
     await page.waitForFunction(() => window.__markdown !== undefined);
     await fits(page, "figure.entrypad svg");
+  });
+});
+
+test.describe("intermediate visuals in the editor and the embed player", () => {
+  test.use({ viewport: { width: 1440, height: 1100 } });
+  const section = (page: Page, name: string) => page.locator(`section#${name}`);
+
+  test("the full year draws a lease, the bond, deferred tax and a contract with the goldens' figures, and no id twice", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openEditor(page, copperline);
+    for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("svg").first()).toBeVisible();
+    await expect(section(page, "lease")).toContainText("Workshop on Foundry Road: lease schedule");
+    await expect(section(page, "bond")).toContainText(copperlineExpected.bond.price);
+    await expect(section(page, "deferred-tax")).toContainText(copperlineExpected.deferredTax.currentTax);
+    await expect(section(page, "contract")).toContainText(copperlineExpected.contracts[0]!.obligations[0]!.allocated);
+    // Each section is a named region, and the contracts have a menu to pick between them.
+    await expect(page.getByRole("region", { name: "Lease schedule" })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Contract revenue" })).toHaveCount(1);
+    await expect(page.locator("#contract-pick option")).toHaveText(copperlineExpected.contracts.map((c) => c.name));
+    // The book follows every schedule, so none of the four draws a squiggle.
+    for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("[data-entrypad-layer='diagnostics']")).toHaveCount(0);
+    expect(await repeatedIds(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a key press on each visual rewrites only the value it changes", async ({ page }) => {
+    await openEditor(page, copperline);
+    const press = async (name: string, handleName: string, key: string) => {
+      const target = section(page, name).locator(`[data-entrypad-handle="${handleName}"]`).first();
+      await target.scrollIntoViewIfNeeded();
+      await target.focus();
+      await page.keyboard.press(key);
+    };
+    const leaseRate = (text: string) => text.replace("rate 6% from 2027-01-01", "rate 6.25% from 2027-01-01");
+    await press("lease", "rate", "ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(leaseRate(copperline));
+    await press("bond", "yield", "ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(leaseRate(copperline).replace("yield 7%", "yield 7.25%"));
+    await press("deferred-tax", "rate-base", "ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(leaseRate(copperline).replace("yield 7%", "yield 7.25%").replace("\nrate 21%\n", "\nrate 22%\n"));
+    await press("contract", "price", "ArrowRight");
+    const price = /contract "Dockside gantry" price ([\d,]+) from/;
+    await expect.poll(async () => price.exec(await editorText(page))![1]).not.toBe("96,000");
+    const after = (await editorText(page)).replace(price, 'contract "Dockside gantry" price 96,000 from');
+    expect(after).toBe(leaseRate(copperline).replace("yield 7%", "yield 7.25%").replace("\nrate 21%\n", "\nrate 22%\n"));
+  });
+
+  test("their export menus name the file for what they draw, and offer a GIF of the month only for those that follow the entries", async ({ page }) => {
+    await openEditor(page, copperline);
+    await section(page, "lease").locator(".export summary").click();
+    await expect(section(page, "lease").locator(".export-gif")).toHaveCount(1);
+    const [download] = await Promise.all([page.waitForEvent("download"), section(page, "lease").locator(".export-svg").click()]);
+    expect(download.suggestedFilename()).toBe("workshop-on-foundry-road-lease-schedule.svg");
+    await section(page, "contract").locator(".export summary").click();
+    await expect(section(page, "contract").locator(".export-gif, .export-gif-link")).toHaveCount(0);
+  });
+
+  test("the embed player draws a lease stepping through the entries, and a contract without", async ({ page }) => {
+    await page.goto(embedUrl(copperline, "?visual=lease"));
+    await page.waitForFunction(() => window.__embed !== undefined);
+    await expect(page.locator(".visual")).toContainText("Workshop on Foundry Road: lease schedule");
+    await expect(page.locator("nav.steps")).toHaveCount(1);
+    await page.goto("about:blank");
+    await page.goto(embedUrl(copperline, "?visual=contract"));
+    await page.waitForFunction(() => window.__embed !== undefined);
+    await expect(page.locator(".visual")).toContainText("Dockside gantry");
+    await expect(page.locator("nav.steps")).toHaveCount(0);
+    await expect(page.locator("[data-entrypad-layer='diagnostics']")).toHaveCount(0);
   });
 });
 

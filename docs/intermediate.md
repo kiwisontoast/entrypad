@@ -11,6 +11,8 @@ registerPack(intermediatePack);
 
 A lease or a bond is a directive in the book, like `asset` and `loan`: one line that describes the instrument. Deferred tax and a contract are blocks: a keyword line, then lines below it up to the next blank line or directive. None of them posts anything. Each works out its schedule as a view, and a hint flags an entry in the book that differs from it.
 
+The editor and the embed player read leases, bonds, deferred tax blocks and contracts, and the editor underlines what the checks below find in them. Each has a visual: `show lease` draws a lease's schedule, `show bond` a bond's, `show deferred-tax` a deferred tax block and `show contract` a contract. The editor draws every one the file has something for, in the order the `show` lines name them, and writes a drag back into the text. The embed player draws the one its link or the book's first `show` line names. `@entrypad/markdown`, once the visuals are registered with `registerBlockVisuals(intermediateVisuals)`, and the Obsidian plugin draw the ones the `show` lines name. A drag in any of these three changes only what the reader sees.
+
 The keywords `lease`, `bond`, `deferred-tax` and `contract` start their line only when the name follows them in double quotes, so a posting such as `Lease Liability 1,000`, `Bond Interest Payable 750` or `Contract Asset 4,000`, written as a debit at the first column, is still a posting. A keyword line that leaves out the quotes is still read as the lease, bond or block, and flagged with how to write it, when it doesn't end in an amount and one of its other words follows in lower case (any part of a lease or bond line, `years` for deferred tax, `price` or `from` for a contract).
 
 ## Accounts
@@ -381,7 +383,7 @@ Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, t
 
 ### The schedule visual
 
-A `show bond` line names the bond schedule visual, `BondSchedule` from `@entrypad/pack-intermediate/react`, for the first bond in the file or the one its option names. The editor and embeds don't draw the intermediate pack's visuals yet.
+`show bond` draws the bond schedule visual, `BondSchedule` from `@entrypad/pack-intermediate/react`, starting on the first bond in the file or the one its option names; with several bonds, a menu picks another.
 
 ```entrypad
 bond "Premium notes" face 100,000 coupon 10% yield 8% term 3 years payments annually from 2026-01-01
