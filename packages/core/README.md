@@ -45,6 +45,7 @@ The shorthand is the general journal as accountants write it: a date and memo, d
 | Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default), `settingSpecs` (the same with every registered pack's settings) |
 | Months | `entryMonths` (a book's entries grouped by calendar month), `monthOfEntry` |
 | Packs | `registerPack`, `unregisterPack`, `registeredPacks`, `defaultChart` (the chart with every registered pack's accounts), `diagnoseModels` (the checks on pack blocks) |
+| Exact arithmetic, from `@entrypad/core/exact` | Rates in basis points and fractions of BigInts, with discount factors, `roundHalfUp` and `footCents`, so a figure is rounded to the cent once. The packs share it. |
 
 Every view except `depreciationSchedule`, which covers an asset's whole life, takes an optional `at`: the number of entries to include, so a presentation can step through a month one entry at a time.
 

@@ -51,7 +51,7 @@ The visuals use Source Sans 3 when the page loads it, and the system sans-serif 
 
 A pack, such as [`@entrypad/pack-finance`](https://www.npmjs.com/package/@entrypad/pack-finance), can bring visuals of its own. It describes each one as a `PackVisual`: its label, the things in a file it can draw, which of them a `show` line picks, and how to draw one. Hosts that draw `show` lines, such as the editor and `@entrypad/markdown`, take a map of these by `show` name, so they can draw a pack's visuals without knowing the pack. `shownPackVisuals(shows, visuals)` gives the names a file's `show` lines ask for, in order.
 
-The package also exports the building blocks its own visuals are made from (`VisualShell`, `useDragReporter`, `useRedrawKey`, `mirroredAria` and others), so a pack's visuals can follow the same rules for drags, focus and screen readers. They are for pack authors, and they may change in any 0.x release.
+`@entrypad/react/pack-kit` holds the building blocks this package's visuals are made from (`VisualShell`, `useDragReporter`, `useRedrawKey`, `mirroredAria` and others), and the Dragology parts they draw with, so a pack's visuals can follow the same rules for drags, focus and screen readers. They are for pack authors, and they may change in any 0.x release.
 
 ## Licence
 

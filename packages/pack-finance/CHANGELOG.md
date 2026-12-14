@@ -2,11 +2,11 @@
 
 ## 0.1.0
 
-First release. Needs `@entrypad/core` 0.2 and, for the visuals, React 19.
+First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.
 
-- `model` blocks value a business by discounted cash flow: `dcf` for the valuation, `dcfGrid` for the sensitivity grid, perpetuity or exit multiple terminal values, mid-year discounting, and a base year taken from the book in the same file.
+- `model` blocks value a business by discounted cash flow: `dcf` for the valuation, `dcfGrid` for the sensitivity grid, perpetuity or exit multiple terminal values, and mid-year discounting. A model can take its base year from the book in the same file. Years with an operating loss carry it forward under the federal 80% limit, or take a tax benefit (`dcf.losses`, `dcf.lossLimit`), and working capital can be negative.
 - `project` blocks give one investment's NPV, every IRR, payback and discounted payback (`projectFigures`), all worked out exactly.
-- `loan` lines give a book's loans level-payment schedules (`loanSchedule`), split the balance into current and long-term portions (`loanPortions`), and check the book's loan entries against the schedule (`loan-mismatch`).
+- `loan` lines give a book's loans level-payment schedules (`loanSchedule`) and check the book's loan entries against them (`loan-mismatch`). The balance sheet shows the principal due within a year as the current portion of long-term debt and the rest under long-term liabilities, and `loanPortions` gives the same split at any date.
 - Visuals in `@entrypad/pack-finance/react`: `Dcf`, `ProjectCashFlows` and `LoanSchedule`, with `financeVisuals` for hosts that draw `show dcf`, `show npv` and `show loan`.
 - `modelChanges` and `projectChanges` write a visual's changes back into the text, and core's `bookChanges` does the same for loan lines.
-- Settings under `dcf.`, `project.` and `loan.`, and ten checks. The [finance reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/finance.md) lists them.
+- Settings under `dcf.`, `project.` and `loan.`, and twelve checks. The [finance reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/finance.md) lists them.

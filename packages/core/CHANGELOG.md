@@ -19,6 +19,12 @@ These affect only code that builds these objects itself. Code that reads them ke
 - An overdrawn cash account is shown as a bank overdraft under current liabilities rather than as negative cash (`balanceSheet.overdrafts`).
 - The trial balance lists accounts by type, with declared accounts in their type's place and contra accounts beside the accounts they offset.
 - Footing: the balance sheet's cash accounts foot to their total, and every footed line stays within a dollar of its amount when a fixed figure, such as net income, sits inside a subtotal.
+- Straight-line depreciation is shared out by fiscal year: each year's months add up to its share, with the cents in its last month, and the yearly rows follow the fiscal years (`schedules.fiscalYearStart`).
+- A pack can show part of an account's balance in another section of the balance sheet, such as a loan's principal due within a year as the current portion of long-term debt (`balanceSheet.splitBalances`).
+
+### Checks
+
+- The depreciation of a month not yet over, a reversing entry's unusual side and an accumulated deficit in Retained Earnings are no longer flagged.
 
 ### Reading and writing
 
@@ -33,12 +39,15 @@ These affect only code that builds these objects itself. Code that reads them ke
 ### Added
 
 - Packs: `registerPack`, `unregisterPack` and `registeredPacks`; the `Pack` type and its parts (`BlockReader`, `DirectiveReader`, `KeywordReader`, `PackBlock`, `PackLine`, `PackSetting`, `PackCheck`, `ReadContext`, `ReadFinding`, `ModelSubject`); `Model`; `book.directives`; `diagnoseModels`, `allBookRules`, `settingSpecs` and `knownVisuals`.
+- Pack hooks into the statements: `Pack.balanceSheetParts` (with `BalanceSheetAt` and `BalanceSheetPart`) shows part of a balance in another section of the balance sheet, and `Pack.cashFlowAdjustments` (with `CashFlowAdjustmentGroup`) nets a pack's noncash adjustments into named lines of the indirect cash flow statement. `StatementLine.key` names such a line.
+- `@entrypad/core/exact`, the exact arithmetic packs share: rates in basis points, fractions of BigInts (`fraction`, `add`, `mul`, `div` and the rest), discount and growth factors, `roundHalfUp`, `footCents`, and `parsePercent` and `formatPercent`. A figure is rounded to the cent once, and floating point never decides one.
+- `formatTerm` writes a term in months as a loan or bond line does ("3 years", "18 months"), and `statementDate` gives the date a balance sheet is drawn up at.
 - A pack can add accounts to the default chart (`Pack.accounts`, `defaultChart()`), including accounts whose balance can fall on either side (`Account.eitherSide`).
 - A pack keyword can be marked `named`, so it starts a line only before a quoted name and a posting such as `Loan Payable 500` stays a posting.
 - Parsing helpers for packs: `tokenize`, `Token`, `Span`, `readFullDate`, `isRealDate` and `daysInMonth`.
 - Months: `entryMonths` and `monthOfEntry`, which group a book's entries by calendar month.
 - `CashShare`; `StatementLine.label` and `StatementLine.accounts`; `inList` and `endOfLineComments` options for `quoteName`; a `settings` argument for `formatOpening`; a `max` argument for `editDistance`.
-- New settings: `parsing.quotedMemos`, `balanceSheet.overdrafts`, `cashFlow.splitEntries`, `cashFlow.traceBalances`, `display.cardsByMonth`, `export.gifMaxEntries`, `sharing.sizeLimit` and `editor.keepTextInTab`.
+- New settings: `parsing.quotedMemos`, `schedules.fiscalYearStart`, `balanceSheet.overdrafts`, `balanceSheet.splitBalances`, `cashFlow.splitEntries`, `cashFlow.traceBalances`, `display.cardsByMonth`, `export.gifMaxEntries`, `sharing.sizeLimit` and `editor.keepTextInTab`.
 
 ## 0.1.0
 

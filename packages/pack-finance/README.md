@@ -4,13 +4,21 @@ The corporate finance pack for [Entrypad](https://entrypad.devshroff.com). It ad
 
 - `model` blocks, which value a business by discounted cash flow.
 - `project` blocks, which give one investment's NPV, IRR, payback and discounted payback.
-- `loan` lines, which give a book's loans their level-payment schedules and check the book's loan entries against them.
+- `loan` lines, which give a book's loans their level-payment schedules, check the book's loan entries against them, and show the principal due within a year as the current portion of long-term debt on the balance sheet.
 
 Every figure is worked out exactly: rates are held as whole basis points and discount factors as fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
 
 ```sh
-npm install @entrypad/pack-finance @entrypad/core react react-dom
+npm install @entrypad/pack-finance @entrypad/core
 ```
+
+The visuals need `@entrypad/react` and React as well:
+
+```sh
+npm install @entrypad/react react react-dom
+```
+
+`@entrypad/core` is a peer dependency, so the pack registers with the same copy of core the rest of your app uses. `@entrypad/react` and React are optional peers: the calculations install and run without them.
 
 ## Registering the pack
 
@@ -67,7 +75,7 @@ formatYears(figures.payback!, 1); // "3.0"
 formatYears(figures.discountedPayback!, 1); // "3.9"
 ```
 
-`dcf` values a `model` block the same way, and `dcfGrid` gives its sensitivity grid. The main entry doesn't import React, so the calculations also run on a server.
+`dcf` values a `model` block the same way, and `dcfGrid` gives its sensitivity grid. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
 
 ## Visuals
 

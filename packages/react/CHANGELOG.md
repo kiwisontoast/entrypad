@@ -15,6 +15,7 @@ Needs `@entrypad/core` 0.2. Its changes to the statements show in these visuals:
 - `CashFlow` keeps the focus when a line moves or the step buttons change, and keeps dimmed rows readable.
 - Entry cards fit a phone screen, with larger line targets, and the muted text and the equation's labels have more contrast (`theme.muted` is `#636b74`).
 - A visual redraws only when what it draws has changed, and a finger scrolling the page from a visual no longer redraws it from scratch.
+- `StatementFlow` and `CashFlow` show the lines registered packs add, such as the current portion of long-term debt and a pack's named noncash adjustments, and `Schedule`'s yearly rows follow the fiscal year.
 
 ### Added
 
@@ -23,7 +24,7 @@ Needs `@entrypad/core` 0.2. Its changes to the statements show in these visuals:
 - `onMethodChange` on `CashFlow`, and `onAssetChange` and `onGrainChange` on `Schedule`, so a page can keep track of what their on-screen switches show (to export it, say).
 - `cashItemId` takes an optional section, for an entry split between sections.
 - Pack visuals: the `PackVisual`, `PackFile`, `PackSubject` and `PackVisualProps` types, and `shownPackVisuals`, which let hosts draw a pack's visuals by `show` name.
-- Building blocks for packs' visuals: `VisualShell`, `useDragReporter`, `useRedrawKey`, `useLatest`, `useFocusKeeper`, `useFindings`, `mirroredAria`, `outOfTabOrder`, `hitArea`, `closestWith`, `resolveTheme`, `squiggle`, `amountStep`, `money`, `viewBook`, `DRAG_HANDLE`, `KEEP_CLICKS` and `SR_ONLY`. They may change in any 0.x release.
+- `@entrypad/react/pack-kit`, the building blocks Entrypad's visuals are made from, for packs' visuals: `VisualShell`, `useDragReporter`, `useRedrawKey`, `useLatest`, `useFocusKeeper`, `useFindings`, `mirroredAria`, `outOfTabOrder`, `hitArea`, `closestWith`, `resolveTheme`, `squiggle`, `amountStep`, `money`, `spokenMoney`, `viewBook`, `DRAG_HANDLE`, `KEEP_CLICKS` and `SR_ONLY`, with the Dragology parts a visual draws with. They may change in any 0.x release.
 
 ## 0.1.0
 
