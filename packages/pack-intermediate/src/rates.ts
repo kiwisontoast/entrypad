@@ -3,9 +3,8 @@
  * BigInt fractions, each figure rounded to the cent once (half up on the
  * absolute value), and footing by largest remainder.
  *
- * It is the finance pack's (`@entrypad/pack-finance`, `rates.ts`),
- * re-exported here so the areas import it from one place. If the
- * arithmetic moves into core later, only this file changes.
+ * It is core's (`@entrypad/core/exact`), re-exported here so the areas
+ * import it from one place.
  */
 export {
   add,
@@ -30,5 +29,5 @@ export {
   sub,
   sum,
   ZERO,
-} from "@entrypad/pack-finance";
-export type { Fraction, PercentResult } from "@entrypad/pack-finance";
+} from "@entrypad/core/exact";
+export type { Fraction, PercentResult } from "@entrypad/core/exact";

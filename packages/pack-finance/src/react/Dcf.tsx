@@ -13,9 +13,9 @@ import { withYearRate } from "../dcf/edit.js";
 import { formatMultiple, yearValue } from "../dcf/read.js";
 import type { DcfInputs } from "../dcf/read.js";
 import { dcfSettings } from "../dcf/settings.js";
-import { cents, mul, roundHalfUp } from "../rates.js";
-import type { Fraction } from "../rates.js";
-import { formatPercent } from "../rates.js";
+import { cents, mul, roundHalfUp } from "@entrypad/core/exact";
+import type { Fraction } from "@entrypad/core/exact";
+import { formatPercent } from "@entrypad/core/exact";
 
 export interface DcfProps extends InteractionProps, StaticProps {
   /** The `model` block, as `parse` read it (with the finance pack registered). */

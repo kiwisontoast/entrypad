@@ -1,6 +1,6 @@
 import { applyChanges, formatAmount } from "@entrypad/core";
 import type { Model, SourceRange, TextChange } from "@entrypad/core";
-import { formatPercent } from "../rates.js";
+import { formatPercent } from "@entrypad/core/exact";
 import { formatMultiple } from "./read.js";
 import type { DcfInputs } from "./read.js";
 

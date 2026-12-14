@@ -7,9 +7,8 @@
  * It posts nothing. The schedule is a view (schedule.ts), and the
  * `bond-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
-import { formatTerm } from "@entrypad/pack-finance";
 import { formatPercent, parsePercent } from "../rates.js";
 import { bondKeyword } from "./keyword.js";
 import { couponPayment } from "./rate.js";

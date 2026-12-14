@@ -19,7 +19,7 @@ import {
   presentValue,
   roundHalfUp,
   sum,
-} from "./rates.js";
+} from "./exact.js";
 
 describe("parsePercent", () => {
   it("reads rates to a hundredth of a percent as basis points", () => {

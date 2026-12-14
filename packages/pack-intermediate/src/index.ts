@@ -12,7 +12,7 @@ import { taxPart } from "./tax/part.js";
  *     registerPack(intermediatePack);
  *
  * Its exact arithmetic (basis points, BigInt fractions, rounding once) is
- * the finance pack's, imported from `@entrypad/pack-finance`.
+ * core's, imported from `@entrypad/core/exact`.
  */
 export const intermediatePack: Pack = joinParts("intermediate", [leasePart, bondPart, taxPart, revenuePart]);
 

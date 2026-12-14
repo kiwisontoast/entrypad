@@ -4,8 +4,8 @@
  * basis points, every discount factor an exact fraction of BigInts, and
  * each figure is rounded once at the end. Floating point decides nothing.
  */
-import { add, discountFactor, div, footCentsIfSafe, formatDecimal, fraction, mul, neg, roundIfSafe, ZERO } from "../rates.js";
-import type { Fraction } from "../rates.js";
+import { add, discountFactor, div, footCentsIfSafe, formatDecimal, fraction, mul, neg, roundIfSafe, ZERO } from "@entrypad/core/exact";
+import type { Fraction } from "@entrypad/core/exact";
 import type { ProjectInputs } from "./read.js";
 import { allRoots } from "./roots.js";
 

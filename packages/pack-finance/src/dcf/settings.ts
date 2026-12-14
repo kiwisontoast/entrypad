@@ -1,6 +1,6 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parsePercent } from "@entrypad/core/exact";
 import { parseMultiple } from "./read.js";
 
 const percentChoices = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));

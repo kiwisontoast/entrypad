@@ -19,39 +19,6 @@ export type { DcfInputs } from "./dcf/read.js";
 export { dcfSettings } from "./dcf/settings.js";
 export type { DcfSettings } from "./dcf/settings.js";
 export {
-  add,
-  applyRate,
-  cents,
-  compare,
-  discountFactor,
-  div,
-  formatDecimal,
-  footCents,
-  footCentsIfSafe,
-  formatPercent,
-  fraction,
-  growthFactor,
-  halfGrowthBounds,
-  halfGrowthFactor,
-  isqrt,
-  MAX_CENTS,
-  midYearDiscountFactor,
-  mul,
-  neg,
-  ONE,
-  parsePercent,
-  presentValue,
-  rate,
-  roundHalfUp,
-  roundIfSafe,
-  sign,
-  sub,
-  sum,
-  ZERO,
-} from "./rates.js";
-export type { Fraction, PercentResult } from "./rates.js";
-
-export {
   discountedPayback,
   formatIrr,
   formatYears,
@@ -75,7 +42,7 @@ export type { ProjectFlow, ProjectInputs } from "./project/read.js";
 export { projectSettings } from "./project/settings.js";
 export { projectForShow } from "./project/show.js";
 export { CURRENT_PORTION, LONG_TERM_PORTION, loanBalanceSheetParts } from "./loan/balanceSheet.js";
-export { formatLoan, formatTerm, loanKeywords, loanLineChanges, loansOf, loanValueSpans, withLoan } from "./loan/loan.js";
+export { formatLoan, loanKeywords, loanLineChanges, loansOf, loanValueSpans, withLoan } from "./loan/loan.js";
 export type { Loan, LoanPayments } from "./loan/loan.js";
 export { exactPayment, loanPortions, loanSchedule, loanYears, paymentDate, periodsOf } from "./loan/schedule.js";
 export type { LoanPortions, LoanRow, LoanSchedule, LoanYear } from "./loan/schedule.js";

@@ -35,8 +35,8 @@
  * ROUND(PPMT) gives, and the payment 4.71 more than the others).
  */
 import { daysInMonth } from "@entrypad/core";
-import { fraction, roundHalfUp } from "../rates.js";
-import type { Fraction } from "../rates.js";
+import { fraction, roundHalfUp } from "@entrypad/core/exact";
+import type { Fraction } from "@entrypad/core/exact";
 import type { Loan } from "./loan.js";
 
 /** One payment. Amounts are integer cents. */

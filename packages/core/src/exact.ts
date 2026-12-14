@@ -1,5 +1,5 @@
 /**
- * Exact rate arithmetic for the finance pack.
+ * Exact rate arithmetic, shared by the packs (`@entrypad/core/exact`).
  *
  * Rates are written to a hundredth of a percent (8.25%) and held as integer
  * basis points (825). A growth or discount factor, (1 + r)^t or its

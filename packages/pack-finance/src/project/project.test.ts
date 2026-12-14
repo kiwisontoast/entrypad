@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { projectSamples } from "../../../../examples/projects.ts";
 import type { ProjectSample } from "../../../../examples/projects.ts";
 import { financePack } from "../index.js";
-import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "../rates.js";
+import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "@entrypad/core/exact";
 import { projectChanges } from "./edit.js";
 import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, npvExact, npvProfile, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { TimedFlow } from "./figures.js";

@@ -8,8 +8,8 @@ import type { DcfInputs } from "../dcf/read.js";
 import { financePack } from "../index.js";
 import { dcfSettings } from "../dcf/settings.js";
 import { dcfCases } from "../../../../examples/dcf.ts";
-import { cents, div, growthFactor, halfGrowthFactor, mul, roundHalfUp } from "../rates.js";
-import type { Fraction } from "../rates.js";
+import { cents, div, growthFactor, halfGrowthFactor, mul, roundHalfUp } from "@entrypad/core/exact";
+import type { Fraction } from "@entrypad/core/exact";
 import { Dcf, nudgeModel, statementLines } from "./Dcf.js";
 
 beforeAll(() => registerPack(financePack));

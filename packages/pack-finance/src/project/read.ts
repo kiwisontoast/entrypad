@@ -1,6 +1,6 @@
 import { parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parsePercent } from "@entrypad/core/exact";
 
 /** One year's cash flow in a `project` block. */
 export interface ProjectFlow {

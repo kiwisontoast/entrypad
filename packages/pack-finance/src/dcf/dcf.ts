@@ -43,8 +43,8 @@ import {
   sub,
   sum,
   ZERO,
-} from "../rates.js";
-import type { Fraction } from "../rates.js";
+} from "@entrypad/core/exact";
+import type { Fraction } from "@entrypad/core/exact";
 import { yearValue } from "./read.js";
 import type { DcfInputs } from "./read.js";
 import { dcfSettings } from "./settings.js";

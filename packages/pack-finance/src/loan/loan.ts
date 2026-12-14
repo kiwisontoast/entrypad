@@ -9,9 +9,9 @@
  * It posts nothing. Its schedule is a view (see schedule.ts), and the
  * `loan-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatTerm, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
-import { formatPercent, parsePercent } from "../rates.js";
+import { formatPercent, parsePercent } from "@entrypad/core/exact";
 import { loanSchedule } from "./schedule.js";
 
 export type LoanPayments = "monthly" | "annually";
@@ -88,12 +88,6 @@ export function readTerm(count: string, unit: string): number | undefined {
   if (scaled % scale !== 0n || scaled === 0n) return undefined;
   const months = scaled / scale;
   return months > 1_000_000n ? Infinity : Number(months);
-}
-
-/** A term in months as a loan line writes it: in years when it is a whole number of them, or as the line already wrote it. */
-export function formatTerm(months: number, unit: "years" | "months" = months % 12 === 0 ? "years" : "months"): string {
-  if (unit === "years" && months % 12 === 0) return `${months / 12} year${months === 12 ? "" : "s"}`;
-  return `${months} month${months === 1 ? "" : "s"}`;
 }
 
 const isoOf = (year: number, month: number, day: number) =>

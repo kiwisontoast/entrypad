@@ -36,7 +36,7 @@ export { daysInMonth, isRealDate, readFullDate } from "./parse/date.js";
 export type { Span, Token } from "./parse/tokens.js";
 export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
 export { entryTags, knownVisuals, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
-export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, quoteName } from "./format.js";
+export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, formatTerm, quoteName } from "./format.js";
 export type { EntryContext, FormatOptions } from "./format.js";
 export { applyChanges, bookChanges, editEntry, entryChanges } from "./edit.js";
 export { allBookRules, bookRules, diagnose, diagnoseModels } from "./diagnose.js";

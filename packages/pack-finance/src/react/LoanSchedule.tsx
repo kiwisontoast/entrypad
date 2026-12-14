@@ -1,4 +1,4 @@
-import { formatCents } from "@entrypad/core";
+import { formatCents, formatTerm } from "@entrypad/core";
 import type { Book, Diagnostic } from "@entrypad/core";
 import {
   amountStep,
@@ -20,8 +20,8 @@ import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
-import { formatPercent } from "../rates.js";
-import { formatTerm, loansOf, MAX_TERM, withLoan } from "../loan/loan.js";
+import { formatPercent } from "@entrypad/core/exact";
+import { loansOf, MAX_TERM, withLoan } from "../loan/loan.js";
 import type { Loan } from "../loan/loan.js";
 import { loanSchedule, loanYears } from "../loan/schedule.js";
 

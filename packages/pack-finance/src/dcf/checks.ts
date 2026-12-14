@@ -1,6 +1,6 @@
 import { formatCents } from "@entrypad/core";
 import type { Book, EntrypadSettings, ModelSubject, Rule, RuleFinding } from "@entrypad/core";
-import { formatPercent, MAX_CENTS } from "../rates.js";
+import { formatPercent, MAX_CENTS } from "@entrypad/core/exact";
 import { dcf } from "./dcf.js";
 import type { DcfResult } from "./dcf.js";
 import type { DcfInputs } from "./read.js";

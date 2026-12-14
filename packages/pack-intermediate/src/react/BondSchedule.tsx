@@ -1,4 +1,4 @@
-import { defaultSettings, formatCents } from "@entrypad/core";
+import { defaultSettings, formatCents, formatTerm } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings } from "@entrypad/core";
 import {
   amountStep,
@@ -25,7 +25,6 @@ import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
-import { formatTerm } from "@entrypad/pack-finance";
 import { addMonths, periodDate } from "../dates.js";
 import { formatDecimal, formatPercent, fraction, mul, roundHalfUp } from "../rates.js";
 import { bondsOf, MAX_TERM, withBond } from "../bond/read.js";

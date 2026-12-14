@@ -199,6 +199,12 @@ export function formatLife(months: number): string {
   return months % 12 === 0 && months > 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} month${months === 1 ? "" : "s"}`;
 }
 
+/** A term in months as a loan or bond line writes it: in years when it is a whole number of them (or as `unit` asks), otherwise in months. */
+export function formatTerm(months: number, unit: "years" | "months" = months % 12 === 0 ? "years" : "months"): string {
+  if (unit === "years" && months % 12 === 0) return `${months / 12} year${months === 12 ? "" : "s"}`;
+  return `${months} month${months === 1 ? "" : "s"}`;
+}
+
 export function formatShow(show: Show): string {
   return `show ${show.visual}${show.options.length ? `: ${show.options.join(", ")}` : ""}`;
 }

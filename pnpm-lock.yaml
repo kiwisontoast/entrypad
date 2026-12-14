@@ -325,9 +325,6 @@ importers:
       '@entrypad/core':
         specifier: workspace:^
         version: link:../core
-      '@entrypad/pack-finance':
-        specifier: workspace:^
-        version: link:../pack-finance
       '@entrypad/react':
         specifier: workspace:^
         version: link:../react
@@ -335,6 +332,9 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
+      '@entrypad/pack-finance':
+        specifier: workspace:^
+        version: link:../pack-finance
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

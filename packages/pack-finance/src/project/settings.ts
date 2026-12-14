@@ -1,6 +1,6 @@
 import { formatCents, getSetting } from "@entrypad/core";
 import type { EntrypadSettings, Model, PackCheck, PackSetting, Rule, ModelSubject } from "@entrypad/core";
-import { formatPercent, MAX_CENTS, parsePercent } from "../rates.js";
+import { formatPercent, MAX_CENTS, parsePercent } from "@entrypad/core/exact";
 import { formatIrrs, irrs, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 

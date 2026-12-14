@@ -1,6 +1,6 @@
 import { parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, ReadContext, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parsePercent } from "@entrypad/core/exact";
 
 /**
  * What a `model` block says. Rates are basis points, amounts integer cents

@@ -3,7 +3,7 @@ import { applyChanges, balanceSheet, bookChanges, cashFlow, defaultSettings, dia
 import type { Book, Diagnostic } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
-import { fraction, roundHalfUp } from "../rates.js";
+import { fraction, roundHalfUp } from "@entrypad/core/exact";
 import { formatLoan, loansOf, withLoan } from "./loan.js";
 import type { Loan } from "./loan.js";
 import { addDays, paymentWindows } from "./check.js";

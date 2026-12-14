@@ -22,7 +22,7 @@ import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
 import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
-import { formatPercent } from "../rates.js";
+import { formatPercent } from "@entrypad/core/exact";
 import { formatIrr, formatIrrs, formatYears, IRR_HIGH, npvProfile, projectFigures, timedFlows } from "../project/figures.js";
 import type { ProjectFigures } from "../project/figures.js";
 import type { ProjectInputs } from "../project/read.js";
