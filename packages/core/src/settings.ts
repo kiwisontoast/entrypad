@@ -60,6 +60,25 @@ export interface EntrypadSettings {
   schedules: {
     /** Whether the month an asset is placed in service is depreciated in full, or depreciation starts the month after. */
     firstMonth: "full-month" | "next-month";
+    /**
+     * The month a fiscal year starts in, by which straight-line depreciation is
+     * shared out and yearly rows are drawn: `period` takes it from a book whose
+     * period is a whole number of years, and is otherwise January.
+     */
+    fiscalYearStart:
+      | "period"
+      | "january"
+      | "february"
+      | "march"
+      | "april"
+      | "may"
+      | "june"
+      | "july"
+      | "august"
+      | "september"
+      | "october"
+      | "november"
+      | "december";
   };
   hledger: {
     /** How imported account names are matched to the chart. */
@@ -194,7 +213,7 @@ function coreDefaults(): EntrypadSettings {
     accounts: { ignoreCase: true, collapseSpaces: true, matchAliases: true, matchIds: true },
     autofix: { inferBlankAmount: true, suggestNearestAccount: true },
     diagnostics: { ...diagnosticDefaults },
-    schedules: { firstMonth: "full-month" },
+    schedules: { firstMonth: "full-month", fiscalYearStart: "period" },
     hledger: {
       importMatch: "last-segment",
       keepUnsupportedAsComments: true,
@@ -443,6 +462,22 @@ export const settingsSpec: readonly SettingSpec[] = [
     choices: [
       { value: "full-month", label: "Depreciate it as a full month" },
       { value: "next-month", label: "Start depreciation the month after" },
+    ],
+  },
+  {
+    key: "schedules.fiscalYearStart",
+    group: "Depreciation schedules",
+    label: "Fiscal year starts in",
+    description:
+      "Each fiscal year takes its share of an asset's depreciation, a part year included, with the cents in the year's last month, and the yearly rows follow the fiscal years. By default it starts in the month the book's period starts in when the period covers whole years, and otherwise in January.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "period", label: "As the book's period" },
+      ...["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].map((month) => ({
+        value: month.toLowerCase(),
+        label: month,
+      })),
     ],
   },
   {

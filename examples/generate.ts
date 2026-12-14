@@ -780,34 +780,54 @@ interface ExpectedSchedule {
   depreciable: string;
   /** The schedule's rows for the months of the book's period. */
   period: ExpectedRow[];
-  /** One row for each year of the asset's life, counted from its first month. */
+  /** One row for each fiscal year the asset's life touches; the first and last can be part years. */
   years: ExpectedRow[];
 }
 
 const lastDay = (year: number, month: number) => (month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : DAYS_IN[month - 1]!);
 
 /**
- * Straight-line schedules worked out by hand: the in-service month counts in
- * full, each month takes cost less salvage over the life rounded down to the
- * cent, and the last month takes what is left.
+ * Straight-line schedules worked out by hand, a fiscal year at a time. The
+ * in-service month counts in full. The fiscal year starts in the month the
+ * book's period starts in when the period is a whole number of years, and in
+ * January otherwise, so here it is the calendar year. Each fiscal year takes
+ * cost less salvage times its months over the life, rounded to the nearest
+ * cent, and the last takes what is left. Within a year each month takes the
+ * year's amount over its months rounded down to the cent, and the year's
+ * last month takes what is left: 4,800 over three years from April is
+ * 1,200.00 for April to December (133.33 a month, 133.36 in December).
  */
 function schedulesFor(b: Business): { schedules?: ExpectedSchedule[] } {
   const assets = ASSETS[b.slug];
   if (!assets?.length) return {};
+  const { start, end } = periodOf(b);
+  const periodMonths = (+end.slice(0, 4) - +start.slice(0, 4)) * 12 + (+end.slice(5, 7) - +start.slice(5, 7)) + 1;
+  const wholeYears = start.endsWith("-01") && periodMonths % 12 === 0 && +end.slice(8) === lastDay(+end.slice(0, 4), +end.slice(5, 7));
+  const yearStart = wholeYears ? +start.slice(5, 7) : 1;
   const schedules = assets.map((a): ExpectedSchedule => {
     const base = a.cost - a.salvage;
-    const each = Math.floor(base / a.lifeMonths);
     const firstYear = +a.from.slice(0, 4);
     const firstMonth = +a.from.slice(5, 7);
+    // The months of the life, as calendar year and month, grouped into fiscal years.
+    const fiscal: { year: number; month: number }[][] = [];
+    for (let k = 0; k < a.lifeMonths; k++) {
+      const index = firstMonth - 1 + k;
+      const month = { year: firstYear + Math.floor(index / 12), month: (index % 12) + 1 };
+      if (k === 0 || month.month === yearStart) fiscal.push([]);
+      fiscal[fiscal.length - 1]!.push(month);
+    }
     const months: { year: number; month: number; opening: number; depreciation: number; accumulated: number }[] = [];
     let accumulated = 0;
-    for (let k = 0; k < a.lifeMonths; k++) {
-      const depreciation = k === a.lifeMonths - 1 ? base - each * (a.lifeMonths - 1) : each;
-      const opening = a.cost - accumulated;
-      accumulated += depreciation;
-      const index = firstMonth - 1 + k;
-      months.push({ year: firstYear + Math.floor(index / 12), month: (index % 12) + 1, opening, depreciation, accumulated });
-    }
+    fiscal.forEach((year, y) => {
+      const amount = y === fiscal.length - 1 ? base - accumulated : Math.round((base * year.length) / a.lifeMonths);
+      const each = Math.floor(amount / year.length);
+      year.forEach((m, k) => {
+        const depreciation = k === year.length - 1 ? amount - each * (year.length - 1) : each;
+        const opening = a.cost - accumulated;
+        accumulated += depreciation;
+        months.push({ ...m, opening, depreciation, accumulated });
+      });
+    });
     const row = (group: typeof months): ExpectedRow => {
       const first = group[0]!;
       const last = group[group.length - 1]!;
@@ -822,7 +842,11 @@ function schedulesFor(b: Business): { schedules?: ExpectedSchedule[] } {
       };
     };
     const years: ExpectedRow[] = [];
-    for (let k = 0; k < months.length; k += 12) years.push(row(months.slice(k, k + 12)));
+    let k = 0;
+    for (const year of fiscal) {
+      years.push(row(months.slice(k, k + year.length)));
+      k += year.length;
+    }
     return {
       asset: a.name,
       method: "straight-line",

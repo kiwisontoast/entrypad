@@ -164,41 +164,49 @@
       "years": [
         {
           "start": "2025-03-01",
-          "end": "2026-02-28",
+          "end": "2025-12-31",
           "opening": "6,000.00",
-          "depreciation": "1,200.00",
-          "accumulated": "1,200.00",
-          "closing": "4,800.00"
+          "depreciation": "1,000.00",
+          "accumulated": "1,000.00",
+          "closing": "5,000.00"
         },
         {
-          "start": "2026-03-01",
-          "end": "2027-02-28",
-          "opening": "4,800.00",
+          "start": "2026-01-01",
+          "end": "2026-12-31",
+          "opening": "5,000.00",
           "depreciation": "1,200.00",
-          "accumulated": "2,400.00",
-          "closing": "3,600.00"
+          "accumulated": "2,200.00",
+          "closing": "3,800.00"
         },
         {
-          "start": "2027-03-01",
-          "end": "2028-02-29",
-          "opening": "3,600.00",
+          "start": "2027-01-01",
+          "end": "2027-12-31",
+          "opening": "3,800.00",
           "depreciation": "1,200.00",
-          "accumulated": "3,600.00",
-          "closing": "2,400.00"
+          "accumulated": "3,400.00",
+          "closing": "2,600.00"
         },
         {
-          "start": "2028-03-01",
-          "end": "2029-02-28",
-          "opening": "2,400.00",
+          "start": "2028-01-01",
+          "end": "2028-12-31",
+          "opening": "2,600.00",
           "depreciation": "1,200.00",
-          "accumulated": "4,800.00",
-          "closing": "1,200.00"
+          "accumulated": "4,600.00",
+          "closing": "1,400.00"
         },
         {
-          "start": "2029-03-01",
+          "start": "2029-01-01",
+          "end": "2029-12-31",
+          "opening": "1,400.00",
+          "depreciation": "1,200.00",
+          "accumulated": "5,800.00",
+          "closing": "200.00"
+        },
+        {
+          "start": "2030-01-01",
           "end": "2030-02-28",
-          "opening": "1,200.00",
-          "depreciation": "1,200.00",
+          "opening": "200.00",
+          "depreciation": "200.00",
           "accumulated": "6,000.00",
           "closing": "0.00"
         }

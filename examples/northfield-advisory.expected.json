@@ -162,25 +162,33 @@
       "years": [
         {
           "start": "2026-04-01",
-          "end": "2027-03-31",
+          "end": "2026-12-31",
           "opening": "4,800.00",
-          "depreciation": "1,599.96",
-          "accumulated": "1,599.96",
-          "closing": "3,200.04"
+          "depreciation": "1,200.00",
+          "accumulated": "1,200.00",
+          "closing": "3,600.00"
         },
         {
-          "start": "2027-04-01",
-          "end": "2028-03-31",
-          "opening": "3,200.04",
-          "depreciation": "1,599.96",
-          "accumulated": "3,199.92",
-          "closing": "1,600.08"
+          "start": "2027-01-01",
+          "end": "2027-12-31",
+          "opening": "3,600.00",
+          "depreciation": "1,600.00",
+          "accumulated": "2,800.00",
+          "closing": "2,000.00"
         },
         {
-          "start": "2028-04-01",
+          "start": "2028-01-01",
+          "end": "2028-12-31",
+          "opening": "2,000.00",
+          "depreciation": "1,600.00",
+          "accumulated": "4,400.00",
+          "closing": "400.00"
+        },
+        {
+          "start": "2029-01-01",
           "end": "2029-03-31",
-          "opening": "1,600.08",
-          "depreciation": "1,600.08",
+          "opening": "400.00",
+          "depreciation": "400.00",
           "accumulated": "4,800.00",
           "closing": "0.00"
         }

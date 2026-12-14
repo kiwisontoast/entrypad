@@ -36,9 +36,9 @@ export interface DepreciationSchedule {
 }
 
 export interface ScheduleOptions {
-  /** Monthly rows (the default) or one row per year of the asset's life, counted from its first month. */
+  /** Monthly rows (the default) or one row per fiscal year (see `fiscalYearStart`), the first and last of which can be part years. */
   grain?: ScheduleGrain;
-  /** For `schedules.firstMonth`. */
+  /** For `schedules.firstMonth` and `schedules.fiscalYearStart`. */
   settings?: EntrypadSettings;
 }
 
@@ -60,8 +60,52 @@ function spread(total: number, months: number): number[] {
   return Array.from({ length: months }, (_, i) => (i === months - 1 ? total - each * (months - 1) : each));
 }
 
-/** The month depreciation starts in, and the depreciation for each month from then on. */
-function monthly(asset: Asset, settings: EntrypadSettings): { first: number; amounts: number[]; units?: number[] } {
+const FISCAL_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"] as const;
+
+/**
+ * The month each fiscal year starts in, 0 for January. With
+ * `schedules.fiscalYearStart` at `period` (the default), it is the month the
+ * book's period starts in when the period runs a whole number of years from
+ * the first of a month, as 2025-07-01..2026-06-30 does; otherwise January.
+ */
+export function fiscalYearStart(book: Book, settings: EntrypadSettings = defaultSettings()): number {
+  const chosen = settings.schedules.fiscalYearStart ?? "period";
+  if (chosen !== "period") return Math.max(0, FISCAL_MONTHS.indexOf(chosen));
+  const period = book.period;
+  if (!period || period.start.slice(8, 10) !== "01") return 0;
+  const from = monthIndex(period.start);
+  const to = monthIndex(period.end);
+  return to >= from && (to - from + 1) % 12 === 0 && period.end === monthEnd(to) ? from % 12 : 0;
+}
+
+/** The lengths of the parts that fiscal years cut `count` months from month `first` into, in order. */
+function fiscalParts(first: number, count: number, yearStart: number): number[] {
+  const parts: number[] = [];
+  for (let m = first, end = first + count; m < end; ) {
+    const len = Math.min(12 - (((m - yearStart) % 12) + 12) % 12, end - m);
+    parts.push(len);
+    m += len;
+  }
+  return parts;
+}
+
+/**
+ * Splits an amount that covers `of` months between parts of it by their
+ * months, each share rounded half up to the cent and never more than is
+ * left; the last part takes what is left. Each part's share is then spread
+ * over its months, so the cents of a fiscal year go in its last month.
+ */
+function byFiscalYear(total: number, parts: readonly number[], of: number): number[] {
+  let left = total;
+  return parts.flatMap((len, i) => {
+    const share = i === parts.length - 1 ? left : Math.min(left, mulDivRound(total, len, of));
+    left -= share;
+    return spread(share, len);
+  });
+}
+
+/** The month depreciation starts in, and the depreciation for each month from then on. `yearStart` is from `fiscalYearStart`. */
+function monthly(asset: Asset, settings: EntrypadSettings, yearStart: number): { first: number; amounts: number[]; units?: number[] } {
   const base = asset.cost - asset.salvage;
   const inService = monthIndex(asset.from);
 
@@ -88,12 +132,15 @@ function monthly(asset: Asset, settings: EntrypadSettings): { first: number; amo
   const life = asset.life ?? 0;
   const first = inService + (settings.schedules.firstMonth === "next-month" ? 1 : 0);
   if (life <= 0) return { first, amounts: [] };
-  if (asset.method === "straight-line") return { first, amounts: spread(base, life) };
+  // Straight-line: each fiscal year takes its months' share of the
+  // depreciable amount, a part year included, and the last takes what is left.
+  if (asset.method === "straight-line") return { first, amounts: byFiscalYear(base, fiscalParts(first, life, yearStart), life) };
 
-  // Double-declining balance: each year takes twice the straight-line rate
-  // (2 / life in years, which is 24 / life in months) of the book value at
-  // the start of that year, never going below salvage. The final year takes
-  // the book value down to salvage.
+  // Double-declining balance: each year of the asset's life takes twice the
+  // straight-line rate (2 / life in years, which is 24 / life in months) of
+  // the book value at the start of that year, never going below salvage. The
+  // final year takes the book value down to salvage. A year of its life that
+  // spans two fiscal years is split between them by its months.
   const amounts: number[] = [];
   const years = Math.ceil(life / 12);
   let bookValue = asset.cost;
@@ -101,32 +148,33 @@ function monthly(asset: Asset, settings: EntrypadSettings): { first: number; amo
     const months = Math.min(12, life - 12 * (y - 1));
     const left = bookValue - asset.salvage;
     const year = y === years ? left : Math.min(mulDivRound(bookValue, 24, life), left);
-    amounts.push(...spread(year, months));
+    amounts.push(...byFiscalYear(year, fiscalParts(first + 12 * (y - 1), months, yearStart), months));
     bookValue -= year;
   }
   return { first, amounts };
 }
 
-function rowsFor(asset: Asset, grain: ScheduleGrain, settings: EntrypadSettings): ScheduleRow[] {
-  const { first, amounts, units } = monthly(asset, settings);
-  const size = grain === "year" ? 12 : 1;
+function rowsFor(asset: Asset, grain: ScheduleGrain, settings: EntrypadSettings, yearStart: number): ScheduleRow[] {
+  const { first, amounts, units } = monthly(asset, settings, yearStart);
+  const sizes = grain === "year" ? fiscalParts(first, amounts.length, yearStart) : amounts.map(() => 1);
   const rows: ScheduleRow[] = [];
   let accumulated = 0;
-  for (let i = 0; i < amounts.length; i += size) {
-    const slice = amounts.slice(i, i + size);
-    const depreciation = slice.reduce((s, a) => s + a, 0);
+  let i = 0;
+  for (const size of sizes) {
+    const depreciation = amounts.slice(i, i + size).reduce((s, a) => s + a, 0);
     const opening = asset.cost - accumulated;
     accumulated += depreciation;
     rows.push({
-      number: i / size + 1,
+      number: rows.length + 1,
       start: monthStart(first + i),
-      end: monthEnd(first + i + slice.length - 1),
+      end: monthEnd(first + i + size - 1),
       opening,
       depreciation,
       accumulated,
       closing: asset.cost - accumulated,
       ...(units && { units: units.slice(i, i + size).reduce((s, n) => s + n, 0) }),
     });
+    i += size;
   }
   return rows;
 }
@@ -135,14 +183,15 @@ function rowsFor(asset: Asset, grain: ScheduleGrain, settings: EntrypadSettings)
  * The depreciation schedule for one asset, found by id or name. This is a
  * view: it posts nothing to the book. Rows cover the asset's whole life
  * (for units of production, up to the last month with units used); filter
- * them by date for a period.
+ * them by date for a period. Yearly rows are the book's fiscal years (see
+ * `fiscalYearStart`), so the first and last can be part years.
  */
 export function depreciationSchedule(book: Book, asset: string | Asset, options: ScheduleOptions = {}): DepreciationSchedule | undefined {
   const found = typeof asset === "string" ? book.assets?.find((a) => a.id === asset || a.name === asset) : asset;
   if (!found) return undefined;
   const grain = options.grain ?? "month";
   const settings = options.settings ?? defaultSettings();
-  return { asset: found, grain, depreciable: found.cost - found.salvage, rows: rowsFor(found, grain, settings) };
+  return { asset: found, grain, depreciable: found.cost - found.salvage, rows: rowsFor(found, grain, settings, fiscalYearStart(book, settings)) };
 }
 
 /** The schedule of every asset in the book, in file order. */
@@ -194,6 +243,7 @@ export const depreciationMismatch: Rule<Book> = {
     const latest = dated.reduce((d, e) => (e.date! > d ? e.date! : d), "");
     const due = latest === monthEnd(end) ? end : end - 1;
 
+    const yearStart = fiscalYearStart(book, settings);
     const groups = new Map<string, { contra: Account; assets: Asset[]; scheduled: Map<number, number> }>();
     for (const asset of assets) {
       const contra = contraAccount(book, asset);
@@ -201,7 +251,7 @@ export const depreciationMismatch: Rule<Book> = {
       let group = groups.get(contra.id);
       if (!group) groups.set(contra.id, (group = { contra, assets: [], scheduled: new Map() }));
       group.assets.push(asset);
-      const { first, amounts } = monthly(asset, settings);
+      const { first, amounts } = monthly(asset, settings, yearStart);
       amounts.forEach((amount, k) => group!.scheduled.set(first + k, (group!.scheduled.get(first + k) ?? 0) + amount));
     }
 
@@ -222,7 +272,7 @@ export const depreciationMismatch: Rule<Book> = {
 
       const lead = (from: number, to: number) => {
         const names = group.filter((a) => {
-          const { first, amounts } = monthly(a, settings);
+          const { first, amounts } = monthly(a, settings, yearStart);
           return amounts.some((x, k) => x > 0 && first + k >= from && first + k <= to);
         });
         const shown = listNames((names.length ? names : group).map((a) => a.name));

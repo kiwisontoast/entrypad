@@ -34,11 +34,11 @@ export interface ScheduleProps extends Omit<VisualProps, "accounts">, Interactio
   asset?: string;
   /** Called with the asset's id when the on-screen menu picks another, so a page can keep track of what is shown (to export it, say). */
   onAssetChange?: (asset: string) => void;
-  /** A row for each year of the asset's life (the default) or each month. The on-screen switch changes it. */
+  /** A row for each fiscal year of the asset's life (the default) or each month. The on-screen switch changes it. */
   grain?: ScheduleGrain;
   /** Called when the on-screen switch changes the rows between yearly and monthly. */
   onGrainChange?: (grain: ScheduleGrain) => void;
-  /** Settings the schedule follows (`schedules.firstMonth`, and `display.footColumns` for rounding). Defaults to the default settings. */
+  /** Settings the schedule follows (`schedules.firstMonth` and `schedules.fiscalYearStart`, and `display.footColumns` for rounding). Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Show the asset menu and the yearly/monthly switch above the schedule. On by default; exports leave them out. */
   controls?: boolean;

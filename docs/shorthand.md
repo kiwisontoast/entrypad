@@ -385,14 +385,16 @@ Moving an amount within one section isn't listed: reclassifying the current port
 
 ## Depreciation schedules
 
-Each asset's schedule has a row for every month of its useful life. A row gives the book value at the start of the month, the depreciation for the month, the accumulated depreciation and the book value at the end. The yearly view adds up each twelve months from the first month of depreciation, so year 1 of an asset placed in service in April 2026 runs from April 2026 to March 2027.
+Each asset's schedule has a row for every month of its useful life. A row gives the book value at the start of the month, the depreciation for the month, the accumulated depreciation and the book value at the end. The yearly view has a row for each fiscal year, so in a book kept by calendar year an asset placed in service in April 2026 has a first row for April to December 2026, and a last row that ends in March.
+
+The fiscal year starts in the month the book's period starts in, when the period covers a whole number of years from the first of a month (as `period 2025-07-01..2026-06-30` does), and otherwise in January. `schedules.fiscalYearStart` sets the month instead, as in `set schedules.fiscalYearStart july`.
 
 The month the asset is placed in service is depreciated as a full month, whatever the day. With `schedules.firstMonth` set to `next-month`, depreciation starts the month after instead. This applies to straight-line and double-declining schedules; units of production follow the units used.
 
 ### Methods
 
-- **Straight-line.** Cost less salvage, divided evenly over the months of the life.
-- **Double-declining balance.** Each year's depreciation is the book value at the start of that year times twice the straight-line rate (2 divided by the life in years), spread evenly over the year's months. Depreciation never takes the book value below salvage, and the final year takes it down to salvage exactly.
+- **Straight-line.** Cost less salvage, divided evenly over the months of the life. Each fiscal year takes the share of the months it covers, so a part year takes that part of a full year's depreciation, and the year's amount is spread evenly over its months.
+- **Double-declining balance.** Each year's depreciation is the book value at the start of that year times twice the straight-line rate (2 divided by the life in years), spread evenly over the year's months. Depreciation never takes the book value below salvage, and the final year takes it down to salvage exactly. These are years of the asset's life, counted from its first month; one that spans two fiscal years is split between them by its months.
 - **Units of production.** Each month's depreciation is the units used that month times cost less salvage, divided by the total units expected. Once the units used reach the total, the asset is fully depreciated, and further use adds no depreciation. The schedule runs up to the last month with units used.
 
 The delivery van in the example above (cost 30,000, salvage 3,000, five years, double-declining) has a rate of 40% a year:
@@ -411,8 +413,8 @@ The packaging line depreciates 0.12 a unit (48,000 over 400,000 units), so Janua
 
 Schedules are worked out in whole cents with integer arithmetic, and every schedule adds up to exactly cost less salvage over the asset's life.
 
-- Straight-line: each month takes the monthly amount rounded down to the cent, and the last month of the life takes what is left. Laptops costing 4,800 over three years depreciate 133.33 a month for 35 months and 133.45 in the last.
-- Double-declining balance: each year's amount is rounded to the nearest cent, with half a cent rounding up, then spread over its months the same way.
+- Straight-line: each fiscal year's share is rounded to the nearest cent, with half a cent rounding up, and the last year of the life takes what is left. Each month of the year takes the year's amount over its months, rounded down to the cent, and the year's last month takes what is left, so a year's months add up to its amount exactly. An asset costing 120,000 over 12 years depreciates 833.33 a month for eleven months and 833.37 in the twelfth: 10,000.00 a year. Laptops costing 4,800 over three years from April 2026 depreciate 1,200.00 in 2026 (133.33 a month to November and 133.36 in December), 1,600.00 in each of 2027 and 2028 (133.37 in December), and 400.00 in 2029.
+- Double-declining balance: each year's amount is rounded to the nearest cent, with half a cent rounding up. A year of the asset's life that spans two fiscal years gives the first the share of its months, rounded the same way, and the second the rest. Each part is then spread over its months as for straight-line.
 - Units of production: each month's amount is rounded to the nearest cent, with half a cent rounding up. The month in which the units used reach the total takes whatever is left.
 
 ### Checking depreciation entries
@@ -453,6 +455,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `cashFlow.splitEntries` | `on` | An untagged entry's cash is split between sections by its lines, so a loan payment's interest is operating and its principal financing. When off, all of it goes to the section with the largest share. |
 | `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance. When off, it is operating. |
 | `schedules.firstMonth` | `full-month` | The month an asset is placed in service is depreciated in full, or depreciation starts the month after (`next-month`). |
+| `schedules.fiscalYearStart` | `period` | The month each fiscal year starts in, by which depreciation is shared out between years and the yearly rows are drawn: the month the book's period starts in when the period covers whole years, and otherwise January, or a month such as `july`. |
 | `hledger.importMatch` | `last-segment` | Imported account names match by their last part, or by the `full-name`. |
 | `hledger.keepUnsupportedAsComments` | `on` | Unused imported directives are kept as comments rather than dropped. |
 | `hledger.exportAccountNames` | `type-prefixed` | Exported names look like `assets:cash`, or `plain` like `Cash`. |

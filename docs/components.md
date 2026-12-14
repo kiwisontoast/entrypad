@@ -96,7 +96,7 @@ The statement of cash flows: operating, investing and financing activities, with
 
 ## Schedule
 
-A depreciation schedule for one of the book's assets (`asset`, its id or name; the first by default): a chart of book value over the asset's life and a table by year or by month (`grain`).
+A depreciation schedule for one of the book's assets (`asset`, its id or name; the first by default): a chart of book value over the asset's life and a table by fiscal year or by month (`grain`). The first and last fiscal years can be part years (see `schedules.fiscalYearStart`).
 
 - Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle. Shift moves cost and salvage value ten steps; life always moves one year, or one month for a life written in months. The change goes back into the asset's line in the text.
 - It takes no `accounts`. When the book has no assets, it says so.

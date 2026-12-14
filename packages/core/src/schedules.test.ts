@@ -130,13 +130,72 @@ describe("depreciationSchedule", () => {
     ].join("\n"),
   ).book;
 
-  it("spreads straight-line evenly, and the last month takes the rounding remainder", () => {
+  it("gives each fiscal year its share of straight-line depreciation, part years included, with the cents in the year's last month", () => {
+    // 4,800 over 36 months from April 2026: 9 months of 2026 are 1,200.00, then 1,600.00 a year, and 400.00 for January to March 2029.
     const s = depreciationSchedule(book, "laptops")!;
     expect(s.depreciable).toBe(480_000);
     expect(s.rows).toHaveLength(36);
     expect(s.rows[0]).toEqual({ number: 1, start: "2026-04-01", end: "2026-04-30", opening: 480_000, depreciation: 13_333, accumulated: 13_333, closing: 466_667 });
-    expect(s.rows[35]).toEqual({ number: 36, start: "2029-03-01", end: "2029-03-31", opening: 13_345, depreciation: 13_345, accumulated: 480_000, closing: 0 });
-    expect(amounts(book, "laptops", "year")).toEqual([159_996, 159_996, 160_008]);
+    // 1,200.00 over nine months: 133.33 for eight and 133.36 in December. A full year: 133.33 for eleven and 133.37 in December.
+    const months = amounts(book, "laptops");
+    expect(months.slice(0, 9)).toEqual([...Array(8).fill(13_333), 13_336]);
+    expect(months.slice(9, 21)).toEqual([...Array(11).fill(13_333), 13_337]);
+    expect(months.slice(33)).toEqual([13_333, 13_333, 13_334]);
+    expect(s.rows[35]).toEqual({ number: 36, start: "2029-03-01", end: "2029-03-31", opening: 13_334, depreciation: 13_334, accumulated: 480_000, closing: 0 });
+    const years = depreciationSchedule(book, "laptops", { grain: "year" })!.rows;
+    expect(years.map((r) => [r.start, r.end, r.depreciation, r.closing])).toEqual([
+      ["2026-04-01", "2026-12-31", 120_000, 360_000],
+      ["2027-01-01", "2027-12-31", 160_000, 200_000],
+      ["2028-01-01", "2028-12-31", 160_000, 40_000],
+      ["2029-01-01", "2029-03-31", 40_000, 0],
+    ]);
+  });
+
+  it("foots a year of 833.33 a month to the year's 10,000.00", () => {
+    const kiln = read('asset "Kiln" account Equipment cost 120,000 life 12 years method straight-line from 2026-01-15\n').book;
+    const months = amounts(kiln, "kiln");
+    expect(months.slice(0, 12)).toEqual([...Array(11).fill(83_333), 83_337]);
+    expect(amounts(kiln, "kiln", "year")).toEqual(Array(12).fill(1_000_000));
+  });
+
+  it("takes the fiscal year from a book whose period is a whole year, or from schedules.fiscalYearStart", () => {
+    const text = 'book "B" period 2025-07-01..2026-06-30\nasset "Kiln" account Equipment cost 120,000 life 12 years method straight-line from 2025-10-01\n';
+    const fiscal = read(text).book;
+    // October 2025 to June 2026 is nine months of the year to June: 7,500.00, with 833.36 in June.
+    expect(amounts(fiscal, "kiln", "year").slice(0, 2)).toEqual([750_000, 1_000_000]);
+    expect(depreciationSchedule(fiscal, "kiln", { grain: "year" })!.rows[0]).toMatchObject({ start: "2025-10-01", end: "2026-06-30" });
+    expect(amounts(fiscal, "kiln")[8]).toBe(83_336);
+    const calendar = { settings: setSetting(defaultSettings(), "schedules.fiscalYearStart", "january") };
+    expect(depreciationSchedule(fiscal, "kiln", { grain: "year", ...calendar })!.rows.slice(0, 2).map((r) => [r.start, r.end, r.depreciation])).toEqual([
+      ["2025-10-01", "2025-12-31", 250_000],
+      ["2026-01-01", "2026-12-31", 1_000_000],
+    ]);
+    // A period that isn't a whole year says nothing about the fiscal year, so it is the calendar year.
+    const month = read(text.replace("2025-07-01..2026-06-30", "2025-10-01..2025-10-31")).book;
+    expect(amounts(month, "kiln", "year")[0]).toBe(250_000);
+    const july = { settings: setSetting(defaultSettings(), "schedules.fiscalYearStart", "july") };
+    expect(depreciationSchedule(month, "kiln", { grain: "year", ...july })!.rows[0]).toMatchObject({ end: "2026-06-30", depreciation: 750_000 });
+  });
+
+  it("gives a final part year what is left, so the life adds up to cost less salvage", () => {
+    // 10,000 over 2.5 years: 4,000.00 for each of 2026 and 2027, and 2,000.00 for the first half of 2028.
+    const kiln = read('asset "Kiln" account Equipment cost 10,000 life 2.5 years method straight-line from 2026-01-01\n').book;
+    expect(amounts(kiln, "kiln", "year")).toEqual([400_000, 400_000, 200_000]);
+    expect(amounts(kiln, "kiln").slice(24)).toEqual([...Array(5).fill(33_333), 33_335]);
+    // 1,000 over three years from April: 250.00, 333.33, 333.33, and 83.34 left for 2029.
+    const odd = read('asset "Tablet" account Equipment cost 1,000 life 3 years method straight-line from 2026-04-01\n').book;
+    expect(amounts(odd, "tablet", "year")).toEqual([25_000, 33_333, 33_333, 8_334]);
+  });
+
+  it("splits each double-declining year between the fiscal years it spans, so a part year takes its share", () => {
+    // 1,000 over three years from April 2026. Year 1 of its life is 666.67, nine twelfths of it (500.00) in 2026 and 166.67 in 2027;
+    // year 2 is 222.22, 166.67 of it in 2027 (nine twelfths is 166.665, rounded half up) and 55.55 in 2028;
+    // year 3 is 111.11, 83.33 of it in 2028 and 27.78 in 2029.
+    const printer = read('asset "Printer" account Equipment cost 1,000 life 3 years method double-declining from 2026-04-01\n').book;
+    expect(amounts(printer, "printer", "year")).toEqual([50_000, 33_334, 13_888, 2_778]);
+    // Year 1's months: 500.00 over April to December (55.55 for eight and 55.60 in December), then 166.67 over January to March.
+    const months = amounts(printer, "printer");
+    expect(months.slice(0, 12)).toEqual([...Array(8).fill(5_555), 5_560, 5_555, 5_555, 5_557]);
   });
 
   it("starts the month after with schedules.firstMonth set to next-month", () => {
@@ -255,6 +314,15 @@ describe("depreciation-mismatch", () => {
     const gap = findings(year + depreciation("200", "Jan 31") + depreciation("200", "Mar 31")).found;
     expect(gap.map((d) => d.message)).toEqual([
       "The schedule for Ovens has $400 of depreciation for February to March 2026, and this entry credits Accumulated Depreciation, Equipment with $200",
+    ]);
+  });
+
+  it("compares a year-end entry for a part year with that year's share, to the cent", () => {
+    // 120,000 over 12 years from April: nine months of 2026 are 7,500.00.
+    const kiln = 'book "B" period 2026-01-01..2026-12-31\nasset "Kiln" account Equipment cost 120,000 life 12 years method straight-line from 2026-04-01\n\n';
+    expect(findings(kiln + depreciation("7,500", "Dec 31")).found).toEqual([]);
+    expect(findings(kiln + depreciation("7,499.97", "Dec 31")).found.map((d) => d.message)).toEqual([
+      "The schedule for Kiln has $7,500 of depreciation for April to December 2026, and this entry credits Accumulated Depreciation, Equipment with $7,499.97",
     ]);
   });
 
