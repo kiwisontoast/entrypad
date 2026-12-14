@@ -4,12 +4,17 @@ import {
   amountStep,
   closestWith,
   DRAG_HANDLE,
+  hitArea,
   KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
   resolveTheme,
+  SR_ONLY,
   squiggle,
   staticSvg,
   useDragReporter,
   useFindings,
+  useFocusKeeper,
   useHighlight,
   viewBook,
   VisualShell,
@@ -17,8 +22,8 @@ import {
 import type { InteractionProps, StaticProps, Theme, VisualProps } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, MouseEvent, RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { periodDate } from "../dates.js";
 import { formatPercent } from "../rates.js";
 import { describeTest, formatShare } from "../lease/classify.js";
@@ -83,19 +88,6 @@ const monthLabel = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice
 /** Lease figures always show cents: a payment is made to the cent, even in a whole-dollar book. */
 const money = (cents: number) => formatCents(cents, 2);
 const FIGURES: CSSProperties = { fontVariantNumeric: "tabular-nums" };
-
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 
 /** The smallest of 1, 2, 2.5 or 5 times a power of ten that is at least `n`. */
 function niceCeil(n: number): number {
@@ -299,7 +291,7 @@ interface StaticPartProps {
 
 /** The heading, which only changes when the lease's name does (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: StaticPartProps & { name: string }) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, width, theme }: StaticPartProps & { name: string }): Svgx {
@@ -312,7 +304,7 @@ function titleBlock({ name, width, theme }: StaticPartProps & { name: string }):
 
 /** The balance lines' key, which never changes. */
 const BalanceKey = memo(function BalanceKey(props: StaticPartProps) {
-  return balanceKey(props);
+  return <g ref={outOfTabOrder}>{balanceKey(props)}</g>;
 });
 
 function balanceKey({ theme }: StaticPartProps): Svgx {
@@ -484,8 +476,8 @@ function makeDraggable(
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
         "data-entrypad-handle": handle,
-        // Dragology blends every attribute but data ones, and aria-valuetext changes between strings, so it rides here (see useValueText).
-        "data-entrypad-valuetext": text,
+        // Dragology blends every attribute but data ones, and aria-valuetext changes between strings, so it goes through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
         tabIndex: 0,
         role: "slider",
         // A fixed name per handle (never two different strings); the value is in aria-valuenow, aria-valuetext and the <title>.
@@ -567,6 +559,8 @@ function makeDraggable(
               {...(on && { "aria-pressed": "true" })}
             >
               <title>{`${t === "finance" ? "Finance" : "Operating"} lease${on ? ", in force" : editable ? ". Press to state this type on the lease line." : ""}`}</title>
+              {/* At least 24 tall to point at (WCAG 2.5.8). */}
+              {hitArea(0, -2.5, segW, 24)}
               <rect width={segW} height={19} rx={4} fill={on ? theme.accent : theme.surface} stroke={theme.accent} strokeWidth={1} />
               <text transform={translate(segW / 2, 13.5)} textAnchor="middle" fontSize={narrow ? 10.5 : 11} fontWeight={600} fill={on ? theme.surface : theme.accent}>
                 {t === "finance" ? "Finance" : "Operating"}
@@ -646,7 +640,7 @@ function makeDraggable(
           {...handleAttrs("payment", lease.payment / 100, amountStep(lease.payment, 2) / 100, axis.payTop / 100, money(lease.payment))}
         >
           <title>{`First payment, ${money(lease.payment)}${hint("payment", "up or down")}`}</title>
-          <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+          {hitArea(-12, -12, 24, 24)}
           <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
           <text transform={translate(11, -7)} fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {money(lease.payment)}
@@ -654,6 +648,7 @@ function makeDraggable(
         </g>
         <g id="lease-handle-rate" transform={translate(g.plotRight - 52, g.plotTop - 14)} dragologyZIndex={z("lease-handle-rate")} {...handleAttrs("rate", lease.rate / 100, 0, MAX_RATE / 100, formatPercent(lease.rate))}>
           <title>{`Discount rate, ${formatPercent(lease.rate)} a year${hint("rate", "up or down")}`}</title>
+          {hitArea(-52, -12, 104, 24)}
           <rect transform={translate(-52, -11)} width={104} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {`Rate ${formatPercent(lease.rate)}`}
@@ -666,6 +661,7 @@ function makeDraggable(
           {...handleAttrs("term", lease.term, months, Math.min(MAX_TERM, lease.life ?? MAX_TERM), termText)}
         >
           <title>{`Lease term, ${termText}${hint("term", "left or right")}`}</title>
+          {hitArea(-40, -12, 80, 24)}
           <rect transform={translate(-40, -10)} width={80} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {termText}
@@ -763,31 +759,6 @@ function makeDraggable(
   };
 }
 
-/**
- * Puts each handle's value text in `aria-valuetext`. Dragology blends every
- * attribute between two renders and throws on two different strings, except
- * `data-` ones, so the drawing carries the text as `data-entrypad-valuetext`
- * and this copies it across: after each render, and whenever the drawing's
- * elements or that attribute change (Dragology replaces elements as it
- * animates).
- */
-function useValueText(root: RefObject<HTMLElement | null>, drawn: boolean) {
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const copy = () => {
-      for (const handle of el.querySelectorAll("[data-entrypad-valuetext]")) {
-        const text = handle.getAttribute("data-entrypad-valuetext")!;
-        if (handle.getAttribute("aria-valuetext") !== text) handle.setAttribute("aria-valuetext", text);
-      }
-    };
-    copy();
-    const observer = new MutationObserver(copy);
-    observer.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-entrypad-valuetext"] });
-    return () => observer.disconnect();
-  }, [root, drawn]);
-}
-
 /** The schedule as a table for screen readers, like the trial balance's. */
 function ScreenReaderTable({ s, grain, date }: { s: Schedule; grain: LeaseGrain; date: string | undefined }) {
   const finance = s.type === "finance" && !s.shortTerm;
@@ -862,33 +833,19 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
-  useValueText(wrapper, leases.length > 0 && !props.staticRender);
+  const focus = useFocusKeeper(wrapper);
 
   // The scales follow the lease as it was when the drawing settled, so they hold still while a handle moves.
   const leaseKey = lease ? JSON.stringify({ ...lease, source: undefined }) : "";
   const axis = useMemo(() => (lease ? axisFor(lease, opts) : { periods: 4, top: 100, payTop: 100, expTop: 100 }), [leaseKey, opts]);
   const g = geometry(maxWidth);
 
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
-
   const setType = (t: LeaseType) => {
     if (!lease) return;
     const s = leaseSchedule(lease, opts);
     if (s.type === t && lease.type === t) return;
-    focusNext.current = `[data-entrypad-lease-type="${t}"]`;
+    // Dragology may draw the button anew while it animates the change; the focus follows it.
+    focus(`[data-entrypad-lease-type="${t}"]`);
     onBookChange?.(withLease(book, { ...lease, type: t }));
   };
 
@@ -915,7 +872,7 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
         e.stopPropagation();
         const next = nudgeLease(lease, handle, (up ? 1 : -1) * (e.shiftKey ? 10 : 1), opts.rateStep);
         if (next === lease || JSON.stringify(next) === JSON.stringify(lease)) return;
-        focusNext.current = `[data-entrypad-handle="${handle}"]`;
+        focus(`[data-entrypad-handle="${handle}"]`);
         onBookChange?.(withLease(book, next));
       },
     }),

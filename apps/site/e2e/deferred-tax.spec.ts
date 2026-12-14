@@ -73,6 +73,8 @@ test.describe("deferred tax", () => {
     await page.keyboard.press("ArrowUp");
     await expect.poll(() => copperline(page)).toBe(before.replace("rate 21%", "rate 22%"));
     await expect(handle(page, "rate-base")).toBeFocused();
+    // Each handle says its value with its unit, and a rate change its first year.
+    await expect(handle(page, "rate-base")).toHaveAttribute("aria-valuetext", "22%");
     await expect(row(page, 2026)).toContainText(taxOn(110_000, 2200));
 
     await handle(page, "rate-1").focus();
@@ -81,6 +83,7 @@ test.describe("deferred tax", () => {
     await page.keyboard.press("ArrowLeft");
     await expect.poll(() => copperline(page)).toContain("rate 26% from 2027 enacted 2026");
     await expect(handle(page, "rate-1")).toBeFocused();
+    await expect(handle(page, "rate-1")).toHaveAttribute("aria-valuetext", "26% from 2027, enacted 2026");
     await expect(row(page, 2027)).toContainText(taxOn(230_000, 2600));
     // It can't move before the year it was enacted in.
     await page.keyboard.press("ArrowLeft");

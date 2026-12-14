@@ -82,6 +82,8 @@ test.describe("contract revenue", () => {
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => contractText(page)).toBe(before.replace('obligation "Mooring" ssp 5,000', 'obligation "Mooring" ssp 5,100'));
     await expect(handle(page, "ssp-1")).toBeFocused();
+    // Each handle says its value: an amount, or a date.
+    await expect(handle(page, "ssp-1")).toHaveAttribute("aria-valuetext", "5,100.00");
     const shares = allocation(3_250_000, [3_000_000, 510_000]);
     await expect(page.locator("#contract-allocated-0")).toHaveText(shares[0]!);
     await expect(page.locator("#contract-allocated-1")).toHaveText(shares[1]!);
@@ -91,6 +93,7 @@ test.describe("contract revenue", () => {
     await expect.poll(() => block(page, "Boat and mooring")).toContain('obligation "Boat" ssp 30,000 at 2026-03-11');
     await page.keyboard.press("ArrowLeft");
     await expect.poll(() => block(page, "Boat and mooring")).toContain("at 2026-03-10");
+    await expect(handle(page, "at-0")).toHaveAttribute("aria-valuetext", "Mar 10, 2026");
 
     await handle(page, "price").focus();
     await page.keyboard.press("ArrowLeft");
@@ -151,8 +154,8 @@ test.describe("contract revenue", () => {
     await expect.poll(() => block(page, "Riverside canopy")).toContain("bill 50,000 on 2026-10-02");
     await page.keyboard.press("ArrowUp");
     await expect.poll(() => block(page, "Riverside canopy")).toContain("bill 51,000 on 2026-10-02");
-    // The dot itself: the handle's box takes in its amount label as well.
-    const from = await center(handle(page, "bill-1").locator("circle").nth(1));
+    // The dot itself (the handle's one circle): the handle's box takes in its amount label as well.
+    const from = await center(handle(page, "bill-1").locator("circle"));
     await mouseDrag(page, from, { x: from.x - 30, y: from.y });
     await expect.poll(async () => /bill 50,000 on (\d{4}-\d{2}-\d{2})\nbill 47,500/.exec(await block(page, "Riverside canopy"))?.[1]).not.toBe("2027-04-01");
     const date = /bill 50,000 on (\d{4}-\d{2}-\d{2})\nbill 47,500/.exec(await block(page, "Riverside canopy"))![1]!;

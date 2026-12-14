@@ -1,10 +1,25 @@
 import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  hitArea,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
 import { contractFigures } from "../revenue/balances.js";
 import type { ContractFigures } from "../revenue/balances.js";
@@ -241,7 +256,7 @@ interface FramesProps {
 
 /** The card, the title and each panel's box and heading, which no drag changes (Phase 0 rule 2). */
 const Frames = memo(function Frames(props: FramesProps) {
-  return frames(props);
+  return <g ref={outOfTabOrder}>{frames(props)}</g>;
 });
 
 function frames({ panels, width, height, name, caption, theme }: FramesProps): Svgx {
@@ -339,18 +354,20 @@ function makeDraggable(
     const [p1, p2, p3, p4, p5] = g.panels;
     const z = (id: string) => (draggedId === id ? "/1" : 4);
     const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
-    const handle = (key: string, label: string, value: number, min: number, max: number) => ({
+    const handle = (key: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
         "data-entrypad-handle": key,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per element; the value is in aria-valuenow and the <title>.
+        // A fixed name per element; the value is in aria-valuenow, aria-valuetext and the <title>.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
+        // The value with its unit: a changing string, so through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
       }),
     });
     const tabular: CSSProperties = { fontVariantNumeric: "tabular-nums" };
@@ -570,11 +587,11 @@ function makeDraggable(
           id="contract-handle-price"
           transform={translate(xPrice(inputs.price), p3.y + HEAD + 26)}
           dragologyZIndex={z("contract-handle-price")}
-          {...handle("price", "Fixed price", inputs.price / 100, minPrice / 100, axis.priceMax / 100)}
+          {...handle("price", "Fixed price", inputs.price / 100, minPrice / 100, axis.priceMax / 100, money(inputs.price))}
           {...(editable && { dragologyOnDrag: dragPrice })}
         >
           <title>{`Fixed price, ${money(inputs.price)}${hint("left or right", "the price")}`}</title>
-          <rect transform={translate(-10, -12)} width={20} height={24} fill="transparent" />
+          {hitArea(-12, -12, 24, 24)}
           <rect transform={translate(-3, -9)} width={6} height={18} rx={2} fill={theme.surface} stroke={theme.ink} strokeWidth={1.25} />
         </g>
         {waterfall.map(({ v, from }, k) => {
@@ -650,11 +667,11 @@ function makeDraggable(
               id={id}
               transform={translate(xSsp(a.ssp), p4.y + HEAD + i * ROW + 22.5)}
               dragologyZIndex={z(id)}
-              {...handle(`ssp-${i}`, `Standalone selling price, ${o.name}`, a.ssp / 100, 0.01, axis.sspMax / 100)}
+              {...handle(`ssp-${i}`, `Standalone selling price, ${o.name}`, a.ssp / 100, 0.01, axis.sspMax / 100, money(a.ssp))}
               {...(editable && { dragologyOnDrag: () => dragSsp(i) })}
             >
               <title>{`${o.name}: standalone selling price ${money(a.ssp)}${hint("left or right", "it")}`}</title>
-              <rect transform={translate(-10, -12)} width={20} height={24} fill="transparent" />
+              {hitArea(-12, -12, 24, 24)}
               <rect transform={translate(-3, -8)} width={6} height={16} rx={2} fill={theme.surface} stroke={theme.ink} strokeWidth={1.25} />
             </g>
           );
@@ -723,11 +740,11 @@ function makeDraggable(
                 id={id}
                 transform={translate(xDate(s.date), yRev(allocated))}
                 dragologyZIndex={z(id)}
-                {...handle(`at-${i}`, `Date satisfied, ${o.name}`, dayOf(s.date) - axis.day0, 0, axis.days)}
+                {...handle(`at-${i}`, `Date satisfied, ${o.name}`, dayOf(s.date) - axis.day0, 0, axis.days, shortDate(s.date))}
                 {...(editable && { dragologyOnDrag: () => dragAt(i, s.date) })}
               >
                 <title>{`${o.name}: satisfied on ${shortDate(s.date)}, ${money(allocated)}${hint("left or right", "the date")}`}</title>
-                <circle r={11} fill="transparent" />
+                {hitArea(-12, -12, 24, 24)}
                 <circle r={5} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
               </g>,
             ];
@@ -741,11 +758,11 @@ function makeDraggable(
                   id={id}
                   transform={translate(xDate(date), yRev(which === "start" ? 0 : allocated))}
                   dragologyZIndex={z(id)}
-                  {...handle(`${which}-${i}`, `${which === "start" ? "Start" : "End"} of the range, ${o.name}`, dayOf(date) - axis.day0, 0, axis.days)}
+                  {...handle(`${which}-${i}`, `${which === "start" ? "Start" : "End"} of the range, ${o.name}`, dayOf(date) - axis.day0, 0, axis.days, shortDate(date))}
                   {...(editable && { dragologyOnDrag: () => dragEnd(i, which) })}
                 >
                   <title>{`${o.name}: ${which === "start" ? "starts" : "ends"} ${shortDate(date)}${hint("left or right", "the date")}`}</title>
-                  <rect transform={translate(-10, -10)} width={20} height={20} fill="transparent" />
+                  {hitArea(-12, -12, 24, 24)}
                   <rect transform={translate(-4.5, -4.5)} width={9} height={9} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
                 </g>
               );
@@ -758,11 +775,11 @@ function makeDraggable(
                 id={id}
                 transform={translate(xDate(p.date), yRev((allocated * p.bp) / 10_000))}
                 dragologyZIndex={z(id)}
-                {...handle(`progress-${i}-${k}`, `Progress ${k + 1}, ${o.name}`, p.bp / 100, 0, 100)}
+                {...handle(`progress-${i}-${k}`, `Progress ${k + 1}, ${o.name}`, p.bp / 100, 0, 100, `${pct(p.bp)} complete`)}
                 {...(editable && { dragologyOnDrag: () => dragProgress(i, k) })}
               >
                 <title>{`${o.name}: ${pct(p.bp)} complete at ${shortDate(p.date)}${hint("up or down", "the progress")}`}</title>
-                <rect transform={translate(-10, -10)} width={20} height={20} fill="transparent" />
+                {hitArea(-12, -12, 24, 24)}
                 <path d="M0 -6L6 0L0 6L-6 0Z" fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
                 <text transform={translate(0, -10)} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={theme.ink}>
                   {pct(p.bp)}
@@ -781,11 +798,11 @@ function makeDraggable(
               id={id}
               transform={translate(xDate(b.date), yRev(upTo))}
               dragologyZIndex={z(id)}
-              {...handle(`bill-${k}`, `Bill ${k + 1}`, b.amount / 100, 0.01, axis.revenueMax / 100)}
+              {...handle(`bill-${k}`, `Bill ${k + 1}`, b.amount / 100, 0.01, axis.revenueMax / 100, `${money(b.amount)} on ${shortDate(b.date)}`)}
               {...(editable && { dragologyOnDrag: () => dragBill(k) })}
             >
               <title>{`Billed ${money(b.amount)} on ${shortDate(b.date)}${editable ? ". Drag it, or press the left or right arrow keys, to change the date, and up or down to change the amount." : ""}`}</title>
-              <circle r={11} fill="transparent" />
+              {hitArea(-12, -12, 24, 24)}
               <circle r={4.5} fill={theme.muted} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(-7, -8)} textAnchor="end" fontSize={10} fill={theme.muted} style={tabular}>
                 {crowded ? "" : formatCents(b.amount, 0)}
@@ -835,19 +852,6 @@ function posCol(p: Rect, c: number): number {
   const right = p.x + 10 + width;
   return c === 3 ? right : right - position - (2 - c) * amount;
 }
-
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 
 /** The figures as tables, for screen readers: the allocation, and the position at each date the contract names, each year end it runs past and `asOf`. */
 function Tables({ name, inputs, figures, asOf }: { name: string; inputs: ContractInputs; figures: ContractFigures; asOf: string | undefined }): ReactElement {
@@ -996,7 +1000,7 @@ export function ContractRevenue(props: ContractRevenueProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focus = useFocusKeeper(wrapper);
 
   const findings = useMemo(() => {
     if (!showDiagnostics) return [];
@@ -1006,20 +1010,6 @@ export function ContractRevenue(props: ContractRevenueProps) {
   const axis = useMemo(() => axisFor(inputs, options), [inputs, options]);
   const figures = useMemo(() => contractFigures(inputs, options), [inputs, options]);
   const g = layout(maxWidth, inputs, axis.yearEnds.length + 2);
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
 
   const handlers = {
     ...(editable && {
@@ -1042,7 +1032,8 @@ export function ContractRevenue(props: ContractRevenueProps) {
         e.stopPropagation();
         const next = nudge(inputs, key, up, horizontal, e.shiftKey ? 10 : 1, axis, options);
         if (!next) return;
-        focusNext.current = `[data-entrypad-handle="${key}"]`;
+        // Dragology may draw the handle anew while it animates the change; the focus follows it.
+        focus(`[data-entrypad-handle="${key}"]`);
         onChange?.(next);
       },
     }),

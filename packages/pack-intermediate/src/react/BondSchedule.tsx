@@ -4,12 +4,17 @@ import {
   amountStep,
   closestWith,
   DRAG_HANDLE,
+  hitArea,
   KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
   resolveTheme,
+  SR_ONLY,
   squiggle,
   staticSvg,
   useDragReporter,
   useFindings,
+  useFocusKeeper,
   useHighlight,
   viewBook,
   VisualShell,
@@ -76,19 +81,6 @@ const gainWords = (gain: number, label = false) =>
   gain === 0 ? (label ? "No gain or loss" : "no gain or loss") : `${label ? (gain < 0 ? "Loss" : "Gain") : gain < 0 ? "a loss of" : "a gain of"} ${money(Math.abs(gain))}`;
 const percentOf = (num: bigint, den: bigint) => `${formatDecimal(fraction(num * 100n, den), 2)}%`;
 const FIGURES: CSSProperties = { fontVariantNumeric: "tabular-nums" };
-
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 
 /** The smallest of 1, 2, 2.5 or 5 times a power of ten that is at least `n`. */
 function niceCeil(n: number): number {
@@ -289,7 +281,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the bond does (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, width, theme }: TitleProps): Svgx {
@@ -442,7 +434,7 @@ function makeDraggable(
     const position = showNow && date! < s.maturity ? bondAt(s, date!) : undefined;
 
     const z = (id: string) => (draggedId === id ? "/1" : 5);
-    const handleAttrs = (handle: BondHandle, label: string, value: number, min: number, max: number, retirement?: number | "new") => ({
+    const handleAttrs = (handle: BondHandle, label: string, value: number, min: number, max: number, text: string, retirement?: number | "new") => ({
       ...(can(handle) && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
@@ -450,11 +442,13 @@ function makeDraggable(
         ...(retirement !== undefined && { "data-entrypad-retire": String(retirement) }),
         tabIndex: 0,
         role: "slider",
-        // A fixed name per handle (rule 6: never two different strings); the value is in aria-valuenow and the <title>.
+        // A fixed name per handle (rule 6: never two different strings); the value is in aria-valuenow, aria-valuetext and the <title>.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
+        // The value with its unit: a changing string, so through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
         dragologyOnDrag: () => dragHandle(d, state, bond, handle, g, rateStep, dayCount, retirement),
       }),
     });
@@ -579,9 +573,11 @@ function makeDraggable(
             id="bond-handle-yield"
             transform={translate(g.plotRight - 54, g.plotTop - 14)}
             dragologyZIndex={z("bond-handle-yield")}
-            {...handleAttrs("yield", HANDLE_NAMES.yield, bond.yield / 100, 0, MAX_RATE / 100)}
+            {...handleAttrs("yield", HANDLE_NAMES.yield, bond.yield / 100, 0, MAX_RATE / 100, formatPercent(bond.yield))}
           >
             <title>{`Yield, ${formatPercent(bond.yield)} a year${can("yield") ? hint("yield", "up or down") : ""}`}</title>
+            {/* At least 24 tall to point at (WCAG 2.5.8). */}
+            {hitArea(-54, -12, 108, 24)}
             <rect transform={translate(-54, -11)} width={108} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
             <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Yield ${formatPercent(bond.yield)}`}
@@ -592,10 +588,10 @@ function makeDraggable(
             id="bond-handle-price"
             transform={translate(xAt(points[0]![0]), yAt(s.carrying))}
             dragologyZIndex={z("bond-handle-price")}
-            {...handleAttrs("price", HANDLE_NAMES.price, s.price / 100, 0, axis.hi / 100)}
+            {...handleAttrs("price", HANDLE_NAMES.price, s.price / 100, 0, axis.hi / 100, money(s.price))}
           >
             <title>{`Issue price, ${money(s.price)}${can("price") ? hint("price", "up or down") : ""}`}</title>
-            <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+            {hitArea(-12, -12, 24, 24)}
             <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
             <text transform={translate(12, -8)} fontSize={12} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Price ${money(s.price)}`}
@@ -606,9 +602,10 @@ function makeDraggable(
           id="bond-handle-coupon"
           transform={translate(g.plotRight - (g.narrow ? 170 : 176), g.plotTop - 14)}
           dragologyZIndex={z("bond-handle-coupon")}
-          {...handleAttrs("coupon", HANDLE_NAMES.coupon, bond.coupon / 100, 0, MAX_RATE / 100)}
+          {...handleAttrs("coupon", HANDLE_NAMES.coupon, bond.coupon / 100, 0, MAX_RATE / 100, formatPercent(bond.coupon))}
         >
           <title>{`Coupon rate, ${formatPercent(bond.coupon)} a year${can("coupon") ? hint("coupon rate", "up or down") : ""}`}</title>
+          {hitArea(-58, -12, 116, 24)}
           <rect transform={translate(-58, -11)} width={116} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {`Coupon ${formatPercent(bond.coupon)}`}
@@ -618,9 +615,10 @@ function makeDraggable(
           id="bond-handle-term"
           transform={translate(xAt(bond.term), base)}
           dragologyZIndex={z("bond-handle-term")}
-          {...handleAttrs("term", HANDLE_NAMES.term, bond.term, minTerm(bond), MAX_TERM)}
+          {...handleAttrs("term", HANDLE_NAMES.term, bond.term, minTerm(bond), MAX_TERM, formatTerm(bond.term))}
         >
           <title>{`Term, ${formatTerm(bond.term)}, maturing ${shortDate(s.maturity)}${hint("term", "left or right")}`}</title>
+          {hitArea(-40, -12, 80, 24)}
           <rect transform={translate(-40, -10)} width={80} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatTerm(bond.term)}
@@ -641,10 +639,10 @@ function makeDraggable(
               id={`bond-retire-${i}`}
               transform={translate(xAt(m), g.trackY)}
               dragologyZIndex={z(`bond-retire-${i}`)}
-              {...handleAttrs("retire", `Retirement ${i + 1}`, m, firstRetire, bond.term, i)}
+              {...handleAttrs("retire", `Retirement ${i + 1}`, m, firstRetire, bond.term, shortDate(r.on), i)}
             >
               <title>{`Retirement ${i + 1}: ${money(r.face)} of face on ${shortDate(r.on)} for ${money(r.price)}${shownR ? `, ${gainWords(shownR.gain)}` : ""}${can("retire") ? ". Drag it, or press the left or right arrow keys, to move it a month at a time; to maturity removes it." : ""}`}</title>
-              <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+              {hitArea(-12, -12, 24, 24)}
               <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={theme.accent} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(0, 22)} textAnchor="middle" fontSize={10.5} fill={theme.ink}>
                 {monthYear(r.on)}
@@ -657,10 +655,10 @@ function makeDraggable(
             id="bond-retire-new"
             transform={translate(xAt(bond.term), g.trackY)}
             dragologyZIndex={z("bond-retire-new")}
-            {...handleAttrs("retire", "Add a retirement", bond.term, firstRetire, bond.term, "new")}
+            {...handleAttrs("retire", "Add a retirement", bond.term, firstRetire, bond.term, `At maturity, ${shortDate(s.maturity)}`, "new")}
           >
             <title>Add a retirement: drag it left, or press the left arrow key, to retire what is left of the face before maturity, at its carrying amount.</title>
-            <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+            {hitArea(-12, -12, 24, 24)}
             <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           </g>
         )}
@@ -835,25 +833,11 @@ export function BondSchedule(props: BondScheduleProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focus = useFocusKeeper(wrapper);
 
   const schedule = useMemo(() => (bond ? bondSchedule(bond, { method, dayCount }) : undefined), [bond, method, dayCount]);
   const axis = useMemo(() => (bond ? axisFor(bond, schedule, method) : { months: 24, lo: 0, hi: 100, barTop: 100 }), [bond, schedule, method]);
   const g = geometry(maxWidth);
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may still replace the element while it animates the change, so try for a few frames.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      el?.focus();
-      if (document.activeElement !== el && ++tries < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
 
   const handlers = {
     ...(editable && {
@@ -875,8 +859,8 @@ export function BondSchedule(props: BondScheduleProps) {
           const count = next.retire?.length ?? 0;
           // A new retirement takes the next place; one moved to maturity is gone, so focus goes to the add marker.
           const target = retirement === "new" ? count - 1 : count < (bond.retire?.length ?? 0) ? "new" : retirement;
-          focusNext.current = `[data-entrypad-retire="${target}"]`;
-        } else focusNext.current = `[data-entrypad-handle="${handle}"]`;
+          focus(`[data-entrypad-retire="${target}"]`);
+        } else focus(`[data-entrypad-handle="${handle}"]`);
         onBookChange?.(withBond(book, next));
       },
     }),

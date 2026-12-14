@@ -1,10 +1,25 @@
 import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  hitArea,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { applyRate, footCents, formatPercent } from "../rates.js";
 import { deferredTax, effectiveRate, formatRatio } from "../tax/deferred.js";
@@ -67,17 +82,6 @@ interface TState {
 const MAX_W = 760;
 const ROW_H = 20;
 const GRID_ROW_H = 34;
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 const FIGURES: CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
 /** The smallest of 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten that is at least `n`. */
@@ -208,6 +212,8 @@ function scale(s: Section, top: number, bottom: number) {
 }
 
 const money = (cents: number) => formatCents(cents, 2);
+/** A figure as a screen reader should say it: "negative 48,000.00" rather than "(48,000.00)". */
+const spoken = (cents: number) => (cents < 0 ? `negative ${money(-cents)}` : money(cents));
 
 interface TitleProps {
   name: string;
@@ -218,7 +224,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the block's name or years do (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
@@ -358,18 +364,20 @@ function makeDraggable(
     const labelEvery = Math.ceil(36 / slot);
     const z = (id: string) => (draggedId === id ? "/1" : 4);
     const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
-    const slider = (handle: string, label: string, value: number, min: number, max: number) => ({
+    const slider = (handle: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per element; the value is in aria-valuenow and the <title>.
+        // A fixed name per element; the value is in aria-valuenow, aria-valuetext and the <title>.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
+        // The value with its unit: a changing string, so through a data attribute (see mirroredAria).
+        ...mirroredAria("valuetext", text),
       }),
     });
 
@@ -525,10 +533,12 @@ function makeDraggable(
           id="tax-handle-base"
           transform={translate(g.plotLeft + 30, yRate(baseRate.bp))}
           dragologyZIndex={z("tax-handle-base")}
-          {...slider("rate-base", "Base tax rate", baseRate.bp / 100, 0, axis.rateMax / 100)}
+          {...slider("rate-base", "Base tax rate", baseRate.bp / 100, 0, axis.rateMax / 100, formatPercent(baseRate.bp))}
           {...(editable && { dragologyOnDrag: () => dragValue(d, state, baseRate.bp, perBp, rateStep, [0, Math.min(10_000, axis.rateMax)], true, (v) => withRate(inputs, base, { bp: v })) })}
         >
           <title>{`Base tax rate, ${formatPercent(baseRate.bp)}, for every year without a rate change${hint("up or down", "it")}`}</title>
+          {/* At least 24 tall to point at (WCAG 2.5.8). */}
+          {hitArea(-28, -12, 56, 24)}
           <rect transform={translate(-28, -10)} width={56} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatPercent(baseRate.bp)}
@@ -544,10 +554,11 @@ function makeDraggable(
               id={id}
               transform={translate(xYear(shown - first), yRate(r.bp))}
               dragologyZIndex={z(id)}
-              {...slider(`rate-${i}`, `Rate change ${inputs.rates.slice(0, i + 1).filter((x) => x.from !== undefined).length}`, r.bp / 100, 0, axis.rateMax / 100)}
+              {...slider(`rate-${i}`, `Rate change ${inputs.rates.slice(0, i + 1).filter((x) => x.from !== undefined).length}`, r.bp / 100, 0, axis.rateMax / 100, label)}
               {...(editable && { dragologyOnDrag: () => dragMarker(d, state, i, perBp, slot, rateStep) })}
             >
               <title>{`Rate change: ${label}${editable ? ". Drag it up or down, or press the up or down arrow keys, to change the rate; drag it across, or press the left or right arrow keys, to change the first year it applies to." : ""}`}</title>
+              {hitArea(-24, -12, 48, 24)}
               <rect transform={translate(-24, -10)} width={48} height={20} rx={4} fill={theme.accent} />
               <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.surface}>
                 {formatPercent(r.bp)}
@@ -636,7 +647,7 @@ function makeDraggable(
               id={id}
               transform={translate(x0, 0)}
               dragologyZIndex={z(id)}
-              {...(draggable && slider(`pretax-${i}`, `Pretax income, ${y.year}`, y.pretax / 100, -axis.bridgeBottom / 100, axis.bridgeTop / 100))}
+              {...(draggable && slider(`pretax-${i}`, `Pretax income, ${y.year}`, y.pretax / 100, -axis.bridgeBottom / 100, axis.bridgeTop / 100, spoken(y.pretax)))}
               {...(draggable && {
                 dragologyOnDrag: () => dragValue(d, state, value, perCentBridge, axis.pretaxStep, [-axis.bridgeBottom, axis.bridgeTop], false, (v) => withPretax(inputs, i, v)),
               })}
@@ -688,7 +699,7 @@ function makeDraggable(
               id={id}
               transform={translate(x0 + balW, 0)}
               dragologyZIndex={z(id)}
-              {...slider(`allowance-${i}`, `Valuation allowance, ${y.year}`, y.allowance / 100, 0, axis.balTop / 100)}
+              {...slider(`allowance-${i}`, `Valuation allowance, ${y.year}`, y.allowance / 100, 0, axis.balTop / 100, money(y.allowance))}
               {...(editable && {
                 dragologyOnDrag: () => dragValue(d, state, y.allowance, perCentBal, axis.allowanceStep, [0, axis.balTop], false, (v) => withAllowance(inputs, i, v)),
               })}
@@ -897,7 +908,7 @@ export function DeferredTax(props: DeferredTaxProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focus = useFocusKeeper(wrapper);
   const count = inputs.lastYear - inputs.firstYear + 1;
   const [chosen, setChosen] = useState(() => clamp((props.year ?? inputs.firstYear) - inputs.firstYear, 0, count - 1));
   const selected = clamp(chosen, 0, count - 1);
@@ -911,25 +922,6 @@ export function DeferredTax(props: DeferredTaxProps) {
   const axis = useMemo(() => axisFor(result), [result]);
   const { rateStep } = taxSettings(settings);
   const g = geometry(maxWidth, count, result.tracks.some((t) => t.kind === "depreciation"), inputs.differences.length > 0, Math.max(1, inputs.differences.length));
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may replace the element more than once while it animates the change (and redraws when
-    // the findings change), so for about a second focus goes back to it whenever it is lost; it stops
-    // as soon as focus is somewhere else on purpose.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      const active = document.activeElement;
-      const lost = !active || active === document.body || !active.isConnected || (active !== el && active.matches(selector));
-      if (active !== el && !lost) return;
-      if (el && active !== el) el.focus();
-      if (++tries < 60) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
 
   /** The inputs after one arrow key press on a handle, or undefined when nothing would change. */
   const nudge = (handle: string, key: string, shift: boolean): DeferredTaxInputs | undefined => {
@@ -978,7 +970,8 @@ export function DeferredTax(props: DeferredTaxProps) {
         e.preventDefault();
         e.stopPropagation();
         if (!next) return;
-        focusNext.current = `[data-entrypad-handle="${handle}"]`;
+        // Dragology may draw the handle anew while it animates the change; the focus follows it.
+        focus(`[data-entrypad-handle="${handle}"]`);
         onChange?.(next);
       },
     }),

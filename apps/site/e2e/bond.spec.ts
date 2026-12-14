@@ -70,6 +70,8 @@ test.describe("bond schedule", () => {
     await page.keyboard.press("ArrowUp");
     await expect.poll(() => line(page, "Series A notes")).toBe(before.replace("yield 10%", "yield 10.25%"));
     await expect(handle(page, "yield")).toBeFocused();
+    // Each handle says its value with its unit.
+    await expect(handle(page, "yield")).toHaveAttribute("aria-valuetext", "10.25%");
     await expect(page.locator("#bond-price")).not.toContainText("92,278.27");
     await page.keyboard.press("Shift+ArrowDown");
     await expect.poll(() => line(page, "Series A notes")).toBe(before.replace("yield 10%", "yield 7.75%"));
@@ -88,6 +90,7 @@ test.describe("bond schedule", () => {
     await handle(page, "term").focus();
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => line(page, "Series A notes")).toBe(before.replace("term 5 years", "term 6 years"));
+    await expect(handle(page, "term")).toHaveAttribute("aria-valuetext", "6 years");
     await expect(page.locator('#bond [id^="bond-row-"][id$="-0"]')).toHaveCount(12);
     // Everything else in the file is as it was.
     expect((await text(page)).replace(before.replace("term 5 years", "term 6 years"), before)).toBe(original);
