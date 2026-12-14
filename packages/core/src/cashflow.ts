@@ -1,4 +1,5 @@
 import type { AccountGroup } from "./groups.js";
+import { packsVersion, registeredPacks } from "./packs.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -238,6 +239,40 @@ function adder(book: Book) {
 }
 
 const total = (lines: { amount: number }[]) => lines.reduce((sum, l) => sum + l.amount, 0);
+
+/**
+ * The indirect method's adjustments with each registered pack's groups
+ * (`Pack.cashFlowAdjustments`) netted into one line with the group's label,
+ * in the place of its first account. The first group to claim an account
+ * takes it; a line that nets to nothing is left out.
+ */
+function named(book: Book, lines: StatementLine[]): StatementLine[] {
+  const groups = registeredPacks().flatMap((p) => p.cashFlowAdjustments ?? []);
+  if (!groups.length) return lines;
+  const groupOf = new Map<string, number>();
+  groups.forEach((g, i) => {
+    for (const id of g.accounts(book)) if (!groupOf.has(id)) groupOf.set(id, i);
+  });
+  const out: StatementLine[] = [];
+  const placed = new Map<number, StatementLine & { accounts: Account[] }>();
+  for (const line of lines) {
+    const g = groupOf.get(line.account.id);
+    if (g === undefined) {
+      out.push(line);
+      continue;
+    }
+    const at = placed.get(g);
+    if (at) {
+      at.amount += line.amount;
+      at.accounts.push(line.account);
+    } else {
+      const first = { account: line.account, amount: line.amount, label: groups[g]!.label, accounts: [line.account] };
+      placed.set(g, first);
+      out.push(first);
+    }
+  }
+  return out.filter((l) => l.amount !== 0).map((l) => (l.accounts && l.accounts.length < 2 ? { account: l.account, amount: l.amount, ...(l.label && { label: l.label }) } : l));
+}
 
 /**
  * Pairs the parts of `xs` with the parts of `ys` that go the other way, in
@@ -517,7 +552,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const { netIncome } = incomeStatement(book, at);
   const indirect: IndirectOperating = {
     netIncome,
-    adjustments: adjustments.lines(),
+    adjustments: named(book, adjustments.lines()),
     currentAssets: currentAssets.lines(),
     currentLiabilities: currentLiabilities.lines(),
     total: 0,
@@ -535,7 +570,8 @@ function analysed(book: Book, at: number | undefined, settings: EntrypadSettings
     split: settings.cashFlow?.splitEntries !== false,
     trace: settings.cashFlow?.traceBalances !== false,
   };
-  const key = `${+o.infer}${+o.split}${+o.trace}`;
+  // A pack registered or removed can rename the adjustments, so its version is part of the key.
+  const key = `${+o.infer}${+o.split}${+o.trace}:${packsVersion()}`;
   let analyse = analyses.get(key);
   if (!analyse) analyses.set(key, (analyse = memo((b: Book, a: At) => compute(b, a, o))));
   return analyse(book, at);

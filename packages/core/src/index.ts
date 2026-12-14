@@ -19,6 +19,7 @@ export type {
   BalanceSheetAt,
   BalanceSheetPart,
   BlockReader,
+  CashFlowAdjustmentGroup,
   DirectiveReader,
   KeywordReader,
   ModelSubject,

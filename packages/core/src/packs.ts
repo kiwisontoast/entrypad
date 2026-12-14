@@ -175,6 +175,21 @@ export interface Pack {
    * `balanceSheet.splitBalances` is off.
    */
   balanceSheetParts?: (book: Book, at: BalanceSheetAt) => readonly BalanceSheetPart[];
+  /**
+   * Names for noncash adjustments in the indirect method. Core lists each
+   * adjustment under the account its entry posts it from; a group nets the
+   * adjustments of its accounts into one line with its label, such as
+   * "Deferred income taxes", in the place of the first. Totals don't change.
+   */
+  cashFlowAdjustments?: readonly CashFlowAdjustmentGroup[];
+}
+
+/** One named line of the indirect method's noncash adjustments (see `Pack.cashFlowAdjustments`). */
+export interface CashFlowAdjustmentGroup {
+  /** What the line is called, as a statement prints it. */
+  label: string;
+  /** The ids of the accounts whose adjustments the line nets together, for a book. An account no earlier group claims is this group's. */
+  accounts: (book: Book) => readonly string[];
 }
 
 /** Core's own directive keywords, which no pack can take. How each starts its line is in parse/classify.ts. */

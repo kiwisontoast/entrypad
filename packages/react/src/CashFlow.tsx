@@ -172,7 +172,7 @@ const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total 
 /** The indirect method's adjustments, in the order they are drawn. */
 function indirectAdjustments(op: IndirectOperating) {
   return [
-    ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.account.name, amount: l.amount })),
+    ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.label ?? l.account.name, amount: l.amount })),
     ...op.currentAssets.map((l) => ({ id: `cf-ca-${l.account.id}`, text: `${l.amount < 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
     ...op.currentLiabilities.map((l) => ({ id: `cf-cl-${l.account.id}`, text: `${l.amount > 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
   ];

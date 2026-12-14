@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cashFlow, cashSections } from "./cashflow.js";
 import { diagnose } from "./diagnose.js";
 import { applyChanges, bookChanges } from "./edit.js";
 import { parse } from "./parse/parse.js";
+import type { Pack } from "./packs.js";
+import { unregisterPack } from "./packs.js";
+import { registerPack } from "./register.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import type { Book } from "./types.js";
 import { ledger } from "./views.js";
@@ -700,5 +703,86 @@ describe("inferred-cash-section", () => {
 
   it("can be turned off", () => {
     expect(hints(b, setSetting(defaultSettings(), "diagnostics.inferred-cash-section", "off"))).toEqual([]);
+  });
+});
+
+describe("noncash adjustments a pack names", () => {
+  const book = read(`account "Discount on Bonds Payable" liability contra "Bonds Payable"
+account "Deferred Tax Liability" liability group long-term-liabilities
+open Cash 20,000
+open Equipment 100,000
+open Discount on Bonds Payable 5,000
+open Bonds Payable 100,000
+open Common Stock 25,000
+
+Jun 30 Semiannual bond interest
+  Interest Expense   4,200
+      Cash                         4,000
+      Discount on Bonds Payable      200
+
+Jul 5 Sales: Cash 30,000 / Sales Revenue 30,000
+
+Dec 31 Depreciation: Depreciation Expense 2,000 / Accumulated Depreciation, Equipment 2,000
+
+Dec 31 Income taxes   [adjusting]
+  Income Tax Expense   5,000
+      Income Taxes Payable          4,400
+      Deferred Tax Liability          600
+`);
+  const pack: Pack = {
+    id: "named",
+    cashFlowAdjustments: [
+      { label: "Deferred income taxes", accounts: () => ["income-tax-expense", "deferred-tax-liability"] },
+      { label: "Amortization of bond discount", accounts: (b) => b.chart.filter((a) => a.id.startsWith("discount-on-")).map((a) => a.id) },
+    ],
+  };
+  afterEach(() => unregisterPack(pack.id));
+
+  it("lists each adjustment under its account until a pack names it", () => {
+    // In chart order: the declared discount account comes after core's.
+    expect(amounts(cashFlow(book, "indirect").operating.adjustments)).toEqual([
+      ["depreciation-expense", 2_000_00],
+      ["income-tax-expense", 600_00],
+      ["discount-on-bonds-payable", 200_00],
+    ]);
+  });
+
+  it("nets a pack's accounts into one line with its label, in the place of the first, and changes no total", () => {
+    const before = cashFlow(book, "indirect").operating;
+    registerPack(pack);
+    const after = cashFlow(book, "indirect").operating;
+    expect(after.adjustments.map((l) => [l.label ?? l.account.name, l.amount])).toEqual([
+      ["Depreciation Expense", 2_000_00],
+      ["Deferred income taxes", 600_00],
+      ["Amortization of bond discount", 200_00],
+    ]);
+    expect(after.total).toBe(before.total);
+    expect(after.adjustments.reduce((s, l) => s + l.amount, 0)).toBe(before.adjustments.reduce((s, l) => s + l.amount, 0));
+    for (let at = 0; at <= book.entries.length; at++) {
+      expect(cashFlow(book, "indirect", at).operating.total, `after ${at}`).toBe(cashFlow(book, "direct", at).operating.total);
+      expect(cashFlow(book, "indirect", at).netChange, `after ${at}`).toBe(cashFlow(book, "direct", at).netChange);
+    }
+    unregisterPack(pack.id);
+    expect(cashFlow(book, "indirect").operating.adjustments.map((l) => l.label)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("lists every account a named line nets together when there are several, and drops a line that nets to nothing", () => {
+    registerPack({ id: "named", cashFlowAdjustments: [{ label: "Bonds and taxes", accounts: () => ["discount-on-bonds-payable", "income-tax-expense"] }] });
+    const lines = cashFlow(book, "indirect").operating.adjustments;
+    expect(lines.map((l) => [l.label ?? l.account.name, l.amount, l.accounts?.map((a) => a.id)])).toEqual([
+      ["Depreciation Expense", 2_000_00, undefined],
+      ["Bonds and taxes", 800_00, ["income-tax-expense", "discount-on-bonds-payable"]],
+    ]);
+    unregisterPack("named");
+    const even = read(`open Cash 1,000
+open Equipment 1,000
+open Common Stock 2,000
+
+Jan 9 Depreciation: Depreciation Expense 100 / Accumulated Depreciation, Equipment 100
+
+Jan 10 Reverse it: Accumulated Depreciation, Equipment 100 / Depreciation Expense 100
+`);
+    registerPack({ id: "named", cashFlowAdjustments: [{ label: "Nothing", accounts: () => ["depreciation-expense"] }] });
+    expect(cashFlow(even, "indirect").operating.adjustments).toEqual([]);
   });
 });
