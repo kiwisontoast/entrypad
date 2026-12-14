@@ -215,6 +215,96 @@ function Npv({ text, setText }: { text: string; setText: (text: string) => void 
 In Markdown, `registerBlockVisuals(financeVisuals)` from `@entrypad/markdown` lets `entrypad` blocks show them; do it, with `registerPack`, both where the page is rendered and in the browser bundle that calls `hydrateEntrypad`. A block draws each named visual once, for the subject its first `show` line picks.
 
 <!-- /not-on-site -->
+<!-- not-on-site -->
+## Intermediate visuals
+
+The intermediate pack, `@entrypad/pack-intermediate`, adds visuals for the lines and blocks it reads. Register the pack with core before reading any text; its visuals are in `@entrypad/pack-intermediate/react`, and `intermediateVisuals` maps their show names to `PackVisual`s, exactly as `financeVisuals` does for the finance pack (see "Drawing a show line" above). They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw. Figures always show cents.
+
+| Show name | Component | What it draws |
+| --- | --- | --- |
+| `lease` | `LeaseSchedule` | A `lease` line in the book: its classification and schedule. |
+| `bond` | `BondSchedule` | A `bond` line in the book: its carrying amount, interest and retirements. |
+| `deferred-tax` | `DeferredTax` | A `deferred-tax` block: current and deferred tax, year by year. |
+| `contract` | `ContractRevenue` | A `contract` block: the five steps of revenue recognition and the contract balance. |
+
+```tsx
+import { registerPack } from "@entrypad/core";
+import { financePack } from "@entrypad/pack-finance";
+import { financeVisuals } from "@entrypad/pack-finance/react";
+import { intermediatePack } from "@entrypad/pack-intermediate";
+import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+
+registerPack(financePack);
+registerPack(intermediatePack);
+
+// One map for a page that draws whatever a file's show lines name.
+const packVisuals = { ...financeVisuals, ...intermediateVisuals };
+```
+
+In Markdown, register them with `registerBlockVisuals(intermediateVisuals)`, as for the finance pack.
+
+### LeaseSchedule
+
+A lease's schedule, from the lessee's side: the five classification tests and the classification in force, the liability and the right-of-use asset over the lease with the payments beneath, the expense by lease year against what the other classification would give, and a table by lease year or by period. At the book's end it gives the current and long-term portions of the liability.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `book` | `Book` | The book whose `lease` lines it draws. It also takes `onBookChange`, `at`, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, as every visual does. |
+| `lease` | `string` | The lease to show, by id or name. By default the book's first; with several, a menu picks another. |
+| `grain` | `"year"` or `"period"` | A row for each lease year or each payment period. By default `display.leaseGrain`; a switch on the visual changes it. |
+| `settings` | `EntrypadSettings` | The settings the text was read with, for the classification thresholds, `lease.shortTerm`, `lease.rateStep` and `display.leaseGrain`. |
+| `controls` | `boolean` | Show the lease menu and the rows switch. On by default; exports leave them out. |
+
+- Drag the first payment up or down, the rate up or down in steps of `lease.rateStep` (0.25% by default), or the term left or right a payment period at a time. The arrow keys do the same on a focused handle; hold Shift for ten steps.
+- Press Finance or Operating to state the type on the lease line.
+
+Each change goes back into the lease's line through `onBookChange` and `bookChanges`.
+
+### BondSchedule
+
+A bond's carrying amount from the issue price to face at maturity, with each retirement as a step down labelled with its gain or loss; the coupon against interest expense in each period; the price, the discount or premium and the effective rate; and the schedule as a table.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `book` | `Book` | The book whose `bond` lines it draws. It also takes `onBookChange`, `at`, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, as every visual does. |
+| `bond` | `string` | The bond to show, by id or name. By default the book's first; with several, a menu picks another. |
+| `settings` | `EntrypadSettings` | The settings the text was read with, for `bond.amortization`, `bond.dayCount` and `bond.rateStep`. |
+| `controls` | `boolean` | Show the bond menu and the switch between effective interest and straight-line. On by default; exports leave them out. |
+
+- Drag the yield (or the price, on a line with a price) and the coupon rate up or down in steps of `bond.rateStep`, and the term left or right a year at a time.
+- Drag a retirement marker a month at a time; to maturity, it is removed. The open marker at maturity adds a retirement of the face still outstanding.
+- Every handle moves with the arrow keys too, Shift for ten steps.
+
+### DeferredTax
+
+A `deferred-tax` block year by year: the tax rates, book against tax depreciation for a linked asset, the temporary differences, the bridge from pretax to taxable income, the deferred tax balances with how each year end's balance reverses, and current and deferred tax expense with the effective rate.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `model` | `Model<DeferredTaxInputs>` | The `deferred-tax` block, from `parse(text).models`. |
+| `book` | `Book` | The book in the same file, for pretax income written as `book` and for a linked asset's book depreciation. |
+| `onChange` | `(inputs: DeferredTaxInputs) => void` | Called with the block's new inputs when a drag or key press changes them. `deferredTaxChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
+| `settings` | `EntrypadSettings` | The settings the text was read with, for `deferredTax.rateStep` and, for a linked asset, `schedules.firstMonth`. |
+| `year` | `number` | The year end the reversal grid shows at first. By default the first year. |
+| `controls` | `boolean` | Show the buttons that pick the reversal grid's year end. On by default; exports leave them out. |
+
+- Drag the base rate or a rate change up or down in steps of `deferredTax.rateStep` (1% by default), and a rate change across to move its first year.
+- Drag a year's pretax income (unless it is taken from the book) or valuation allowance up or down. Every handle moves with the arrow keys too, Shift for ten steps.
+
+### ContractRevenue
+
+A `contract` block as the five steps side by side (stacked on a phone): the contract, its obligations, the transaction price, the allocation by standalone selling price, and recognition over time with the bills and the contract asset or liability.
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `model` | `Model<ContractInputs>` | The `contract` block, from `parse(text).models`. |
+| `onChange` | `(inputs: ContractInputs) => void` | Called with the contract's new inputs when a drag or key press changes them. `contractChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
+| `settings` | `EntrypadSettings` | The settings the text was read with, for `revenue.variableMethod` and `revenue.overTimeBasis`. |
+| `asOf` | `string` | An ISO date to show the contract's position at as well, such as the end of the book's period, which `intermediateVisuals.contract` passes. |
+
+- Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles.
+
+<!-- /not-on-site -->
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.

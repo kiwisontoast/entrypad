@@ -447,5 +447,7 @@ test("the components reference leaves the finance visuals out until the finance 
   await expect(page.locator("h1")).toHaveText("Entrypad components");
   await expect(page.locator("main, body").first()).toContainText("Exporting a visual");
   await expect(page.locator("body")).not.toContainText("ProjectCashFlows");
+  // The intermediate pack's visuals too, until that pack is published.
+  await expect(page.locator("body")).not.toContainText("LeaseSchedule");
   await expect(page.locator("body")).not.toContainText("not-on-site");
 });
