@@ -8,6 +8,7 @@ import type { Point } from "./helpers.js";
 /** The trial balance and the statement flow, on /visuals/, in the editor and in the embed player. */
 
 const bakeryText = readFileSync(new URL("../../../examples/sunrise-bakery.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
+const copperlineText = readFileSync(new URL("../../../examples/copperline-fabrication-2027.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
 const expected = JSON.parse(readFileSync(new URL("../../../examples/sunrise-bakery.expected.json", import.meta.url), "utf8")) as {
   trialBalance: { debits: string; credits: string; rows: Record<string, { debit?: string; credit?: string }> };
   incomeStatement: Record<string, string>;
@@ -305,6 +306,21 @@ test.describe("statement visuals in the editor", () => {
     await page.keyboard.insertText("Jan 1 x: Cash 100 / Common Stock 100\n\nshow trial-balance: Common Stock\n");
     await expect(page.locator("#tb-row-common-stock")).toBeVisible();
     await expect(page.locator("#tb-row-cash")).toHaveCount(0);
+  });
+
+  test("the balance sheet shows each lease's current portion under current liabilities and the rest under long-term liabilities", async ({ page }) => {
+    await openEditor(page, "?example=blank");
+    await page.evaluate((t) => window.__editor.setText(t), copperlineText);
+    // At 31 December 2027 the workshop owes 206,994.00, of which 45,501.74 is repaid within a year, and
+    // the truck 50,742.09, of which 14,616.65 is. Shown in whole dollars, footed so each section adds
+    // up to its rounded total: the truck's 14,616.65 shows as 14,616 and its 36,125.44 as 36,126.
+    const sheet = page.locator("#statement-flow #sf-bs");
+    await expect(sheet).toContainText("Operating lease liabilities, current45,502");
+    await expect(sheet).toContainText("Finance lease liabilities, current14,616");
+    await expect(sheet).toContainText("Total current liabilities116,504");
+    await expect(sheet).toContainText("Operating Lease Liability161,492");
+    await expect(sheet).toContainText("Finance Lease Liability36,126");
+    await expect(sheet).toContainText("Total liabilities507,879");
   });
 });
 

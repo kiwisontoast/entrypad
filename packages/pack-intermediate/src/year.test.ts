@@ -9,7 +9,7 @@ import { bondsOf } from "./bond/read.js";
 import { bondSchedule } from "./bond/schedule.js";
 import { bondSettings } from "./bond/settings.js";
 import { leasesOf } from "./lease/read.js";
-import { leaseSchedule } from "./lease/schedule.js";
+import { leasePortions, leaseSchedule } from "./lease/schedule.js";
 import { leaseSettings } from "./lease/settings.js";
 import { contractFigures } from "./revenue/balances.js";
 import type { ContractInputs } from "./revenue/read.js";
@@ -136,6 +136,25 @@ describe("the Copperline Fabrication year", () => {
       totalEquity: bs.totalEquity,
       totalLiabilitiesAndEquity: bs.totalLiabilitiesAndEquity,
     }).toEqual(allCents(expected.balanceSheet));
+    // Each lease's current portion on a line of its own under current liabilities; the rest stays on the liability's account.
+    const [workshop, truck] = expected.leases.map((l) => l.atYearEnd);
+    const lines = bs.liabilities.map((s) => [s.id, s.lines.filter((l) => l.label || /Lease Liability/.test(l.account.name)).map((l) => [l.label ?? l.account.name, l.amount])]);
+    expect(lines).toEqual([
+      [
+        "current-liabilities",
+        [
+          ["Operating lease liabilities, current", cents(workshop!.current)],
+          ["Finance lease liabilities, current", cents(truck!.current)],
+        ],
+      ],
+      [
+        "long-term-liabilities",
+        [
+          ["Operating Lease Liability", cents(workshop!.liability) - cents(workshop!.current)],
+          ["Finance Lease Liability", cents(truck!.liability) - cents(truck!.current)],
+        ],
+      ],
+    ]);
   });
 
   it("has the expected cash flow statement by the direct method, with the lease commencements as noncash activities", () => {
@@ -205,7 +224,7 @@ describe("the Copperline Fabrication year", () => {
       // The last period ends on 1 January, so its payment is still owed at the year end.
       const last = year[year.length - 1]!;
       expect(last.date).toBe("2028-01-01");
-      expect({ liability: last.closing + last.payment, asset: last.asset }).toEqual(allCents(want.atYearEnd));
+      expect({ liability: last.closing + last.payment, asset: last.asset, current: leasePortions(s, "2027-12-31").current }).toEqual(allCents(want.atYearEnd));
       const finance = s.type === "finance";
       expect(balance(finance ? "Finance Lease Liability" : "Operating Lease Liability"), lease.name).toBe(cents(want.atYearEnd.liability));
       expect(balance(finance ? "Finance Lease Right-of-Use Asset" : "Operating Lease Right-of-Use Asset"), lease.name).toBe(cents(want.atYearEnd.asset));

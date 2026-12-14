@@ -166,8 +166,8 @@
     "propertyPlantEquipment": "122,937.29",
     "otherAssets": "203,655.36",
     "totalAssets": "735,370.78",
-    "currentLiabilities": "56,385.79",
-    "longTermLiabilities": "451,492.89",
+    "currentLiabilities": "116,504.18",
+    "longTermLiabilities": "391,374.50",
     "totalLiabilities": "507,878.68",
     "contributedCapital": "120,000.00",
     "retainedEarnings": "107,492.10",
@@ -229,6 +229,7 @@
       },
       "atYearEnd": {
         "liability": "206,994.00",
+        "current": "45,501.74",
         "asset": "203,655.36"
       }
     },
@@ -245,6 +246,7 @@
       },
       "atYearEnd": {
         "liability": "50,742.09",
+        "current": "14,616.65",
         "asset": "47,937.29"
       }
     }

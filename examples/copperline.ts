@@ -681,8 +681,12 @@ export interface CopperlineExpected {
     rightOfUse: string;
     /** What the year records: interest or accretion, cash paid, amortisation and the expense or single cost. */
     year: { interest: string; paid: string; amortization: string; expense: string };
-    /** The liability at the year end, with the payment due the next day, and the right-of-use asset. */
-    atYearEnd: { liability: string; asset: string };
+    /**
+     * The liability at the year end, with the payment due the next day; the part of it the next 12
+     * months' payments repay, which the balance sheet shows under current liabilities (the rest stays
+     * long-term); and the right-of-use asset.
+     */
+    atYearEnd: { liability: string; current: string; asset: string };
   }[];
   bond: { name: string; price: string; discount: string; effectiveRate: string; year: { interest: string; couponsPaid: string; amortization: string }; atYearEnd: { carrying: string; interestPayable: string } };
   deferredTax: {
@@ -805,6 +809,13 @@ function expectedFor(b: Built): CopperlineExpected {
     // Every period's payment but the last, which falls due on 1 January.
     const paid = paidAtStart + yearRows.slice(0, -1).reduce((s, r) => s + cents(r.payment), 0);
     const last = yearRows[yearRows.length - 1]!;
+    // The current portion: what the 12 payments due in the next year repay of what is owed at the
+    // year end. Each repays its amount less the interest of the period it ends, which accrues after
+    // the year end, except the first: on 1 January it ends December, whose interest is already in the
+    // liability (accrued into it at the month end), so all of it counts.
+    const due = f.rows.filter((r) => r.date > `${YEAR}-12-31` && r.date <= `${YEAR + 1}-12-31`);
+    if (due.length !== 12 || due[0] !== last) throw new Error(`${spec.name}: expected 12 monthly payments in ${YEAR + 1}, the first settling December`);
+    const current = due.reduce((s, r) => s + cents(r.payment) - cents(r.interest), 0) + cents(last.interest);
     return {
       name: spec.name,
       type: f.type,
@@ -812,9 +823,12 @@ function expectedFor(b: Built): CopperlineExpected {
       rightOfUse: f.rightOfUse,
       year: { interest: dollars(sum("interest")), paid: dollars(paid), amortization: dollars(sum("amortization")), expense: dollars(sum("expense")) },
       // The last period's payment falls due on 1 January, so it is still owed at the year end.
-      atYearEnd: { liability: dollars(cents(last.closing) + cents(last.payment)), asset: last.asset },
+      atYearEnd: { liability: dollars(cents(last.closing) + cents(last.payment)), current: dollars(current), asset: last.asset },
+      current,
     };
   });
+  // Shown apart on the balance sheet: moved from long-term to current liabilities, with total liabilities unchanged.
+  const leasesCurrent = leases.reduce((s, l) => s + l.current, 0);
   const bf = bondFigures(BOND);
   const [r1, r2] = bf.rows;
   const bondCarrying = cents(r2!.closing);
@@ -857,8 +871,8 @@ function expectedFor(b: Built): CopperlineExpected {
       propertyPlantEquipment: dollars(at("property-plant-equipment")),
       otherAssets: dollars(at("other-asset")),
       totalAssets: dollars(totalAssets),
-      currentLiabilities: dollars(at("current-liability")),
-      longTermLiabilities: dollars(at("long-term-liability")),
+      currentLiabilities: dollars(at("current-liability") + leasesCurrent),
+      longTermLiabilities: dollars(at("long-term-liability") - leasesCurrent),
       totalLiabilities: dollars(totalLiabilities),
       contributedCapital: dollars(at("stock")),
       retainedEarnings: dollars(endingRE),
@@ -887,7 +901,7 @@ function expectedFor(b: Built): CopperlineExpected {
       },
       nonCash: b.txns.filter((t) => t.noncash).map((t) => ({ date: isoOf(t.month, t.day), memo: t.memo, amount: dollars(t.noncash!) })),
     },
-    leases,
+    leases: leases.map(({ current: _current, ...lease }) => lease),
     bond: {
       name: BOND.name,
       price: bf.price,

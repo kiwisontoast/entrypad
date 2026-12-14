@@ -384,6 +384,16 @@ export function accrued(row: Pick<LeaseRow, "start" | "date">, amount: number, d
 }
 
 /**
+ * The period in progress at a date, which started on or before it and whose
+ * payment falls due after it, with the interest it has accrued by the end of
+ * the date (see `accrued`). Undefined when no period is in progress.
+ */
+export function accruedAt(schedule: Pick<LeaseSchedule, "rows">, asOf: string): { row: LeaseRow; interest: number } | undefined {
+  const row = schedule.rows.find((r) => r.start <= asOf && asOf < r.date);
+  return row && { row, interest: accrued(row, row.interest, asOf) };
+}
+
+/**
  * The current and long-term portions of the liability at a date. The
  * balance is what is owed after the payments due on or before the date,
  * plus the interest accrued since the last of them (the period in
@@ -397,11 +407,11 @@ export function leasePortions(schedule: Pick<LeaseSchedule, "lease" | "rows" | "
   if (asOf < schedule.lease.from) return { asOf, balance: 0, current: 0, longTerm: 0 };
   const until = addMonths(asOf, 12);
   const paid = schedule.rows.filter((r) => r.date <= asOf).reduce((s, r) => s + r.principal, 0);
-  const running = schedule.rows.find((r) => r.start <= asOf && asOf < r.date);
-  const interest = running ? accrued(running, running.interest, asOf) : 0;
+  const running = accruedAt(schedule, asOf);
+  const interest = running?.interest ?? 0;
   const balance = schedule.liability - paid + interest;
   const due = schedule.rows.filter((r) => r.date > asOf && r.date <= until).reduce((s, r) => s + r.principal, 0);
-  const current = due + (running && running.date <= until ? interest : 0);
+  const current = due + (running && running.row.date <= until ? interest : 0);
   return { asOf, balance, current, longTerm: balance - current };
 }
 

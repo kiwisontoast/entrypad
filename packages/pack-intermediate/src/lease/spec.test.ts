@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { balanceSheet, diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { ParseResult } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
@@ -103,6 +103,16 @@ describe("docs/intermediate.md: leases", () => {
   ];
 
   it("has an expectation for every example", () => expect(blocks).toHaveLength(expectations.length));
+
+  it("splits the delivery van's liability on the balance sheet as the text says, with the interest in the liability or in Interest Payable", () => {
+    const entries = (credit: string) =>
+      `${blocks[0]}\nJan 1 Owners invest\n  Cash   10,000\n    Common Stock   10,000\n\nJan 1 Lease the delivery van\n  Finance Lease Right-of-Use Asset   4,825.93\n    Finance Lease Liability   3,725.93\n    Cash   1,100\n\nDec 31 Interest on the van lease\n  Interest Expense   260.82\n    ${credit}   260.82\n`;
+    const liabilities = (text: string) => balanceSheet(parse(text).book).liabilities.map((s) => s.lines.map((l) => [l.label ?? l.account.name, shown(l.amount)]));
+    expect(liabilities(entries("Finance Lease Liability"))).toEqual([[["Finance lease liabilities, current", "1,100.00"]], [["Finance Lease Liability", "2,886.75"]]]);
+    expect(section).toContain('the balance sheet shows 1,100.00 under current liabilities as "Finance lease liabilities, current", and 2,886.75 stays on Finance Lease Liability under long-term liabilities');
+    expect(liabilities(entries("Interest Payable"))).toEqual([[["Interest Payable", "260.82"], ["Finance lease liabilities, current", "839.18"]], [["Finance Lease Liability", "2,886.75"]]]);
+    expect(section).toContain("A book that accrues the 260.82 to Interest Payable instead shows 839.18 as the lease's current part, beside the 260.82 in Interest Payable");
+  });
   blocks.forEach((text, i) => {
     it(`example ${i + 1}: ${text.split("\n").find((l) => l.startsWith("lease"))}`, () => {
       const r = parse(text);

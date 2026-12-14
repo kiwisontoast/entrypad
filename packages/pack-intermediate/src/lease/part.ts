@@ -1,5 +1,6 @@
 import type { Book } from "@entrypad/core";
 import { leaseAccounts } from "../accounts.js";
+import { leaseBalanceSheetParts } from "./balanceSheet.js";
 import type { PackPart } from "../part.js";
 import { leaseAccountIds, leaseClassificationRule, leaseMismatch } from "./check.js";
 import { classifyLease } from "./classify.js";
@@ -18,6 +19,8 @@ export const leasePart: PackPart = {
   bookRules: [leaseClassificationRule, leaseMismatch],
   // An operating lease's single cost less the cash paid for it: one line rather than its asset, its liability and its cost.
   cashFlowAdjustments: [{ label: "Noncash lease expense", accounts: operatingLeaseAccounts }],
+  // What the next 12 months' payments repay, under current liabilities.
+  balanceSheetParts: leaseBalanceSheetParts,
 };
 
 /**

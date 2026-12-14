@@ -24,6 +24,7 @@ export { classifyLease, describeTest, formatShare } from "./lease/classify.js";
 export type { ClassifyOptions, LeaseClassification, RatioTest } from "./lease/classify.js";
 export {
   accrued as accruedInterest,
+  accruedAt,
   commencementFigures,
   daysGone,
   fitsLease,
@@ -44,6 +45,7 @@ export {
 } from "./lease/schedule.js";
 export type { CommencementFigures, LeasePortions, LeaseRow, LeaseSchedule, LeaseYear, ScheduleOptions } from "./lease/schedule.js";
 export { classificationMessage, leaseAccountIds, leaseClassificationRule, leaseMismatch, leaseWindows } from "./lease/check.js";
+export { FINANCE_CURRENT as FINANCE_LEASE_CURRENT, leaseBalanceSheetParts, OPERATING_CURRENT as OPERATING_LEASE_CURRENT } from "./lease/balanceSheet.js";
 export type { LeaseAccountIds } from "./lease/check.js";
 export { leaseSettings, leaseSettingSpecs } from "./lease/settings.js";
 export type { LeaseSettings } from "./lease/settings.js";

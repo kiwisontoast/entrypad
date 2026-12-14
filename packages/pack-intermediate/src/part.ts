@@ -13,13 +13,15 @@ export type PackPart = Omit<Pack, "id">;
 
 const LISTS = ["accounts", "settings", "checks", "blocks", "directives", "visuals", "bookRules", "modelRules", "cashFlowAdjustments"] as const;
 
-/** Joins parts into one pack, keeping each list in part order. */
+/** Joins parts into one pack, keeping each list in part order. Their balance sheet parts are given in part order too. */
 export function joinParts(id: string, parts: readonly PackPart[]): Pack {
   const pack: Pack = { id };
   for (const key of LISTS) {
     const items = parts.flatMap((p) => (p[key] ?? []) as readonly unknown[]);
     if (items.length) (pack as unknown as Record<string, unknown>)[key] = items;
   }
+  const splits = parts.flatMap((p) => (p.balanceSheetParts ? [p.balanceSheetParts] : []));
+  if (splits.length) pack.balanceSheetParts = (book, at) => splits.flatMap((split) => split(book, at));
   return pack;
 }
 
