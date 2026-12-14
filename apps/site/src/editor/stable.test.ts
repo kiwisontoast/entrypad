@@ -16,6 +16,15 @@ const QUARRY = `project "Quarry extension" rate 8%
   2029  -20,000
 show npv
 `;
+const MODEL = `model "Shop DCF" years 2027..2031
+revenue 1,200,000 growth 8%
+operating-margin 15%
+tax 25%
+wacc 9%
+terminal growth 2.5%
+show dcf
+`;
+
 /** A value with every `source` key taken out, written independently of `sameContent`. */
 const withoutSources = (value: unknown): string =>
   JSON.stringify(value, (key, v: unknown) => (key === "source" ? undefined : v));
@@ -194,5 +203,55 @@ describe("what the visuals get, with the positions of the text as it now reads",
     const next = forVisuals(moved);
     expect(next.findings).toBe(first.findings);
     expect(next.findings.map((f) => f.target.source)).toEqual(moved.findings.map((f) => f.target.source));
+  });
+
+  it("keep a model the same object while its block reads the same, with the text's own positions", () => {
+    const text = `${QUARRY}\n${MODEL}`;
+    const reading = analyse(text, settings);
+    const before = reading.models.map((m) => structuredClone(m));
+    const first = forVisuals(reading);
+    expect(first.models).toEqual(reading.models);
+    const moved = analyse(`; A note\n${text}`, settings);
+    const next = forVisuals(moved);
+    expect(next.models).toBe(first.models);
+    expect(next.models).toEqual(moved.models);
+    // The kept models are the visuals' own: the earlier reading still has its positions.
+    expect(reading.models).toEqual(before);
+    // A change in one block gives that model anew and keeps the other.
+    const edited = forVisuals(analyse(`; A note\n${text.replace("wacc 9%", "wacc 9.5%")}`, settings));
+    expect(edited.models[0]).toBe(first.models[0]);
+    expect(edited.models[1]).not.toBe(first.models[1]);
+    expect(edited.models[1]!.data).toMatchObject({ wacc: 950 });
+  });
+
+  it("always match a fresh reading of the text, positions too, through random edits around two blocks", () => {
+    const next = random(20261213);
+    const typed = "0123456789,.%  \n\n#;abcxyz";
+    const start = `book "Shop" period 2026-01-01..2026-12-31\n\nJan 2 Owner invests: Cash 5,000 / Common Stock 5,000\n\n${QUARRY}\n${MODEL}`;
+    let text = start;
+    let kept = 0;
+    let previous: ReturnType<typeof forVisuals> | undefined;
+    for (let step = 0; step < 300; step++) {
+      // Every few edits the text goes back to the start, so the blocks are often whole and readable.
+      if (step % 4 === 0) text = start;
+      const at = Math.floor(next() * (text.length + 1));
+      if (next() < 0.7) text = text.slice(0, at) + typed[Math.floor(next() * typed.length)] + text.slice(at);
+      else text = text.slice(0, at) + text.slice(Math.min(text.length, at + 1 + Math.floor(next() * 4)));
+      const analysis = analyse(text, settings);
+      const visual = forVisuals(analysis);
+      expect(visual.models).toEqual(analysis.models);
+      expect(visual.findings).toEqual(analysis.findings.map(({ fixes: _f, ...f }) => f));
+      if (previous) {
+        analysis.models.forEach((model, i) => {
+          const was = previous!.models[i];
+          if (was && sameContent(was, model)) {
+            expect(visual.models[i]).toBe(was);
+            kept++;
+          }
+        });
+      }
+      previous = visual;
+    }
+    expect(kept).toBeGreaterThan(50);
   });
 });

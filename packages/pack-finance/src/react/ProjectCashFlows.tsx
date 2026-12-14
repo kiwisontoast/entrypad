@@ -262,9 +262,11 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<PState> {
   const { paybackDecimals, rateStep } = projectSettings(settings);
   return ({ state, d, draggedId }) => {
+    onRender.current?.();
     const { inputs, axis } = state;
     const g = geometry(maxWidth, inputs.flows.length);
     const width = g.width;
@@ -616,6 +618,15 @@ function ProjectTables({ name, inputs, paybackDecimals }: { name: string; inputs
  * the rate (or focus either and use the arrow keys); `onChange` gets the
  * new inputs, for `projectChanges` to write back.
  */
+/** The findings given, or the list the last render returned when it draws the same: the same codes, severities and messages. */
+function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
+  const kept = useRef(next);
+  const was = kept.current;
+  const same = was.length === next.length && was.every((f, i) => f.code === next[i]!.code && f.severity === next[i]!.severity && f.message === next[i]!.message);
+  if (!same) kept.current = next;
+  return kept.current;
+}
+
 export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
@@ -628,11 +639,15 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(wrapper);
 
-  const findings = useMemo(() => {
+  const found = useMemo(() => {
     if (!showDiagnostics) return [];
     if (props.diagnostics) return props.diagnostics.filter((f) => f.target.source && f.target.source.from >= model.source.from && f.target.source.to <= model.source.to);
     return diagnoseModels([model], { chart: [], entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: 0 } } satisfies Book, settings);
   }, [showDiagnostics, props.diagnostics, model, settings]);
+  // The same list while it would draw the same squiggle, so a change to the file's other findings doesn't redraw the project.
+  const findings = useSameFindings(found);
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const axis = useMemo(() => axisFor(inputs, projectFigures(inputs)), [inputs]);
   const g = geometry(maxWidth, inputs.flows.length);
   const { rateStep, paybackDecimals } = projectSettings(settings);
@@ -670,7 +685,7 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, settings, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, name, settings, findings, theme, staticPartsAsComponents, editable, onRender),
     [maxWidth, name, settings, findings, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<PState>(() => ({ inputs, axis }), [inputs, axis]);

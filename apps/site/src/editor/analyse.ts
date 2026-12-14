@@ -1,5 +1,5 @@
 import { bookChanges, diagnose, diagnoseModels, matchAccount, parse, registerPack } from "@entrypad/core";
-import type { Book, Diagnostic, EntrypadSettings, ParseResult, TextChange } from "@entrypad/core";
+import type { Book, Diagnostic, EntrypadSettings, Model, ParseResult, TextChange } from "@entrypad/core";
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { financePack } from "@entrypad/pack-finance";
@@ -79,6 +79,12 @@ export interface VisualInputs {
    */
   findings: readonly Diagnostic[];
   resolved: EntrypadSettings;
+  /**
+   * The model blocks (DCF models, projects), each the same object while its
+   * block reads the same, with the positions of the text as it now reads. A
+   * keystroke elsewhere in the file then doesn't redraw its visual.
+   */
+  models: readonly Model[];
   /** The accounts the book's `show t-accounts` lines name, if any. */
   tAccounts: string[] | undefined;
   /** The accounts the book's `show trial-balance` lines name, if any. */
@@ -111,6 +117,7 @@ export function forVisuals(analysis: Analysis): VisualInputs {
       analysis.findings.map(({ fixes: _fixes, ...finding }) => finding),
     ),
     resolved: keep(was?.resolved, analysis.resolved),
+    models: keepPlaced(was?.models, analysis.models),
     tAccounts: keep(was?.tAccounts, namedAccounts(analysis, "t-accounts")),
     tbAccounts: keep(was?.tbAccounts, namedAccounts(analysis, "trial-balance")),
   };

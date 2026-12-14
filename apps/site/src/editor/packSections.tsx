@@ -15,14 +15,28 @@ export const PACK_VISUALS: Readonly<Record<string, PackVisual>> = financeVisuals
 
 /**
  * What a file gives the pack visuals: its book, its model blocks and the
- * settings it was read with. The book and settings are the ones the core
- * visuals draw (see `forVisuals`), kept the same objects while unchanged, so
- * a keystroke that changes nothing a pack visual draws doesn't redraw it.
+ * settings it was read with, as `forVisuals` keeps them: the same objects
+ * while unchanged, so a keystroke that changes nothing a pack visual draws
+ * doesn't redraw it.
  */
 export function packFile(analysis: Analysis): PackFile {
   const kept = forVisuals(analysis);
-  return { book: kept.book, models: analysis.models, settings: kept.resolved };
+  return { book: kept.book, models: kept.models, settings: kept.resolved };
 }
+
+/** How many times each pack visual has drawn a state, by section name, for the browser tests. */
+const renders: Record<string, number> = {};
+const counters = new Map<string, () => void>();
+
+/** The function a pack visual calls each time it draws, the same one on every render. */
+function countRenders(name: string): () => void {
+  let count = counters.get(name);
+  if (!count) counters.set(name, (count = () => void (renders[name] = (renders[name] ?? 0) + 1)));
+  return count;
+}
+
+/** The draws so far, by section name. */
+export const packRenders = (): Record<string, number> => ({ ...renders });
 
 /**
  * The pack visuals the editor draws for a file, like the asset schedule:
@@ -94,6 +108,7 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
         diagnostics: forVisuals(analysis).findings,
         maxWidth: width,
         ...interaction,
+        onRenderState: countRenders(name),
       })}
       <ExportMenu
         section={ref}

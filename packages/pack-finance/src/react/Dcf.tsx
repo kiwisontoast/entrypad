@@ -1,6 +1,6 @@
 import { cashFlow, defaultSettings, formatCents, runRules } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, mirroredAria, outOfTabOrder, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import { closestWith, DRAG_HANDLE, KEEP_CLICKS, mirroredAria, outOfTabOrder, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, useLatest, VisualShell } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
@@ -1338,10 +1338,12 @@ export function Dcf(props: DcfProps): ReactElement {
   // A host reads its text again after every change, so the book and the
   // settings arrive as new objects even when only the model changed. Kept
   // while their content is the same, the base year, the figures already
-  // worked out and the drawing all carry over to the next render.
-  const book = useStable(props.book);
-  const settings = useStable(props.settings ?? DEFAULTS);
+  // worked out and the drawing all carry over to the next render. A model
+  // not linked to the book draws nothing from it, so it takes no book, and a
+  // change to the book doesn't redraw it.
   const inputs = model.data;
+  const book = useStable(inputs.baseYearBook !== undefined ? props.book : undefined);
+  const settings = useStable(props.settings ?? DEFAULTS);
   const modelRef = useRef(model);
   modelRef.current = model;
   const renderRef = useRef(onRenderState);
@@ -1527,6 +1529,13 @@ export function Dcf(props: DcfProps): ReactElement {
     },
   };
 
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const onDropState = useLatest((s: DState) => {
+    dropped.current = s;
+    if (meaning(s.inputs) !== meaning(inputs)) onModelChange?.(s.inputs);
+  });
+  const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
+
   const label = `Discounted cash flow, ${model.name ?? "model"}`;
   if (!figures.showable(inputs, method)) {
     return (
@@ -1576,11 +1585,8 @@ export function Dcf(props: DcfProps): ReactElement {
             state={state}
             width={g.width}
             height={g.height}
-            onDropState={(s) => {
-              dropped.current = s;
-              if (meaning(s.inputs) !== meaning(inputs)) onModelChange?.(s.inputs);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={onDropState}
+            onDragStatus={onRendererStatus}
           />
         </div>
       )}

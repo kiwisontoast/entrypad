@@ -37,6 +37,16 @@ const QUARRY = `project "Quarry extension" rate 8%
 show npv
 `;
 
+/** A model on its own, not linked to the book. */
+const MODEL = `model "Shop DCF" years 2027..2031
+revenue 1,200,000 growth 8%
+operating-margin 15%
+tax 25%
+wacc 9%
+terminal growth 2.5%
+show dcf
+`;
+
 /** A model linked to the full-year book, as on the visuals page's DCF section. */
 const LINKED = `model "Sunrise Bakery, five years out" years 2027..2031
 base-year from book "Sunrise Bakery"
@@ -126,6 +136,63 @@ test.describe("finance visuals in the editor", () => {
     // Long enough for the visual to have redrawn, had it been going to.
     await page.waitForTimeout(600);
     await expect(page.locator("#dx-project")).toHaveCount(1);
+  });
+
+  test("a keystroke outside a model's block redraws neither the DCF nor the npv, and one inside a block redraws only its own", async ({ page }) => {
+    const book = `book "Shop" period 2026-01-01..2026-12-31\n\nJan 2 Owner invests\n  Cash             5,000\n    Common Stock   5,000\n`;
+    await openEditor(page, `${book}\n${MODEL}\n${OVEN}`);
+    await expect(page.locator("#dcf svg").first()).toBeVisible();
+    await expect(page.locator("#npv svg")).toBeVisible();
+    const renders = () => page.evaluate(() => window.__editor.renders());
+    /** Replaces the characters of `find` from `from` to `to` by typing `keys`, as a reader would. */
+    const typeOver = async (find: string, from: number, to: number, keys: string) => {
+      await page.evaluate(
+        ([f, a, b]) => {
+          const at = window.__editor.text().indexOf(f);
+          window.__editor.select(at + a, at + b);
+        },
+        [find, from, to] as const,
+      );
+      await page.keyboard.type(keys);
+    };
+    // Long enough for a visual to have redrawn, had it been going to.
+    const settle = () => page.waitForTimeout(700);
+    await settle();
+    const start = await renders();
+    expect(start.dcf).toBeGreaterThan(0);
+    expect(start.npv).toBeGreaterThan(0);
+
+    // An amount in the book: the entry no longer balances, so the book and its findings change.
+    await typeOver("Cash             5,000", 17, 17, "1");
+    await expect.poll(() => editorText(page)).toContain("Cash             15,000");
+    // A line above everything, which moves both blocks down the text.
+    await typeOver("", 0, 0, "; A note\n");
+    await expect.poll(() => editorText(page)).toMatch(/^; A note\n/);
+    await settle();
+    expect(await renders()).toEqual(start);
+
+    // The DCF's WACC: only the DCF redraws.
+    await typeOver("wacc 9%", 5, 6, "8");
+    await expect.poll(async () => (await renders()).dcf).toBeGreaterThan(start.dcf!);
+    await settle();
+    const afterModel = await renders();
+    expect(afterModel.npv).toBe(start.npv);
+    // The project's rate: only the npv redraws.
+    await typeOver("rate 9%", 5, 6, "8");
+    await expect.poll(async () => (await renders()).npv).toBeGreaterThan(start.npv!);
+    await settle();
+    expect((await renders()).dcf).toBe(afterModel.dcf);
+
+    // A key press in each, with both blocks moved since they were last drawn afresh, writes back to the right place.
+    const before = await editorText(page);
+    await typeOver("", 0, 0, "; Another note\n");
+    await expect.poll(() => editorText(page)).toBe(`; Another note\n${before}`);
+    await page.locator('#dcf [data-entrypad-handle="wacc"]').focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(`; Another note\n${before}`.replace("wacc 8%", "wacc 8.1%"));
+    await handle(page, "rate").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => editorText(page)).toBe(`; Another note\n${before}`.replace("wacc 8%", "wacc 8.1%").replace("rate 8%", "rate 8.25%"));
   });
 
   test("its export menu saves an SVG and a PNG, and offers no GIF of the month", async ({ page }) => {

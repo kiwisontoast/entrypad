@@ -21,7 +21,7 @@ import { analyse, forVisuals, lintDiagnostics, writeBook, writeChanges } from ".
 import { ExportMenu, slug } from "./exportMenu.js";
 import { useLagging } from "./offscreen.js";
 import { ImportDialog } from "./importDialog.js";
-import { PACK_VISUALS, PackSection, packSections } from "./packSections.js";
+import { PACK_VISUALS, PackSection, packRenders, packSections } from "./packSections.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
@@ -189,6 +189,8 @@ declare global {
       analysis: () => Analysis;
       /** Puts the cursor (or a selection) in the text, as a reader would. */
       select: (from: number, to?: number) => void;
+      /** How many times each pack visual (`dcf`, `npv`, `loan`) has drawn, to tell whether a keystroke redrew it. */
+      renders: () => Record<string, number>;
     };
   }
 }
@@ -364,6 +366,7 @@ function App() {
         view.focus();
         view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true, userEvent: "select" });
       },
+      renders: packRenders,
     };
     return () => {
       narrow.removeEventListener("change", rewrap);
@@ -521,9 +524,20 @@ function App() {
     writeBook(view, current, next, settingsRef.current);
   }, []);
 
-  /** A drag in a pack visual's model (a project's cash flows, say): write just the values it changed. */
+  /**
+   * A drag in a pack visual's model (a project's cash flows, say): write just
+   * the values it changed, at their places in the text as it now reads. The
+   * visual draws the model `forVisuals` kept; the text's own reading of the
+   * same block is the one written from.
+   */
   const onModelChange = (visual: PackVisual, model: Model, next: unknown) => {
-    if (viewRef.current && visual.modelChanges) writeChanges(viewRef.current, analysis, visual.modelChanges(analysis.text, model, next));
+    const view = viewRef.current;
+    if (!view || !visual.modelChanges) return;
+    const current = analyse(view.state.doc.toString(), settingsRef.current);
+    const at = forVisuals(current).models.indexOf(model);
+    // A visual still drawing a block the text no longer has must not write it back.
+    if (at < 0) return;
+    writeChanges(view, current, visual.modelChanges(current.text, current.models[at]!, next));
   };
   const packs = packSections(analysis);
 
