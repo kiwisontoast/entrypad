@@ -580,6 +580,20 @@ Here the book records current tax but no deferred tax, so the hint says that at 
 
 The accounts default to Deferred Tax Liability, Deferred Tax Asset, Valuation Allowance for Deferred Tax Assets, Income Tax Expense and Income Taxes Payable. An `accounts` line can name others with any of the parts `liability`, `asset`, `allowance`, `expense` and `payable`, such as `accounts liability Deferred Income Taxes` for an account the book's `account` lines add. The part words are read only in lower case, since every default account's name holds one; a name that holds one of them in lower case goes in double quotes. Each must be an account of the right type (an asset for `asset` and `allowance`, a liability for `liability` and `payable`, an expense for `expense`), and one that isn't in the chart is kept as written and flagged as an unknown account.
 
+### The visual
+
+`show deferred-tax` draws the `DeferredTax` visual for the block above it, or for a block named in its option, as in `show deferred-tax: Press brake`. From the top:
+
+- **Tax rates**: the rate each year's current tax uses, with a handle for the base rate and a marker for each rate change, labelled with its first year and the year it was enacted.
+- **Book against tax depreciation**, for a linked asset: the two as step lines, the gap between them shaded as the difference originates and then reverses.
+- **Temporary differences**: each difference's balance at each year end as a bar, taxable above the line and deductible below.
+- **From pretax to taxable income**: for each year, pretax income, the permanent differences, the change in the temporary differences and taxable income, with current tax under the year.
+- **Deferred tax balances**: the gross liability, the allowance and the gross asset at each year end, with the net marked, and a grid of how the balances at one year end reverse: a row for each difference, a column for each later year, and in each cell the amount reversing and the rate that measures it. The buttons above the visual pick the year end. A row's cells are footed by largest remainder so they add up to the difference's deferred tax.
+- **Tax expense**: current and deferred tax stacked for each year, the rate change part outlined, with the effective rate under the year.
+- A table of the figures for each year, and every figure in a table for screen readers.
+
+The base rate handle moves up or down. A rate change marker moves up or down for its rate and across the years for its `from` year (never before the year it was enacted). Each year's pretax income bar (except one taken from the book) and valuation allowance bar move up or down; dragging an allowance in a block with none adds a `valuation-allowance` line. Every drag has a keyboard equivalent: Tab to a handle and press the arrow keys, Shift for ten steps; on a rate change marker, left and right move its year. Rates move in steps of `deferredTax.rateStep`, and a drag rewrites only the value it changes in the block's text.
+
 ### Cross-checking in Excel or Google Sheets
 
 With a year's taxable income in B1 and its rate in B2, current tax is `=ROUND(B1*B2, 2)`. With one difference's reversals in C1:Cn and the rate for each reversal year, as enacted at the year end, in D1:Dn, its deferred tax is `=ROUND(SUMPRODUCT(C1:Cn, D1:Dn), 2)`. The effective rate is `=ROUND(total/pretax, 4)`, and a MACRS amount is `=ROUND(cost*percentage, 2)`, the last year taking the rest.

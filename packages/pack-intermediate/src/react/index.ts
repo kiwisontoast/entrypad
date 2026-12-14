@@ -7,3 +7,5 @@ export { LeaseSchedule, nudgeLease } from "./LeaseSchedule.js";
 export type { LeaseGrain, LeaseScheduleProps } from "./LeaseSchedule.js";
 export { BondSchedule, bondCaptions, nudgeBond } from "./BondSchedule.js";
 export type { BondHandle, BondScheduleProps } from "./BondSchedule.js";
+export { DeferredTax } from "./DeferredTax.js";
+export type { DeferredTaxProps } from "./DeferredTax.js";

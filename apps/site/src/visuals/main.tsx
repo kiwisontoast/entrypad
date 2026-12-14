@@ -3,12 +3,14 @@ import type { Book, Model } from "@entrypad/core";
 import { financePack, projectChanges } from "@entrypad/pack-finance";
 import type { ProjectInputs } from "@entrypad/pack-finance";
 import { LoanSchedule, ProjectCashFlows } from "@entrypad/pack-finance/react";
-import { intermediatePack } from "@entrypad/pack-intermediate";
-import { BondSchedule, LeaseSchedule } from "@entrypad/pack-intermediate/react";
+import { deferredTaxChanges, intermediatePack } from "@entrypad/pack-intermediate";
+import type { DeferredTaxInputs } from "@entrypad/pack-intermediate";
+import { BondSchedule, DeferredTax, LeaseSchedule } from "@entrypad/pack-intermediate/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
+import taxText from "../../../../examples/deferred-tax.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
 import bondsText from "../../../../examples/bonds.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
@@ -29,8 +31,10 @@ import "./visuals.css";
  * The intermediate pack is registered for the lease schedule, which draws the
  * leases in examples/leases.entrypad (in a book for 2026, so the liability
  * splits at its end) and writes drags back into that text through
- * `bookChanges`, as the editor does, and for the bond schedule, which draws
- * the bonds in examples/bonds.entrypad and writes drags back the same way.
+ * `bookChanges`, as the editor does; for the bond schedule, which draws the
+ * bonds in examples/bonds.entrypad and writes drags back the same way; and
+ * for the deferred tax section, which draws the blocks in
+ * examples/deferred-tax.entrypad and writes drags back into that text.
  */
 
 registerPack(financePack);
@@ -69,6 +73,9 @@ declare global {
       /** The bonds' text, which the bond schedule writes back into. */
       bondText: () => string;
       setBondText: (text: string) => void;
+      /** The deferred tax blocks' text, which the deferred tax visual writes back into. */
+      taxText: () => string;
+      setTaxText: (text: string) => void;
     };
   }
 }
@@ -90,6 +97,10 @@ function App() {
   const [bondText, setBondText] = useState(() => bondsText.replace(/\r\n/g, "\n"));
   const bondRef = useRef(bondText);
   bondRef.current = bondText;
+  const [taxSource, setTaxText] = useState(() => taxText.replace(/\r\n/g, "\n"));
+  const [taxName, setTaxName] = useState("Copperline Fabrication");
+  const taxRef = useRef(taxSource);
+  taxRef.current = taxSource;
   const bookRef = useRef(book);
   bookRef.current = book;
   const atRef = useRef(at);
@@ -112,6 +123,8 @@ function App() {
       setLeaseText,
       bondText: () => bondRef.current,
       setBondText,
+      taxText: () => taxRef.current,
+      setTaxText,
     };
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -130,6 +143,9 @@ function App() {
       return applyChanges(text, bookChanges(text, before.book, next, before.resolved));
     });
   const parsedBonds = parse(bondText);
+  const parsedTax = parse(taxSource);
+  const taxBlocks = parsedTax.models.filter((m): m is Model<DeferredTaxInputs> => m.kind === "deferred-tax");
+  const taxBlock = taxBlocks.find((b) => b.name === taxName) ?? taxBlocks[0];
 
   return (
     <HighlightProvider>
@@ -260,6 +276,33 @@ function App() {
             maxWidth={width}
             onDragStatus={perf.onStatus}
           />
+        </section>
+        <section id="deferred-tax">
+          <div className="controls">
+            <label>
+              Deferred tax{" "}
+              <select id="tax-pick" value={taxBlock?.name} onChange={(e) => setTaxName(e.target.value)}>
+                {taxBlocks.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {taxBlock && (
+            <DeferredTax
+              key={taxBlock.name}
+              model={taxBlock}
+              book={parsedTax.book}
+              onChange={(next) => setTaxText((text) => applyChanges(text, deferredTaxChanges(text, taxBlock, next)))}
+              settings={parsedTax.resolved}
+              showDiagnostics
+              diagnostics={diagnoseModels(parsedTax.models, parsedTax.book, parsedTax.resolved)}
+              maxWidth={width}
+              onDragStatus={perf.onStatus}
+            />
+          )}
         </section>
       </main>
     </HighlightProvider>
