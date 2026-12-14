@@ -174,7 +174,8 @@ function written(line: Line, amount: number): Line {
  * book's period up to its latest entry. An entry that covers several months
  * (quarterly or yearly depreciation) is compared with the schedule for all
  * the months since the previous one. Scheduled depreciation after the last
- * such entry is reported as not recorded.
+ * such entry is reported as not recorded, up to the last month that is due:
+ * the latest entry's month only once the book reaches its last day.
  */
 export const depreciationMismatch: Rule<Book> = {
   code: "depreciation-mismatch",
@@ -189,6 +190,9 @@ export const depreciationMismatch: Rule<Book> = {
     const months = dated.map((e) => monthIndex(e.date!));
     const start = period ? monthIndex(period.start) : Math.min(...months);
     const end = Math.max(...months);
+    // The latest entry's month falls due on its last day: a book that stops mid-month hasn't reached it.
+    const latest = dated.reduce((d, e) => (e.date! > d ? e.date! : d), "");
+    const due = latest === monthEnd(end) ? end : end - 1;
 
     const groups = new Map<string, { contra: Account; assets: Asset[]; scheduled: Map<number, number> }>();
     for (const asset of assets) {
@@ -272,8 +276,10 @@ export const depreciationMismatch: Rule<Book> = {
         from = m + 1;
       }
 
+      // Months after the last entry crediting the account, up to the last one due.
+      if (due < end && from <= end) owed -= scheduled.get(end) ?? 0;
       if (owed > 0) {
-        const range = trim(from, end);
+        const range = trim(from, due);
         const asset = group.find((a) => a.source) ?? group[0]!;
         const expense = book.chart.find((a) => a.id === "depreciation-expense");
         const fixes: Diagnostic["fixes"] = expense
@@ -282,11 +288,11 @@ export const depreciationMismatch: Rule<Book> = {
                 label: `Add an entry crediting ${contra.name} with ${dollars(owed)}`,
                 apply: (b: Book) => {
                   const ids = new Set(b.entries.map((e) => e.id));
-                  let id = `depreciation-${monthStart(end).slice(0, 7)}`;
-                  for (let n = 2; ids.has(id); n++) id = `depreciation-${monthStart(end).slice(0, 7)}-${n}`;
+                  let id = `depreciation-${monthStart(due).slice(0, 7)}`;
+                  for (let n = 2; ids.has(id); n++) id = `depreciation-${monthStart(due).slice(0, 7)}-${n}`;
                   const entry: Entry = {
                     id,
-                    date: monthEnd(end),
+                    date: monthEnd(due),
                     memo: "Record depreciation",
                     tags: ["adjusting"],
                     lines: [
@@ -300,7 +306,7 @@ export const depreciationMismatch: Rule<Book> = {
             ]
           : [];
         out.push({
-          message: `${lead(range, end)} ${dollars(owed)} of depreciation for ${monthRange(range, end)}, and none of it is recorded`,
+          message: `${lead(range, due)} ${dollars(owed)} of depreciation for ${monthRange(range, due)}, and none of it is recorded`,
           target: { account: contra.id, ...(asset.source && { source: asset.source }) },
           ...(fixes.length && { fixes }),
         });

@@ -239,7 +239,7 @@ describe("depreciation-mismatch", () => {
   });
 
   it("flags scheduled depreciation that isn't recorded, and offers to add the entry", () => {
-    const { book, found } = findings(head + sale);
+    const { book, found } = findings(head + sale.replace("Jan 7", "Jan 31"));
     expect(found).toHaveLength(1);
     expect(found[0]!.message).toBe("The schedule for Ovens has $200 of depreciation for January 2026, and none of it is recorded");
     expect(found[0]!.target.source).toEqual(book.assets![0]!.source);
@@ -255,6 +255,26 @@ describe("depreciation-mismatch", () => {
     const gap = findings(year + depreciation("200", "Jan 31") + depreciation("200", "Mar 31")).found;
     expect(gap.map((d) => d.message)).toEqual([
       "The schedule for Ovens has $400 of depreciation for February to March 2026, and this entry credits Accumulated Depreciation, Equipment with $200",
+    ]);
+  });
+
+  it("doesn't count the month of a mid-month last entry as due yet", () => {
+    const year = head.replace("2026-01-31", "2026-12-31");
+    // The book stops on 7 January, before January's depreciation falls due.
+    expect(findings(head + sale).found).toEqual([]);
+    // January's depreciation is recorded and the book stops on 14 February, so February's isn't due yet.
+    expect(findings(year + depreciation("200") + sale.replace("Jan 7", "Feb 14")).found).toEqual([]);
+    // Only January is reported when nothing is recorded by 14 February, and the fix dates its entry at the end of January.
+    const { book, found } = findings(year + sale + sale.replace("Jan 7", "Feb 14"));
+    expect(found.map((d) => d.message)).toEqual(["The schedule for Ovens has $200 of depreciation for January 2026, and none of it is recorded"]);
+    expect(found[0]!.fixes![0]!.apply(book).entries.at(-1)).toMatchObject({ id: "depreciation-2026-01", date: "2026-01-31" });
+    // On the last day of February, February is due.
+    expect(findings(year + depreciation("200") + sale.replace("Jan 7", "Feb 28")).found.map((d) => d.message)).toEqual([
+      "The schedule for Ovens has $200 of depreciation for February 2026, and none of it is recorded",
+    ]);
+    // An entry crediting the account in the unfinished month is still compared with the months up to it.
+    expect(findings(year + depreciation("200") + depreciation("150", "Feb 14")).found.map((d) => d.message)).toEqual([
+      "The schedule for Ovens has $200 of depreciation for February 2026, and this entry credits Accumulated Depreciation, Equipment with $150",
     ]);
   });
 

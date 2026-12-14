@@ -1,4 +1,4 @@
-import { balances, diagnosticDefaults, formatCents } from "@entrypad/core";
+import { balances, diagnosticDefaults, effectiveGroup, formatCents } from "@entrypad/core";
 import type { Account, AccountBalance, Book, DiagnosticCode, Entry, Posting, Severity, Side } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
@@ -450,7 +450,8 @@ function makeBoard(
     if (showDiagnostics && abnormal !== "off") {
       accounts.forEach((a, i) => {
         const row = totals.get(a.id);
-        if (!row || row.balance >= 0) return;
+        // A debit balance in retained earnings is an accumulated deficit, as the abnormal-balance check holds.
+        if (!row || row.balance >= 0 || effectiveGroup(a, accounts) === "retained-earnings") return;
         const { x, y } = tPosition(i);
         const right = a.normal === "debit" ? T_W / 2 - 10 : T_W - 12;
         diagnostics.push(

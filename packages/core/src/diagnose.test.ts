@@ -220,6 +220,20 @@ describe("abnormal-balance", () => {
     expect(codes("Jan 1 x\n  Depreciation Expense 200\n    Accumulated Depreciation, Equipment 200\n")).toEqual([]);
     expect(codes("Jan 1 x\n  Accumulated Depreciation, Equipment 200\n    Cash 200\n")).toContain("abnormal-balance");
   });
+
+  it("accepts a debit balance in retained earnings, which is an accumulated deficit", () => {
+    const loss = "Jan 1 x\n  Cash 5,000\n    Common Stock 5,000\n\nJan 5 Rent\n  Rent Expense 2,000\n    Cash 2,000\n\n";
+    expect(codes(`${loss}Jan 31 Close the loss [closing]\n  Retained Earnings 2,000\n    Rent Expense 2,000\n`)).toEqual([]);
+    // Closing through Income Summary leaves it with a debit balance until it is closed in turn.
+    expect(codes(`${loss}Jan 31 Close expenses [closing]\n  Income Summary 2,000\n    Rent Expense 2,000\n`)).toEqual([]);
+  });
+
+  it("still flags a debit balance in other equity accounts", () => {
+    expect(codes("Jan 1 x\n  Common Stock 100\n    Cash 100\n")).toContain("abnormal-balance");
+    expect(check("open Cash 100\nopen Common Stock 100\n\nJan 1 x\n  Common Stock 300\n    Cash 300\n").findings.map((f) => f.message)).toContain(
+      "Common Stock has a debit balance of $200, but its normal balance is a credit",
+    );
+  });
 });
 
 describe("odd-side", () => {
@@ -232,6 +246,31 @@ describe("odd-side", () => {
 
   it("accepts them in a closing entry", () => {
     expect(codes("Jan 31 Close revenue [closing]\n  Service Revenue 100\n    Retained Earnings 100\n")).not.toContain("odd-side");
+  });
+
+  const accruals =
+    "Jan 31 Accrue wages [adjusting]\n  Wages Expense 500\n    Wages Payable 500\n\n" +
+    "Jan 31 Accrue interest earned [adjusting]\n  Interest Receivable 40\n    Interest Revenue 40\n\n";
+
+  it("accepts a reversing entry, the mirror image of an earlier adjusting entry", () => {
+    const reversals =
+      "Feb 1 Reverse the wages accrual\n  Wages Payable 500\n    Wages Expense 500\n\n" +
+      "Feb 1 Reverse the interest accrual\n  Interest Revenue\n    Interest Receivable 40\n";
+    expect(codes(accruals + reversals)).not.toContain("odd-side");
+  });
+
+  it("still flags an entry that only looks like a reversal", () => {
+    const flagged = (text: string) => check(accruals + text).findings.filter((f) => f.code === "odd-side").map((f) => f.target.entry);
+    // A different amount, or an extra line, isn't the mirror of the accrual.
+    expect(flagged("Feb 1 Reverse the wages accrual\n  Wages Payable 450\n    Wages Expense 450\n")).toEqual(["e3"]);
+    expect(flagged("Feb 1 Reverse the wages accrual\n  Wages Payable 500\n  Cash 10\n    Wages Expense 510\n")).toEqual(["e3"]);
+    // Another adjusting entry with the sides swapped is a slip, not a reversal.
+    expect(flagged("Feb 28 Accrue wages [adjusting]\n  Wages Payable 500\n    Wages Expense 500\n")).toEqual(["e3"]);
+    // The mirror of an ordinary entry, such as rent paid one month and its sides swapped the next, is a slip too.
+    const rent = "Jan 2 Pay rent\n  Rent Expense 1,000\n    Cash 1,000\n\nFeb 2 Pay rent\n  Cash 1,000\n    Rent Expense 1,000\n";
+    expect(check(rent).findings.filter((f) => f.code === "odd-side").map((f) => f.target.entry)).toEqual(["e2"]);
+    // A reversal dated before the accrual it mirrors isn't one.
+    expect(flagged("Jan 15 Reverse the wages accrual\n  Wages Payable 500\n    Wages Expense 500\n")).toEqual(["e3"]);
   });
 });
 

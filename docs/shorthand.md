@@ -417,7 +417,7 @@ Schedules are worked out in whole cents with integer arithmetic, and every sched
 
 ### Checking depreciation entries
 
-The `depreciation-mismatch` hint compares the credits to each accumulated depreciation account with the schedules of the assets that use it. It works through the book's period month by month, up to the month of the latest entry. A month with an entry crediting the account is compared with the scheduled depreciation for that month and for any earlier months since the previous such entry, so monthly, quarterly and yearly depreciation entries can all be checked. Opening balances and entries tagged `[closing]` are left out. Scheduled depreciation after the last such entry is reported as not recorded.
+The `depreciation-mismatch` hint compares the credits to each accumulated depreciation account with the schedules of the assets that use it. It works through the book's period month by month, up to the month of the latest entry. A month's depreciation falls due on its last day, so when the latest entry is dated before the end of its month, that month's depreciation isn't reported as missing; an entry crediting the account in that month is still compared. A month with an entry crediting the account is compared with the scheduled depreciation for that month and for any earlier months since the previous such entry, so monthly, quarterly and yearly depreciation entries can all be checked. Opening balances and entries tagged `[closing]` are left out. Scheduled depreciation after the last such entry is reported as not recorded.
 
 When the entry has one debit and one credit, the hint offers to change it to the scheduled amount. When nothing is recorded, it offers to add an adjusting entry debiting Depreciation Expense. The opening balance of an accumulated depreciation account isn't compared with the schedule.
 
@@ -571,7 +571,7 @@ Diagnostics from the book rules (see `diagnose()`):
 | `unknown-account` | error | A posting names an account that is in neither the chart nor its aliases |
 | `single-line-entry` | error | An entry has fewer than two posting lines |
 | `ambiguous-blank` | error | More than one posting in an entry has no amount |
-| `abnormal-balance` | warning | An account's balance has the wrong sign for its type, e.g. negative Cash |
+| `abnormal-balance` | warning | An account's balance has the wrong sign for its type, e.g. negative Cash (an accumulated deficit in Retained Earnings is not flagged) |
 | `odd-side` | warning | A side is unusual for the account type, e.g. revenue debited outside closing |
 | `zero-amount` | warning | A posting's amount is 0 |
 | `inferred-amount` | hint | A blank amount was filled in; the hint shows the value |
@@ -579,7 +579,7 @@ Diagnostics from the book rules (see `diagnose()`):
 | `inferred-cash-section` | hint | An entry moves cash but has no `operating`, `investing` or `financing` tag, so its cash flow section was inferred |
 | `depreciation-mismatch` | hint | The depreciation credited to an accumulated depreciation account differs from the schedules of its assets, or scheduled depreciation isn't recorded (see [Checking depreciation entries](#checking-depreciation-entries)) |
 
-An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]`. Neither `odd-side` nor `abnormal-balance` looks at an account a pack marks as able to fall on either side, such as a cost variance. `odd-side` also accepts a revenue or expense account posted against its normal side when such an account sits on the other side of the same entry, as when overapplied overhead or a favourable variance is closed to Cost of Goods Sold.
+An entry with fewer than two lines, or with more than one blank amount, is reported only under its own code, not as unbalanced as well. `odd-side` looks at revenue and expense accounts posted against their normal side, and accepts them in an entry tagged `[closing]` and in a reversing entry. A reversing entry has exactly the lines of an earlier entry tagged `[adjusting]` with the sides swapped, as reversing an accrual at the start of the next period does; earlier means dated on or before it, or above it in the file when either entry is undated. An entry that is itself tagged `[adjusting]` or `[closing]` is never taken for a reversal, so an accrual posted with its sides swapped is still flagged. `abnormal-balance` leaves out a debit balance in a `retained-earnings` account, which is an accumulated deficit after losses (or, in Income Summary, a net loss being closed). Neither `odd-side` nor `abnormal-balance` looks at an account a pack marks as able to fall on either side, such as a cost variance. `odd-side` also accepts a revenue or expense account posted against its normal side when such an account sits on the other side of the same entry, as when overapplied overhead or a favourable variance is closed to Cost of Goods Sold.
 
 Diagnostics from the parser itself:
 

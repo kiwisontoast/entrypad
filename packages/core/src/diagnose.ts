@@ -3,6 +3,7 @@ import { balances } from "./balances.js";
 import { cashFlowSections, cashSections } from "./cashflow.js";
 import type { Diagnostic } from "./diagnostics.js";
 import { formatAmount } from "./format.js";
+import { effectiveGroup } from "./groups.js";
 import { registeredPacks } from "./packs.js";
 import { runRules } from "./rules.js";
 import { depreciationMismatch } from "./schedules.js";
@@ -166,6 +167,9 @@ const abnormalBalance: Rule<Book> = {
     const byEntry = new Map(book.entries.map((e) => [e.id, e]));
     for (const row of balances(book).values()) {
       if (row.balance >= 0 || row.account.eitherSide) continue;
+      // A debit balance in retained earnings after losses is an accumulated deficit, which the
+      // statements present as such; Income Summary holds a net loss the same way while it is closed.
+      if (effectiveGroup(row.account, book.chart) === "retained-earnings") continue;
       // Point at the posting after which the balance turned abnormal for good.
       let running = 0;
       let culprit = row.postings[0];
@@ -190,14 +194,47 @@ const abnormalBalance: Rule<Book> = {
   },
 };
 
+/** An entry's lines as one string, the same whatever their order; `flip` swaps every side. */
+const linesKey = (entry: Entry, flip = false) =>
+  entry.lines
+    .map((l) => `${flip === (l.side === "dr") ? "cr" : "dr"} ${l.amount} ${l.account}`)
+    .sort()
+    .join("\n");
+
+/**
+ * The ids of the reversing entries in a book: each has exactly the lines of
+ * an earlier adjusting entry with the sides swapped, as reversing an accrual
+ * at the start of the next period does, and isn't itself an adjusting or a
+ * closing entry. Earlier means dated on or before it, or above it in the
+ * file when either is undated.
+ */
+function reversingEntries(book: Book): Set<string> {
+  const reversed = new Map<string, { date?: string; index: number }[]>();
+  book.entries.forEach((entry, index) => {
+    if (!entry.tags?.includes("adjusting")) return;
+    const key = linesKey(entry, true);
+    reversed.set(key, [...(reversed.get(key) ?? []), { ...(entry.date !== undefined && { date: entry.date }), index }]);
+  });
+  const out = new Set<string>();
+  if (!reversed.size) return out;
+  book.entries.forEach((entry, index) => {
+    if (entry.tags?.includes("adjusting") || entry.tags?.includes("closing")) return;
+    const earlier = reversed.get(linesKey(entry))?.some((a) => (a.date !== undefined && entry.date !== undefined ? a.date <= entry.date : a.index < index));
+    if (earlier) out.add(entry.id);
+  });
+  return out;
+}
+
 const oddSide: Rule<Book> = {
   code: "odd-side",
   severity: "warning",
   check(book) {
     const chart = accountsById(book);
     const out: RuleFinding[] = [];
+    // Reversing an accrual debits the revenue or credits the expense it recorded, as it should.
+    const reversing = reversingEntries(book);
     for (const entry of book.entries) {
-      if (entry.tags?.includes("closing")) continue;
+      if (entry.tags?.includes("closing") || reversing.has(entry.id)) continue;
       entry.lines.forEach((line, index) => {
         const account = chart.get(line.account);
         if (!account || account.eitherSide || (account.type !== "revenue" && account.type !== "expense")) return;
