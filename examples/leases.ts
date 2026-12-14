@@ -35,7 +35,7 @@
 type Frequency = "monthly" | "quarterly" | "annually";
 type Timing = "advance" | "arrears";
 
-interface LeaseSpec {
+export interface LeaseSpec {
   name: string;
   /** Integer cents: the first year's periodic payment. */
   payment: number;
@@ -225,7 +225,7 @@ export interface ExpectedLease {
   source: string;
 }
 
-function expectedFor(l: LeaseSpec): ExpectedLease {
+export function expectedFor(l: LeaseSpec): ExpectedLease {
   const m = PER_YEAR[l.frequency];
   const months = 12 / m;
   const n = l.term / months;
@@ -347,7 +347,7 @@ function expectedFor(l: LeaseSpec): ExpectedLease {
 }
 
 /** A lease line, as a user would write it. */
-function lineFor(l: LeaseSpec): string {
+export function lineFor(l: LeaseSpec): string {
   const amount = (c: number) => {
     const whole = Math.floor(c / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     return whole + (c % 100 ? `.${String(c % 100).padStart(2, "0")}` : "");

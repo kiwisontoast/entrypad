@@ -1,0 +1,959 @@
+# Copperline Fabrication, 2027
+# A metal fabricator's first year: owners' cash and five-year bonds, an operating lease on its workshop and a finance lease on a truck, a plasma table depreciated straight-line for the books and by MACRS for tax, everyday shop jobs, and two customer contracts, a dockside gantry with installation and maintenance and mill stairs measured by progress.
+book "Copperline Fabrication" period 2027-01-01..2027-12-31
+account "Contract Revenue" revenue
+account "Unbilled Receivables" asset
+account "Customer Deposits" liability
+asset "CNC plasma table" account Equipment cost 84,000 salvage 0 life 7 years method straight-line from 2027-04-01
+lease "Workshop on Foundry Road" payment 4,500 monthly in advance escalation 3% term 5 years rate 6% from 2027-01-01 fair-value 1,200,000 life 40 years
+lease "Flatbed truck" payment 1,450 monthly in arrears term 48 months rate 7% from 2027-03-01 fair-value 62,000 life 6 years
+bond "Series A notes" face 200,000 coupon 6% yield 7% term 5 years payments semiannually from 2027-01-01
+
+Jan 1  Owners invest cash   [financing]
+  Cash               120,000
+      Common Stock                 120,000
+
+Jan 1  Issue the Series A notes   [financing]
+  Cash                         191,683.39
+  Discount on Bonds Payable      8,316.61
+      Bonds Payable                             200,000
+
+Jan 1  Commence the workshop lease and pay January's rent   [operating]
+  Operating Lease Right-of-Use Asset    247,515.36
+      Operating Lease Liability                       243,015.36
+      Cash                                                 4,500
+
+Jan 4  Insure the shop for a year
+  Prepaid Insurance         7,200
+      Cash                                7,200
+
+Jan 5  Steel and consumables on account
+  Inventory               19,606
+      Accounts Payable                  19,606
+
+Jan 8  Bill shop jobs
+  Accounts Receivable        29,512
+      Sales Revenue                        29,512
+
+Jan 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jan 20 Customers pay for jobs
+  Cash                       29,512
+      Accounts Receivable                  29,512
+
+Jan 22 Bill shop jobs
+  Accounts Receivable        23,399
+      Sales Revenue                        23,399
+
+Jan 25 Pay the electricity and gas
+  Utilities Expense      1,794.76
+      Cash                             1,794.76
+
+Jan 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jan 31 Workshop lease cost for January   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,563.14
+      Operating Lease Liability                         1,215.08
+
+Jan 31 Steel and consumables used in January   [adjusting]
+  Cost of Goods Sold        17,515
+      Inventory                           17,515
+
+Jan 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Feb 1  Pay February's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Feb 1  Bill the gantry deposit
+  Accounts Receivable        30,000
+      Contract Liability                   30,000
+
+Feb 5  Steel and consumables on account
+  Inventory               16,777
+      Accounts Payable                  16,777
+
+Feb 8  Bill shop jobs
+  Accounts Receivable        26,042
+      Sales Revenue                        26,042
+
+Feb 10 Collect the gantry deposit
+  Cash                       30,000
+      Accounts Receivable                  30,000
+
+Feb 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Feb 18 Pay January's steel bill
+  Accounts Payable        19,606
+      Cash                              19,606
+
+Feb 20 Customers pay for jobs
+  Cash                       49,441
+      Accounts Receivable                  49,441
+
+Feb 22 Bill shop jobs
+  Accounts Receivable        30,529
+      Sales Revenue                        30,529
+
+Feb 25 Pay the electricity and gas
+  Utilities Expense      1,658.20
+      Cash                             1,658.20
+
+Feb 27 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Feb 28 Workshop lease cost for February   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,579.57
+      Operating Lease Liability                         1,198.65
+
+Feb 28 Steel and consumables used in February   [adjusting]
+  Cost of Goods Sold        14,340
+      Inventory                           14,340
+
+Feb 28 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Mar 1  Pay March's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Mar 1  Commence the flatbed truck lease
+  Finance Lease Right-of-Use Asset     60,552.29
+      Finance Lease Liability                        60,552.29
+
+Mar 5  Steel and consumables on account
+  Inventory               18,212
+      Accounts Payable                  18,212
+
+Mar 8  Bill shop jobs
+  Accounts Receivable        26,454
+      Sales Revenue                        26,454
+
+Mar 10 Steel and parts for the gantry, on account
+  Inventory               36,000
+      Accounts Payable                  36,000
+
+Mar 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Mar 18 Pay February's steel bill
+  Accounts Payable        16,777
+      Cash                              16,777
+
+Mar 20 Customers pay for jobs
+  Cash                       56,983
+      Accounts Receivable                  56,983
+
+Mar 22 Bill shop jobs
+  Accounts Receivable        25,741
+      Sales Revenue                        25,741
+
+Mar 25 Pay the electricity and gas
+  Utilities Expense      2,371.83
+      Cash                             2,371.83
+
+Mar 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Mar 31 Workshop lease cost for March   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,596.07
+      Operating Lease Liability                         1,182.15
+
+Mar 31 Interest on the truck lease for March   [adjusting]
+  Interest Expense               353.22
+      Finance Lease Liability                  353.22
+
+Mar 31 Amortize the truck for March   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Mar 31 Steel and consumables used in March   [adjusting]
+  Cost of Goods Sold        14,315
+      Inventory                           14,315
+
+Mar 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Apr 1  Pay April's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Apr 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        353.22
+      Cash                                     353.22
+
+Apr 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,096.78
+      Cash                                   1,096.78
+
+Apr 1  Buy a CNC plasma table   [investing]
+  Equipment        84,000
+      Cash                       84,000
+
+Apr 5  Steel and consumables on account
+  Inventory               20,434
+      Accounts Payable                  20,434
+
+Apr 8  Bill shop jobs
+  Accounts Receivable        26,178
+      Sales Revenue                        26,178
+
+Apr 10 Pay for the gantry steel
+  Accounts Payable        36,000
+      Cash                              36,000
+
+Apr 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Apr 18 Pay March's steel bill
+  Accounts Payable        18,212
+      Cash                              18,212
+
+Apr 20 Customers pay for jobs
+  Cash                       51,919
+      Accounts Receivable                  51,919
+
+Apr 22 Bill shop jobs
+  Accounts Receivable        24,614
+      Sales Revenue                        24,614
+
+Apr 25 Pay the electricity and gas
+  Utilities Expense      2,565.75
+      Cash                             2,565.75
+
+Apr 29 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Apr 30 Workshop lease cost for April   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,612.66
+      Operating Lease Liability                         1,165.56
+
+Apr 30 Interest on the truck lease for April   [adjusting]
+  Interest Expense               346.82
+      Finance Lease Liability                  346.82
+
+Apr 30 Amortize the truck for April   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Apr 30 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Apr 30 Steel and consumables used in April   [adjusting]
+  Cost of Goods Sold        16,781
+      Inventory                           16,781
+
+Apr 30 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+May 1  Pay May's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+May 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        346.82
+      Cash                                     346.82
+
+May 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,103.18
+      Cash                                   1,103.18
+
+May 5  Steel and consumables on account
+  Inventory               16,609
+      Accounts Payable                  16,609
+
+May 8  Bill shop jobs
+  Accounts Receivable        27,975
+      Sales Revenue                        27,975
+
+May 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+May 18 Pay April's steel bill
+  Accounts Payable        20,434
+      Cash                              20,434
+
+May 20 Customers pay for jobs
+  Cash                       52,589
+      Accounts Receivable                  52,589
+
+May 22 Bill shop jobs
+  Accounts Receivable        23,446
+      Sales Revenue                        23,446
+
+May 25 Pay the electricity and gas
+  Utilities Expense      1,751.65
+      Cash                             1,751.65
+
+May 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+May 31 Workshop lease cost for May   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,629.34
+      Operating Lease Liability                         1,148.88
+
+May 31 Interest on the truck lease for May   [adjusting]
+  Interest Expense               340.39
+      Finance Lease Liability                  340.39
+
+May 31 Amortize the truck for May   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+May 31 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+May 31 Steel and consumables used in May   [adjusting]
+  Cost of Goods Sold        13,214
+      Inventory                           13,214
+
+May 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Jun 1  Pay June's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Jun 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        340.39
+      Cash                                     340.39
+
+Jun 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,109.61
+      Cash                                   1,109.61
+
+Jun 5  Steel and consumables on account
+  Inventory               17,906
+      Accounts Payable                  17,906
+
+Jun 8  Bill shop jobs
+  Accounts Receivable        24,863
+      Sales Revenue                        24,863
+
+Jun 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jun 18 Pay May's steel bill
+  Accounts Payable        16,609
+      Cash                              16,609
+
+Jun 20 Customers pay for jobs
+  Cash                       48,309
+      Accounts Receivable                  48,309
+
+Jun 22 Bill shop jobs
+  Accounts Receivable        27,099
+      Sales Revenue                        27,099
+
+Jun 25 Pay the electricity and gas
+  Utilities Expense      1,942.98
+      Cash                             1,942.98
+
+Jun 29 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jun 30 Workshop lease cost for June   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,646.09
+      Operating Lease Liability                         1,132.13
+
+Jun 30 Interest on the truck lease for June   [adjusting]
+  Interest Expense               333.92
+      Finance Lease Liability                  333.92
+
+Jun 30 Amortize the truck for June   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Jun 30 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Jun 30 Bill the gantry on delivery
+  Accounts Receivable        50,000
+      Contract Liability                   50,000
+
+Jun 30 Deliver the gantry
+  Contract Liability        80,000
+      Contract Revenue                    80,000
+
+Jun 30 Cost of the gantry
+  Cost of Goods Sold        36,000
+      Inventory                           36,000
+
+Jun 30 Steel and consumables used in June   [adjusting]
+  Cost of Goods Sold        17,808
+      Inventory                           17,808
+
+Jun 30 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Jul 1  Pay July's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Jul 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        333.92
+      Cash                                     333.92
+
+Jul 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,116.08
+      Cash                                   1,116.08
+
+Jul 1  Pay the Series A coupon   [operating]
+  Interest Expense               6,708.92
+      Discount on Bonds Payable                  708.92
+      Cash                                        6,000
+
+Jul 5  Steel and consumables on account
+  Inventory               17,613
+      Accounts Payable                  17,613
+
+Jul 8  Bill shop jobs
+  Accounts Receivable        21,119
+      Sales Revenue                        21,119
+
+Jul 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jul 18 Pay June's steel bill
+  Accounts Payable        17,906
+      Cash                              17,906
+
+Jul 20 Collect the delivery bill
+  Cash                       50,000
+      Accounts Receivable                  50,000
+
+Jul 20 Customers pay for jobs
+  Cash                       48,218
+      Accounts Receivable                  48,218
+
+Jul 22 Bill shop jobs
+  Accounts Receivable        28,586
+      Sales Revenue                        28,586
+
+Jul 25 Pay the electricity and gas
+  Utilities Expense      2,204.61
+      Cash                             2,204.61
+
+Jul 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Jul 31 Workshop lease cost for July   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,662.93
+      Operating Lease Liability                         1,115.29
+
+Jul 31 Interest on the truck lease for July   [adjusting]
+  Interest Expense               327.41
+      Finance Lease Liability                  327.41
+
+Jul 31 Amortize the truck for July   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Jul 31 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Jul 31 Gantry installed   [adjusting]
+  Contract Asset       10,666.67
+      Contract Revenue               10,666.67
+
+Jul 31 Steel and consumables used in July   [adjusting]
+  Cost of Goods Sold        15,586
+      Inventory                           15,586
+
+Jul 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Aug 1  Pay August's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Aug 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        327.41
+      Cash                                     327.41
+
+Aug 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,122.59
+      Cash                                   1,122.59
+
+Aug 1  Bill the installation and the year's maintenance
+  Accounts Receivable        16,000
+      Contract Asset                    10,666.67
+      Contract Liability                 5,333.33
+
+Aug 5  Steel and consumables on account
+  Inventory               20,217
+      Accounts Payable                  20,217
+
+Aug 8  Bill shop jobs
+  Accounts Receivable        29,986
+      Sales Revenue                        29,986
+
+Aug 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Aug 18 Pay July's steel bill
+  Accounts Payable        17,613
+      Cash                              17,613
+
+Aug 20 Customers pay for jobs
+  Cash                       58,572
+      Accounts Receivable                  58,572
+
+Aug 22 Bill shop jobs
+  Accounts Receivable        28,132
+      Sales Revenue                        28,132
+
+Aug 25 Collect the maintenance bill
+  Cash                       16,000
+      Accounts Receivable                  16,000
+
+Aug 25 Pay the electricity and gas
+  Utilities Expense      1,820.08
+      Cash                             1,820.08
+
+Aug 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Aug 31 Workshop lease cost for August   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,679.85
+      Operating Lease Liability                         1,098.37
+
+Aug 31 Interest on the truck lease for August   [adjusting]
+  Interest Expense               320.86
+      Finance Lease Liability                  320.86
+
+Aug 31 Amortize the truck for August   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Aug 31 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Aug 31 Gantry maintenance for August   [adjusting]
+  Contract Liability        451.73
+      Service Revenue                     451.73
+
+Aug 31 Steel and consumables used in August   [adjusting]
+  Cost of Goods Sold        14,012
+      Inventory                           14,012
+
+Aug 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Sep 1  Pay September's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Sep 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        320.86
+      Cash                                     320.86
+
+Sep 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,129.14
+      Cash                                   1,129.14
+
+Sep 3  Steel for the mill stairs, on account
+  Inventory               14,000
+      Accounts Payable                  14,000
+
+Sep 5  Steel and consumables on account
+  Inventory               17,884
+      Accounts Payable                  17,884
+
+Sep 8  Bill shop jobs
+  Accounts Receivable        25,285
+      Sales Revenue                        25,285
+
+Sep 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Sep 18 Pay August's steel bill
+  Accounts Payable        20,217
+      Cash                              20,217
+
+Sep 20 Customers pay for jobs
+  Cash                       53,417
+      Accounts Receivable                  53,417
+
+Sep 22 Bill shop jobs
+  Accounts Receivable        24,634
+      Sales Revenue                        24,634
+
+Sep 25 Pay the electricity and gas
+  Utilities Expense      1,681.61
+      Cash                             1,681.61
+
+Sep 29 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Sep 30 Workshop lease cost for September   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,696.86
+      Operating Lease Liability                         1,081.36
+
+Sep 30 Interest on the truck lease for September   [adjusting]
+  Interest Expense               314.27
+      Finance Lease Liability                  314.27
+
+Sep 30 Amortize the truck for September   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Sep 30 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Sep 30 Gantry maintenance for September   [adjusting]
+  Contract Liability        437.16
+      Service Revenue                     437.16
+
+Sep 30 Mill stairs, a quarter done   [adjusting]
+  Unbilled Receivables        10,000
+      Contract Revenue                      10,000
+
+Sep 30 Steel and consumables used in September   [adjusting]
+  Cost of Goods Sold        13,641
+      Inventory                           13,641
+
+Sep 30 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Oct 1  Pay October's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Oct 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        314.27
+      Cash                                     314.27
+
+Oct 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,135.73
+      Cash                                   1,135.73
+
+Oct 1  Bill the first half of the mill stairs
+  Accounts Receivable         19,000
+      Unbilled Receivables                  10,000
+      Customer Deposits                      9,000
+
+Oct 5  Steel and consumables on account
+  Inventory               19,348
+      Accounts Payable                  19,348
+
+Oct 8  Bill shop jobs
+  Accounts Receivable        22,455
+      Sales Revenue                        22,455
+
+Oct 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Oct 18 Pay for the stairs steel
+  Accounts Payable        14,000
+      Cash                              14,000
+
+Oct 18 Pay September's steel bill
+  Accounts Payable        17,884
+      Cash                              17,884
+
+Oct 20 Collect the first stairs bill
+  Cash                       19,000
+      Accounts Receivable                  19,000
+
+Oct 20 Customers pay for jobs
+  Cash                       47,089
+      Accounts Receivable                  47,089
+
+Oct 22 Bill shop jobs
+  Accounts Receivable        24,751
+      Sales Revenue                        24,751
+
+Oct 25 Pay the electricity and gas
+  Utilities Expense      1,856.74
+      Cash                             1,856.74
+
+Oct 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Oct 31 Workshop lease cost for October   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,713.96
+      Operating Lease Liability                         1,064.26
+
+Oct 31 Interest on the truck lease for October   [adjusting]
+  Interest Expense               307.65
+      Finance Lease Liability                  307.65
+
+Oct 31 Amortize the truck for October   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Oct 31 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Oct 31 Gantry maintenance for October   [adjusting]
+  Contract Liability        451.73
+      Service Revenue                     451.73
+
+Oct 31 Mill stairs, 60% done   [adjusting]
+  Customer Deposits            9,000
+  Unbilled Receivables         5,000
+      Contract Revenue                      14,000
+
+Oct 31 Steel and consumables used in October   [adjusting]
+  Cost of Goods Sold        18,479
+      Inventory                           18,479
+
+Oct 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Nov 1  Pay November's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Nov 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        307.65
+      Cash                                     307.65
+
+Nov 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,142.35
+      Cash                                   1,142.35
+
+Nov 5  Steel and consumables on account
+  Inventory               17,344
+      Accounts Payable                  17,344
+
+Nov 8  Bill shop jobs
+  Accounts Receivable        27,328
+      Sales Revenue                        27,328
+
+Nov 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Nov 18 Pay October's steel bill
+  Accounts Payable        19,348
+      Cash                              19,348
+
+Nov 20 Customers pay for jobs
+  Cash                       52,079
+      Accounts Receivable                  52,079
+
+Nov 22 Bill shop jobs
+  Accounts Receivable        26,489
+      Sales Revenue                        26,489
+
+Nov 25 Pay the electricity and gas
+  Utilities Expense      2,130.21
+      Cash                             2,130.21
+
+Nov 29 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Nov 30 Workshop lease cost for November   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,731.13
+      Operating Lease Liability                         1,047.09
+
+Nov 30 Interest on the truck lease for November   [adjusting]
+  Interest Expense               300.98
+      Finance Lease Liability                  300.98
+
+Nov 30 Amortize the truck for November   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Nov 30 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Nov 30 Gantry maintenance for November   [adjusting]
+  Contract Liability        437.16
+      Service Revenue                     437.16
+
+Nov 30 Mill stairs finished early   [adjusting]
+  Unbilled Receivables        16,000
+      Contract Revenue                      16,000
+
+Nov 30 Cost of the mill stairs
+  Cost of Goods Sold        14,000
+      Inventory                           14,000
+
+Nov 30 Steel and consumables used in November   [adjusting]
+  Cost of Goods Sold        16,084
+      Inventory                           16,084
+
+Nov 30 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Dec 1  Pay December's workshop rent   [operating]
+  Operating Lease Liability         4,500
+      Cash                                        4,500
+
+Dec 1  Pay interest on the truck lease   [operating]
+  Finance Lease Liability        300.98
+      Cash                                     300.98
+
+Dec 1  Pay down the truck lease   [financing]
+  Finance Lease Liability      1,149.02
+      Cash                                   1,149.02
+
+Dec 5  Steel and consumables on account
+  Inventory               16,149
+      Accounts Payable                  16,149
+
+Dec 8  Bill shop jobs
+  Accounts Receivable        22,656
+      Sales Revenue                        22,656
+
+Dec 15 Bill the rest of the mill stairs, with the bonus
+  Accounts Receivable         21,000
+      Unbilled Receivables                  21,000
+
+Dec 15 Pay wages for the first half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Dec 18 Pay November's steel bill
+  Accounts Payable        17,344
+      Cash                              17,344
+
+Dec 20 Customers pay for jobs
+  Cash                       49,145
+      Accounts Receivable                  49,145
+
+Dec 20 Pay a dividend   [financing]
+  Dividends        12,000
+      Cash                       12,000
+
+Dec 22 Bill shop jobs
+  Accounts Receivable        22,426
+      Sales Revenue                        22,426
+
+Dec 25 Pay the electricity and gas
+  Utilities Expense      2,455.84
+      Cash                             2,455.84
+
+Dec 30 Pay wages for the second half
+  Wages Expense         9,800
+      Cash                            9,800
+
+Dec 31 Workshop lease cost for December   [adjusting]
+  Operating Lease Cost                    4,778.22
+      Operating Lease Right-of-Use Asset                3,748.40
+      Operating Lease Liability                         1,029.82
+
+Dec 31 Interest on the truck lease for December   [adjusting]
+  Interest Expense               294.28
+      Finance Lease Liability                  294.28
+
+Dec 31 Amortize the truck for December   [adjusting]
+  Amortization Expense                  1,261.50
+      Finance Lease Right-of-Use Asset                1,261.50
+
+Dec 31 Accrue interest on the Series A notes   [adjusting]
+  Interest Expense               6,733.73
+      Discount on Bonds Payable                  733.73
+      Interest Payable                            6,000
+
+Dec 31 Depreciate the plasma table   [adjusting]
+  Depreciation Expense                        1,000
+      Accumulated Depreciation, Equipment                   1,000
+
+Dec 31 Gantry maintenance for December   [adjusting]
+  Contract Liability        451.73
+      Service Revenue                     451.73
+
+Dec 31 Steel and consumables used in December   [adjusting]
+  Cost of Goods Sold        17,294
+      Inventory                           17,294
+
+Dec 31 One month of insurance   [adjusting]
+  Insurance Expense           600
+      Prepaid Insurance                     600
+
+Dec 31 Income taxes for the year   [adjusting]
+  Income Tax Expense         31,763.73
+      Income Taxes Payable                 31,132.97
+      Deferred Tax Liability                  630.76
+
+deferred-tax "Copperline Fabrication" years 2027..2034
+pretax-income book 150,000 160,000 170,000 175,000 180,000 185,000 190,000
+rate 21%
+depreciation "CNC plasma table" tax macrs 7-year
+show deferred-tax
+
+contract "Dockside gantry" price 96,000 from 2027-02-01
+obligation "Gantry" ssp 90,000 at 2027-06-30 account "Contract Revenue"
+obligation "Installation" ssp 12,000 over 2027-07-01..2027-07-31 account "Contract Revenue"
+obligation "Maintenance" ssp 6,000 over 2027-08-01..2028-07-31 account "Service Revenue"
+bill 30,000 on 2027-02-01
+bill 50,000 on 2027-06-30
+bill 16,000 on 2027-08-01
+collect 30,000 on 2027-02-10
+collect 50,000 on 2027-07-20
+collect 16,000 on 2027-08-25
+show contract: Dockside gantry
+
+contract "Mill stairs and railings" price 38,000 from 2027-09-01
+obligation "Stairs and railings" ssp 40,000 progress 25% at 2027-09-30, 60% at 2027-10-31, 100% at 2027-11-30 account "Contract Revenue"
+variable "Early finish bonus" 2,000 70%
+bill 19,000 on 2027-10-01
+bill 21,000 on 2027-12-15
+collect 19,000 on 2027-10-20
+contract-asset "Unbilled Receivables"
+contract-liability "Customer Deposits"
+show contract: Mill stairs and railings
+
+show lease: Workshop on Foundry Road
+show lease: Flatbed truck
+show bond: Series A notes
+show cash-flow

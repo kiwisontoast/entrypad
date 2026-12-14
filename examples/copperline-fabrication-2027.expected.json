@@ -1,0 +1,329 @@
+{
+  "book": "Copperline Fabrication",
+  "period": {
+    "start": "2027-01-01",
+    "end": "2027-12-31"
+  },
+  "entries": 224,
+  "balances": {
+    "Cash": "336,322.13",
+    "Accounts Receivable": "43,426.00",
+    "Contract Asset": "0.00",
+    "Unbilled Receivables": "0.00",
+    "Inventory": "29,030.00",
+    "Prepaid Insurance": "0.00",
+    "Equipment": "84,000.00",
+    "Accumulated Depreciation, Equipment": "9,000.00",
+    "Finance Lease Right-of-Use Asset": "47,937.29",
+    "Operating Lease Right-of-Use Asset": "203,655.36",
+    "Accounts Payable": "16,149.00",
+    "Interest Payable": "6,000.00",
+    "Income Taxes Payable": "31,132.97",
+    "Contract Liability": "3,103.82",
+    "Customer Deposits": "0.00",
+    "Bonds Payable": "200,000.00",
+    "Discount on Bonds Payable": "6,873.96",
+    "Operating Lease Liability": "206,994.00",
+    "Finance Lease Liability": "50,742.09",
+    "Deferred Tax Liability": "630.76",
+    "Common Stock": "120,000.00",
+    "Dividends": "12,000.00",
+    "Sales Revenue": "619,699.00",
+    "Contract Revenue": "130,666.67",
+    "Service Revenue": "2,229.51",
+    "Cost of Goods Sold": "239,069.00",
+    "Wages Expense": "235,200.00",
+    "Utilities Expense": "24,234.26",
+    "Insurance Expense": "7,200.00",
+    "Depreciation Expense": "9,000.00",
+    "Operating Lease Cost": "57,338.64",
+    "Amortization Expense": "12,615.00",
+    "Interest Expense": "16,682.45",
+    "Income Tax Expense": "31,763.73"
+  },
+  "trialBalance": {
+    "debits": "1,396,347.82",
+    "credits": "1,396,347.82",
+    "rows": {
+      "Cash": {
+        "debit": "336,322.13"
+      },
+      "Accounts Receivable": {
+        "debit": "43,426.00"
+      },
+      "Inventory": {
+        "debit": "29,030.00"
+      },
+      "Equipment": {
+        "debit": "84,000.00"
+      },
+      "Accumulated Depreciation, Equipment": {
+        "credit": "9,000.00"
+      },
+      "Finance Lease Right-of-Use Asset": {
+        "debit": "47,937.29"
+      },
+      "Operating Lease Right-of-Use Asset": {
+        "debit": "203,655.36"
+      },
+      "Accounts Payable": {
+        "credit": "16,149.00"
+      },
+      "Interest Payable": {
+        "credit": "6,000.00"
+      },
+      "Income Taxes Payable": {
+        "credit": "31,132.97"
+      },
+      "Contract Liability": {
+        "credit": "3,103.82"
+      },
+      "Bonds Payable": {
+        "credit": "200,000.00"
+      },
+      "Discount on Bonds Payable": {
+        "debit": "6,873.96"
+      },
+      "Operating Lease Liability": {
+        "credit": "206,994.00"
+      },
+      "Finance Lease Liability": {
+        "credit": "50,742.09"
+      },
+      "Deferred Tax Liability": {
+        "credit": "630.76"
+      },
+      "Common Stock": {
+        "credit": "120,000.00"
+      },
+      "Dividends": {
+        "debit": "12,000.00"
+      },
+      "Sales Revenue": {
+        "credit": "619,699.00"
+      },
+      "Contract Revenue": {
+        "credit": "130,666.67"
+      },
+      "Service Revenue": {
+        "credit": "2,229.51"
+      },
+      "Cost of Goods Sold": {
+        "debit": "239,069.00"
+      },
+      "Wages Expense": {
+        "debit": "235,200.00"
+      },
+      "Utilities Expense": {
+        "debit": "24,234.26"
+      },
+      "Insurance Expense": {
+        "debit": "7,200.00"
+      },
+      "Depreciation Expense": {
+        "debit": "9,000.00"
+      },
+      "Operating Lease Cost": {
+        "debit": "57,338.64"
+      },
+      "Amortization Expense": {
+        "debit": "12,615.00"
+      },
+      "Interest Expense": {
+        "debit": "16,682.45"
+      },
+      "Income Tax Expense": {
+        "debit": "31,763.73"
+      }
+    }
+  },
+  "equation": {
+    "assets": "735,370.78",
+    "liabilities": "507,878.68",
+    "equity": "227,492.10",
+    "netIncome": "119,492.10"
+  },
+  "incomeStatement": {
+    "revenue": "752,595.18",
+    "costOfSales": "239,069.00",
+    "grossProfit": "513,526.18",
+    "operatingExpenses": "345,587.90",
+    "operatingIncome": "167,938.28",
+    "otherRevenue": "0.00",
+    "otherExpenses": "16,682.45",
+    "incomeBeforeTaxes": "151,255.83",
+    "incomeTaxes": "31,763.73",
+    "netIncome": "119,492.10"
+  },
+  "retainedEarnings": {
+    "beginning": "0.00",
+    "netIncome": "119,492.10",
+    "dividends": "12,000.00",
+    "ending": "107,492.10"
+  },
+  "balanceSheet": {
+    "currentAssets": "408,778.13",
+    "propertyPlantEquipment": "122,937.29",
+    "otherAssets": "203,655.36",
+    "totalAssets": "735,370.78",
+    "currentLiabilities": "56,385.79",
+    "longTermLiabilities": "451,492.89",
+    "totalLiabilities": "507,878.68",
+    "contributedCapital": "120,000.00",
+    "retainedEarnings": "107,492.10",
+    "totalEquity": "227,492.10",
+    "totalLiabilitiesAndEquity": "735,370.78"
+  },
+  "cashFlow": {
+    "operating": "130,743.22",
+    "investing": "-84,000.00",
+    "financing": "289,578.91",
+    "netChange": "336,322.13",
+    "beginningCash": "0.00",
+    "endingCash": "336,322.13",
+    "indirect": {
+      "netIncome": "119,492.10",
+      "depreciation": "9,000.00",
+      "rightOfUseAmortization": "12,615.00",
+      "bondDiscountAmortization": "1,442.65",
+      "deferredIncomeTaxes": "630.76",
+      "operatingLease": "3,338.64",
+      "financeLeaseInterest": "294.28",
+      "adjustments": "27,321.33",
+      "currentAssets": {
+        "Accounts Receivable": "-43,426.00",
+        "Inventory": "-29,030.00"
+      },
+      "currentLiabilities": {
+        "Accounts Payable": "16,149.00",
+        "Interest Payable": "6,000.00",
+        "Income Taxes Payable": "31,132.97",
+        "Contract Liability": "3,103.82"
+      },
+      "operating": "130,743.22"
+    },
+    "nonCash": [
+      {
+        "date": "2027-01-01",
+        "memo": "Commence the workshop lease and pay January's rent",
+        "amount": "243,015.36"
+      },
+      {
+        "date": "2027-03-01",
+        "memo": "Commence the flatbed truck lease",
+        "amount": "60,552.29"
+      }
+    ]
+  },
+  "leases": [
+    {
+      "name": "Workshop on Foundry Road",
+      "type": "operating",
+      "liability": "243,015.36",
+      "rightOfUse": "247,515.36",
+      "year": {
+        "interest": "13,478.64",
+        "paid": "54,000.00",
+        "amortization": "43,860.00",
+        "expense": "57,338.64"
+      },
+      "atYearEnd": {
+        "liability": "206,994.00",
+        "asset": "203,655.36"
+      }
+    },
+    {
+      "name": "Flatbed truck",
+      "type": "finance",
+      "liability": "60,552.29",
+      "rightOfUse": "60,552.29",
+      "year": {
+        "interest": "3,239.80",
+        "paid": "13,050.00",
+        "amortization": "12,615.00",
+        "expense": "15,854.80"
+      },
+      "atYearEnd": {
+        "liability": "50,742.09",
+        "asset": "47,937.29"
+      }
+    }
+  ],
+  "bond": {
+    "name": "Series A notes",
+    "price": "191,683.39",
+    "discount": "8,316.61",
+    "effectiveRate": "7.00%",
+    "year": {
+      "interest": "13,442.65",
+      "couponsPaid": "6,000.00",
+      "amortization": "1,442.65"
+    },
+    "atYearEnd": {
+      "carrying": "193,126.04",
+      "interestPayable": "6,000.00"
+    }
+  },
+  "deferredTax": {
+    "pretaxIncome": "151,255.83",
+    "bookDepreciation": "9,000.00",
+    "taxDepreciation": "12,003.60",
+    "temporaryDifference": "3,003.60",
+    "taxableIncome": "148,252.23",
+    "currentTax": "31,132.97",
+    "deferredTaxLiability": "630.76",
+    "deferredTaxExpense": "630.76",
+    "totalTaxExpense": "31,763.73",
+    "effectiveRate": "21.00%"
+  },
+  "contracts": [
+    {
+      "name": "Dockside gantry",
+      "transactionPrice": "96,000.00",
+      "obligations": [
+        {
+          "name": "Gantry",
+          "allocated": "80,000.00",
+          "recognizedThisYear": "80,000.00"
+        },
+        {
+          "name": "Installation",
+          "allocated": "10,666.67",
+          "recognizedThisYear": "10,666.67"
+        },
+        {
+          "name": "Maintenance",
+          "allocated": "5,333.33",
+          "recognizedThisYear": "2,229.51"
+        }
+      ],
+      "atYearEnd": {
+        "revenue": "92,896.18",
+        "billed": "96,000.00",
+        "collected": "96,000.00",
+        "receivable": "0.00",
+        "contractAsset": "0.00",
+        "contractLiability": "3,103.82"
+      }
+    },
+    {
+      "name": "Mill stairs and railings",
+      "transactionPrice": "40,000.00",
+      "obligations": [
+        {
+          "name": "Stairs and railings",
+          "allocated": "40,000.00",
+          "recognizedThisYear": "40,000.00"
+        }
+      ],
+      "atYearEnd": {
+        "revenue": "40,000.00",
+        "billed": "40,000.00",
+        "collected": "19,000.00",
+        "receivable": "21,000.00",
+        "contractAsset": "0.00",
+        "contractLiability": "0.00"
+      }
+    }
+  ]
+}

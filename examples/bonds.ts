@@ -42,13 +42,13 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** A retirement: face retired and price paid, in cents, on an ISO date. */
-interface RetireSpec {
+export interface RetireSpec {
   face: number;
   on: string;
   price: number;
 }
 
-interface BondSpec {
+export interface BondSpec {
   name: string;
   /** Cents. */
   face: number;
@@ -506,7 +506,7 @@ const rowOut = (r: Row): ExpectedRow => ({
 });
 
 /** The bond line, written the way docs/intermediate.md shows it. */
-function lineOf(b: BondSpec): string {
+export function lineOf(b: BondSpec): string {
   const term = b.term % 12 === 0 ? `${b.term / 12} years` : `${b.term} months`;
   const pricing = b.yield !== undefined ? `yield ${percent(b.yield)}` : `price ${amount(b.price!)}`;
   const costs = b.costs ? ` costs ${amount(b.costs)}` : "";
@@ -523,7 +523,7 @@ function accruedAt(b: BondSpec, count: DayCount): bigint {
   return roundHalf(BigInt(b.face) * BigInt(b.coupon) * d, 10_000n * BigInt(b.perYear) * D);
 }
 
-function expectedFor(b: BondSpec): ExpectedBond {
+export function expectedFor(b: BondSpec): ExpectedBond {
   const F = BigInt(b.face);
   const c = couponOn(F, b);
   const n = b.term / (12 / b.perYear);

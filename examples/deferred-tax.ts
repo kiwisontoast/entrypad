@@ -31,14 +31,14 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-interface RateSpec {
+export interface RateSpec {
   /** Basis points. */
   bp: number;
   from?: number;
   enacted?: number;
 }
 
-interface ListedSpec {
+export interface ListedSpec {
   kind: "listed";
   name: string;
   /** Integer cents at each year end, positive taxable. */
@@ -46,7 +46,7 @@ interface ListedSpec {
   opening?: number;
 }
 
-interface LinkedSpec {
+export interface LinkedSpec {
   kind: "linked";
   name: string;
   /** The asset line, as the shorthand writes it. */
@@ -62,12 +62,12 @@ interface LinkedSpec {
   percentages: number[];
 }
 
-interface Permanent {
+export interface Permanent {
   name: string;
   amounts: number[];
 }
 
-interface CaseSpec {
+export interface CaseSpec {
   id: string;
   name: string;
   note: string;
@@ -319,7 +319,7 @@ export interface ExpectedTaxCase {
   depreciation?: { year: number; book: string; tax: string }[];
 }
 
-function expectedFor(c: CaseSpec): ExpectedTaxCase {
+export function expectedFor(c: CaseSpec): ExpectedTaxCase {
   const tracks = c.differences.map((d) => (d.kind === "listed" ? listedTrack(d, c.first, c.last) : linkedTrack(d, c.first, c.last)));
   const allowance = (t: number) => (t < c.first ? 0 : (c.allowance?.[t - c.first] ?? 0));
   // Each difference's deferred tax carried forward from the movements, starting from the opening balances at the rates known before the first year.

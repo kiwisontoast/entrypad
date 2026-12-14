@@ -18,6 +18,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { projectSamples } from "./projects.ts";
 import { leaseSamples } from "./leases.ts";
+import { copperlineSample } from "./copperline.ts";
 
 type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 type Normal = "debit" | "credit";
@@ -1032,4 +1033,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     writeFileSync(new URL(`${s.slug}.expected.json`, dir), JSON.stringify(s.expected, null, 2) + "\n");
     console.log(`Wrote ${s.slug}: ${s.expected.leases.length} leases`);
   }
+  // The intermediate pack's full year, worked out in copperline.ts.
+  const year = copperlineSample();
+  writeFileSync(new URL(`${year.slug}.entrypad`, dir), year.text);
+  writeFileSync(new URL(`${year.slug}.expected.json`, dir), JSON.stringify(year.expected, null, 2) + "\n");
+  console.log(`Wrote ${year.slug}: ${year.expected.entries} entries`);
 }

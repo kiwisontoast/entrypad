@@ -37,7 +37,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-interface ObligationSpec {
+export interface ObligationSpec {
   name: string;
   /** Integer cents, or the residual approach. */
   ssp: number | "residual";
@@ -47,7 +47,7 @@ interface ObligationSpec {
   progress?: [bp: number, date: string][];
 }
 
-interface VariableSpec {
+export interface VariableSpec {
   name: string;
   /** Integer cents and basis points. */
   outcomes: [cents: number, bp: number][];
@@ -56,7 +56,7 @@ interface VariableSpec {
   to?: string[];
 }
 
-interface ContractSpec {
+export interface ContractSpec {
   name: string;
   price: number;
   from: string;
@@ -337,7 +337,7 @@ export interface ExpectedContract {
   note: string;
 }
 
-function expectedFor(c: ContractSpec): ExpectedContract {
+export function expectedFor(c: ContractSpec): ExpectedContract {
   const variables = c.variables.map((v) => ({ v, ...estimateOf(v) }));
   const included = variables.reduce((t, x) => t + x.included, 0n);
   const tp = BigInt(c.price) + included;
