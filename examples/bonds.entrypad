@@ -1,0 +1,29 @@
+# Bonds for the intermediate pack: prices, effective rates, schedules and retirements.
+
+book "Bond examples" period 2026-01-01..2026-12-31
+
+# The textbook discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27.
+bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01
+
+# The same bonds, all retired on a coupon date for 98,000: a loss.
+bond "Series A notes, called" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 100,000 on 2028-07-01 for 98,000
+
+# All retired two months into a coupon period: interest and the discount written off to that date are pro rata on 30/360.
+bond "Series A notes, called between coupons" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 100,000 on 2028-09-01 for 98,000
+
+# Two partial retirements, one between coupons at a loss and one on a coupon date at a gain; the rest runs to maturity.
+bond "Series A notes, partly called" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 40,000 on 2028-09-01 for 39,000 retire 20,000 on 2029-07-01 for 19,000
+
+# A premium: 10% annual coupons sold to yield 8%.
+bond "Premium notes" face 100,000 coupon 10% yield 8% term 3 years payments annually from 2026-01-01
+
+# Sold at 97 with issue costs of 3,000, so the effective rate comes from the carrying amount of 191,000.
+bond "Term bonds" face 200,000 coupon 6% price 194,000 costs 3,000 term 10 years payments semiannually from 2026-01-01
+
+# Sold at par three months after their date, so buyers pay the interest accrued since 1 January.
+bond "Mortgage bonds" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 issued 2026-04-01
+
+# No coupons: all of the interest is the discount, written off by the effective rate.
+bond "Zero-coupon notes" face 10,000 coupon 0% yield 6% term 3 years payments annually from 2026-01-01
+
+show bond

@@ -52,7 +52,6 @@ describe("postings whose account starts with an intermediate keyword, with the p
     expect(lease.diagnostics).toEqual([]);
     expect((lease.book.directives?.lease ?? []).map((l) => (l as { name: string }).name)).toEqual(["Delivery van"]);
     for (const [text, keyword] of [
-      ['bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01\n', "bond"],
       ['deferred-tax "Copperline" years 2026..2029\npretax-income 200,000 200,000 200,000 200,000\n', "deferred-tax"],
       ['contract "Boat and mooring" price 32,500 from 2026-03-01\nbill 32,500 on 2026-03-01\n', "contract"],
     ] as const) {
@@ -61,6 +60,19 @@ describe("postings whose account starts with an intermediate keyword, with the p
       expect(findings.map((d) => d.code), keyword).toEqual(["unreadable-line"]);
       expect(findings[0]!.message, keyword).toContain(`(${keyword})`);
     }
+  });
+
+  it("hands a bond line with a quoted name to the bond reader", () => {
+    const result = read('bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01\n');
+    expect(result.diagnostics).toEqual([]);
+    expect(result.book.directives?.bond).toHaveLength(1);
+    expect(result.book.entries).toEqual([]);
+  });
+
+  it("hands a bond line that leaves out the quotes to the bond reader, which says how to write it", () => {
+    const findings = read("bond Series A notes face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01\n").diagnostics;
+    expect(findings.map((d) => d.code)).toEqual(["unreadable-line"]);
+    expect(findings[0]!.message).toContain('bond "Series A notes"');
   });
 
   it("hands a line that leaves out the quotes to the reader when one of its words follows, so it can say how to write it", () => {

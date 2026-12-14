@@ -239,6 +239,155 @@ With the payment in B1, the annual rate in B2, the payments a year in B3 and the
 
 ## Bonds
 
+A `bond` line describes bonds the book has issued: the issuer's side only, since bond investments are left for a later version. Like `loan` and `asset`, it posts nothing. The bonds' schedule is a view worked out from the line, and a hint flags an entry in the book that differs from it.
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01
+```
+
+| Part | What it says |
+| --- | --- |
+| `"Series A notes"` | The bonds' name, in double quotes. It names them in the schedule and in hints. |
+| `face 100,000` | The face amount, repaid at maturity. |
+| `coupon 8%` | The stated annual rate, to a hundredth of a percent. It can be `0%`, for a zero-coupon bond. |
+| `yield 10%` | The market rate at issue, from which the price is worked out. |
+| `price 92,278.27` | Or the issue price itself, excluding accrued interest. A line gives a yield or a price, never both. |
+| `costs 3,000` | Optional: issue costs, which come off the carrying amount. |
+| `term 5 years` | The time to maturity from the bond's date, in years or months (`term 60 months`): a whole number of coupon periods, at most 50 years. |
+| `payments semiannually` | `semiannually` or `annually`. |
+| `from 2026-01-01` | The bond's date. Interest accrues from it, and the coupon dates follow it. |
+| `issued 2026-04-01` | Optional: a sale date after the bond's date and before its first coupon, at par only (see "Between coupon dates"). |
+| `retire 100,000 on 2028-07-01 for 98,000` | Optional, and can be repeated: face retired before maturity, the date, and the price paid excluding accrued interest. |
+| `account Bonds Payable` | Optional: the liability account the bonds are carried in. Without it, Bonds Payable. |
+| `discount "Discount on Bonds Payable"`, `premium "Premium on Bonds Payable"` | Optional: the accounts a discount and a premium are carried in. Without them, the pack's Discount on Bonds Payable and Premium on Bonds Payable. |
+| `interest "Interest Expense"` | Optional: the expense account the bonds' interest is recorded in. Without it, Interest Expense. |
+
+The parts can come in any order after the name. An account name that contains one of the bond line's words (`face`, `coupon`, `yield`, `price`, `costs`, `term`, `payments`, `from`, `issued`, `retire`, `account`, `discount`, `premium`, `interest`) goes in double quotes, as `discount "Discount on Bonds Payable"` does. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. Among other things, that covers a line that gives both a yield and a price or neither, a term that isn't a whole number of coupon periods, issue costs at or above the price, a sale date outside the first coupon period, and a retirement at or after maturity or of more face than is outstanding.
+
+### The price and the effective rate
+
+Coupon dates follow the bond's date by whole periods of 6 or 12 months, on the same day of the month, or on the month's last day when it is shorter, always counted from the bond's date. The coupon each period is the face times the coupon rate over the number of coupons a year, rounded to the cent once: 4,000.00 for the Series A notes.
+
+- **The price from a yield** is the present value of the coupons and the face at the yield over the number of coupons a year, worked out as one exact fraction and rounded once. The Series A notes yield 5% a half year: 4,000 × 7.721735 + 100,000 × 0.613913 = 92,278.27, a discount of 7,721.73, or 92.28% of face.
+- **The carrying amount at issue** is the price less any issue costs. Issue costs are a direct deduction from the bonds (ASC 835-30-45-1A), so they are carried with the discount, or netted against a premium.
+- **The effective rate** is the yield over the number of coupons a year when the line gives a yield and no issue costs. Otherwise it is the rate per period at which the coupons and face are worth exactly the carrying amount, found by bisection on the exact present value to 10^-14 a period and then used as that exact decimal. It is shown to 0.01% a year.
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+bond "Term bonds" face 200,000 coupon 6% price 194,000 costs 3,000 term 10 years payments semiannually from 2026-01-01
+```
+
+These bonds carry 191,000.00 at issue. Their effective rate is 3.311241213133% a half year, shown as 6.62% a year.
+
+A carrying amount above the coupons and face added up would need a negative effective rate, and one so low that the rate would be over 100% a period has none in reach. Both are flagged on the line.
+
+### The schedule
+
+By the effective interest method (the default), each period's interest expense is the carrying amount at the start of the period times the effective rate, rounded half up to the cent. The amortisation is the interest expense less the coupon: it raises the carrying amount of bonds issued at a discount and lowers it for a premium. The final period takes whatever brings the carrying amount to face, so it absorbs the rounding of the periods before it.
+
+The Series A notes above:
+
+| Period | Coupon date | Opening | Interest | Coupon | Amortisation | Closing |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 Jul 2026 | 92,278.27 | 4,613.91 | 4,000.00 | 613.91 | 92,892.18 |
+| 2 | 1 Jan 2027 | 92,892.18 | 4,644.61 | 4,000.00 | 644.61 | 93,536.79 |
+| 3 | 1 Jul 2027 | 93,536.79 | 4,676.84 | 4,000.00 | 676.84 | 94,213.63 |
+| 9 | 1 Jul 2030 | 98,140.60 | 4,907.03 | 4,000.00 | 907.03 | 99,047.63 |
+| 10 | 1 Jan 2031 | 99,047.63 | 4,952.37 | 4,000.00 | 952.37 | 100,000.00 |
+
+The rate gives 4,952.38 for the last period, which takes 4,952.37, a cent less, to reach face. Bonds issued at a premium work the same way, with the carrying amount falling to face:
+
+```entrypad
+bond "Premium notes" face 100,000 coupon 10% yield 8% term 3 years payments annually from 2026-01-01
+```
+
+These sell for 105,154.19. Their interest expense is 8,412.34, 8,285.32 and 8,148.15, while the carrying amount falls by 1,587.66, 1,714.68 and 1,851.85 to 100,000.00.
+
+**Straight-line.** ASC 835-30-35-4 allows other methods when their results aren't materially different from the interest method's. With `set bond.amortization straight-line`, the discount or premium is spread evenly over the periods in whole cents, each period taking the amount over the number of periods rounded down and the last taking the rest: 772.17 a period for the Series A notes, and 772.20 in the last, so interest expense is 4,772.17 a period. The `bond-straight-line` hint then fires when any period's straight-line interest differs from the effective interest figure by more than `bond.straightLineTolerance` (1% by default), and names the period that differs most. For the Series A notes that is the last, 3.64% from the effective interest figure of 4,952.37 (the first is 3.43% from 4,613.91).
+
+### Between coupon dates
+
+On a date between coupons, interest accrues pro rata by day count. To a fraction f of the period, the coupon interest is the coupon times f and the amortisation is the period's amortisation times f, each rounded once, and the carrying amount is the opening one plus that amortisation. The fraction comes from `bond.dayCount`: `30/360` (the default, the US corporate bond convention) counts days as Excel's `DAYS360(start, end, FALSE)` does, over 180 days a half year or 360 a year, and `actual/actual` counts calendar days over the calendar days in the coupon period.
+
+Under 30/360 a start on the 31st, or on the last day of February, counts as the 30th, and an end on the 31st counts as the 1st of the next month when the start is before the 30th, and as the 30th otherwise. This follows Microsoft's VBA reference for `DAYS360`; its worksheet help describes an end on the last day of a shorter month differently. Coupon dates on the 1st or the 15th count the same either way.
+
+**Sold between interest dates.** Bonds can be sold after their date and before the first coupon at par only: `issued` with a price equal to face (or a yield equal to the coupon rate) and no issue costs. A premium or discount between interest dates isn't supported. The buyers pay the interest accrued since the bond's date, and the first coupon's interest expense is the coupon less that accrued interest.
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+bond "Mortgage bonds" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 issued 2026-04-01
+```
+
+These are sold on 1 April 2026, 90 days of 180 into the first half year under 30/360, so the buyers pay 50,000 × 3% × 90/180 = 750.00 of accrued interest with the price, 50,750.00 in cash. The 1 July coupon of 1,500.00 is then 750.00 of interest expense and 750.00 of the accrued interest paid back. Under `actual/actual` it is 90 days of 181, so 745.86. The `bond.accruedInterest` setting says where the issuer credits it: `interest-payable` (the default) or `interest-expense`, the two treatments textbooks use.
+
+### Retiring bonds early
+
+A `retire` part retires face before maturity at a price, excluding accrued interest. The gain or loss is the carrying amount of the face retired less the price paid (ASC 470-50-40-2): a gain when the price is less, a loss when it is more.
+
+```entrypad
+book "Copperline Fabrication" period 2028-01-01..2028-12-31
+bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 100,000 on 2028-07-01 for 98,000
+```
+
+On 1 July 2028, after the fifth coupon, the notes carry 95,670.53, so retiring them for 98,000 is a loss of 2,329.47. Retired instead on 1 September 2028, two months into the sixth period (60 of 180 days), the amortisation to that date is 783.53 × 60/180 = 261.18 and the coupon interest 1,333.33. The notes then carry 95,931.71, interest expense to the date is 1,594.51, and the loss on 98,000 is 2,068.29.
+
+A retirement of part of the face takes the same share of the carrying amount on the date, rounded once. The bonds that remain are a proportionate slice of the issue: for the rest of the period they take their share of the period's amortisation and the coupon on their own face, each pro rata and rounded once, and from the next coupon date the schedule carries on from their carrying amount and face at the same effective rate, the final period absorbing any rounding. With straight-line, what is left of the discount or premium is spread again over the periods left. Several `retire` parts are taken in date order.
+
+### Matching the book
+
+`bond-mismatch` compares the book with the schedule's events: the issue, each coupon and each retirement. Each event has a window of entries, as a loan payment does:
+
+- An event's window ends on its date plus the grace days (`bond.graceDays`, 7 by default), or on the day before the next event's date if that comes sooner. Events on the same date share a window.
+- It starts the day after the previous event's window ends. The issue's window starts on the issue date.
+
+In each window:
+
+- **At issue**, the bond account's net credits should be the face, the discount and premium accounts' net credits the carrying amount less the face (negative for a discount), and the cash in the entries that record the issue the price less issue costs plus any accrued interest.
+- **Interest** recorded is the net debits to the bonds' interest account, so interest accrued at a year end and paid with the next coupon counts once. With `set bond.accruedInterest interest-expense`, the accrued interest received at issue is expected as a credit in the issue's window, and the whole coupon as interest in the first coupon's.
+- **The carrying amount** changes by the net credits to the bond, discount and premium accounts together. That should be the amortisation, less the carrying amount of any face retired.
+- **At a retirement**, the gain is the net credits to Gain on Extinguishment of Debt less the net debits to Loss on Extinguishment of Debt.
+
+An event is compared only once its window has closed by the book's latest entry, and only when its window starts within the book's period; closing entries are left out. One account can't tell two instruments apart, so the carrying amount is compared only for bonds whose three accounts no other bond uses, interest only when no other bond, loan or lease records interest in the same account, and the gain or loss only when no other bond retires any. Give each bond its own accounts to have everything compared.
+
+This book follows the Series A notes' schedule for 2026, with the coupon on 1 July, and the interest for the second half year accrued at 31 December for the coupon due on 1 January:
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01
+
+Jan 1 Issue the Series A notes [financing]
+  Cash                         92,278.27
+  Discount on Bonds Payable     7,721.73
+    Bonds Payable             100,000.00
+
+Jul 1 Pay the coupon [operating]
+  Interest Expense              4,613.91
+    Discount on Bonds Payable     613.91
+    Cash                        4,000.00
+
+Dec 31 Accrue interest [adjusting]
+  Interest Expense              4,644.61
+    Discount on Bonds Payable     644.61
+    Interest Payable            4,000.00
+```
+
+Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, the hint would say that the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it. Its fix changes the interest to the scheduled amount and moves the discount line with it. A coupon not recorded by the end of its window gets a fix that adds the scheduled entry, and an issue or a retirement recorded in one entry that differs gets a fix that rewrites the entry to match the schedule.
+
+### Cross-checking in a spreadsheet
+
+With the face in B1, the coupon rate in B2, the yield in B3, the coupons a year in B4, the number of periods in B5 and the carrying amount after issue costs in B6:
+
+| Figure | Formula |
+| --- | --- |
+| Price | `=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)` |
+| Effective annual rate from a price and costs | `=RATE(B5, B1*B2/B4, -B6, B1) * B4` |
+| Interest expense in a period | `=ROUND(opening * B3/B4, 2)` |
+| Straight-line amortisation | `=ROUNDDOWN((B1 - B6)/B5, 2)`, the last period taking the rest |
+| 30/360 days | `=DAYS360(start, end, FALSE)` |
+
+`RATE` iterates in floating point and agrees with the effective rate to far better than 0.01% a year; the schedule uses the exact rate.
+
 ## Deferred tax
 
 ## Revenue from contracts
@@ -255,6 +404,12 @@ These settings can be written in a file with `set`, like the core settings in th
 | `lease.shortTerm` | `off` | Keep leases of 12 months or less with no purchase option off the balance sheet |
 | `lease.graceDays` | 7 | How many days after a lease payment's due date an entry still counts toward that period (0 to 31), unless the next period ends first |
 | `lease.rateStep` | `0.25%` | How far a lease's rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
+| `bond.amortization` | `effective-interest` | How a bond's discount or premium is amortised: `effective-interest` or `straight-line` |
+| `bond.straightLineTolerance` | `1%` | With straight-line, interest expense further than this from the effective interest figure in any period is flagged: `0.5%`, `1%`, `2%`, `5%` or `10%` |
+| `bond.dayCount` | `30/360` | The day count for interest between coupon dates: `30/360` or `actual/actual` |
+| `bond.accruedInterest` | `interest-payable` | Where the accrued interest buyers pay on bonds sold between interest dates is credited: `interest-payable` or `interest-expense` |
+| `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
+| `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 
 ## Checks
 
@@ -263,5 +418,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `lease-classification` | hint | A lease whose stated type disagrees with the classification tests, or a lease with no facts to test and no type |
 | `lease-mismatch` | hint | A lease's commencement, payment, interest, cost or amortisation in the book that differs from its schedule, or isn't recorded |
 | `lease-too-large` | error | A lease whose payments over the term come to more than Entrypad can show to the cent; no schedule is drawn from it |
+| `bond-mismatch` | hint | A bond's issue, interest, change in carrying amount or gain or loss on retirement in the book that differs from its schedule, or isn't recorded |
+| `bond-straight-line` | hint | Straight-line interest expense that differs from the effective interest figure by more than `bond.straightLineTolerance` in some period |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

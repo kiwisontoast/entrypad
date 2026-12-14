@@ -1,0 +1,1202 @@
+{
+  "bonds": [
+    {
+      "name": "Series A notes",
+      "line": "bond \"Series A notes\" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01",
+      "periods": 10,
+      "coupon": "4,000.00",
+      "price": "92,278.27",
+      "carrying": "92,278.27",
+      "priceOfFace": "92.28%",
+      "rate": {
+        "perPeriod": "0.05000000000000",
+        "m": null,
+        "annual": "10.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "92,278.27",
+          "coupon": "4,000.00",
+          "interest": "4,613.91",
+          "amortization": "613.91",
+          "retired": "0.00",
+          "closing": "92,892.18"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "92,892.18",
+          "coupon": "4,000.00",
+          "interest": "4,644.61",
+          "amortization": "644.61",
+          "retired": "0.00",
+          "closing": "93,536.79"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "93,536.79",
+          "coupon": "4,000.00",
+          "interest": "4,676.84",
+          "amortization": "676.84",
+          "retired": "0.00",
+          "closing": "94,213.63"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "94,213.63",
+          "coupon": "4,000.00",
+          "interest": "4,710.68",
+          "amortization": "710.68",
+          "retired": "0.00",
+          "closing": "94,924.31"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "94,924.31",
+          "coupon": "4,000.00",
+          "interest": "4,746.22",
+          "amortization": "746.22",
+          "retired": "0.00",
+          "closing": "95,670.53"
+        },
+        {
+          "number": 6,
+          "date": "2029-01-01",
+          "opening": "95,670.53",
+          "coupon": "4,000.00",
+          "interest": "4,783.53",
+          "amortization": "783.53",
+          "retired": "0.00",
+          "closing": "96,454.06"
+        },
+        {
+          "number": 7,
+          "date": "2029-07-01",
+          "opening": "96,454.06",
+          "coupon": "4,000.00",
+          "interest": "4,822.70",
+          "amortization": "822.70",
+          "retired": "0.00",
+          "closing": "97,276.76"
+        },
+        {
+          "number": 8,
+          "date": "2030-01-01",
+          "opening": "97,276.76",
+          "coupon": "4,000.00",
+          "interest": "4,863.84",
+          "amortization": "863.84",
+          "retired": "0.00",
+          "closing": "98,140.60"
+        },
+        {
+          "number": 9,
+          "date": "2030-07-01",
+          "opening": "98,140.60",
+          "coupon": "4,000.00",
+          "interest": "4,907.03",
+          "amortization": "907.03",
+          "retired": "0.00",
+          "closing": "99,047.63"
+        },
+        {
+          "number": 10,
+          "date": "2031-01-01",
+          "opening": "99,047.63",
+          "coupon": "4,000.00",
+          "interest": "4,952.37",
+          "amortization": "952.37",
+          "retired": "0.00",
+          "closing": "100,000.00"
+        }
+      ],
+      "totalInterest": "47,721.73",
+      "retirements": [],
+      "straightLine": {
+        "rows": [
+          {
+            "number": 1,
+            "date": "2026-07-01",
+            "opening": "92,278.27",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "93,050.44"
+          },
+          {
+            "number": 2,
+            "date": "2027-01-01",
+            "opening": "93,050.44",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "93,822.61"
+          },
+          {
+            "number": 3,
+            "date": "2027-07-01",
+            "opening": "93,822.61",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "94,594.78"
+          },
+          {
+            "number": 4,
+            "date": "2028-01-01",
+            "opening": "94,594.78",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "95,366.95"
+          },
+          {
+            "number": 5,
+            "date": "2028-07-01",
+            "opening": "95,366.95",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "96,139.12"
+          },
+          {
+            "number": 6,
+            "date": "2029-01-01",
+            "opening": "96,139.12",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "96,911.29"
+          },
+          {
+            "number": 7,
+            "date": "2029-07-01",
+            "opening": "96,911.29",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "97,683.46"
+          },
+          {
+            "number": 8,
+            "date": "2030-01-01",
+            "opening": "97,683.46",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "98,455.63"
+          },
+          {
+            "number": 9,
+            "date": "2030-07-01",
+            "opening": "98,455.63",
+            "coupon": "4,000.00",
+            "interest": "4,772.17",
+            "amortization": "772.17",
+            "retired": "0.00",
+            "closing": "99,227.80"
+          },
+          {
+            "number": 10,
+            "date": "2031-01-01",
+            "opening": "99,227.80",
+            "coupon": "4,000.00",
+            "interest": "4,772.20",
+            "amortization": "772.20",
+            "retired": "0.00",
+            "closing": "100,000.00"
+          }
+        ]
+      },
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 100000; B2 = 8%; B3 = 10%; B4 = 2; B5 = 10; B6 = 92278.27",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)",
+        "straightLine": "=ROUNDDOWN(ABS(B1 - B6)/B5, 2)"
+      },
+      "note": "The textbook discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27."
+    },
+    {
+      "name": "Series A notes, called",
+      "line": "bond \"Series A notes, called\" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 100,000 on 2028-07-01 for 98,000",
+      "periods": 10,
+      "coupon": "4,000.00",
+      "price": "92,278.27",
+      "carrying": "92,278.27",
+      "priceOfFace": "92.28%",
+      "rate": {
+        "perPeriod": "0.05000000000000",
+        "m": null,
+        "annual": "10.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "92,278.27",
+          "coupon": "4,000.00",
+          "interest": "4,613.91",
+          "amortization": "613.91",
+          "retired": "0.00",
+          "closing": "92,892.18"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "92,892.18",
+          "coupon": "4,000.00",
+          "interest": "4,644.61",
+          "amortization": "644.61",
+          "retired": "0.00",
+          "closing": "93,536.79"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "93,536.79",
+          "coupon": "4,000.00",
+          "interest": "4,676.84",
+          "amortization": "676.84",
+          "retired": "0.00",
+          "closing": "94,213.63"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "94,213.63",
+          "coupon": "4,000.00",
+          "interest": "4,710.68",
+          "amortization": "710.68",
+          "retired": "0.00",
+          "closing": "94,924.31"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "94,924.31",
+          "coupon": "4,000.00",
+          "interest": "4,746.22",
+          "amortization": "746.22",
+          "retired": "95,670.53",
+          "closing": "0.00"
+        }
+      ],
+      "totalInterest": "23,392.26",
+      "retirements": [
+        {
+          "date": "2028-07-01",
+          "face": "100,000.00",
+          "price": "98,000.00",
+          "carrying": "95,670.53",
+          "retiredCarrying": "95,670.53",
+          "couponToDate": "4,000.00",
+          "amortizationToDate": "746.22",
+          "interestToDate": "4,746.22",
+          "gain": "-2,329.47"
+        }
+      ],
+      "straightLine": null,
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 100000; B2 = 8%; B3 = 10%; B4 = 2; B5 = 10; B6 = 92278.27",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)"
+      },
+      "note": "The same bonds, all retired on a coupon date for 98,000: a loss."
+    },
+    {
+      "name": "Series A notes, called between coupons",
+      "line": "bond \"Series A notes, called between coupons\" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 100,000 on 2028-09-01 for 98,000",
+      "periods": 10,
+      "coupon": "4,000.00",
+      "price": "92,278.27",
+      "carrying": "92,278.27",
+      "priceOfFace": "92.28%",
+      "rate": {
+        "perPeriod": "0.05000000000000",
+        "m": null,
+        "annual": "10.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "92,278.27",
+          "coupon": "4,000.00",
+          "interest": "4,613.91",
+          "amortization": "613.91",
+          "retired": "0.00",
+          "closing": "92,892.18"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "92,892.18",
+          "coupon": "4,000.00",
+          "interest": "4,644.61",
+          "amortization": "644.61",
+          "retired": "0.00",
+          "closing": "93,536.79"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "93,536.79",
+          "coupon": "4,000.00",
+          "interest": "4,676.84",
+          "amortization": "676.84",
+          "retired": "0.00",
+          "closing": "94,213.63"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "94,213.63",
+          "coupon": "4,000.00",
+          "interest": "4,710.68",
+          "amortization": "710.68",
+          "retired": "0.00",
+          "closing": "94,924.31"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "94,924.31",
+          "coupon": "4,000.00",
+          "interest": "4,746.22",
+          "amortization": "746.22",
+          "retired": "0.00",
+          "closing": "95,670.53"
+        },
+        {
+          "number": 6,
+          "date": "2029-01-01",
+          "opening": "95,670.53",
+          "coupon": "1,333.33",
+          "interest": "1,594.51",
+          "amortization": "261.18",
+          "retired": "95,931.71",
+          "closing": "0.00"
+        }
+      ],
+      "totalInterest": "24,986.77",
+      "retirements": [
+        {
+          "date": "2028-09-01",
+          "face": "100,000.00",
+          "price": "98,000.00",
+          "carrying": "95,931.71",
+          "retiredCarrying": "95,931.71",
+          "couponToDate": "1,333.33",
+          "amortizationToDate": "261.18",
+          "interestToDate": "1,594.51",
+          "gain": "-2,068.29"
+        }
+      ],
+      "straightLine": null,
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 100000; B2 = 8%; B3 = 10%; B4 = 2; B5 = 10; B6 = 92278.27",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)"
+      },
+      "note": "All retired two months into a coupon period: interest and the discount written off to that date are pro rata on 30/360."
+    },
+    {
+      "name": "Series A notes, partly called",
+      "line": "bond \"Series A notes, partly called\" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01 retire 40,000 on 2028-09-01 for 39,000 retire 20,000 on 2029-07-01 for 19,000",
+      "periods": 10,
+      "coupon": "4,000.00",
+      "price": "92,278.27",
+      "carrying": "92,278.27",
+      "priceOfFace": "92.28%",
+      "rate": {
+        "perPeriod": "0.05000000000000",
+        "m": null,
+        "annual": "10.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "92,278.27",
+          "coupon": "4,000.00",
+          "interest": "4,613.91",
+          "amortization": "613.91",
+          "retired": "0.00",
+          "closing": "92,892.18"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "92,892.18",
+          "coupon": "4,000.00",
+          "interest": "4,644.61",
+          "amortization": "644.61",
+          "retired": "0.00",
+          "closing": "93,536.79"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "93,536.79",
+          "coupon": "4,000.00",
+          "interest": "4,676.84",
+          "amortization": "676.84",
+          "retired": "0.00",
+          "closing": "94,213.63"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "94,213.63",
+          "coupon": "4,000.00",
+          "interest": "4,710.68",
+          "amortization": "710.68",
+          "retired": "0.00",
+          "closing": "94,924.31"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "94,924.31",
+          "coupon": "4,000.00",
+          "interest": "4,746.22",
+          "amortization": "746.22",
+          "retired": "0.00",
+          "closing": "95,670.53"
+        },
+        {
+          "number": 6,
+          "date": "2029-01-01",
+          "opening": "95,670.53",
+          "coupon": "2,933.33",
+          "interest": "3,507.92",
+          "amortization": "574.59",
+          "retired": "38,372.68",
+          "closing": "57,872.44"
+        },
+        {
+          "number": 7,
+          "date": "2029-07-01",
+          "opening": "57,872.44",
+          "coupon": "2,400.00",
+          "interest": "2,893.62",
+          "amortization": "493.62",
+          "retired": "19,455.35",
+          "closing": "38,910.71"
+        },
+        {
+          "number": 8,
+          "date": "2030-01-01",
+          "opening": "38,910.71",
+          "coupon": "1,600.00",
+          "interest": "1,945.54",
+          "amortization": "345.54",
+          "retired": "0.00",
+          "closing": "39,256.25"
+        },
+        {
+          "number": 9,
+          "date": "2030-07-01",
+          "opening": "39,256.25",
+          "coupon": "1,600.00",
+          "interest": "1,962.81",
+          "amortization": "362.81",
+          "retired": "0.00",
+          "closing": "39,619.06"
+        },
+        {
+          "number": 10,
+          "date": "2031-01-01",
+          "opening": "39,619.06",
+          "coupon": "1,600.00",
+          "interest": "1,980.94",
+          "amortization": "380.94",
+          "retired": "0.00",
+          "closing": "40,000.00"
+        }
+      ],
+      "totalInterest": "35,683.09",
+      "retirements": [
+        {
+          "date": "2028-09-01",
+          "face": "40,000.00",
+          "price": "39,000.00",
+          "carrying": "95,931.71",
+          "retiredCarrying": "38,372.68",
+          "couponToDate": "1,333.33",
+          "amortizationToDate": "261.18",
+          "interestToDate": "1,594.51",
+          "gain": "-627.32"
+        },
+        {
+          "date": "2029-07-01",
+          "face": "20,000.00",
+          "price": "19,000.00",
+          "carrying": "58,366.06",
+          "retiredCarrying": "19,455.35",
+          "couponToDate": "2,400.00",
+          "amortizationToDate": "493.62",
+          "interestToDate": "2,893.62",
+          "gain": "455.35"
+        }
+      ],
+      "straightLine": null,
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 100000; B2 = 8%; B3 = 10%; B4 = 2; B5 = 10; B6 = 92278.27",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)"
+      },
+      "note": "Two partial retirements, one between coupons at a loss and one on a coupon date at a gain; the rest runs to maturity."
+    },
+    {
+      "name": "Premium notes",
+      "line": "bond \"Premium notes\" face 100,000 coupon 10% yield 8% term 3 years payments annually from 2026-01-01",
+      "periods": 3,
+      "coupon": "10,000.00",
+      "price": "105,154.19",
+      "carrying": "105,154.19",
+      "priceOfFace": "105.15%",
+      "rate": {
+        "perPeriod": "0.08000000000000",
+        "m": null,
+        "annual": "8.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2027-01-01",
+          "opening": "105,154.19",
+          "coupon": "10,000.00",
+          "interest": "8,412.34",
+          "amortization": "-1,587.66",
+          "retired": "0.00",
+          "closing": "103,566.53"
+        },
+        {
+          "number": 2,
+          "date": "2028-01-01",
+          "opening": "103,566.53",
+          "coupon": "10,000.00",
+          "interest": "8,285.32",
+          "amortization": "-1,714.68",
+          "retired": "0.00",
+          "closing": "101,851.85"
+        },
+        {
+          "number": 3,
+          "date": "2029-01-01",
+          "opening": "101,851.85",
+          "coupon": "10,000.00",
+          "interest": "8,148.15",
+          "amortization": "-1,851.85",
+          "retired": "0.00",
+          "closing": "100,000.00"
+        }
+      ],
+      "totalInterest": "24,845.81",
+      "retirements": [],
+      "straightLine": {
+        "rows": [
+          {
+            "number": 1,
+            "date": "2027-01-01",
+            "opening": "105,154.19",
+            "coupon": "10,000.00",
+            "interest": "8,281.94",
+            "amortization": "-1,718.06",
+            "retired": "0.00",
+            "closing": "103,436.13"
+          },
+          {
+            "number": 2,
+            "date": "2028-01-01",
+            "opening": "103,436.13",
+            "coupon": "10,000.00",
+            "interest": "8,281.94",
+            "amortization": "-1,718.06",
+            "retired": "0.00",
+            "closing": "101,718.07"
+          },
+          {
+            "number": 3,
+            "date": "2029-01-01",
+            "opening": "101,718.07",
+            "coupon": "10,000.00",
+            "interest": "8,281.93",
+            "amortization": "-1,718.07",
+            "retired": "0.00",
+            "closing": "100,000.00"
+          }
+        ]
+      },
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 100000; B2 = 10%; B3 = 8%; B4 = 1; B5 = 3; B6 = 105154.19",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)",
+        "straightLine": "=ROUNDDOWN(ABS(B1 - B6)/B5, 2)"
+      },
+      "note": "A premium: 10% annual coupons sold to yield 8%."
+    },
+    {
+      "name": "Term bonds",
+      "line": "bond \"Term bonds\" face 200,000 coupon 6% price 194,000 costs 3,000 term 10 years payments semiannually from 2026-01-01",
+      "periods": 20,
+      "coupon": "6,000.00",
+      "price": "194,000.00",
+      "carrying": "191,000.00",
+      "priceOfFace": "97.00%",
+      "rate": {
+        "perPeriod": "0.03311241213133",
+        "m": "3311241213133",
+        "annual": "6.62%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "191,000.00",
+          "coupon": "6,000.00",
+          "interest": "6,324.47",
+          "amortization": "324.47",
+          "retired": "0.00",
+          "closing": "191,324.47"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "191,324.47",
+          "coupon": "6,000.00",
+          "interest": "6,335.21",
+          "amortization": "335.21",
+          "retired": "0.00",
+          "closing": "191,659.68"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "191,659.68",
+          "coupon": "6,000.00",
+          "interest": "6,346.31",
+          "amortization": "346.31",
+          "retired": "0.00",
+          "closing": "192,005.99"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "192,005.99",
+          "coupon": "6,000.00",
+          "interest": "6,357.78",
+          "amortization": "357.78",
+          "retired": "0.00",
+          "closing": "192,363.77"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "192,363.77",
+          "coupon": "6,000.00",
+          "interest": "6,369.63",
+          "amortization": "369.63",
+          "retired": "0.00",
+          "closing": "192,733.40"
+        },
+        {
+          "number": 6,
+          "date": "2029-01-01",
+          "opening": "192,733.40",
+          "coupon": "6,000.00",
+          "interest": "6,381.87",
+          "amortization": "381.87",
+          "retired": "0.00",
+          "closing": "193,115.27"
+        },
+        {
+          "number": 7,
+          "date": "2029-07-01",
+          "opening": "193,115.27",
+          "coupon": "6,000.00",
+          "interest": "6,394.51",
+          "amortization": "394.51",
+          "retired": "0.00",
+          "closing": "193,509.78"
+        },
+        {
+          "number": 8,
+          "date": "2030-01-01",
+          "opening": "193,509.78",
+          "coupon": "6,000.00",
+          "interest": "6,407.58",
+          "amortization": "407.58",
+          "retired": "0.00",
+          "closing": "193,917.36"
+        },
+        {
+          "number": 9,
+          "date": "2030-07-01",
+          "opening": "193,917.36",
+          "coupon": "6,000.00",
+          "interest": "6,421.07",
+          "amortization": "421.07",
+          "retired": "0.00",
+          "closing": "194,338.43"
+        },
+        {
+          "number": 10,
+          "date": "2031-01-01",
+          "opening": "194,338.43",
+          "coupon": "6,000.00",
+          "interest": "6,435.01",
+          "amortization": "435.01",
+          "retired": "0.00",
+          "closing": "194,773.44"
+        },
+        {
+          "number": 11,
+          "date": "2031-07-01",
+          "opening": "194,773.44",
+          "coupon": "6,000.00",
+          "interest": "6,449.42",
+          "amortization": "449.42",
+          "retired": "0.00",
+          "closing": "195,222.86"
+        },
+        {
+          "number": 12,
+          "date": "2032-01-01",
+          "opening": "195,222.86",
+          "coupon": "6,000.00",
+          "interest": "6,464.30",
+          "amortization": "464.30",
+          "retired": "0.00",
+          "closing": "195,687.16"
+        },
+        {
+          "number": 13,
+          "date": "2032-07-01",
+          "opening": "195,687.16",
+          "coupon": "6,000.00",
+          "interest": "6,479.67",
+          "amortization": "479.67",
+          "retired": "0.00",
+          "closing": "196,166.83"
+        },
+        {
+          "number": 14,
+          "date": "2033-01-01",
+          "opening": "196,166.83",
+          "coupon": "6,000.00",
+          "interest": "6,495.56",
+          "amortization": "495.56",
+          "retired": "0.00",
+          "closing": "196,662.39"
+        },
+        {
+          "number": 15,
+          "date": "2033-07-01",
+          "opening": "196,662.39",
+          "coupon": "6,000.00",
+          "interest": "6,511.97",
+          "amortization": "511.97",
+          "retired": "0.00",
+          "closing": "197,174.36"
+        },
+        {
+          "number": 16,
+          "date": "2034-01-01",
+          "opening": "197,174.36",
+          "coupon": "6,000.00",
+          "interest": "6,528.92",
+          "amortization": "528.92",
+          "retired": "0.00",
+          "closing": "197,703.28"
+        },
+        {
+          "number": 17,
+          "date": "2034-07-01",
+          "opening": "197,703.28",
+          "coupon": "6,000.00",
+          "interest": "6,546.43",
+          "amortization": "546.43",
+          "retired": "0.00",
+          "closing": "198,249.71"
+        },
+        {
+          "number": 18,
+          "date": "2035-01-01",
+          "opening": "198,249.71",
+          "coupon": "6,000.00",
+          "interest": "6,564.53",
+          "amortization": "564.53",
+          "retired": "0.00",
+          "closing": "198,814.24"
+        },
+        {
+          "number": 19,
+          "date": "2035-07-01",
+          "opening": "198,814.24",
+          "coupon": "6,000.00",
+          "interest": "6,583.22",
+          "amortization": "583.22",
+          "retired": "0.00",
+          "closing": "199,397.46"
+        },
+        {
+          "number": 20,
+          "date": "2036-01-01",
+          "opening": "199,397.46",
+          "coupon": "6,000.00",
+          "interest": "6,602.54",
+          "amortization": "602.54",
+          "retired": "0.00",
+          "closing": "200,000.00"
+        }
+      ],
+      "totalInterest": "129,000.00",
+      "retirements": [],
+      "straightLine": null,
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 200000; B2 = 6%; B3 = (the yield); B4 = 2; B5 = 20; B6 = 191000.00",
+        "yield": "=YIELD(DATE(2026,1,1), maturity, B2, 194000.00/B1*100, 100, B4, 0)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)"
+      },
+      "note": "Sold at 97 with issue costs of 3,000, so the effective rate comes from the carrying amount of 191,000."
+    },
+    {
+      "name": "Mortgage bonds",
+      "line": "bond \"Mortgage bonds\" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 issued 2026-04-01",
+      "periods": 20,
+      "coupon": "1,500.00",
+      "price": "50,000.00",
+      "carrying": "50,000.00",
+      "priceOfFace": "100.00%",
+      "rate": {
+        "perPeriod": "0.03000000000000",
+        "m": "3000000000000",
+        "annual": "6.00%"
+      },
+      "accruedInterest": {
+        "30/360": "750.00",
+        "actual/actual": "745.86"
+      },
+      "rows": [
+        {
+          "number": 1,
+          "date": "2026-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "750.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 2,
+          "date": "2027-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 3,
+          "date": "2027-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 4,
+          "date": "2028-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 5,
+          "date": "2028-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 6,
+          "date": "2029-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 7,
+          "date": "2029-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 8,
+          "date": "2030-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 9,
+          "date": "2030-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 10,
+          "date": "2031-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 11,
+          "date": "2031-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 12,
+          "date": "2032-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 13,
+          "date": "2032-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 14,
+          "date": "2033-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 15,
+          "date": "2033-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 16,
+          "date": "2034-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 17,
+          "date": "2034-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 18,
+          "date": "2035-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 19,
+          "date": "2035-07-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        },
+        {
+          "number": 20,
+          "date": "2036-01-01",
+          "opening": "50,000.00",
+          "coupon": "1,500.00",
+          "interest": "1,500.00",
+          "amortization": "0.00",
+          "retired": "0.00",
+          "closing": "50,000.00"
+        }
+      ],
+      "totalInterest": "29,250.00",
+      "retirements": [],
+      "straightLine": null,
+      "actualFirstRow": {
+        "number": 1,
+        "date": "2026-07-01",
+        "opening": "50,000.00",
+        "coupon": "1,500.00",
+        "interest": "754.14",
+        "amortization": "0.00",
+        "retired": "0.00",
+        "closing": "50,000.00"
+      },
+      "excel": {
+        "cells": "B1 = 50000; B2 = 6%; B3 = (the yield); B4 = 2; B5 = 20; B6 = 50000.00",
+        "yield": "=YIELD(DATE(2026,1,1), maturity, B2, 50000.00/B1*100, 100, B4, 0)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)",
+        "days": "=DAYS360(DATE(2026,1,1), DATE(2026,4,1), FALSE)"
+      },
+      "note": "Sold at par three months after their date, so buyers pay the interest accrued since 1 January."
+    },
+    {
+      "name": "Zero-coupon notes",
+      "line": "bond \"Zero-coupon notes\" face 10,000 coupon 0% yield 6% term 3 years payments annually from 2026-01-01",
+      "periods": 3,
+      "coupon": "0.00",
+      "price": "8,396.19",
+      "carrying": "8,396.19",
+      "priceOfFace": "83.96%",
+      "rate": {
+        "perPeriod": "0.06000000000000",
+        "m": null,
+        "annual": "6.00%"
+      },
+      "accruedInterest": null,
+      "rows": [
+        {
+          "number": 1,
+          "date": "2027-01-01",
+          "opening": "8,396.19",
+          "coupon": "0.00",
+          "interest": "503.77",
+          "amortization": "503.77",
+          "retired": "0.00",
+          "closing": "8,899.96"
+        },
+        {
+          "number": 2,
+          "date": "2028-01-01",
+          "opening": "8,899.96",
+          "coupon": "0.00",
+          "interest": "534.00",
+          "amortization": "534.00",
+          "retired": "0.00",
+          "closing": "9,433.96"
+        },
+        {
+          "number": 3,
+          "date": "2029-01-01",
+          "opening": "9,433.96",
+          "coupon": "0.00",
+          "interest": "566.04",
+          "amortization": "566.04",
+          "retired": "0.00",
+          "closing": "10,000.00"
+        }
+      ],
+      "totalInterest": "1,603.81",
+      "retirements": [],
+      "straightLine": null,
+      "actualFirstRow": null,
+      "excel": {
+        "cells": "B1 = 10000; B2 = 0%; B3 = 6%; B4 = 1; B5 = 3; B6 = 8396.19",
+        "price": "=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)",
+        "priceByPRICE": "=ROUND(PRICE(DATE(2026,1,1), maturity, B2, B3, 100, B4, 0) * B1/100, 2)",
+        "effectiveAnnualRate": "=RATE(B5, B1*B2/B4, -B6, B1) * B4",
+        "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)"
+      },
+      "note": "No coupons: all of the interest is the discount, written off by the effective rate."
+    }
+  ]
+}
