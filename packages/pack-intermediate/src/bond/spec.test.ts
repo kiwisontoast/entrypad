@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { diagnose, formatCents, parse, registerPack, unregisterPack } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { actualDays, days360 } from "../dates.js";
 import { formatDecimal, fraction, mul } from "../rates.js";
 import { bondsOf } from "./read.js";
-import { accruedAtIssue, annualRate, bondSchedule } from "./schedule.js";
+import { accruedAtIssue, annualRate, bondSchedule, MAX_CENTS } from "./schedule.js";
 import type { BondRow } from "./schedule.js";
 
 /** Every example in the Bonds section of docs/intermediate.md, checked against what the pack makes of it. */
@@ -145,6 +145,21 @@ describe("docs/intermediate.md: bonds", () => {
     expect(bondsOf(r.book).map((b) => b.name)).toEqual(["Premium notes"]);
     const text = part("### The schedule visual");
     for (const words of ["`bond.rateStep`", "Shift for ten steps", "rewrites only the value it changes", "as a table"]) expect(text).toContain(words);
+  });
+
+  it("gives the largest figure Entrypad shows, as bond-too-large uses it", () => {
+    expect(section).toContain(`more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show exactly, is flagged \`bond-too-large\``);
+    const r = parse('bond "X" face 80,000,000,000,000 coupon 20% yield 1% term 50 years payments semiannually from 2026-01-01\n');
+    expect(r.diagnostics.map((d) => d.code)).toEqual(["bond-too-large"]);
+  });
+
+  it("leaves a bank loan's interest out of the book that follows the schedule, as the text says", () => {
+    const text = part("### Matching the book");
+    expect(text).toContain("only the interest lines of the bonds' own entries count");
+    expect(text).toContain("An operating lease records a single lease cost rather than interest");
+    const withLoan = blocks[5]!.replace("Dec 31 Accrue interest", "Mar 31 Interest on the bank loan\n  Interest Expense                 50.00\n    Cash                           50.00\n\nDec 31 Accrue interest");
+    const r = read(withLoan);
+    expect(diagnose(r.book, r.resolved).filter((d) => d.code.startsWith("bond-"))).toEqual([]);
   });
 
   it("gives the spreadsheet formulas", () => {

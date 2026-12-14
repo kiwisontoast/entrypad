@@ -7,13 +7,14 @@
  * It posts nothing. The schedule is a view (schedule.ts), and the
  * `bond-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatTerm } from "@entrypad/pack-finance";
 import { formatPercent, parsePercent } from "../rates.js";
 import { bondKeyword } from "./keyword.js";
 import { couponPayment } from "./rate.js";
-import { bondRate, bondPrice, couponDate, maturityOf, periodsOf, perYearOf } from "./schedule.js";
+import { bondRate, bondPrice, bondSchedule, couponDate, MAX_CENTS, maturityOf, periodsOf, perYearOf } from "./schedule.js";
+import { bondSettings } from "./settings.js";
 
 export type BondPayments = "semiannually" | "annually";
 
@@ -349,6 +350,19 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
     from: from!,
   };
   const pricing = spans.price ?? spans.yield;
+  // A face, coupon or yield can make a price, an interest charge or a total too large to hold exactly: say so rather than fail.
+  const tooLarge = (): undefined => {
+    flag("bond-too-large", `This bond's price, interest or carrying amount comes to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show`);
+    return undefined;
+  };
+  const priceOf = (b: Bond): number | undefined => {
+    try {
+      return bondPrice(b);
+    } catch (e) {
+      if (e instanceof RangeError) return undefined;
+      throw e;
+    }
+  };
 
   if (issued !== undefined) {
     const first = couponDate(draft, 1);
@@ -366,7 +380,9 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
       flag("unreadable-line", "Issue costs on bonds sold between interest dates aren't supported: the carrying amount would start below face, as for a discount", spans.costs);
       return undefined;
     }
-    if (bondPrice(draft) !== face) {
+    const atPar = priceOf(draft);
+    if (atPar === undefined) return tooLarge();
+    if (atPar !== face) {
       flag(
         "invalid-amount",
         `Bonds sold between interest dates are read at par only: write price ${formatAmount(face!)}${yieldBp !== undefined ? ` or a yield equal to the coupon rate, ${formatPercent(coupon!)}` : ""}. A premium or discount between interest dates isn't supported.`,
@@ -377,12 +393,14 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
     draft.issued = issued;
   }
 
-  const issuePrice = bondPrice(draft);
+  const issuePrice = priceOf(draft);
+  if (issuePrice === undefined) return tooLarge();
   if (costs !== undefined && costs >= issuePrice) {
     flag("invalid-amount", `The issue costs (${formatAmount(costs)}) must be less than the price (${formatAmount(issuePrice)})`, spans.costs);
     return undefined;
   }
   const rate = bondRate(draft);
+  if (!rate.ok && rate.problem === "too-large") return tooLarge();
   if (!rate.ok) {
     const undiscounted = formatAmount(couponPayment(face!, coupon!, perYear) * periodsOf(draft) + face!);
     flag(
@@ -416,6 +434,12 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
     left -= r.face;
   }
 
+  // Every figure of the schedule, by either method, must be one Entrypad can show.
+  const kept = retire.map(({ face: f, on, price: p }) => ({ face: f, on, price: p }));
+  const whole: Bond = { ...draft, ...(kept.length && { retire: kept }) };
+  const { dayCount } = bondSettings(settings);
+  if (!bondSchedule(whole, { method: "effective-interest", dayCount }) || !bondSchedule(whole, { method: "straight-line", dayCount })) return tooLarge();
+
   const ids: Partial<Record<AccountPart, string>> = {};
   for (const key of ACCOUNT_PARTS) {
     const named = accounts[key];
@@ -432,13 +456,7 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
 
   let taken = idsByBook.get(book);
   if (!taken) idsByBook.set(book, (taken = new Set()));
-  return {
-    ...draft,
-    id: slug(name, taken),
-    ...(retire.length && { retire: retire.map(({ face: f, on, price: p }) => ({ face: f, on, price: p })) }),
-    ...ids,
-    source,
-  };
+  return { ...whole, id: slug(name, taken), ...ids, source };
 }
 
 /** Where each part's value sits in a bond line's text (from the word `bond`), so one part can be rewritten in place. */

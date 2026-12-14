@@ -142,7 +142,11 @@ export interface BondSchedule {
   events: BondEvent[];
   totalCoupons: number;
   totalInterest: number;
+  totalAmortization: number;
 }
+
+/** The largest figure Entrypad shows exactly, in cents: $90,071,992,547,409.91. */
+export const MAX_CENTS = Number.MAX_SAFE_INTEGER;
 
 export const perYearOf = (bond: Pick<Bond, "payments">): 1 | 2 => (bond.payments === "semiannually" ? 2 : 1);
 export const periodsOf = (bond: Pick<Bond, "payments" | "term">) => bond.term / (12 / perYearOf(bond));
@@ -167,26 +171,32 @@ export function periodFraction(start: string, end: string, date: string, perYear
   return fraction(actualDays(start, date), actualDays(start, end));
 }
 
-/** The price: as written, or worked out from the yield. */
+/** The price: as written, or worked out from the yield. Throws a RangeError when it is beyond `MAX_CENTS`. */
 export function bondPrice(bond: Bond): number {
   if (bond.price !== undefined) return bond.price;
   const perYear = perYearOf(bond);
   return priceFromYield(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), bond.yield ?? 0, perYear);
 }
 
-export type BondRate = { ok: true; rate: Fraction; solved?: bigint } | { ok: false; problem: "negative" | "too-high" };
+export type BondRate = { ok: true; rate: Fraction; solved?: bigint } | { ok: false; problem: "negative" | "too-high" | "too-large" };
 
 /**
  * The effective rate per period: the yield over q exactly when the line
  * gives a yield and no issue costs, otherwise the rate that makes the
- * payments worth the carrying amount.
+ * payments worth the carrying amount. A price or coupon beyond `MAX_CENTS`
+ * has none ("too-large").
  */
-export function bondRate(bond: Bond, carrying: number = bondPrice(bond) - (bond.costs ?? 0)): BondRate {
-  const perYear = perYearOf(bond);
-  if (bond.yield !== undefined && !bond.costs) return { ok: true, rate: fraction(bond.yield, 10_000 * perYear) };
-  const solved = solveRate(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), carrying);
-  if (!solved.ok) return solved;
-  return { ok: true, rate: fraction(solved.m, RATE_SCALE), solved: solved.m };
+export function bondRate(bond: Bond, carrying?: number): BondRate {
+  try {
+    const perYear = perYearOf(bond);
+    if (bond.yield !== undefined && !bond.costs) return { ok: true, rate: fraction(bond.yield, 10_000 * perYear) };
+    const solved = solveRate(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), carrying ?? bondPrice(bond) - (bond.costs ?? 0));
+    if (!solved.ok) return solved;
+    return { ok: true, rate: fraction(solved.m, RATE_SCALE), solved: solved.m };
+  } catch (e) {
+    if (e instanceof RangeError) return { ok: false, problem: "too-large" };
+    throw e;
+  }
 }
 
 /** Interest accrued from the bond's date to a later sale date: face × coupon / q × the fraction of the first period, rounded once. */
@@ -209,12 +219,40 @@ export function spread(total: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => sign * (i === n - 1 ? a - each * (n - 1) : each) || 0);
 }
 
+/** Every figure of a schedule is a whole number of cents Entrypad can show exactly, totals included. */
+function fits(s: BondSchedule): boolean {
+  const safe = (v: unknown) => typeof v !== "number" || Number.isSafeInteger(v);
+  const parts: object[] = [...s.rows, ...s.retirements, ...s.events];
+  return (
+    [s.coupon, s.price, s.carrying, s.accrued, s.totalCoupons, s.totalInterest, s.totalAmortization].every((v) => Number.isSafeInteger(v)) &&
+    parts.every((p) => Object.values(p).every(safe))
+  );
+}
+
+/** A total worked out exactly, as a number only when Entrypad can show it. */
+function total(values: readonly number[]): number {
+  const sum = values.reduce((a, v) => a + BigInt(v), 0n);
+  return sum > BigInt(MAX_CENTS) || sum < -BigInt(MAX_CENTS) ? Infinity : Number(sum);
+}
+
 /**
  * The bond's schedule, from issue to maturity or to the retirement of the
  * last of its face. Returns undefined when the carrying amount at issue has
- * no effective rate from 0% to 100% a period (the reader flags such a line).
+ * no effective rate from 0% to 100% a period, or when a figure (a price,
+ * an interest charge, a total) would be beyond `MAX_CENTS`; the reader flags
+ * such a line, and a visual keeps a change only when the schedule exists.
  */
 export function bondSchedule(bond: Bond, options: BondOptions = {}): BondSchedule | undefined {
+  try {
+    const s = scheduleOf(bond, options);
+    return s && fits(s) ? s : undefined;
+  } catch (e) {
+    if (e instanceof RangeError) return undefined;
+    throw e;
+  }
+}
+
+function scheduleOf(bond: Bond, options: BondOptions): BondSchedule | undefined {
   const method = options.method ?? "effective-interest";
   const dayCount = options.dayCount ?? "30/360";
   const perYear = perYearOf(bond);
@@ -335,8 +373,9 @@ export function bondSchedule(bond: Bond, options: BondOptions = {}): BondSchedul
     rows,
     retirements,
     events,
-    totalCoupons: rows.reduce((s, r) => s + r.coupon, 0),
-    totalInterest: rows.reduce((s, r) => s + r.interest, 0),
+    totalCoupons: total(rows.map((r) => r.coupon)),
+    totalInterest: total(rows.map((r) => r.interest)),
+    totalAmortization: total(rows.map((r) => r.amortization)),
   };
 }
 

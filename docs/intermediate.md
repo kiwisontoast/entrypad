@@ -263,7 +263,7 @@ bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments sem
 | `discount "Discount on Bonds Payable"`, `premium "Premium on Bonds Payable"` | Optional: the accounts a discount and a premium are carried in. Without them, the pack's Discount on Bonds Payable and Premium on Bonds Payable. |
 | `interest "Interest Expense"` | Optional: the expense account the bonds' interest is recorded in. Without it, Interest Expense. |
 
-The parts can come in any order after the name. An account name that contains one of the bond line's words (`face`, `coupon`, `yield`, `price`, `costs`, `term`, `payments`, `from`, `issued`, `retire`, `account`, `discount`, `premium`, `interest`) goes in double quotes, as `discount "Discount on Bonds Payable"` does. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. Among other things, that covers a line that gives both a yield and a price or neither, a term that isn't a whole number of coupon periods, issue costs at or above the price, a sale date outside the first coupon period, and a retirement at or after maturity or of more face than is outstanding.
+The parts can come in any order after the name. An account name that contains one of the bond line's words (`face`, `coupon`, `yield`, `price`, `costs`, `term`, `payments`, `from`, `issued`, `retire`, `account`, `discount`, `premium`, `interest`) goes in double quotes, as `discount "Discount on Bonds Payable"` does. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. Among other things, that covers a line that gives both a yield and a price or neither, a term that isn't a whole number of coupon periods, issue costs at or above the price, a sale date outside the first coupon period, and a retirement at or after maturity or of more face than is outstanding. A bond whose price, interest or carrying amount would come to more than $90,071,992,547,409.91, the most Entrypad can show exactly, is flagged `bond-too-large` and has no schedule.
 
 ### The price and the effective rate
 
@@ -344,11 +344,16 @@ A retirement of part of the face takes the same share of the carrying amount on 
 In each window:
 
 - **At issue**, the bond account's net credits should be the face, the discount and premium accounts' net credits the carrying amount less the face (negative for a discount), and the cash in the entries that record the issue the price less issue costs plus any accrued interest.
-- **Interest** recorded is the net debits to the bonds' interest account, so interest accrued at a year end and paid with the next coupon counts once. With `set bond.accruedInterest interest-expense`, the accrued interest received at issue is expected as a credit in the issue's window, and the whole coupon as interest in the first coupon's.
+- **Interest** recorded is the net debits to the bonds' interest account, so interest accrued at a year end and paid with the next coupon counts once. Which lines count is set out below. With `set bond.accruedInterest interest-expense`, the accrued interest received at issue is expected as a credit in the issue's window, and the whole coupon as interest in the first coupon's.
 - **The carrying amount** changes by the net credits to the bond, discount and premium accounts together. That should be the amortisation, less the carrying amount of any face retired.
 - **At a retirement**, the gain is the net credits to Gain on Extinguishment of Debt less the net debits to Loss on Extinguishment of Debt.
 
-An event is compared only once its window has closed by the book's latest entry, and only when its window starts within the book's period; closing entries are left out. One account can't tell two instruments apart, so the carrying amount is compared only for bonds whose three accounts no other bond uses, interest only when no other bond, loan or lease records interest in the same account, and the gain or loss only when no other bond retires any. Give each bond its own accounts to have everything compared.
+An event is compared only once its window has closed by the book's latest entry, and only when its window starts within the book's period; closing entries are left out. One account can't tell two instruments apart, so the carrying amount is compared only for bonds whose three accounts no other bond uses, and the gain or loss only when no other bond retires any.
+
+Interest is the bonds' in one of two ways:
+
+- **In an interest account of their own**, named with an `interest` part (other than Interest Expense) that no other bond, loan or finance lease names, every line counts. An operating lease records a single lease cost rather than interest, so it doesn't share an account.
+- **In Interest Expense, or an account another instrument also names**, only the interest lines of the bonds' own entries count: those that also post to Bonds Payable, the discount or the premium. A bank loan's interest paid from cash is left out. Interest is then compared at issue and in windows with amortisation to record, so record each coupon's interest and amortisation in one entry. The coupon on bonds at par posts to nothing but cash or Interest Payable, so in the shared account their interest isn't compared; give them an `interest` account of their own to have it compared.
 
 This book follows the Series A notes' schedule for 2026, with the coupon on 1 July, and the interest for the second half year accrued at 31 December for the coupon due on 1 January:
 
@@ -432,6 +437,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `lease-mismatch` | hint | A lease's commencement, payment, interest, cost or amortisation in the book that differs from its schedule, or isn't recorded |
 | `lease-too-large` | error | A lease whose payments over the term come to more than Entrypad can show to the cent; no schedule is drawn from it |
 | `bond-mismatch` | hint | A bond's issue, interest, change in carrying amount or gain or loss on retirement in the book that differs from its schedule, or isn't recorded |
+| `bond-too-large` | error | A bond whose price, interest or carrying amount comes to more than $90,071,992,547,409.91, the most Entrypad can show |
 | `bond-straight-line` | hint | Straight-line interest expense that differs from the effective interest figure by more than `bond.straightLineTolerance` in some period |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

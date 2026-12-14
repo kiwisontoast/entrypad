@@ -24,8 +24,8 @@ import { addMonths, periodDate } from "../dates.js";
 import { formatDecimal, formatPercent, fraction, mul, roundHalfUp } from "../rates.js";
 import { bondsOf, MAX_TERM, withBond } from "../bond/read.js";
 import type { Bond } from "../bond/read.js";
-import { annualRate, bondAt, bondPrice, bondRate, bondSchedule, perYearOf } from "../bond/schedule.js";
-import type { BondMethod, BondSchedule as Schedule } from "../bond/schedule.js";
+import { annualRate, bondAt, bondRate, bondSchedule, perYearOf } from "../bond/schedule.js";
+import type { BondMethod, BondSchedule as Schedule, DayCount } from "../bond/schedule.js";
 import { bondSettings } from "../bond/settings.js";
 
 export interface BondScheduleProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
@@ -167,8 +167,8 @@ function stepRate(bp: number, steps: number, step: number): number {
   return Math.max(0, Math.min(MAX_RATE, (base + steps) * step));
 }
 
-/** Whether a bond can be drawn: its carrying amount at issue has an effective rate. */
-const drawable = (bond: Bond) => bondPrice(bond) - (bond.costs ?? 0) > 0 && bondRate(bond).ok;
+/** Whether a bond can be drawn: its carrying amount at issue has an effective rate, and every figure can be shown. */
+const drawable = (bond: Bond) => bondRate(bond).ok && bondSchedule(bond) !== undefined;
 
 /** Months from the bond's date to each month a retirement can fall in: after issue, before maturity. */
 function retireRange(bond: Bond): [number, number] {
@@ -332,7 +332,16 @@ export function bondCaptions(s: Schedule): { caption: string; price: string; rat
  * periods), and a retirement marker moves a month at a time along the time
  * axis.
  */
-function dragHandle(d: DragSpecBuilder<BState>, state: BState, bond: Bond, handle: BondHandle, g: Geometry, rateStep: number, retirement?: number | "new"): DragSpec<BState> {
+function dragHandle(
+  d: DragSpecBuilder<BState>,
+  state: BState,
+  bond: Bond,
+  handle: BondHandle,
+  g: Geometry,
+  rateStep: number,
+  dayCount: DayCount,
+  retirement?: number | "new",
+): DragSpec<BState> {
   const { axis } = state;
   const perCent = g.plotH / Math.max(1, axis.hi - axis.lo);
   const perMonth = (g.plotRight - g.plotLeft) / axis.months;
@@ -365,6 +374,8 @@ function dragHandle(d: DragSpecBuilder<BState>, state: BState, bond: Bond, handl
         if (retirement === "new") next = months < bond.term ? (newRetirement(bond, months, state.method) ?? bond) : bond;
         else next = moveRetirement(bond, retirement!, months);
       }
+      // A change that would take a figure beyond what can be shown stops where the bond still has a schedule.
+      if (next !== bond && !bondSchedule(next, { method: state.method, dayCount })) next = bond;
       const key = JSON.stringify([next.yield, next.coupon, next.price, next.term, next.retire]);
       const dropState = next === bond ? state : { ...state, book: withBond(state.book, next) };
       const preview = () => {
@@ -444,7 +455,7 @@ function makeDraggable(
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,
-        dragologyOnDrag: () => dragHandle(d, state, bond, handle, g, rateStep, retirement),
+        dragologyOnDrag: () => dragHandle(d, state, bond, handle, g, rateStep, dayCount, retirement),
       }),
     });
     const hint = (what: string, keys: string) => (can("term") ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
@@ -468,7 +479,7 @@ function makeDraggable(
       ["", "Amortization"],
       ["Closing", "carrying"],
     ];
-    const totals = [s.totalInterest, s.totalCoupons, s.rows.reduce((sum, r) => sum + r.amortization, 0)];
+    const totals = [s.totalInterest, s.totalCoupons, s.totalAmortization];
     const totalCols = g.narrow ? [0, 1, 2] : [1, 2, 3];
     const headSize = g.narrow ? 10.5 : 11;
     const height = heightOf(g, s.rows.length, s.retirements.length);

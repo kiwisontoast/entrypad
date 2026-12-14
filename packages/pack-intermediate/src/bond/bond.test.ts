@@ -137,6 +137,33 @@ describe("the bond line", () => {
   });
 });
 
+describe("a bond too large to show", () => {
+  const BIG = "face 80,000,000,000,000";
+  for (const [what, line] of [
+    ["its price", `bond "X" ${BIG} coupon 20% yield 1% term 50 years payments semiannually from 2026-01-01`],
+    ["its coupon", `bond "X" ${BIG} coupon 9999% price 80,000,000,000,000 term 5 years payments semiannually from 2026-01-01`],
+    ["its total interest", `bond "X" ${BIG} coupon 10% yield 10% term 50 years payments semiannually from 2026-01-01`],
+    ["a bond sold between interest dates", `bond "X" ${BIG} coupon 20% yield 1% term 50 years payments semiannually from 2026-01-01 issued 2026-03-01`],
+  ] as const) {
+    it(`is reported, not thrown, when ${what} is beyond what Entrypad can show`, () => {
+      const text = `${line}\n`;
+      let r: ReturnType<typeof parse> | undefined;
+      expect(() => (r = parse(text))).not.toThrow();
+      expect(r!.diagnostics.map((d) => [d.code, d.severity])).toEqual([["bond-too-large", "error"]]);
+      expect(r!.diagnostics[0]!.message).toContain("more than $90,071,992,547,409.91, the most Entrypad can show");
+      expect(at(text, r!.diagnostics[0]!)).toBe(line);
+      expect(bondsOf(r!.book)).toEqual([]);
+    });
+  }
+
+  it("has no schedule, rather than throwing, when a visual's change makes it too large", () => {
+    const bond = one(SERIES_A).bond!;
+    expect(() => bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 3000, yield: 0 })).not.toThrow();
+    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 3000, yield: 0 })).toBeUndefined();
+    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 2000, yield: 2000, term: 600 })).toBeUndefined();
+  });
+});
+
 describe("writing a bond line back", () => {
   const LINE = 'bond "Series A notes" face 100,000 coupon 8% yield 10% term 60 months payments semiannually from 2026-01-01 retire 40,000 on 2028-09-01 for 39,000';
   const text = `book "Notes" period 2026-01-01..2026-12-31\n${LINE}\n`;
@@ -435,8 +462,21 @@ Aug 1 Counter sales
     });
     it("is quiet when the interest goes to Interest Expense with that setting", () => {
       expect(hints(MORTGAGE("set bond.accruedInterest interest-expense\n", "Interest Expense", "  Interest Expense 1,500"))).toEqual([]);
+      // With the default, the issue's entry shouldn't touch Interest Expense. (The coupon's entry posts only to cash, so for bonds at par
+      // in the shared account it isn't the bond's own entry, and its interest isn't compared.)
       expect(hints(MORTGAGE("", "Interest Expense", "  Interest Expense 1,500")).map((d) => d.message)).toEqual([
-        "The Mortgage bonds schedule has $750.00 of interest expense for the coupon due July 1, 2026, and the book records $1,500.00 in Interest Expense for it",
+        "The Mortgage bonds schedule has no interest expense for the issue on April 1, 2026, and the book records a credit of $750.00 in Interest Expense",
+      ]);
+      // In an interest account of their own, every line is the bonds', so the coupon is compared too.
+      const own = (setting: string) =>
+        MORTGAGE(`${setting}account "Mortgage Bond Interest" expense\n`, "Mortgage Bond Interest", "  Mortgage Bond Interest 1,500").replace(
+          "issued 2026-04-01",
+          'issued 2026-04-01 interest "Mortgage Bond Interest"',
+        );
+      expect(hints(own("set bond.accruedInterest interest-expense\n"))).toEqual([]);
+      expect(hints(own("")).map((d) => d.message)).toEqual([
+        "The Mortgage bonds schedule has no interest expense for the issue on April 1, 2026, and the book records a credit of $750.00 in Mortgage Bond Interest",
+        "The Mortgage bonds schedule has $750.00 of interest expense for the coupon due July 1, 2026, and the book records $1,500.00 in Mortgage Bond Interest for it",
       ]);
     });
   });
@@ -482,6 +522,91 @@ Aug 1 Counter sales
     const two = BOOK.replace(SERIES_A, `${SERIES_A}\nbond "Series B notes" face 50,000 coupon 8% yield 8% term 5 years payments semiannually from 2026-01-01 interest "Bond Interest"`).replace('book "Copperline', 'account "Bond Interest" expense\nbook "Copperline');
     const text = two.replace("Discount on Bonds Payable 613.91\n    Cash 4,000", "Discount on Bonds Payable 600\n    Cash 4,013.91");
     expect(hints(text).filter((d) => d.message.startsWith("The Series A notes"))).toEqual([]);
+  });
+
+  describe("interest that isn't the bond's", () => {
+    /** The book above, with a bank loan's interest paid in the first coupon's window: no loan line, just the entry. */
+    const LOAN = BOOK.replace("Dec 31 Accrue interest", "Mar 31 Interest on the bank loan\n  Interest Expense 50\n    Cash 50\n\nDec 31 Accrue interest");
+    const OWN = (text: string) =>
+      text
+        .replace(SERIES_A, `${SERIES_A} interest "Bond Interest"`)
+        .replace('book "Copperline', 'account "Bond Interest" expense\nbook "Copperline')
+        .replace("Interest Expense 4,613.91", "Bond Interest 4,613.91")
+        .replace("Interest Expense 4,644.61", "Bond Interest 4,644.61");
+    const interestHints = (book: Book, text: string) => diagnose(book, read(text).resolved).filter((d) => d.code === "bond-mismatch" && d.message.includes("of interest expense"));
+
+    it("leaves out interest in entries that post to none of the bond's accounts, such as a bank loan's", () => {
+      expect(hints(LOAN)).toEqual([]);
+    });
+
+    it("still finds the bond's own interest that differs beside it", () => {
+      const text = LOAN.replace("Interest Expense 4,613.91\n    Discount on Bonds Payable 613.91", "Interest Expense 4,600\n    Discount on Bonds Payable 600");
+      expect(hints(text).map((d) => d.message).find((m) => m.includes("of interest expense"))).toBe(
+        "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,600.00 in Interest Expense for it",
+      );
+    });
+
+    it("counts every line in an interest account the bond names for itself", () => {
+      expect(hints(OWN(BOOK))).toEqual([]);
+      const extra = OWN(BOOK).replace("Dec 31 Accrue interest", "Mar 31 More interest\n  Bond Interest 50\n    Cash 50\n\nDec 31 Accrue interest");
+      expect(hints(extra).map((d) => d.message)[0]).toBe(
+        "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,663.91 in Bond Interest for it",
+      );
+    });
+
+    /** The bond's own interest account, with 50 more in it from an entry that posts to none of the bond's accounts. */
+    const EXTRA = OWN(BOOK).replace("Dec 31 Accrue interest", "Mar 31 Interest on something else\n  Bond Interest 50\n    Cash 50\n\nDec 31 Accrue interest");
+    const sharing = (keyword: "lease" | "loan", other: object) => {
+      const book = read(EXTRA).book;
+      return interestHints({ ...book, directives: { ...book.directives, [keyword]: [other] } }, EXTRA).map((d) => d.message);
+    };
+
+    it("still counts every line in the bond's interest account when an operating lease names it, since an operating lease records no interest", () => {
+      expect(sharing("lease", { id: "shop", name: "Shop", type: "operating", interest: "bond-interest" })).toEqual([
+        "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,663.91 in Bond Interest for it",
+      ]);
+      expect(sharing("lease", { id: "shop", name: "Shop", classification: "operating", interest: "bond-interest" })).toHaveLength(1);
+    });
+
+    it("counts only the bond's own entries when a finance lease, a lease of unknown type or a loan names the same account", () => {
+      for (const [keyword, other] of [
+        ["lease", { id: "truck", name: "Truck", type: "finance", interest: "bond-interest" }],
+        ["lease", { id: "truck", name: "Truck", interest: "bond-interest" }],
+        ["loan", { id: "bank", name: "Bank", interest: "bond-interest" }],
+      ] as const) {
+        expect(sharing(keyword, other), JSON.stringify(other)).toEqual([]);
+      }
+      // The bond's own entry is still compared.
+      const wrong = EXTRA.replace("Bond Interest 4,613.91\n    Discount on Bonds Payable 613.91\n    Cash 4,000", "Bond Interest 4,600\n    Discount on Bonds Payable 613.91\n    Cash 3,986.09");
+      const book = read(wrong).book;
+      const lease = { id: "truck", name: "Truck", type: "finance", interest: "bond-interest" };
+      expect(interestHints({ ...book, directives: { ...book.directives, lease: [lease] } }, wrong).map((d) => d.message)).toEqual([
+        "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,600.00 in Bond Interest for it",
+      ]);
+    });
+
+    it("doesn't compare interest on bonds at par in the shared account, whose coupon entries post only to cash", () => {
+      const par = `book "Par" period 2026-01-01..2026-12-31
+bond "Par notes" face 50,000 coupon 6% yield 6% term 5 years payments semiannually from 2026-01-01
+
+Jan 1 Issue the par notes [financing]
+  Cash 50,000
+    Bonds Payable 50,000
+
+Mar 31 Interest on the bank loan
+  Interest Expense 50
+    Cash 50
+
+Jul 1 Pay the coupon
+  Interest Expense 1,500
+    Cash 1,500
+
+Aug 1 Counter sales
+  Cash 100
+    Sales Revenue
+`;
+      expect(hints(par)).toEqual([]);
+    });
   });
 
   it("puts every day after issue in exactly one window", () => {

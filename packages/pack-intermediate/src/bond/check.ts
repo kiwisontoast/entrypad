@@ -14,7 +14,8 @@
  *   (negative for a discount), and the cash in the entries that record the
  *   issue is the price less issue costs plus any accrued interest;
  * - interest expense recorded is the net debits to the bond's interest
- *   account, so an accrual at a month end counts once;
+ *   account, so an accrual at a month end counts once (see below for
+ *   which lines count);
  * - the change in carrying amount is the net credits to the bond, discount
  *   and premium accounts together;
  * - at a retirement, the gain is the net credits to Gain on Extinguishment
@@ -23,9 +24,21 @@
  * A window is compared once it has closed by the book's latest entry, and
  * only when it starts within the book's period; closing entries are left
  * out. One account can't tell two instruments apart, so the carrying amount
- * is compared only for a bond whose three accounts no other bond uses,
- * interest only when no other bond, loan or lease records interest in the
- * same account, and the gain or loss only when no other bond retires any.
+ * is compared only for a bond whose three accounts no other bond uses, and
+ * the gain or loss only when no other bond retires any.
+ *
+ * Interest is the bond's in one of two ways. When the bond names an
+ * interest account of its own (an `interest` part other than Interest
+ * Expense that no other bond, loan or finance lease names), every line in
+ * it is the bond's. Otherwise only the interest lines of the bond's own
+ * entries count, those that also post to its carrying accounts (so a bank
+ * loan's interest in Interest Expense is left out), and interest is compared
+ * only at issue and in windows with amortisation to record, since an entry
+ * recording the coupon of bonds at par posts to nothing but cash or Interest
+ * Payable. An operating lease records a single lease cost and no interest,
+ * so it doesn't share an account; until the lease reader lands, a lease
+ * counts as operating when its value says `type: "operating"` (or
+ * `classification: "operating"`), and as finance otherwise.
  *
  * `bond-straight-line` fires when straight-line amortisation
  * is chosen and a period's interest expense differs from the effective
@@ -39,6 +52,9 @@ import type { Bond } from "./read.js";
 import { bondSchedule } from "./schedule.js";
 import type { BondEvent, BondSchedule } from "./schedule.js";
 import { bondSettings } from "./settings.js";
+
+/** The account a bond's interest goes to when its line names none, which loans and leases also default to. */
+const DEFAULT_INTEREST = "interest-expense";
 
 /** Cents as a dollar figure with two decimals: $1,234.50, or -$5.00. */
 export function dollars(cents: number): string {
@@ -164,9 +180,11 @@ export const bondMismatch: Rule<Book> = {
     const last = dates[dates.length - 1]!;
     const chart = new Map(book.chart.map((a) => [a.id, a]));
     const name = (id: string) => chart.get(id)?.name ?? id;
+    // The accounts loans and finance leases record interest in; an operating lease records none.
+    const leases = (book.directives?.lease ?? []) as { interest?: string; type?: string; classification?: string }[];
     const interestOfOthers = [
-      ...((book.directives?.loan ?? []) as { interest?: string }[]).map((l) => l.interest ?? "interest-expense"),
-      ...((book.directives?.lease ?? []) as { interest?: string }[]).map((l) => l.interest ?? "interest-expense"),
+      ...((book.directives?.loan ?? []) as { interest?: string }[]).map((l) => l.interest ?? DEFAULT_INTEREST),
+      ...leases.filter((l) => (l.type ?? l.classification) !== "operating").map((l) => l.interest ?? DEFAULT_INTEREST),
     ];
     const out: RuleFinding[] = [];
 
@@ -176,7 +194,11 @@ export const bondMismatch: Rule<Book> = {
       const carryingIds = [acc.account, acc.discount, acc.premium];
       const ownCarrying =
         carryingIds.every((id) => chart.has(id)) && others.every((o) => ![o.acc.account, o.acc.discount, o.acc.premium].some((id) => carryingIds.includes(id)));
-      const ownInterest = chart.has(acc.interest) && others.every((o) => o.acc.interest !== acc.interest) && !interestOfOthers.includes(acc.interest);
+      // Every line in an interest account the bond has to itself is its interest; in a shared one, only the lines of its own entries.
+      const dedicated =
+        acc.interest !== DEFAULT_INTEREST && chart.has(acc.interest) && others.every((o) => o.acc.interest !== acc.interest) && !interestOfOthers.includes(acc.interest);
+      const byEntries = !dedicated && chart.has(acc.interest) && ownCarrying;
+      const ownInterest = dedicated || byEntries;
       const gainId = "gain-on-extinguishment-of-debt";
       const lossId = "loss-on-extinguishment-of-debt";
       const ownGain = chart.has(gainId) && chart.has(lossId) && others.every((o) => !o.bond.retire?.length);
@@ -184,6 +206,7 @@ export const bondMismatch: Rule<Book> = {
       const schedule = bondSchedule(bond, { method: s.amortization, dayCount: s.dayCount });
       if (!schedule) continue;
       const carryingSet = new Set(carryingIds);
+      const interestEntries = byEntries ? dated.filter((e) => e.lines.some((l) => carryingSet.has(l.account))) : dated;
       const premiumSet = new Set([acc.discount, acc.premium]);
       const interestSet = new Set([acc.interest]);
       const gainSet = new Set([gainId, lossId]);
@@ -262,7 +285,9 @@ export const bondMismatch: Rule<Book> = {
         let interestDue = sumOf(w.events, "interest");
         if (accruedToExpense && onlyIssue) interestDue -= accrued;
         if (accruedToExpense && i === firstAfterIssue) interestDue += accrued;
-        const interest = ownInterest && (!onlyIssue || interestDue !== 0) ? recorded(dated, interestSet, w.after, w.upTo, "dr") : undefined;
+        // In a shared account, only windows with amortisation to record (and the issue) have entries that must post to the carrying accounts.
+        const withAmortization = w.events.some((e) => e.amortization !== 0);
+        const interest = ownInterest && (onlyIssue || dedicated || withAmortization) ? recorded(interestEntries, interestSet, w.after, w.upTo, "dr") : undefined;
         const interestWrong = interest !== undefined && interest.amount !== interestDue;
         if (interest && interestWrong) {
           const none = !interest.lines.length;
@@ -281,8 +306,10 @@ export const bondMismatch: Rule<Book> = {
           } else if (interest.lines.length === 1) {
             fixes = moveFix(interest.lines[0]!, interestDue, "interest expense", premiumSet);
           }
+          const scheduled = interestDue > 0 ? `${dollars(interestDue)} of interest expense` : interestDue < 0 ? `a credit of ${dollars(-interestDue)} to interest expense` : "no interest expense";
+          const booked = interest.amount >= 0 ? dollars(interest.amount) : `a credit of ${dollars(-interest.amount)}`;
           report(
-            `The ${bond.name} schedule has ${dollars(interestDue)} of interest expense for ${what}, and the book records ${none ? "none of it" : `${dollars(interest.amount)} in ${name(acc.interest)} for it`}`,
+            `The ${bond.name} schedule has ${scheduled} for ${what}, and the book records ${none ? "none of it" : `${booked} in ${name(acc.interest)}${interestDue === 0 ? "" : " for it"}`}`,
             interest,
             acc.interest,
             fixes,

@@ -89,6 +89,7 @@ export const bondSettingSpecs: readonly PackSetting[] = [
 export const bondChecks: readonly PackCheck[] = [
   { code: "bond-mismatch", severity: "hint", label: "A bond's issue, interest, amortization or retirement in the book differs from its schedule" },
   { code: "bond-straight-line", severity: "hint", label: "Straight-line bond interest differs materially from the effective interest method" },
+  { code: "bond-too-large", severity: "error", label: "A bond's price, interest or carrying amount is too large to show" },
 ];
 
 export interface BondSettings {
