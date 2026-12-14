@@ -138,22 +138,29 @@ export interface Reversal {
 }
 
 /**
- * How the balance at the end of year `t` reverses (decision 54, step 3):
- * with s its sign and U its size, each later known year k leaves
- * U' = min(U, max(0, s × B(k))) of it, so k reverses U - U'. A later
- * increase is a new difference and leaves the existing balance alone.
- * Whatever is left after the last known year reverses in the year after it
- * (or after t, when t is later). Years with nothing reversing are left out.
+ * How the balance at the end of year `t` reverses, first in, first out
+ * (decision 54): the balance is the oldest layer, a later increase adds a
+ * newer layer on top of it, and every fall in the balance comes off the
+ * oldest layers first. So with s its sign and U what is left of it, each
+ * later known year k whose balance (on its side of zero, s × B(k), or
+ * nothing past zero) falls by F from the year before leaves max(0, U - F)
+ * of it, and k reverses the rest. Whatever is left after the last known
+ * year reverses in the year after it (or after t, when t is later). Years
+ * with nothing reversing are left out.
  */
 export function reversalSchedule(track: DifferenceTrack, t: number): Reversal[] {
   const balance = balanceAt(track, t);
   const s = Math.sign(balance);
   let left = Math.abs(balance);
+  // The balance on the same side of zero as the one being scheduled, at the end of the year before.
+  let before = left;
   const out: Reversal[] = [];
   for (let k = t + 1; k <= track.lastKnown && left > 0; k++) {
-    const next = Math.min(left, Math.max(0, s * balanceAt(track, k)));
+    const now = Math.max(0, s * balanceAt(track, k));
+    const next = Math.max(0, left - Math.max(0, before - now));
     if (next < left) out.push({ year: k, amount: left - next });
     left = next;
+    before = now;
   }
   if (left > 0) out.push({ year: Math.max(t, track.lastKnown) + 1, amount: left });
   return out;

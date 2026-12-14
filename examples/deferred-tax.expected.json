@@ -189,19 +189,24 @@
             [
               {
                 "year": 2028,
-                "amount": "4,000.00",
+                "amount": "8,000.00",
                 "rate": "21%"
               },
               {
                 "year": 2029,
-                "amount": "6,000.00",
+                "amount": "2,000.00",
                 "rate": "21%"
               }
             ],
             [
               {
+                "year": 2028,
+                "amount": "5,000.00",
+                "rate": "21%"
+              },
+              {
                 "year": 2029,
-                "amount": "20,000.00",
+                "amount": "15,000.00",
                 "rate": "21%"
               }
             ]
@@ -541,6 +546,160 @@
       ]
     },
     {
+      "id": "D4",
+      "name": "Fixtures and tooling",
+      "note": "A taxable difference that rises and then falls, with a higher rate for 2029 enacted in 2026. First in, first out, the fall in 2028 comes off the 2026 balance, so 3,000 of it reverses at 21% and 7,000 in 2029 at 30%.",
+      "differences": [
+        "Depreciation"
+      ],
+      "years": [
+        {
+          "year": 2026,
+          "pretax": "100,000.00",
+          "nondeductible": "0.00",
+          "taxExempt": "0.00",
+          "temporary": "10,000.00",
+          "taxableIncome": "90,000.00",
+          "rate": "21%",
+          "currentTax": "18,900.00",
+          "balances": [
+            "10,000.00"
+          ],
+          "differenceTax": [
+            "2,730.00"
+          ],
+          "reversals": [
+            [
+              {
+                "year": 2028,
+                "amount": "3,000.00",
+                "rate": "21%"
+              },
+              {
+                "year": 2029,
+                "amount": "7,000.00",
+                "rate": "30%"
+              }
+            ]
+          ],
+          "liability": "2,730.00",
+          "asset": "0.00",
+          "allowance": "0.00",
+          "net": "2,730.00",
+          "deferredExpense": "2,730.00",
+          "rateChange": "0.00",
+          "allowanceChange": "0.00",
+          "originationReversal": "2,730.00",
+          "total": "21,630.00",
+          "effectiveRate": "21.63%"
+        },
+        {
+          "year": 2027,
+          "pretax": "100,000.00",
+          "nondeductible": "0.00",
+          "taxExempt": "0.00",
+          "temporary": "5,000.00",
+          "taxableIncome": "95,000.00",
+          "rate": "21%",
+          "currentTax": "19,950.00",
+          "balances": [
+            "15,000.00"
+          ],
+          "differenceTax": [
+            "4,230.00"
+          ],
+          "reversals": [
+            [
+              {
+                "year": 2028,
+                "amount": "3,000.00",
+                "rate": "21%"
+              },
+              {
+                "year": 2029,
+                "amount": "12,000.00",
+                "rate": "30%"
+              }
+            ]
+          ],
+          "liability": "4,230.00",
+          "asset": "0.00",
+          "allowance": "0.00",
+          "net": "4,230.00",
+          "deferredExpense": "1,500.00",
+          "rateChange": "0.00",
+          "allowanceChange": "0.00",
+          "originationReversal": "1,500.00",
+          "total": "21,450.00",
+          "effectiveRate": "21.45%"
+        },
+        {
+          "year": 2028,
+          "pretax": "100,000.00",
+          "nondeductible": "0.00",
+          "taxExempt": "0.00",
+          "temporary": "-3,000.00",
+          "taxableIncome": "103,000.00",
+          "rate": "21%",
+          "currentTax": "21,630.00",
+          "balances": [
+            "12,000.00"
+          ],
+          "differenceTax": [
+            "3,600.00"
+          ],
+          "reversals": [
+            [
+              {
+                "year": 2029,
+                "amount": "12,000.00",
+                "rate": "30%"
+              }
+            ]
+          ],
+          "liability": "3,600.00",
+          "asset": "0.00",
+          "allowance": "0.00",
+          "net": "3,600.00",
+          "deferredExpense": "-630.00",
+          "rateChange": "0.00",
+          "allowanceChange": "0.00",
+          "originationReversal": "-630.00",
+          "total": "21,000.00",
+          "effectiveRate": "21.00%"
+        },
+        {
+          "year": 2029,
+          "pretax": "100,000.00",
+          "nondeductible": "0.00",
+          "taxExempt": "0.00",
+          "temporary": "-12,000.00",
+          "taxableIncome": "112,000.00",
+          "rate": "30%",
+          "currentTax": "33,600.00",
+          "balances": [
+            "0.00"
+          ],
+          "differenceTax": [
+            "0.00"
+          ],
+          "reversals": [
+            []
+          ],
+          "liability": "0.00",
+          "asset": "0.00",
+          "allowance": "0.00",
+          "net": "0.00",
+          "deferredExpense": "-3,600.00",
+          "rateChange": "0.00",
+          "allowanceChange": "0.00",
+          "originationReversal": "-3,600.00",
+          "total": "30,000.00",
+          "effectiveRate": "30.00%"
+        }
+      ]
+    },
+    {
       "id": "D3 linked",
       "name": "Press brake",
       "note": "The same press brake linked to its asset line, so book depreciation is the asset's monthly straight-line schedule: 833.33 a month and 833.53 in the last, which is 9,999.96 a year for four years and 10,000.16 in 2030. The balances and figures move by cents from D3.",
@@ -566,7 +725,7 @@
           "reversals": [
             [
               {
-                "year": 2030,
+                "year": 2028,
                 "amount": "0.04",
                 "rate": "21%"
               }

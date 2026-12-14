@@ -303,13 +303,43 @@ describe("scheduling reversals", () => {
     expect(reversalSchedule(track([0, 900, 600]), 2027)).toEqual([{ year: 2028, amount: 600 }]);
   });
 
-  it("leaves the balance alone while a later origination keeps the balance above it", () => {
-    // 100 at the end of 2026; 150 then 120 later, then 0: nothing of the 100 reverses until 2029.
-    expect(reversalSchedule(track([0, 100, 150, 120, 0]), 2026)).toEqual([{ year: 2029, amount: 100 }]);
-    // Falling below it reverses the part below.
+  it("reverses the oldest layers first: a fall after a later origination reverses the existing balance", () => {
+    // 100 at the end of 2026, then 150, 120 and 0: the fall of 30 in 2028 comes off the 100 first (decision 54).
+    expect(reversalSchedule(track([0, 100, 150, 120, 0]), 2026)).toEqual([
+      { year: 2028, amount: 30 },
+      { year: 2029, amount: 70 },
+    ]);
     expect(reversalSchedule(track([0, 100, 150, 80, 0]), 2026)).toEqual([
-      { year: 2028, amount: 20 },
-      { year: 2029, amount: 80 },
+      { year: 2028, amount: 70 },
+      { year: 2029, amount: 30 },
+    ]);
+    // A later origination with no fall after it leaves the existing balance to the year after the last.
+    expect(reversalSchedule(track([0, 100, 150, 150]), 2026)).toEqual([{ year: 2029, amount: 100 }]);
+    // Falls bigger than what is left of the balance stop at nothing.
+    expect(reversalSchedule(track([0, 100, 300, 50, 0]), 2026)).toEqual([{ year: 2028, amount: 100 }]);
+  });
+
+  it("measures a rise then a fall at the rates for the years the oldest layers reverse in", () => {
+    const text = [
+      'deferred-tax "X" years 2026..2029',
+      "pretax-income 100,000 100,000 100,000 100,000",
+      "rate 21%",
+      "rate 30% from 2029 enacted 2026",
+      'difference "Depreciation" 10,000 15,000 12,000 0',
+      "",
+    ].join("\n");
+    const f = figures(text);
+    // The 10,000 at the end of 2026: 3,000 reverses in 2028 at 21% and 7,000 in 2029 at 30%.
+    expect(f.years[0]!.differenceYears[0]!.reversals.map((r) => [r.year, r.amount])).toEqual([
+      [2028, $(3_000)],
+      [2029, $(7_000)],
+    ]);
+    expect(f.years[0]!.liability).toBe($(2_730));
+    expect(f.years.map((y) => [y.liability, y.deferred, y.current, y.total])).toEqual([
+      [$(2_730), $(2_730), $(18_900), $(21_630)],
+      [$(4_230), $(1_500), $(19_950), $(21_450)],
+      [$(3_600), $(-630), $(21_630), $(21_000)],
+      [0, $(-3_600), $(33_600), $(30_000)],
     ]);
   });
 
@@ -501,6 +531,68 @@ describe("deferred-tax-mismatch", () => {
       ["income-tax-expense", "dr", $(500)],
       ["valuation-allowance-for-deferred-tax-assets", "cr", $(500)],
     ]);
+  });
+
+  describe("with one net deferred tax account, as the balance sheet presents it (ASU 2015-17)", () => {
+    /** D2's first year: taxable income 91,000, a 4,200.00 liability and a 2,100.00 asset, so 2,100.00 net; current tax 19,110.00, total 21,210.00. */
+    const netBook = (taxLines: string[], rates = ["rate 21%"]) =>
+      [
+        'book "B" period 2026-01-01..2026-12-31',
+        "",
+        "Dec 31 Sales",
+        "  Cash 100,000",
+        "    Sales Revenue",
+        "",
+        "Dec 31 Income taxes   [adjusting]",
+        ...taxLines,
+        "",
+        'deferred-tax "B" years 2026..2026',
+        "pretax-income 102,000",
+        ...rates,
+        'difference "Warranty reserve" -10,000',
+        'difference "Depreciation" 20,000',
+        'tax-exempt "Municipal bond interest" 1,000',
+        "",
+      ].join("\n");
+
+    it("is quiet when the one account holds the net figure", () => {
+      const r = parse(netBook(["  Income Tax Expense 21,210", "    Income Taxes Payable 19,110", "    Deferred Tax Liability 2,100"]));
+      expect(r.diagnostics).toEqual([]);
+      expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+    });
+
+    it("is quiet when the one account is the asset account and the net is an asset", () => {
+      // A 30,000 warranty reserve: taxable income 111,000, current tax 23,310.00, a 6,300.00 asset against a 4,200.00 liability, 2,100.00 net asset.
+      const text = netBook(["  Income Tax Expense 21,210", "  Deferred Tax Asset 2,100", "    Income Taxes Payable 23,310"]).replace(
+        'difference "Warranty reserve" -10,000',
+        'difference "Warranty reserve" -30,000',
+      );
+      const r = parse(text);
+      expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+    });
+
+    it("compares the net figure when the one account is wrong, and its fix moves that account", () => {
+      const r = parse(netBook(["  Income Tax Expense 20,610", "    Income Taxes Payable 19,110", "    Deferred Tax Liability 1,500"]));
+      const [d, ...rest] = diagnoseModels(r.models, r.book, r.resolved);
+      expect(rest).toEqual([]);
+      expect(d!.message).toBe(
+        "At December 31, 2026, the net deferred tax liability is $2,100.00, and the book's Deferred Tax Liability shows $1,500.00; income tax expense for 2026 is $21,210.00, and the book's Income Tax Expense shows $20,610.00",
+      );
+      const fixed = d!.fixes![0]!.apply(r.book);
+      expect(fixed.entries.at(-1)!.lines.map((l) => [l.account, l.side, l.amount])).toEqual([
+        ["income-tax-expense", "dr", $(600)],
+        ["deferred-tax-liability", "cr", $(600)],
+      ]);
+      expect(diagnoseModels(r.models, fixed, r.resolved)).toEqual([]);
+    });
+
+    it("still compares each account of a book that keeps both, even when their net agrees", () => {
+      const r = parse(netBook(["  Income Tax Expense 21,210", "  Deferred Tax Asset 1,000", "    Income Taxes Payable 19,110", "    Deferred Tax Liability 3,100"]));
+      const [d] = diagnoseModels(r.models, r.book, r.resolved);
+      expect(d!.message).toBe(
+        "At December 31, 2026, the deferred tax liability is $4,200.00, and the book's Deferred Tax Liability shows $3,100.00; the deferred tax asset is $2,100.00, and the book's Deferred Tax Asset shows $1,000.00",
+      );
+    });
   });
 
   it("leaves a book with no entries, or whose year the block doesn't cover, alone", () => {

@@ -46,12 +46,10 @@ describe("DeferredTax, drawn statically", () => {
     for (const text of ["19,110.00", "28,250.00", "21,500.00", "2,900.00", "(250.00)", "31,150.00", "21.21%", "25.96%", "23.61%", "rate change 400.00"]) {
       expect(html, text).toContain(text);
     }
-    // The grid shows the end of 2026: the warranty reserve reverses 4,000 in 2028 and 6,000 after, at 21%.
+    // The grid shows the end of 2026, first in, first out: the warranty reserve's fall of 8,000 in 2028 comes off the
+    // 2026 balance, leaving 2,000 for 2029; the depreciation's fall of 5,000 in 2028 likewise, leaving 15,000. All at 21%.
     expect(html).toContain("Reversals of the balances at the end of 2026, at the rates enacted by then");
-    expect(html).toContain("(840.00)");
-    expect(html).toContain("(1,260.00)");
-    expect(html).toContain("(2,100.00)");
-    expect(html).toContain("4,200.00");
+    for (const text of ["(1,680.00)", "(420.00)", "(2,100.00)", "1,050.00", "3,150.00", "4,200.00", "8,000 at 21%", "15,000 at 21%"]) expect(html, text).toContain(text);
     expect(html).not.toMatch(/dragology|data-entrypad-handle|role="slider"/);
   });
 

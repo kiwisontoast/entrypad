@@ -489,9 +489,28 @@ In 2027 the new rate remeasures the balances at the end of 2026 by 4 percentage 
 
 ### Scheduling the reversals
 
-A balance at a year end reverses in the later years in which the difference's balance falls. With s the balance's sign and U its size, each later year k leaves min(U, s × B(k)) of it outstanding, or nothing when that is negative, where B(k) is the balance at the end of k; the rest reverses in k. A later increase is a new difference and doesn't reverse the existing one: a balance of 100 followed by 150, 120 and then 0 reverses all 100 in the year the balance reaches 0, and followed by 150, 80 and 0 it reverses 20 in the year the balance falls to 80 and the other 80 in the year it reaches 0. A balance that changes sign reverses in full in the year it does. Whatever is left after the last year listed reverses in the year after it.
+A balance at a year end reverses first in, first out. The balance is the oldest layer of the difference; a later increase adds a newer layer on top of it, and every later fall in the balance comes off the oldest layers first. So a balance of 100 followed by 150, 120 and then 0 reverses 30 in the year the balance falls to 120 and the other 70 in the year it reaches 0, while the 50 added in between reverses last. A fall bigger than what is left of the balance takes all of it, and a balance that changes sign reverses in full in the year it does. Whatever is left after the last year listed reverses in the year after it.
 
-With a single rate the schedule makes no difference, since every reversal is measured at the same rate.
+The timing matters when the rate differs between the years the balance reverses in:
+
+```entrypad
+deferred-tax "Fixtures and tooling" years 2026..2029
+pretax-income 100,000 100,000 100,000 100,000
+rate 21%
+rate 30% from 2029 enacted 2026
+difference "Depreciation" 10,000 15,000 12,000 0
+```
+
+At the end of 2026 the 10,000 is the oldest layer. The balance rises to 15,000 in 2027, which reverses nothing, then falls by 3,000 in 2028, which comes off the 10,000 at 21%, and the other 7,000 reverses in 2029 at 30%. Its deferred tax liability is 630 + 2,100 = 2,730.00.
+
+| Year | Taxable income | Current tax | Deferred tax liability | Deferred tax expense | Total tax expense | Effective rate |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026 | 90,000.00 | 18,900.00 | 2,730.00 | 2,730.00 | 21,630.00 | 21.63% |
+| 2027 | 95,000.00 | 19,950.00 | 4,230.00 | 1,500.00 | 21,450.00 | 21.45% |
+| 2028 | 103,000.00 | 21,630.00 | 3,600.00 | (630.00) | 21,000.00 | 21.00% |
+| 2029 | 112,000.00 | 33,600.00 | 0.00 | (3,600.00) | 30,000.00 | 30.00% |
+
+With a single rate the schedule makes no difference, since every reversal is measured at the same rate. First in, first out is the method the block uses. ASC 740 doesn't prescribe one: it asks for a method that is systematic and logical and applied consistently, so others, such as reversing the newest layers first, are acceptable too.
 
 ### Linking to the book's assets
 
@@ -558,6 +577,8 @@ Negative taxable income is shown as negative current tax, a refund, with a `defe
 
 `deferred-tax-mismatch` compares the book with the block for the block year the book's `period` ends in. It compares the book's balances at the period end in the deferred tax liability, deferred tax asset and valuation allowance accounts with the block's gross liability, gross asset and allowance, and the book's income tax expense for the period (closing entries left out) with total tax expense. A book with no entries isn't compared, and neither is a book whose year two blocks cover with an account in common.
 
+The balance sheet presents deferred tax as one net noncurrent figure (ASU 2015-17), and a book can keep it that way, in one account. So when the book has a balance in only one of the three accounts and the gross figures differ, that account is compared with the block's net figure (the liability less the asset, plus the allowance) instead, and a book whose one account holds the net figure isn't flagged. When that account's balance is its own gross figure, the book is read as keeping the gross accounts and the others are reported as not recorded yet.
+
 ```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 
@@ -576,7 +597,7 @@ rate 25% from 2028 enacted 2026
 difference "Depreciation" 90,000 60,000 30,000 0
 ```
 
-Here the book records current tax but no deferred tax, so the hint says that at December 31, 2026 the deferred tax liability is $21,300.00 and the book's Deferred Tax Liability shows $0.00, and that income tax expense for 2026 is $44,400.00 against the $23,100.00 the book shows. Its fix adds one entry on the period's last day that moves each account to the block's figure: here a debit of 21,300.00 to Income Tax Expense and a credit of 21,300.00 to Deferred Tax Liability. Anything the entry would leave unbalanced goes to Income Taxes Payable, as current tax not yet recorded.
+Here the book records current tax but no deferred tax, so the hint says that at December 31, 2026 the deferred tax liability is $21,300.00 and the book's Deferred Tax Liability shows $0.00, and that income tax expense for 2026 is $44,400.00 against the $23,100.00 the book shows. Its fix adds one entry on the period's last day that moves each account to the block's figure: here a debit of 21,300.00 to Income Tax Expense and a credit of 21,300.00 to Deferred Tax Liability. Anything the entry would leave unbalanced goes to Income Taxes Payable, as current tax not yet recorded. For a book that keeps one net account, the hint gives the net figure and the fix moves that one account to it.
 
 The accounts default to Deferred Tax Liability, Deferred Tax Asset, Valuation Allowance for Deferred Tax Assets, Income Tax Expense and Income Taxes Payable. An `accounts` line can name others with any of the parts `liability`, `asset`, `allowance`, `expense` and `payable`, such as `accounts liability Deferred Income Taxes` for an account the book's `account` lines add. The part words are read only in lower case, since every default account's name holds one; a name that holds one of them in lower case goes in double quotes. Each must be an account of the right type (an asset for `asset` and `allowance`, a liability for `liability` and `payable`, an expense for `expense`), and one that isn't in the chart is kept as written and flagged as an unknown account.
 

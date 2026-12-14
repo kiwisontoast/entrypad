@@ -49,7 +49,7 @@ test.describe("deferred tax", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await openVisuals(page);
-    for (const id of ["D1", "D2", "D3 linked"]) {
+    for (const id of ["D1", "D2", "D4", "D3 linked"]) {
       const c = caseOf(id);
       await page.locator("#tax-pick").selectOption(c.name);
       await expect(page.locator("#deferred-tax")).toContainText(`${c.name}: deferred tax`);

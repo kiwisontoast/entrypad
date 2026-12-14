@@ -41,11 +41,15 @@ interface Compared {
  * For the block year the book's period ends in, the book's balances in the
  * deferred tax liability, asset and allowance accounts at the period end,
  * and its income tax expense for the period, against the block's gross
- * liability, gross asset, allowance and total tax expense. A book with no
- * entries isn't compared, and neither is a book whose year two blocks cover
- * with any account in common. The fix adds one year-end entry that moves
- * each account to the block's figure, any difference left over going to
- * the income taxes payable account (the current tax not yet recorded).
+ * liability, gross asset, allowance and total tax expense. A book that
+ * keeps one net account (a balance in at most one of the three), as the
+ * balance sheet presents it (ASU 2015-17), is compared on the net figure
+ * instead when its gross figures differ. A book with no entries isn't
+ * compared, and neither is a book whose year two blocks cover with any
+ * account in common. The fix adds one year-end entry that moves each
+ * account (or the one net account) to the block's figure, any difference
+ * left over going to the income taxes payable account (the current tax not
+ * yet recorded).
  */
 export const deferredTaxMismatch: Rule<ModelSubject> = {
   code: "deferred-tax-mismatch",
@@ -81,28 +85,43 @@ export const deferredTaxMismatch: Rule<ModelSubject> = {
     const debit = (id: string) => balances.get(id) ?? 0;
     const name = (id: string) => book.chart.find((a) => a.id === id)?.name ?? id;
 
-    const compared: Compared[] = [
+    const deferred: Compared[] = [
       { part: "liability", label: "the deferred tax liability", block: figures.liability, book: credit(accounts.liability) },
       { part: "asset", label: "the deferred tax asset", block: figures.asset, book: debit(accounts.asset) },
       { part: "allowance", label: "the valuation allowance", block: figures.allowance, book: credit(accounts.allowance) },
-      { part: "expense", label: `income tax expense for ${year}`, block: figures.total, book: activity.get(accounts.expense) ?? 0 },
     ];
-    const differ = compared.filter((c) => c.block !== c.book);
-    if (!differ.length) return [];
+    const expense: Compared = { part: "expense", label: `income tax expense for ${year}`, block: figures.total, book: activity.get(accounts.expense) ?? 0 };
+    const grossDiffer = deferred.filter((c) => c.block !== c.book);
+    // A book with a balance in at most one of the deferred tax accounts may keep one net account (ASU 2015-17).
+    const used = deferred.filter((c) => (balances.get(accounts[c.part]) ?? 0) !== 0);
+    const oneAccount = used.length <= 1;
+    const bookNet = credit(accounts.liability) - debit(accounts.asset) + credit(accounts.allowance);
+    const deferredOk = !grossDiffer.length || (oneAccount && bookNet === figures.net);
+    // Read the book as keeping one net account, and report the net figure, only when that account's balance isn't
+    // its own gross figure (then the book looks gross, with the other accounts not yet recorded) and the block has
+    // more than one gross figure (otherwise net and gross say the same).
+    const single = used.length === 1 ? used[0]! : undefined;
+    const netMode = !deferredOk && single !== undefined && single.book !== single.block && deferred.filter((c) => c.block !== 0).length > 1;
+    const expenseDiffers = expense.block !== expense.book;
+    if (deferredOk && !expenseDiffers) return [];
 
     const date = longDate(period.end);
-    const parts = differ.map((c) => `${c.label} is ${usd(c.block)}, and the book's ${name(accounts[c.part])} shows ${usd(c.book)}`);
-    const delta = (part: keyof TaxAccounts) => {
-      const c = compared.find((x) => x.part === part)!;
-      return c.block - c.book;
+    const said = (c: Compared) => `${c.label} is ${usd(c.block)}, and the book's ${name(accounts[c.part])} shows ${usd(c.book)}`;
+    const netSaid = () => {
+      const what = figures.net >= 0 ? `the net deferred tax liability is ${usd(figures.net)}` : `the net deferred tax asset is ${usd(-figures.net)}`;
+      return `${what}, and the book's ${name(accounts[single!.part])} shows ${usd(single!.book)}`;
     };
+    const parts = [...(deferredOk ? [] : netMode ? [netSaid()] : grossDiffer.map(said)), ...(expenseDiffers ? [said(expense)] : [])];
     // Debits positive: the expense and the asset are debited, the liability, the allowance and the payable credited.
-    const moves: [string, number][] = [
-      [accounts.expense, delta("expense")],
-      [accounts.asset, delta("asset")],
-      [accounts.liability, -delta("liability")],
-      [accounts.allowance, -delta("allowance")],
-    ];
+    const moves: [string, number][] = [[accounts.expense, expense.block - expense.book]];
+    if (netMode) moves.push([accounts[single!.part], -(figures.net - bookNet)]);
+    else if (!deferredOk) {
+      const delta = (part: keyof TaxAccounts) => {
+        const c = deferred.find((x) => x.part === part)!;
+        return c.block - c.book;
+      };
+      moves.push([accounts.asset, delta("asset")], [accounts.liability, -delta("liability")], [accounts.allowance, -delta("allowance")]);
+    }
     const payable = -moves.reduce((s, [, m]) => s + m, 0);
     moves.push([accounts.payable, payable]);
     const lines: Line[] = moves.filter(([, m]) => m !== 0).map(([account, m]) => ({ account, side: m > 0 ? "dr" : "cr", amount: Math.abs(m) }));
@@ -124,7 +143,7 @@ export const deferredTaxMismatch: Rule<ModelSubject> = {
         : [];
     const finding: RuleFinding = {
       message: `At ${date}, ${parts.join("; ")}`,
-      target: { account: accounts[differ[0]!.part], source: inputs.sources.header },
+      target: { account: accounts[deferredOk ? "expense" : netMode ? single!.part : grossDiffer[0]!.part], source: inputs.sources.header },
       ...(fixes.length && { fixes }),
     };
     return [finding];

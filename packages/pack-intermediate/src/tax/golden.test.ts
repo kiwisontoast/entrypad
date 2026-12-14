@@ -118,6 +118,21 @@ describe("the goldens match the hand-worked figures to the cent", () => {
     for (const y of byId("D3").years) expect(y.effectiveRate).toBe("21.00%");
   });
 
+  it("D4, a rise then a fall at differing rates, reversed first in, first out", () => {
+    // Worked by hand: the 10,000 at the end of 2026 loses 3,000 in 2028 (21%) and 7,000 in 2029 (30%), 630 + 2,100.
+    // The 15,000 at the end of 2027: 3,000 in 2028 and 12,000 in 2029, 630 + 3,600.
+    expect(byId("D4").years[0]!.reversals[0]).toEqual([
+      { year: 2028, amount: "3,000.00", rate: "21%" },
+      { year: 2029, amount: "7,000.00", rate: "30%" },
+    ]);
+    expect(pick("D4", ["taxableIncome", "currentTax", "liability", "deferredExpense", "total", "effectiveRate"])).toEqual([
+      [2026, "90,000.00", "18,900.00", "2,730.00", "2,730.00", "21,630.00", "21.63%"],
+      [2027, "95,000.00", "19,950.00", "4,230.00", "1,500.00", "21,450.00", "21.45%"],
+      [2028, "103,000.00", "21,630.00", "3,600.00", "-630.00", "21,000.00", "21.00%"],
+      [2029, "112,000.00", "33,600.00", "0.00", "-3,600.00", "30,000.00", "30.00%"],
+    ]);
+  });
+
   it("D3 linked takes the book side from the asset's monthly schedule, so it moves by cents", () => {
     const linked = byId("D3 linked");
     expect(linked.depreciation).toEqual([

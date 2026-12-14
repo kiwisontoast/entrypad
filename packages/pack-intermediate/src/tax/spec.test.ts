@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { deferredTax, effectiveRate, formatRatio } from "./deferred.js";
 import type { DeferredTaxYear } from "./deferred.js";
-import { differenceTracks } from "./differences.js";
+import { differenceTracks, reversalSchedule } from "./differences.js";
 import { MACRS_TABLE_A1 } from "./macrs.js";
 import type { MacrsClass } from "./macrs.js";
 import type { DeferredTaxInputs } from "./read.js";
@@ -30,7 +30,8 @@ const tables = section
           .map((c) => c.trim()),
       ),
   );
-const tableStarting = (head: string) => tables.find((t) => t[0]!.join(" | ").startsWith(head))!;
+const tablesStarting = (head: string) => tables.filter((t) => t[0]!.join(" | ").startsWith(head));
+const tableStarting = (head: string) => tablesStarting(head)[0]!;
 
 beforeAll(() => registerPack(intermediatePack));
 afterAll(() => unregisterPack(intermediatePack.id));
@@ -45,8 +46,8 @@ const shown = (cents: number) => formatCents(cents, 2);
 /** Every example in the deferred tax section of docs/intermediate.md, checked against what the pack makes of it. */
 describe("docs/intermediate.md: deferred tax", () => {
   it("has the examples and tables these tests expect", () => {
-    expect(examples).toHaveLength(4);
-    expect(tables.length).toBeGreaterThanOrEqual(6);
+    expect(examples).toHaveLength(5);
+    expect(tables.length).toBeGreaterThanOrEqual(7);
   });
 
   it("works out the first example's table", () => {
@@ -81,8 +82,28 @@ describe("docs/intermediate.md: deferred tax", () => {
     expect(section).toContain("is 400.00. The rest of 2027's deferred tax expense is the 1,000.00 increase in the allowance and 1,500.00 of origination and reversal");
   });
 
+  it("schedules reversals first in, first out, as the text and the rise and fall example say", () => {
+    // The text's case: 100, then 150, 120 and 0.
+    const track = { name: "D", kind: "difference" as const, start: 2025, balances: [0, 100, 150, 120, 0], lastKnown: 2029 };
+    expect(reversalSchedule(track, 2026)).toEqual([
+      { year: 2028, amount: 30 },
+      { year: 2029, amount: 70 },
+    ]);
+    expect(section).toContain("a balance of 100 followed by 150, 120 and then 0 reverses 30 in the year the balance falls to 120 and the other 70 in the year it reaches 0");
+    const { r, result } = read(examples[2]!);
+    expect(r.diagnostics).toEqual([]);
+    expect(result.years[0]!.differenceYears[0]!.reversals.map((v) => [v.year, v.amount, v.rate])).toEqual([
+      [2028, 300_000, 2100],
+      [2029, 700_000, 3000],
+    ]);
+    expect(section).toContain("630 + 2,100 = 2,730.00");
+    const rows = (y: DeferredTaxYear) => [String(y.year), shown(y.taxableIncome), shown(y.current), shown(y.liability), shown(y.deferred), shown(y.total), formatRatio(effectiveRate(y))];
+    expect(tablesStarting("Year | Taxable income | Current tax | Deferred tax liability")[1]!.slice(1)).toEqual(result.years.map(rows));
+    expect(section).toContain("ASC 740 doesn't prescribe one: it asks for a method that is systematic and logical and applied consistently");
+  });
+
   it("works out the linked press brake as the text and its table say", () => {
-    const { r, model, result } = read(examples[2]!);
+    const { r, model, result } = read(examples[3]!);
     expect(r.diagnostics).toEqual([]);
     const rows = (y: DeferredTaxYear) => [String(y.year), shown(y.pretax), shown(y.taxableIncome), shown(y.current), shown(y.liability), shown(y.asset), shown(y.deferred), shown(y.total)];
     expect(tableStarting("Year | Pretax income | Taxable income").slice(1)).toEqual(result.years.map(rows));
@@ -110,7 +131,7 @@ describe("docs/intermediate.md: deferred tax", () => {
   });
 
   it("flags the matching example's book as the text says, and its fix records the deferred tax", () => {
-    const { r } = read(examples[3]!);
+    const { r } = read(examples[4]!);
     expect(r.diagnostics).toEqual([]);
     const [d, ...rest] = diagnoseModels(r.models, r.book, r.resolved);
     expect(rest).toEqual([]);

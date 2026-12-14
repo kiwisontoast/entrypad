@@ -12,12 +12,13 @@
  * plus the year's originations and reversals at the rates that measure them,
  * plus the change in the valuation allowance; the balances are then carried
  * forward from those movements, and the generator stops if they ever differ
- * from the balances measured directly. Reversals are scheduled from a running
- * minimum of the later balances (the part of a year-end balance still
- * outstanding after year k is the least of it and every later balance up to
- * k), the rate for a year is found by sorting the rate lines, and a linked
- * asset's book depreciation is spread month by month here, not taken from
- * core.
+ * from the balances measured directly. Reversals are scheduled first in,
+ * first out by keeping each difference's layers in a queue from its opening
+ * balance on, each year's increase a new layer at the back and each fall
+ * taken from the front, and reading off what the layers made by a year end
+ * lose in each later year. The rate for a year is found by sorting the rate
+ * lines, and a linked asset's book depreciation is spread month by month
+ * here, not taken from core.
  *
  * To cross-check a year in Excel or Google Sheets: with the year's taxable
  * income in B1 and its rate in B2, current tax is `=ROUND(B1*B2, 2)`; with
@@ -128,6 +129,18 @@ const CASES: CaseSpec[] = [
     taxExempt: [],
   },
   {
+    id: "D4",
+    name: "Fixtures and tooling",
+    note: "A taxable difference that rises and then falls, with a higher rate for 2029 enacted in 2026. First in, first out, the fall in 2028 comes off the 2026 balance, so 3,000 of it reverses at 21% and 7,000 in 2029 at 30%.",
+    first: 2026,
+    last: 2029,
+    pretax: [$(100_000), $(100_000), $(100_000), $(100_000)],
+    rates: [{ bp: 2100 }, { bp: 3000, from: 2029, enacted: 2026 }],
+    differences: [{ kind: "listed", name: "Depreciation", balances: [$(10_000), $(15_000), $(12_000), 0] }],
+    nondeductible: [],
+    taxExempt: [],
+  },
+  {
     id: "D3 linked",
     name: "Press brake",
     note:
@@ -182,12 +195,14 @@ function knownRate(rates: RateSpec[], k: number, t: number): number {
 interface Track {
   /** Balance at the end of a year; the last known one after `lastKnown`. */
   at: (year: number) => number;
+  /** The year of the opening balance, the oldest layer. */
+  start: number;
   lastKnown: number;
   depreciation?: { year: number; book: number; tax: number }[];
 }
 
 /** A linked asset: book straight-line month by month (each month rounded down, the last taking the rest), tax by the percentages. */
-function linkedTrack(spec: LinkedSpec, last: number): Track {
+function linkedTrack(spec: LinkedSpec, first: number, last: number): Track {
   const book = new Map<number, number>();
   const each = Math.floor(spec.cost / spec.lifeMonths);
   for (let m = 0; m < spec.lifeMonths; m++) {
@@ -206,36 +221,60 @@ function linkedTrack(spec: LinkedSpec, last: number): Track {
   const lastKnown = Math.max(last, ...years);
   const cumulative = (map: Map<number, number>, year: number) => [...map].filter(([y]) => y <= year).reduce((s, [, a]) => s + a, 0);
   const at = (year: number) => cumulative(tax, Math.min(year, lastKnown)) - cumulative(book, Math.min(year, lastKnown));
-  return { at, lastKnown, depreciation: years.map((year) => ({ year, book: book.get(year) ?? 0, tax: tax.get(year) ?? 0 })) };
+  return { at, start: first - 1, lastKnown, depreciation: years.map((year) => ({ year, book: book.get(year) ?? 0, tax: tax.get(year) ?? 0 })) };
 }
 
 function listedTrack(spec: ListedSpec, first: number, last: number): Track {
   const values = [spec.opening ?? 0, ...spec.balances];
-  return { at: (year) => values[Math.max(0, Math.min(values.length - 1, year - (first - 1)))]!, lastKnown: last };
+  return { at: (year) => values[Math.max(0, Math.min(values.length - 1, year - (first - 1)))]!, start: first - 1, lastKnown: last };
+}
+
+/** A layer of a temporary difference: the year it originated in and what is left of it. */
+interface Layer {
+  vintage: number;
+  amount: number;
 }
 
 /**
- * The reversal schedule of the balance at the end of t, from the running
- * minimum: what is still outstanding after year k is the least of the
- * balance and every later balance (on its side of zero) up to k.
+ * The reversal schedule of the balance at the end of t, first in, first out:
+ * the difference's layers kept in a queue from the opening balance on, all
+ * on one side of zero. A year whose balance moves further from zero adds a
+ * layer at the back; one whose balance moves back takes the movement from
+ * the front, oldest first, and a movement past zero empties the queue and
+ * starts a layer on the other side. The schedule is what the layers made in
+ * or before t lose in each later year, and whatever they still hold after
+ * the last known year reverses in the year after it.
  */
 function scheduleOf(track: Track, t: number): { sign: number; parts: { year: number; amount: number }[] } {
-  const b = track.at(t);
-  const sign = Math.sign(b);
-  const size = Math.abs(b);
-  const outstanding = (k: number) => {
-    let least = size;
-    for (let j = t + 1; j <= k; j++) least = Math.min(least, Math.max(0, sign * track.at(j)));
-    return least;
-  };
-  const parts: { year: number; amount: number }[] = [];
-  for (let k = t + 1; k <= track.lastKnown; k++) {
-    const amount = outstanding(k - 1) - outstanding(k);
-    if (amount) parts.push({ year: k, amount });
+  let side = Math.sign(track.at(track.start));
+  const queue: Layer[] = side ? [{ vintage: track.start, amount: Math.abs(track.at(track.start)) }] : [];
+  const lost = new Map<number, number>();
+  for (let k = track.start + 1; k <= track.lastKnown; k++) {
+    const move = track.at(k) - track.at(k - 1);
+    if (!move) continue;
+    if (!side || Math.sign(move) === side) {
+      side ||= Math.sign(move);
+      queue.push({ vintage: k, amount: Math.abs(move) });
+      continue;
+    }
+    let take = Math.abs(move);
+    while (take && queue.length) {
+      const oldest = queue[0]!;
+      const x = Math.min(take, oldest.amount);
+      if (oldest.vintage <= t && k > t) lost.set(k, (lost.get(k) ?? 0) + x);
+      oldest.amount -= x;
+      take -= x;
+      if (!oldest.amount) queue.shift();
+    }
+    if (take) {
+      side = -side;
+      queue.push({ vintage: k, amount: take });
+    } else if (!queue.length) side = 0;
   }
-  const left = outstanding(track.lastKnown);
+  const parts = [...lost].sort(([a], [b]) => a - b).map(([year, amount]) => ({ year, amount }));
+  const left = queue.filter((l) => l.vintage <= t).reduce((sum, l) => sum + l.amount, 0);
   if (left) parts.push({ year: Math.max(t, track.lastKnown) + 1, amount: left });
-  return { sign, parts };
+  return { sign: Math.sign(track.at(t)), parts };
 }
 
 /** A schedule's deferred tax with each part at the rate for its year as known at `known`, rounded once. */
@@ -281,7 +320,7 @@ export interface ExpectedTaxCase {
 }
 
 function expectedFor(c: CaseSpec): ExpectedTaxCase {
-  const tracks = c.differences.map((d) => (d.kind === "listed" ? listedTrack(d, c.first, c.last) : linkedTrack(d, c.last)));
+  const tracks = c.differences.map((d) => (d.kind === "listed" ? listedTrack(d, c.first, c.last) : linkedTrack(d, c.first, c.last)));
   const allowance = (t: number) => (t < c.first ? 0 : (c.allowance?.[t - c.first] ?? 0));
   // Each difference's deferred tax carried forward from the movements, starting from the opening balances at the rates known before the first year.
   const carried = tracks.map((track) => taxOf(scheduleOf(track, c.first - 1), c.rates, c.first - 1));
