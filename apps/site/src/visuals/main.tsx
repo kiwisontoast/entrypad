@@ -4,12 +4,13 @@ import { financePack, projectChanges } from "@entrypad/pack-finance";
 import type { ProjectInputs } from "@entrypad/pack-finance";
 import { LoanSchedule, ProjectCashFlows } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
-import { LeaseSchedule } from "@entrypad/pack-intermediate/react";
+import { BondSchedule, LeaseSchedule } from "@entrypad/pack-intermediate/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
+import bondsText from "../../../../examples/bonds.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import leasesText from "../../../../examples/leases.entrypad?raw";
 import { createPerf } from "../spike/perf.js";
@@ -28,7 +29,8 @@ import "./visuals.css";
  * The intermediate pack is registered for the lease schedule, which draws the
  * leases in examples/leases.entrypad (in a book for 2026, so the liability
  * splits at its end) and writes drags back into that text through
- * `bookChanges`, as the editor does.
+ * `bookChanges`, as the editor does, and for the bond schedule, which draws
+ * the bonds in examples/bonds.entrypad and writes drags back the same way.
  */
 
 registerPack(financePack);
@@ -64,6 +66,9 @@ declare global {
       /** The leases' text, which the lease schedule writes back into. */
       leaseText: () => string;
       setLeaseText: (text: string) => void;
+      /** The bonds' text, which the bond schedule writes back into. */
+      bondText: () => string;
+      setBondText: (text: string) => void;
     };
   }
 }
@@ -82,6 +87,9 @@ function App() {
   const [leaseText, setLeaseText] = useState(initialLeases);
   const leaseRef = useRef(leaseText);
   leaseRef.current = leaseText;
+  const [bondText, setBondText] = useState(() => bondsText.replace(/\r\n/g, "\n"));
+  const bondRef = useRef(bondText);
+  bondRef.current = bondText;
   const bookRef = useRef(book);
   bookRef.current = book;
   const atRef = useRef(at);
@@ -102,6 +110,8 @@ function App() {
       setProjectText,
       leaseText: () => leaseRef.current,
       setLeaseText,
+      bondText: () => bondRef.current,
+      setBondText,
     };
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -119,6 +129,7 @@ function App() {
       const before = parse(text);
       return applyChanges(text, bookChanges(text, before.book, next, before.resolved));
     });
+  const parsedBonds = parse(bondText);
 
   return (
     <HighlightProvider>
@@ -230,6 +241,22 @@ function App() {
             settings={parsedLeases.resolved}
             showDiagnostics
             diagnostics={diagnose(parsedLeases.book, parsedLeases.resolved)}
+            maxWidth={width}
+            onDragStatus={perf.onStatus}
+          />
+        </section>
+        <section id="bond">
+          <BondSchedule
+            book={parsedBonds.book}
+            onBookChange={(next) =>
+              setBondText((text) => {
+                const before = parse(text);
+                return applyChanges(text, bookChanges(text, before.book, next, before.resolved));
+              })
+            }
+            settings={parsedBonds.resolved}
+            showDiagnostics
+            diagnostics={diagnose(parsedBonds.book, parsedBonds.resolved)}
             maxWidth={width}
             onDragStatus={perf.onStatus}
           />

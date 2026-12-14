@@ -374,6 +374,19 @@ Dec 31 Accrue interest [adjusting]
 
 Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, the hint would say that the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it. Its fix changes the interest to the scheduled amount and moves the discount line with it. A coupon not recorded by the end of its window gets a fix that adds the scheduled entry, and an issue or a retirement recorded in one entry that differs gets a fix that rewrites the entry to match the schedule.
 
+### The schedule visual
+
+A `show bond` line names the bond schedule visual, `BondSchedule` from `@entrypad/pack-intermediate/react`, for the first bond in the file or the one its option names. The editor and embeds don't draw the intermediate pack's visuals yet.
+
+```entrypad
+bond "Premium notes" face 100,000 coupon 10% yield 8% term 3 years payments annually from 2026-01-01
+show bond: Premium notes
+```
+
+The visual shows the carrying amount from the issue price to face at maturity, with face as a dashed line and each retirement as a step down labelled with its gain or loss. Below that are the coupon against interest expense in each period, the gap between them being the amortisation, and the schedule as a table. Above the chart are the price as a percentage of face, the discount or premium, the effective rate and the total interest cost, and, at the book's end date (or the latest entry while stepping through the book), the carrying amount and the coupon interest accrued since the last coupon date. A switch shows the schedule by either method; with straight-line, the effective interest figures are drawn as dashed outlines over the bars.
+
+The handles are the yield (or, on a line with a price, the price, at the start of the line), the coupon rate, the term at maturity, and a marker for each retirement on a track under the time axis. The yield and coupon move in steps of `bond.rateStep`, the term a year at a time (or a coupon period, for a term that isn't a whole number of years), and a retirement a month at a time; dragged to maturity, a retirement is removed. The open marker at maturity adds a retirement of the face still outstanding, priced at its carrying amount on the date, so that it shows no gain or loss until its price is changed. Every handle can be reached with Tab and moved with the arrow keys, with Shift for ten steps (a year, for a retirement). A drag rewrites only the value it changes in the bond line. Bonds sold between interest dates keep their price, yield and coupon, since they are read at par only, and a screen reader gets the schedule as a table.
+
 ### Cross-checking in a spreadsheet
 
 With the face in B1, the coupon rate in B2, the yield in B3, the coupons a year in B4, the number of periods in B5 and the carrying amount after issue costs in B6:

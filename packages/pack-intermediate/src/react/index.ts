@@ -5,3 +5,5 @@
  */
 export { LeaseSchedule, nudgeLease } from "./LeaseSchedule.js";
 export type { LeaseGrain, LeaseScheduleProps } from "./LeaseSchedule.js";
+export { BondSchedule, bondCaptions, nudgeBond } from "./BondSchedule.js";
+export type { BondHandle, BondScheduleProps } from "./BondSchedule.js";

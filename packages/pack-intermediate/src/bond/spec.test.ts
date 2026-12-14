@@ -37,7 +37,7 @@ afterAll(() => unregisterPack(intermediatePack.id));
 
 describe("docs/intermediate.md: bonds", () => {
   it("has the examples these tests expect", () => {
-    expect(blocks).toHaveLength(6);
+    expect(blocks).toHaveLength(7);
   });
 
   it("prices the Series A notes as the text says", () => {
@@ -137,6 +137,14 @@ describe("docs/intermediate.md: bonds", () => {
     expect(hint.message).toContain("schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,600.00 in Interest Expense for it");
     expect(hint.fixes!.map((f) => f.label)).toEqual(["Change the interest expense to $4,613.91"]);
     expect(part("### Matching the book")).toContain("the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it");
+  });
+
+  it("names the bond schedule visual with a show line, for the bond its option names", () => {
+    const r = read(blocks[6]!);
+    expect(r.shows.map((x) => [x.visual, x.options])).toEqual([["bond", ["Premium notes"]]]);
+    expect(bondsOf(r.book).map((b) => b.name)).toEqual(["Premium notes"]);
+    const text = part("### The schedule visual");
+    for (const words of ["`bond.rateStep`", "Shift for ten steps", "rewrites only the value it changes", "as a table"]) expect(text).toContain(words);
   });
 
   it("gives the spreadsheet formulas", () => {
