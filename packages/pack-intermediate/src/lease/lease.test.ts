@@ -1,4 +1,4 @@
-import { applyChanges, bookChanges, diagnose, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
+import { applyChanges, bookChanges, cashFlow, diagnose, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
 import type { Book, Diagnostic } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
@@ -518,6 +518,29 @@ ${VAN}
       ["2027-01-01", "Pay the Delivery van lease liability", ["financing"], ["dr finance-lease-liability 83918", "cr cash 83918"]],
     ]);
     expect(hintsIn(book)).toEqual([]);
+  });
+
+  it("tags the entries it adds for an operating lease as operating, so the whole payment shows in operating activities", () => {
+    const car = `book "Copperline" period 2026-01-01..2026-12-31
+lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
+
+2026-02-20 Counter sales
+  Cash 900
+    Sales Revenue
+`;
+    let book = read(car).book;
+    for (let k = 0; k < 3; k++) {
+      const d = hintsIn(book).find((x) => x.fixes?.length);
+      if (d) book = d.fixes![0]!.apply(book);
+    }
+    expect(book.entries.slice(1).map((e) => [e.date, e.memo, e.tags])).toEqual([
+      ["2026-01-01", "Commence the Company car lease", ["operating"]],
+      ["2026-02-01", "Record the Company car lease cost", ["operating"]],
+    ]);
+    expect(hintsIn(book)).toEqual([]);
+    const cf = cashFlow(book, "direct");
+    expect(cf.financing.items).toEqual([]);
+    expect(cf.operating.items.filter((i) => i.memo !== "Counter sales").map((i) => i.amount)).toEqual([-50_000, -50_000]);
   });
 
   it("counts as the lease's interest only what entries posting to the lease liability record, so a loan's interest is left alone", () => {

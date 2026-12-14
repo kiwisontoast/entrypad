@@ -265,6 +265,8 @@ function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, row: LeaseRow 
       {
         date: lease.from,
         memo: `Commence the ${lease.name} lease`,
+        // A payment at commencement on an operating lease is an operating cash flow, as its other payments are.
+        ...(cash > 0 && s.type === "operating" && { tags: ["operating" as const] }),
         lines: [...lineFor(ids.asset, "dr", s.rightOfUse), ...lineFor(ids.liability, "cr", s.liability), ...lineFor("cash", "cr", cash)],
       },
     ];
@@ -298,7 +300,8 @@ function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, row: LeaseRow 
       ...lineFor("cash", "cr", due.payment),
       ...lineFor(ids.asset, "cr", due.amortization),
     ];
-    out.push({ date: due.payment ? row.date : accrual, memo: `Record the ${lease.name} lease cost`, ...(!due.payment && { tags: ["adjusting" as const] }), lines });
+    // An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)); the tag keeps the liability line from making them financing.
+    out.push({ date: due.payment ? row.date : accrual, memo: `Record the ${lease.name} lease cost`, tags: [due.payment ? ("operating" as const) : ("adjusting" as const)], lines });
   }
   return out.filter((e) => e.lines.length >= 2);
 }
