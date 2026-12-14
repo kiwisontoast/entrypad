@@ -36,9 +36,10 @@
  * only at issue and in windows with amortisation to record, since an entry
  * recording the coupon of bonds at par posts to nothing but cash or Interest
  * Payable. An operating lease records a single lease cost and no interest,
- * so it doesn't share an account; until the lease reader lands, a lease
- * counts as operating when its value says `type: "operating"` (or
- * `classification: "operating"`), and as finance otherwise.
+ * so it doesn't share an account, and neither does a short-term lease kept
+ * off the balance sheet. A lease's type is the one the lease pack gives it:
+ * the type its line states, or else the classification tests. A lease too
+ * large to show has no schedule to classify it by, so it counts as sharing.
  *
  * `bond-straight-line` fires when straight-line amortisation
  * is chosen and a period's interest expense differs from the effective
@@ -46,6 +47,12 @@
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, Line, Rule, RuleFinding } from "@entrypad/core";
+import { classifyLease } from "../lease/classify.js";
+import { leasesOf } from "../lease/read.js";
+import type { Lease } from "../lease/read.js";
+import { commencementFigures, fitsLease, isShortTerm } from "../lease/schedule.js";
+import { leaseSettings } from "../lease/settings.js";
+import type { LeaseSettings } from "../lease/settings.js";
 import { formatDecimal, fraction } from "../rates.js";
 import { bondAccountIds, bondsOf, longDate } from "./read.js";
 import type { Bond } from "./read.js";
@@ -158,6 +165,13 @@ function describe(w: BondWindow): string {
   return `the coupon due ${when}`;
 }
 
+/** Whether a lease records interest: a finance lease on the balance sheet, or one too large to classify. */
+function recordsInterest(lease: Lease, ls: LeaseSettings): boolean {
+  if (!fitsLease(lease)) return true;
+  if (isShortTerm(lease, ls.shortTerm)) return false;
+  return classifyLease(lease, commencementFigures(lease).presentValue, ls).type === "finance";
+}
+
 const sumOf = (events: readonly BondEvent[], key: "interest" | "carryingChange") => events.reduce((s, e) => s + e[key], 0);
 
 export const bondMismatch: Rule<Book> = {
@@ -180,11 +194,13 @@ export const bondMismatch: Rule<Book> = {
     const last = dates[dates.length - 1]!;
     const chart = new Map(book.chart.map((a) => [a.id, a]));
     const name = (id: string) => chart.get(id)?.name ?? id;
-    // The accounts loans and finance leases record interest in; an operating lease records none.
-    const leases = (book.directives?.lease ?? []) as { interest?: string; type?: string; classification?: string }[];
+    // The accounts loans and finance leases record interest in; an operating or short-term lease records none.
+    const ls = leaseSettings(settings);
     const interestOfOthers = [
       ...((book.directives?.loan ?? []) as { interest?: string }[]).map((l) => l.interest ?? DEFAULT_INTEREST),
-      ...leases.filter((l) => (l.type ?? l.classification) !== "operating").map((l) => l.interest ?? DEFAULT_INTEREST),
+      ...leasesOf(book)
+        .filter((l) => recordsInterest(l, ls))
+        .map((l) => l.interest ?? DEFAULT_INTEREST),
     ];
     const out: RuleFinding[] = [];
 

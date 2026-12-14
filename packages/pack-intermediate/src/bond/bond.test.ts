@@ -556,31 +556,39 @@ Aug 1 Counter sales
 
     /** The bond's own interest account, with 50 more in it from an entry that posts to none of the bond's accounts. */
     const EXTRA = OWN(BOOK).replace("Dec 31 Accrue interest", "Mar 31 Interest on something else\n  Bond Interest 50\n    Cash 50\n\nDec 31 Accrue interest");
-    const sharing = (keyword: "lease" | "loan", other: object) => {
+    /** A lease that names the bond's interest account, after the bond's line; `set` lines go first. */
+    const LEASE = 'payment 1,000 monthly in arrears term 24 months rate 6% from 2026-01-01 interest "Bond Interest"';
+    const withLease = (line: string, text = EXTRA, set = "") => {
+      const own = `${SERIES_A} interest "Bond Interest"`;
+      const t = set + text.replace(own, () => `${own}\n${line}`);
+      expect(read(t).diagnostics).toEqual([]);
+      return interestHints(read(t).book, t).map((d) => d.message);
+    };
+    /** The finance pack isn't registered here, so a loan is put in the book as the loan reader would leave it. */
+    const withLoan = (loan: object) => {
       const book = read(EXTRA).book;
-      return interestHints({ ...book, directives: { ...book.directives, [keyword]: [other] } }, EXTRA).map((d) => d.message);
+      return interestHints({ ...book, directives: { ...book.directives, loan: [loan] } }, EXTRA).map((d) => d.message);
     };
 
-    it("still counts every line in the bond's interest account when an operating lease names it, since an operating lease records no interest", () => {
-      expect(sharing("lease", { id: "shop", name: "Shop", type: "operating", interest: "bond-interest" })).toEqual([
+    it("still counts every line in the bond's interest account when an operating or short-term lease names it, since neither records interest", () => {
+      expect(withLease(`lease "Shop" ${LEASE} type operating`)).toEqual([
         "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,663.91 in Bond Interest for it",
       ]);
-      expect(sharing("lease", { id: "shop", name: "Shop", classification: "operating", interest: "bond-interest" })).toHaveLength(1);
+      // Operating by the classification tests, and with no facts to test, as the lease pack treats both.
+      expect(withLease(`lease "Shop" ${LEASE} fair-value 100,000 life 10 years`)).toHaveLength(1);
+      expect(withLease(`lease "Shop" ${LEASE}`)).toHaveLength(1);
+      // A short-term lease kept off the balance sheet has no liability to accrue interest on.
+      expect(withLease(`lease "Stand" ${LEASE.replace("24 months", "12 months")} type finance`, EXTRA, "set lease.shortTerm on\n")).toHaveLength(1);
     });
 
-    it("counts only the bond's own entries when a finance lease, a lease of unknown type or a loan names the same account", () => {
-      for (const [keyword, other] of [
-        ["lease", { id: "truck", name: "Truck", type: "finance", interest: "bond-interest" }],
-        ["lease", { id: "truck", name: "Truck", interest: "bond-interest" }],
-        ["loan", { id: "bank", name: "Bank", interest: "bond-interest" }],
-      ] as const) {
-        expect(sharing(keyword, other), JSON.stringify(other)).toEqual([]);
-      }
+    it("counts only the bond's own entries when a finance lease or a loan names the same account", () => {
+      expect(withLease(`lease "Truck" ${LEASE} type finance`)).toEqual([]);
+      // Finance by the classification tests, with no type stated.
+      expect(withLease(`lease "Truck" ${LEASE} transfers-ownership`)).toEqual([]);
+      expect(withLoan({ id: "bank", name: "Bank", interest: "bond-interest" })).toEqual([]);
       // The bond's own entry is still compared.
       const wrong = EXTRA.replace("Bond Interest 4,613.91\n    Discount on Bonds Payable 613.91\n    Cash 4,000", "Bond Interest 4,600\n    Discount on Bonds Payable 613.91\n    Cash 3,986.09");
-      const book = read(wrong).book;
-      const lease = { id: "truck", name: "Truck", type: "finance", interest: "bond-interest" };
-      expect(interestHints({ ...book, directives: { ...book.directives, lease: [lease] } }, wrong).map((d) => d.message)).toEqual([
+      expect(withLease(`lease "Truck" ${LEASE} type finance`, wrong)).toEqual([
         "The Series A notes schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,600.00 in Bond Interest for it",
       ]);
     });

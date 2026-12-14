@@ -352,7 +352,7 @@ An event is compared only once its window has closed by the book's latest entry,
 
 Interest is the bonds' in one of two ways:
 
-- **In an interest account of their own**, named with an `interest` part (other than Interest Expense) that no other bond, loan or finance lease names, every line counts. An operating lease records a single lease cost rather than interest, so it doesn't share an account.
+- **In an interest account of their own**, named with an `interest` part (other than Interest Expense) that no other bond, loan or finance lease names, every line counts. An operating lease records a single lease cost rather than interest, so it doesn't share an account, and nor does a short-term lease kept off the balance sheet. A lease's type is the one it is drawn and checked as: the type its line states, or else the classification tests.
 - **In Interest Expense, or an account another instrument also names**, only the interest lines of the bonds' own entries count: those that also post to Bonds Payable, the discount or the premium. A bank loan's interest paid from cash is left out. Interest is then compared at issue and in windows with amortisation to record, so record each coupon's interest and amortisation in one entry. The coupon on bonds at par posts to nothing but cash or Interest Payable, so in the shared account their interest isn't compared; give them an `interest` account of their own to have it compared.
 
 This book follows the Series A notes' schedule for 2026, with the coupon on 1 July, and the interest for the second half year accrued at 31 December for the coupon due on 1 January:
