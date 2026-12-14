@@ -1,9 +1,23 @@
 import { cashFlow, defaultSettings, formatCents, runRules } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, mirroredAria, outOfTabOrder, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, useLatest, VisualShell } from "@entrypad/react";
+import { staticSvg, useHighlight } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
-import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
-import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  DraggableRenderer,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  renderStateReadOnly,
+  resolveTheme,
+  squiggle,
+  translate,
+  useDragReporter,
+  useLatest,
+  VisualShell,
+} from "@entrypad/react/pack-kit";
+import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { Children, cloneElement, isValidElement, memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode } from "react";
 import { dcfRules } from "../dcf/checks.js";

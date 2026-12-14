@@ -1,23 +1,24 @@
 import { formatCents, formatTerm } from "@entrypad/core";
 import type { Book, Diagnostic } from "@entrypad/core";
+import { staticSvg, useHighlight } from "@entrypad/react";
+import type { InteractionProps, StaticProps, Theme, VisualProps } from "@entrypad/react";
 import {
   amountStep,
   closestWith,
   DRAG_HANDLE,
+  DraggableRenderer,
   KEEP_CLICKS,
+  renderStateReadOnly,
   resolveTheme,
   squiggle,
-  staticSvg,
+  translate,
   useDragReporter,
   useFindings,
-  useHighlight,
   useLatest,
   viewBook,
   VisualShell,
-} from "@entrypad/react";
-import type { InteractionProps, StaticProps, Theme, VisualProps } from "@entrypad/react";
-import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
-import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
+} from "@entrypad/react/pack-kit";
+import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { formatPercent } from "@entrypad/core/exact";

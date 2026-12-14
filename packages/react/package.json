@@ -6,13 +6,18 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pack-kit": "./src/pack-kit.ts"
   },
   "publishConfig": {
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./pack-kit": {
+        "types": "./dist/pack-kit.d.ts",
+        "import": "./dist/pack-kit.js"
       }
     }
   },
@@ -20,7 +25,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean --external react --external react-dom",
+    "build": "tsup src/index.ts src/pack-kit.ts --format esm --dts --clean --external react --external react-dom",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

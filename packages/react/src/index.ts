@@ -7,8 +7,6 @@ export type { Highlight, HighlightStore } from "./highlight.js";
 export { TAccount, postingId, reclassify, tAccountId } from "./TAccount.js";
 export type { TAccountProps } from "./TAccount.js";
 export { staticSvg } from "./visual.js";
-// Building blocks for packs' visuals, which follow the same Dragology rules.
-export { amountStep, money, useFindings, viewBook } from "./visual.js";
 export type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
 export { PostingBoard } from "./PostingBoard.js";
 export type { BoardValue, DraftCard, PostingBoardProps } from "./PostingBoard.js";
@@ -24,23 +22,7 @@ export { CashFlow, cashItemId, periodCaption, retag } from "./CashFlow.js";
 export type { CashFlowProps } from "./CashFlow.js";
 export { Schedule, nudgeAsset, withAsset } from "./Schedule.js";
 export type { ScheduleProps } from "./Schedule.js";
-/** Building blocks for packs' visuals, such as the finance pack's. */
-export {
-  closestWith,
-  DRAG_HANDLE,
-  hitArea,
-  KEEP_CLICKS,
-  mirroredAria,
-  outOfTabOrder,
-  resolveTheme,
-  squiggle,
-  useDragReporter,
-  useFocusKeeper,
-  useLatest,
-  useRedrawKey,
-  VisualShell,
-} from "./visual.js";
-export { SR_ONLY } from "./statementParts.js";
+// Building blocks for packs' visuals are in @entrypad/react/pack-kit.
 /** How a pack's visuals plug into the editor, the embed player and Markdown: see `PackVisual`. */
 export { shownPackVisuals } from "./packVisual.js";
 export type { PackFile, PackSubject, PackVisual, PackVisualProps } from "./packVisual.js";

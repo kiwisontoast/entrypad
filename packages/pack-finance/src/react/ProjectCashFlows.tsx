@@ -1,25 +1,26 @@
 import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
+import { staticSvg, useHighlight } from "@entrypad/react";
+import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import {
   closestWith,
   DRAG_HANDLE,
+  DraggableRenderer,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
+  renderStateReadOnly,
   resolveTheme,
   squiggle,
-  staticSvg,
+  translate,
   useDragReporter,
   useFocusKeeper,
-  useHighlight,
   useLatest,
   useRedrawKey,
   VisualShell,
-} from "@entrypad/react";
-import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
-import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
-import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
+} from "@entrypad/react/pack-kit";
+import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { formatPercent } from "@entrypad/core/exact";
