@@ -2,9 +2,10 @@
  * The revenue checks.
  *
  * `contract-mismatch` compares a contract with the book at the book's latest
- * month end: the last day of the month of the latest dated entry when that
- * entry falls on it, otherwise the last day of the month before (proposed
- * decision 243). Two things are compared:
+ * month end (proposed decision 243, as revised by 253): the period's end
+ * when the latest dated entry falls in the period's last month; otherwise
+ * the latest entry's date when it is a month's last day, or else the last
+ * day of the month before it. Two things are compared:
  *
  * - the balances of the contract asset and contract liability accounts at
  *   that date (every entry dated on or before it, the opening balances
@@ -50,14 +51,20 @@ const endOfMonth = (iso: string) => `${iso.slice(0, 8)}${String(daysInMonth(+iso
 const dayBefore = (iso: string) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) - 1)).toISOString().slice(0, 10);
 
 /**
- * The book's latest month end: the latest dated entry's date when it is a
- * month's last day, otherwise the last day of the month before it. The
- * opening entry doesn't count. Undefined for a book with no dated entries.
+ * The book's latest month end. When the latest dated entry falls in the
+ * same month as the end of the book's period (and not after it), the
+ * period's end: a book that closes on 31 December is compared at 31
+ * December even if its last entry is dated the 28th. Otherwise the latest
+ * entry's date when it is a month's last day, or else the last day of the
+ * month before it. The opening entry doesn't count. Undefined for a book
+ * with no dated entries.
  */
 export function latestMonthEnd(book: Book): string | undefined {
   const dates = book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.date !== undefined).map((e) => e.date!);
   if (!dates.length) return undefined;
   const last = dates.reduce((a, b) => (a > b ? a : b));
+  const end = book.period?.end;
+  if (end && last <= end && last.slice(0, 7) === end.slice(0, 7)) return end;
   return endOfMonth(last) === last ? last : dayBefore(`${last.slice(0, 8)}01`);
 }
 

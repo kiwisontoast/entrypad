@@ -132,14 +132,18 @@ function axisFor(inputs: ContractInputs, options: RevenueOptions): Axis {
   const pad = Math.max(10, Math.round((last - first) * 0.08));
   const day0 = first - pad;
   const span = last + pad - day0;
-  const billed = inputs.bills.reduce((t, b) => t + b.amount, 0);
+  const billed = Math.max(
+    inputs.bills.reduce((t, b) => t + b.amount, 0),
+    inputs.collections.reduce((t, c) => t + c.amount, 0),
+  );
   const tp = figures.tp;
   let net = 0;
   for (let k = 0; k <= SAMPLES; k++) {
     const day = day0 + Math.round((k * span) / SAMPLES);
     const revenue = inputs.obligations.reduce((t, o, i) => t + figures.allocation[i]!.allocated * shareAt(o, day, options.overTimeBasis), 0);
     const bills = inputs.bills.reduce((t, b) => (dayOf(b.date) <= day ? t + b.amount : t), 0);
-    net = Math.max(net, Math.abs(revenue - bills));
+    const paid = inputs.collections.reduce((t, c) => (dayOf(c.date) <= day ? t + c.amount : t), 0);
+    net = Math.max(net, Math.abs(revenue - Math.max(bills, paid)));
   }
   const estimates = tp.variables.reduce((t, v) => t + Math.max(v.estimate, v.included), 0);
   const yearEnds: string[] = [];
@@ -382,9 +386,11 @@ function makeDraggable(
     const lines = inputs.obligations.map((o, i) => sampleDays.map((day) => figures.allocation[i]!.allocated * shareAt(o, day, options.overTimeBasis)));
     const revenueLine = sampleDays.map((_, k) => lines.reduce((t, l) => t + l[k]!, 0));
     const billedLine = sampleDays.map((day) => inputs.bills.reduce((t, b) => (dayOf(b.date) <= day ? t + b.amount : t), 0));
+    const collectedLine = sampleDays.map((day) => inputs.collections.reduce((t, c) => (dayOf(c.date) <= day ? t + c.amount : t), 0));
     const path = (values: readonly number[], y: (v: number) => number) =>
       values.map((v, k) => `${k ? "L" : "M"}${xDay(sampleDays[k]!).toFixed(1)} ${y(v).toFixed(1)}`).join("");
-    const net = revenueLine.map((r, k) => r - billedLine[k]!);
+    // Against revenue goes the consideration paid or due, the larger of billed and collected (ASC 606-10-45-2).
+    const net = revenueLine.map((r, k) => r - Math.max(billedLine[k]!, collectedLine[k]!));
     const area = (values: readonly number[]) => `${path(values, yBand)}L${xDay(sampleDays[SAMPLES]!).toFixed(1)} ${bandMid}L${xDay(sampleDays[0]!).toFixed(1)} ${bandMid}Z`;
 
     // Month or year ticks along the timeline.
@@ -687,8 +693,9 @@ function makeDraggable(
           <path id={`contract-line-${i}`} dragologyZIndex={2} d={path(l, yRev)} fill="none" stroke={theme.ink} strokeWidth={1.25} strokeDasharray={DASHES[i % DASHES.length]} strokeLinejoin="round" />
         ))}
         <path id="contract-line-billed" dragologyZIndex={2} d={path(billedLine, yRev)} fill="none" stroke={theme.muted} strokeWidth={1.5} strokeDasharray="5 3" />
+        <path id="contract-line-collected" dragologyZIndex={2} d={path(collectedLine, yRev)} fill="none" stroke={theme.muted} strokeWidth={1.25} strokeDasharray="1.5 2.5" />
         <path id="contract-line-revenue" dragologyZIndex={2} d={path(revenueLine, yRev)} fill="none" stroke={theme.accent} strokeWidth={2.25} strokeLinejoin="round" />
-        <g id="contract-legend" transform={translate(plotRight - 122, chartTop - 10)}>
+        <g id="contract-legend" transform={translate(plotRight - 196, chartTop - 10)}>
           <line x1={0} x2={14} y1={0} y2={0} stroke={theme.accent} strokeWidth={2.25} />
           <text transform={translate(18, 4)} fontSize={10.5} fill={theme.muted}>
             Revenue
@@ -696,6 +703,10 @@ function makeDraggable(
           <line x1={74} x2={88} y1={0} y2={0} stroke={theme.muted} strokeWidth={1.5} strokeDasharray="5 3" />
           <text transform={translate(92, 4)} fontSize={10.5} fill={theme.muted}>
             Billed
+          </text>
+          <line x1={134} x2={148} y1={0} y2={0} stroke={theme.muted} strokeWidth={1.25} strokeDasharray="1.5 2.5" />
+          <text transform={translate(152, 4)} fontSize={10.5} fill={theme.muted}>
+            Collected
           </text>
         </g>
         {asOf && (

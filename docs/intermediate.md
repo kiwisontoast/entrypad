@@ -639,7 +639,7 @@ This is PwC's example RR 5-1: a boat sold with a year's mooring for 32,500, when
 | `obligation "Boat" ssp 30,000 at 2026-03-01` | A performance obligation, its standalone selling price (`ssp`), and when it is satisfied: `at` a date, `over` a range of dates, or by `progress` (below). `ssp residual` takes the residual approach. An optional `account` part names the revenue account, which is Sales Revenue otherwise. |
 | `variable "Bonus" 5,000 80%` | Variable consideration: the possible amounts and how likely each is (below). |
 | `bill 32,500 on 2026-03-01` | An invoice, or any other unconditional right to payment. |
-| `collect 32,500 on 2026-03-20` | Cash received against what has been billed. |
+| `collect 32,500 on 2026-03-20` | Cash received from the customer, whether billed yet or not. |
 | `contract-asset`, `contract-liability`, `receivable` | Optional lines naming the accounts the contract's balances are kept in, as in `contract-liability Deferred Revenue`. The defaults are Contract Asset, Contract Liability and Accounts Receivable. |
 
 The lines below the contract line come in any order, up to the next blank line or directive. Amounts are read as in entries. Dates are written in full, in any form an entry accepts (`2026-03-01`, `3/1/2026` or `Mar 1, 2026`), and a drag writes them back as ISO dates. A block that can't be read is flagged at the line and part at fault, and nothing is drawn from it. The reader refuses likelihoods that don't add up to 100% (or a single outcome at 100%), more than one `ssp residual`, a residual selling price of zero or less, progress that falls or goes above 100%, a `to` naming an obligation the contract doesn't have, and an `over` range that ends before it starts.
@@ -720,14 +720,22 @@ The bonus has two outcomes, 6,000 or nothing, so the most likely amount is used:
 Revenue to a date is worked out on the cumulative amount and rounded once, and each period's revenue is the change in it, so the periods always add up to the allocation.
 
 - **At a point in time** (`at <date>`): the whole allocation on that date.
-- **Over time** (`over <start>..<end>`): evenly by days, both ends included. The allocation times the days from the start to the date over the days in the range. With `revenue.overTimeBasis` set to `months`, it goes by months instead, a whole month for each month started: the months are counted from the start date, so a range from 15 July has months starting on the 15th, and a range from 31 January has months starting on 28 February and 31 March.
+- **Over time** (`over <start>..<end>`): evenly by days, both ends included. The allocation times the days from the start to the date over the days in the range. With `revenue.overTimeBasis` set to `months`, each month of the range gets an equal share instead, and the month in progress builds its share up over its own days, so revenue still follows the time elapsed (ASC 606-10-25-31). The months are counted from the start date: a range from 15 July has months starting on the 15th, and a range from 31 January has months starting on 28 February and 31 March. The last month runs to the range's end, however short. For a range that starts on the 1st, each calendar month end then has exactly its months' shares, which is the main reason to choose this basis: equal monthly amounts.
 - **By measured progress** (`progress 30% at <date>, 80% at <date>, ...`): the allocation times the latest progress measured on or before the date. Progress can stay level or rise, and can't go above 100%.
 
-The mooring runs for 365 days from 1 March 2026, and 306 of them have passed by 31 December 2026: 4,642.86 × 306 / 365 = 3,892.3735, so 3,892.37 has been recognised. By months, 10 of its 12 months have started, so it is 3,869.05.
+The mooring runs for 365 days from 1 March 2026, and 306 of them have passed by 31 December 2026: 4,642.86 × 306 / 365 = 3,892.3735, so 3,892.37 has been recognised. By months, 10 of its 12 months have passed by 31 December, so it is 3,869.05. A year of service from 15 March would have 17 of its first month's 31 days behind it at 31 March, so 17/31 of a month's share by then, rather than the whole month.
 
 ### Contract balances
 
-A contract's position at a date is the revenue recognised to date less the amount billed to date, as one net figure per contract (ASC 606-10-45-1 to 45-3). A positive position is a contract asset, a negative one a contract liability. The receivable is the amount billed less the amount collected. A date's own bills, collections and points in time count toward it.
+A contract's position at a date is the revenue recognised to date less the consideration paid or due to date, as one net figure per contract (ASC 606-10-45-1 to 45-3). A positive position is a contract asset, a negative one a contract liability. The consideration paid or due is the larger of the amount billed and the amount collected, since a contract liability arises when the customer pays or the payment falls due, whichever is earlier (ASC 606-10-45-2). The receivable is the amount billed less the amount collected, and never goes below nil: cash received before a bill is part of the contract liability instead. A date's own bills, collections and points in time count toward it.
+
+```entrypad
+contract "Deposit" price 12,000 from 2026-01-01
+obligation "Service" ssp 12,000 over 2026-01-01..2026-12-31
+collect 12,000 on 2026-01-01
+```
+
+This customer pays the year's 12,000 in advance with no bill. By 31 January 2026, 31 of the 365 days have passed, so 1,019.18 has been recognised, and the contract liability is 10,980.82. There is no receivable and no contract asset.
 
 At 31 December 2026 the boat and mooring have earned 27,857.14 + 3,892.37 = 31,749.51 against 32,500.00 billed, a contract liability of 750.49. The canopy moves between the two:
 
@@ -750,7 +758,7 @@ To cross-check a contract in Excel or Google Sheets, with the price to allocate 
 
 ### Matching the book
 
-`contract-mismatch` compares the contract with the book at the book's latest month end: the date of the latest entry when that is the last day of a month, and otherwise the last day of the month before it.
+`contract-mismatch` compares the contract with the book at the book's latest month end. That is the end of the book's period when the latest entry falls in the period's last month, so a year that closes on 31 December is compared at 31 December even if its last entry is dated the 28th. Otherwise it is the date of the latest entry when that is the last day of a month, and the last day of the month before it when it isn't.
 
 - The balances of the contract asset and contract liability accounts at that date, the opening balances included, are compared with the contract's position. Each account is compared only when no other contract in the file uses it, since one account can't tell two contracts apart.
 - For an obligation that names its own revenue account, used by no other obligation in the file, the revenue in that account in each month the book covers, up to that date, is compared with the revenue the obligation recognises in the month. Closing entries are left out.
@@ -802,7 +810,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 | `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |
 | `revenue.variableMethod` | `auto` | How a variable line is estimated when it names no method: `auto` (the most likely amount for two outcomes, the expected value for more), `expected-value` or `most-likely` |
-| `revenue.overTimeBasis` | `days` | How an obligation satisfied over a range is recognised: evenly by `days`, or by `months`, a whole month for each month started |
+| `revenue.overTimeBasis` | `days` | How an obligation satisfied over a range is recognised: evenly by `days`, or by `months`, an equal share for each month of the range that builds up over the month's days |
 
 ## Checks
 

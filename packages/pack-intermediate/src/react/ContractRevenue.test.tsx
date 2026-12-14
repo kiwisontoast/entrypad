@@ -48,6 +48,13 @@ describe("ContractRevenue, drawn statically", () => {
     expect(html).toContain('id="contract-as-of"');
   });
 
+  it("shows cash received before any bill as a contract liability", () => {
+    const html = draw("Deposit", { asOf: "2026-01-31" });
+    expect(html).toContain("Liability 10,980.82");
+    expect(html).not.toContain("Asset 1,019.18");
+    expect(html).toMatch(/<th scope="row">Jan 31, 2026<\/th><td>1,019.18<\/td><td>0.00<\/td><td>12,000.00<\/td><td>0.00<\/td><td>10,980.82<\/td>/);
+  });
+
   it("follows revenue.overTimeBasis", () => {
     const settings = resolveSettings({ revenue: { overTimeBasis: "months" } }).settings;
     const html = draw("Boat and mooring", { settings });

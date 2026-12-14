@@ -31,7 +31,7 @@ function figures(text: string, settings = resolveSettings({}).settings) {
 /** Every example in the Revenue section of docs/intermediate.md, checked against what the pack makes of it. */
 describe("docs/intermediate.md: revenue from contracts", () => {
   it("has the examples these tests expect", () => {
-    expect(blocks).toHaveLength(6);
+    expect(blocks).toHaveLength(7);
   });
 
   it("allocates and recognises the boat and mooring as the text says", () => {
@@ -88,12 +88,27 @@ describe("docs/intermediate.md: revenue from contracts", () => {
   });
 
   it("flags the harbour book's contract liability with the message the text quotes, and fixes it", () => {
-    const r = parse(blocks[5]!);
+    const r = parse(blocks[6]!);
     expect(r.diagnostics).toEqual([]);
     const found = diagnoseModels(r.models, r.book, r.resolved);
     expect(found.map((d) => d.code)).toEqual(["contract-mismatch"]);
     expect(section).toContain(`"${found[0]!.message}"`);
     expect(diagnoseModels(r.models, found[0]!.fixes![0]!.apply(r.book), r.resolved)).toEqual([]);
+  });
+
+  it("makes the deposit paid before any bill a contract liability, with no receivable", () => {
+    const { f } = figures(blocks[5]!);
+    const p = f.at("2026-01-31");
+    expect([money(p.revenue), money(p.receivable), money(p.contractAsset), money(p.contractLiability)]).toEqual(["1,019.18", "0.00", "0.00", "10,980.82"]);
+    expect(section).toContain("1,019.18 has been recognised, and the contract liability is 10,980.82");
+  });
+
+  it("builds a month's share up over its days on the months basis, as the text describes", () => {
+    const year = 'contract "Year from 15 March" price 12,000\nobligation "Service" ssp 12,000 over 2026-03-15..2027-03-14\n';
+    const months = resolveSettings({ revenue: { overTimeBasis: "months" } }).settings;
+    // 17 of the first month's 31 days: 17/31 of 1,000.
+    expect(money(figures(year, months).f.at("2026-03-31").revenue)).toBe("548.39");
+    expect(section).toContain("17 of its first month's 31 days");
   });
 
   it("quotes the variable-method hint's reason correctly", () => {

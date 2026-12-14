@@ -276,13 +276,18 @@ describe("recognition", () => {
     expect(recognizedBy(over("2026-03-01", "2027-02-28"), 464_286, "2027-03-01", "days")).toBe(464_286);
   });
 
-  it("recognises by months, a whole month for each month started, counted from the range's start", () => {
+  it("recognises by months counted from the range's start, an equal share each, the month in progress by its days", () => {
     expect(monthsStarted("2026-01-31", "2026-04-29")).toBe(3);
     expect(monthsStarted("2026-01-31", "2026-04-29", "2026-02-27")).toBe(1);
     expect(monthsStarted("2026-01-31", "2026-04-29", "2026-02-28")).toBe(2);
     expect(monthsStarted("2026-07-15", "2027-07-14")).toBe(12);
-    expect(recognizedBy(over("2026-07-15", "2027-07-14"), 1_200_000, "2026-12-31", "months")).toBe(600_000);
+    // Five months done and 17 of the sixth's 31 days: 12,000 x (5 x 31 + 17) / (12 x 31) = 5,548.387.
+    expect(recognizedBy(over("2026-07-15", "2027-07-14"), 1_200_000, "2026-12-31", "months")).toBe(554_839);
     expect(recognizedBy(over("2026-07-15", "2027-07-14"), 1_200_000, "2026-07-14", "months")).toBe(0);
+    // From the 1st, each calendar month end has exactly its twelfths, whatever the month's length.
+    expect(["2026-01-31", "2026-02-28", "2026-03-31"].map((d) => recognizedBy(over("2026-01-01", "2026-12-31"), 1_200_000, d, "months"))).toEqual([100_000, 200_000, 300_000]);
+    // A short last month (1 to 15 February) still carries half, accrued over its 15 days.
+    expect(recognizedBy(over("2026-01-01", "2026-02-15"), 1_200_000, "2026-02-08", "months")).toBe(920_000);
   });
 
   it("recognises by the latest progress measured on or before the date", () => {
@@ -298,6 +303,16 @@ describe("recognition", () => {
     expect(["2026-12-30", "2026-12-31", "2027-06-29", "2027-06-30", "2030-01-01"].map((d) => recognizedBy(o, 14_750_000, d, "days"))).toEqual([
       0, 4_425_000, 4_425_000, 11_800_000, 11_800_000,
     ]);
+  });
+
+  it("accrues a month on the months basis by its days elapsed, not all on its first day (ASC 606-10-25-31, audit L4)", () => {
+    // 12,000 over 15 March to 14 March: twelve months of 1,000, the first running 15 March to 14 April (31 days).
+    const o = over("2026-03-15", "2027-03-14");
+    expect(recognizedBy(o, 1_200_000, "2026-03-14", "months")).toBe(0);
+    expect(recognizedBy(o, 1_200_000, "2026-03-15", "months")).toBe(3_226);
+    expect(recognizedBy(o, 1_200_000, "2026-03-31", "months")).toBe(54_839);
+    expect(recognizedBy(o, 1_200_000, "2026-04-14", "months")).toBe(100_000);
+    expect(recognizedBy(o, 1_200_000, "2027-03-14", "months")).toBe(1_200_000);
   });
 
   it("recognises a point in time on its date", () => {
@@ -329,6 +344,16 @@ describe("contract balances", () => {
       [0, 0, 0, 6_000],
     ]);
     expect([f.first, f.last]).toEqual(["2026-01-15", "2026-04-30"]);
+  });
+
+  it("treats cash collected before billing as consideration received: a contract liability, never a negative receivable (ASC 606-10-45-2, audit C1)", () => {
+    const deposit = 'contract "Deposit" price 12,000 from 2026-01-01\nobligation "Service" ssp 12,000 over 2026-01-01..2026-12-31\ncollect 12,000 on 2026-01-01\n';
+    const p = contractFigures(contract(deposit).data, DAYS).at("2026-01-31");
+    // 12,000 x 31 / 365 = 1,019.178, so 1,019.18 recognised against 12,000 received.
+    expect([p.revenue, p.receivable, p.contractAsset, p.contractLiability]).toEqual([101_918, 0, 0, 1_098_082]);
+    // A bill after part payment in advance: the larger of billed and collected is what has been paid or is due.
+    const later = contractFigures(contract(deposit.replace("collect 12,000", "collect 5,000") + "bill 12,000 on 2026-01-15\n").data, DAYS).at("2026-01-31");
+    expect([later.receivable, later.contractAsset, later.contractLiability]).toEqual([700_000, 0, 1_098_082]);
   });
 });
 
@@ -371,6 +396,17 @@ describe("contract-mismatch", () => {
     expect(latestMonthEnd(book(["2026-03-01", "2026-12-30"]))).toBe("2026-11-30");
     expect(latestMonthEnd(book(["2026-03-15"]))).toBe("2026-02-28");
     expect(latestMonthEnd(book([]))).toBeUndefined();
+  });
+
+  it("compares at the period end when the latest entry falls in its month (audit L3)", () => {
+    const book = (dates: string[], end: string) =>
+      ({ period: { start: "2026-01-01", end }, entries: dates.map((date, i) => ({ id: String(i), date, lines: [] })) }) as unknown as Book;
+    expect(latestMonthEnd(book(["2026-03-01", "2026-12-28"], "2026-12-31"))).toBe("2026-12-31");
+    expect(latestMonthEnd(book(["2026-03-01", "2026-11-15"], "2026-12-31"))).toBe("2026-10-31");
+    const text = harbor("Dec 28 Mooring revenue to date   [adjusting]\n  Contract Liability  3,800\n    Sales Revenue\n").replace("Dec 31 Pay the boatyard", "Dec 28 Pay the boatyard");
+    expect(hints(text).map((d) => d.message)).toEqual([
+      "At December 31, 2026 the Boat and mooring contract is a contract liability of $750.49, and the book shows $842.86 in Contract Liability",
+    ]);
   });
 
   it("stays quiet when the book carries the contract's position", () => {

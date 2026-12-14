@@ -47,3 +47,9 @@ collect 6,250 on 2026-02-14
 collect 6,250 on 2026-05-15
 collect 6,250 on 2026-08-14
 show contract
+
+# Own case: paid in full in advance with no bill, so the cash received is a contract liability, never a contract asset or a negative receivable.
+contract "Deposit" price 12,000 from 2026-01-01
+obligation "Service" ssp 12,000 over 2026-01-01..2026-12-31
+collect 12,000 on 2026-01-01
+show contract

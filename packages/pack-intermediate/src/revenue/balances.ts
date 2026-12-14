@@ -1,6 +1,13 @@
 /**
- * Contract balances (decision 65) and everything else a contract's visual
- * and checks need, worked out from its inputs and the revenue settings.
+ * Contract balances (decision 65, as amended by proposed decision 252) and
+ * everything else a contract's visual and checks need, worked out from its
+ * inputs and the revenue settings.
+ *
+ * A contract liability arises when the customer pays, or the payment is
+ * due, before the entity performs, whichever is earlier (ASC 606-10-45-2).
+ * So the consideration set against revenue is the larger of the amount
+ * billed (due) and the amount collected (paid): cash received before a bill
+ * is still consideration received, and the receivable never goes below nil.
  */
 import { daysInMonth } from "../dates.js";
 import { allocate } from "./allocate.js";
@@ -19,9 +26,11 @@ export interface ContractPosition {
   revenue: number;
   billed: number;
   collected: number;
-  /** Billed less collected: the unconditional right to payment still owed. */
+  /** The larger of billed and collected: consideration paid or due to date. */
+  consideration: number;
+  /** Billed less collected, never below nil: the unconditional right to payment still owed. */
   receivable: number;
-  /** Revenue less billed: positive is a contract asset, negative a contract liability (ASC 606-10-45-1 to 45-3). */
+  /** Revenue less consideration paid or due: positive is a contract asset, negative a contract liability (ASC 606-10-45-1 to 45-3). */
   net: number;
   contractAsset: number;
   contractLiability: number;
@@ -75,14 +84,16 @@ export function contractFigures(inputs: ContractInputs, options: RevenueOptions)
     const revenue = byObligation.reduce((a, b) => a + b, 0);
     const billed = upTo(inputs.bills, date);
     const collected = upTo(inputs.collections, date);
-    const net = revenue - billed;
+    const consideration = Math.max(billed, collected);
+    const net = revenue - consideration;
     return {
       date,
       byObligation,
       revenue,
       billed,
       collected,
-      receivable: billed - collected,
+      consideration,
+      receivable: Math.max(0, billed - collected),
       net,
       contractAsset: Math.max(0, net),
       contractLiability: Math.max(0, -net),

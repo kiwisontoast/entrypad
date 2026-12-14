@@ -15,7 +15,13 @@
  *   share and correcting the total);
  * - days are counted on a day number from the civil calendar (Howard
  *   Hinnant's days-from-civil), not on JavaScript dates;
- * - months are counted by stepping month by month from the range's start.
+ * - months are counted by stepping month by month from the range's start,
+ *   each an equal share that accrues over the month's own days;
+ * - the receivable and the consideration paid or due come from walking the
+ *   bills and collections in date order: a collection pays off what is
+ *   owed and any excess is cash in advance, which a later bill uses up
+ *   first (ASC 606-10-45-2: a contract liability arises when payment is made
+ *   or due, whichever is earlier).
  *
  * Every figure is a dollar string with cents, so it can be checked by hand.
  *
@@ -171,6 +177,16 @@ const CONTRACTS: ContractSpec[] = [
     ],
     note: "Own case: an expected value of 1,950 constrained to 1,000, a service starting mid-month, and collections.",
   },
+  {
+    name: "Deposit",
+    price: $(12_000),
+    from: "2026-01-01",
+    obligations: [{ name: "Service", ssp: $(12_000), over: ["2026-01-01", "2026-12-31"] }],
+    variables: [],
+    bills: [],
+    collects: [[$(12_000), "2026-01-01"]],
+    note: "Own case: paid in full in advance with no bill, so the cash received is a contract liability, never a contract asset or a negative receivable.",
+  },
 ];
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
@@ -282,9 +298,13 @@ function recognized(o: ObligationSpec, allocated: bigint, date: string, basis: B
       const all = BigInt(dayNumber(end) - dayNumber(start) + 1);
       return roundHalf(allocated * done, all);
     }
-    const all = BigInt(monthStarts(start, end).length);
-    const done = BigInt(monthStarts(start, upTo).length);
-    return roundHalf(allocated * done, all);
+    // Each month an equal share; the month holding the date accrues over its own days, the last one running to the range's end.
+    const starts = monthStarts(start, end);
+    const k = monthStarts(start, upTo).length;
+    const from = dayNumber(starts[k - 1]!);
+    const length = BigInt((k < starts.length ? dayNumber(starts[k]!) : dayNumber(end) + 1) - from);
+    const elapsed = BigInt(dayNumber(upTo) - from + 1);
+    return roundHalf(allocated * (BigInt(k - 1) * length + elapsed), BigInt(starts.length) * length);
   }
   let measured = 0;
   for (const [bp, at] of o.progress!) if (at <= date) measured = bp;
@@ -365,14 +385,32 @@ function expectedFor(c: ContractSpec): ExpectedContract {
       const revenue = by.reduce((a, b) => a + b, 0n);
       const billed = c.bills.reduce((t, [cents, d]) => (d <= date ? t + BigInt(cents) : t), 0n);
       const collected = c.collects.reduce((t, [cents, d]) => (d <= date ? t + BigInt(cents) : t), 0n);
-      const net = revenue - billed;
+      // Walk the bills and collections to the date: what is owed, and cash received ahead of any bill.
+      let owed = 0n;
+      let advance = 0n;
+      const moves = [...c.bills.map(([cents, d]) => [d, BigInt(cents)] as const), ...c.collects.map(([cents, d]) => [d, -BigInt(cents)] as const)]
+        .filter(([d]) => d <= date)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      for (const [, amount] of moves) {
+        if (amount > 0n) {
+          const used = advance < amount ? advance : amount;
+          advance -= used;
+          owed += amount - used;
+        } else {
+          const paid = owed < -amount ? owed : -amount;
+          owed -= paid;
+          advance += -amount - paid;
+        }
+      }
+      // Consideration paid or due: everything collected plus what is still owed.
+      const net = revenue - (collected + owed);
       return {
         date,
         byObligation: by.map(dollars),
         revenue: dollars(revenue),
         billed: dollars(billed),
         collected: dollars(collected),
-        receivable: dollars(billed - collected),
+        receivable: dollars(owed),
         contractAsset: dollars(net > 0n ? net : 0n),
         contractLiability: dollars(net < 0n ? -net : 0n),
       };

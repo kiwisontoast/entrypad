@@ -26,7 +26,7 @@ export const revenueSettingSpecs: readonly PackSetting[] = [
     group: GROUP,
     label: "Over time basis",
     description:
-      "How an obligation satisfied over a range is recognized: evenly by days, or by months, a whole month for each month started (months counted from the range's start date).",
+      "How an obligation satisfied over a range is recognized: evenly by days, or by months, where each month of the range (counted from its start date) gets an equal share that builds up over that month's days.",
     scope: "file",
     type: "choice",
     choices: [
