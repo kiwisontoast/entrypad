@@ -63,10 +63,10 @@ lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from
 | `specialized` | Optional: the asset is so specialised that it has no alternative use to the lessor. |
 | `escalation 3%` | Optional: the payment rises by this much each lease year, compounding. |
 | `initial-direct-costs 1,500` | Optional: added to the right-of-use asset. |
-| `incentive 6,000` | Optional: a lease incentive received at or before commencement, taken off the right-of-use asset. |
+| `incentive 6,000` | Optional: a lease incentive received at or before commencement, taken off the right-of-use asset, off the payments in the present value test, and off a short-term lease's cost. |
 | `account`, `asset`, `interest`, `expense` | Optional: the accounts the lease posts to. `account` is the liability (Finance Lease Liability or Operating Lease Liability by default), `asset` the right-of-use asset (Finance Lease Right-of-Use Asset or Operating Lease Right-of-Use Asset), `interest` a finance lease's interest (Interest Expense), and `expense` a finance lease's amortisation (Amortization Expense) or an operating lease's single cost (Operating Lease Cost). |
 
-`payment`, `term`, `rate` and `from` are required, and the parts can come in any order. An account name that contains one of the lease line's words (`payment`, `term`, `rate`, `from`, `type`, `fair-value`, `life`, `transfers-ownership`, `purchase-option`, `specialized`, `escalation`, `initial-direct-costs`, `incentive`, `account`, `asset`, `interest`, `expense`) goes in double quotes, such as `asset "Finance ROU Asset"`. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. A term that isn't a whole number of payment periods, a life shorter than the term, and an incentive larger than the liability, the payment at commencement and the initial direct costs together (which would make the right-of-use asset negative) are all flagged.
+`payment`, `term`, `rate` and `from` are required, and the parts can come in any order. An account name that contains one of the lease line's words (`payment`, `term`, `rate`, `from`, `type`, `fair-value`, `life`, `transfers-ownership`, `purchase-option`, `specialized`, `escalation`, `initial-direct-costs`, `incentive`, `account`, `asset`, `interest`, `expense`) goes in double quotes, such as `asset "Finance ROU Asset"`. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. A term that isn't a whole number of payment periods, a life shorter than the term, and an incentive larger than the liability, the payment at commencement and the initial direct costs together (which would make the right-of-use asset negative) are all flagged. So is a lease whose payments, purchase option and initial direct costs come to more than $90,071,992,547,409.91 over the term, the most Entrypad can show to the cent (`lease-too-large`); a 100% escalation over 50 years gets there from a payment of 1,000.
 
 The rate is whichever the lease calls for: the rate implicit in the lease when it can be determined, otherwise the lessee's incremental borrowing rate, or, for an entity that isn't a public business entity and has elected it, a risk-free rate. Entrypad doesn't choose between them.
 
@@ -82,7 +82,7 @@ The five tests of ASC 842-10-25-2 run on whatever facts the line gives. Meeting 
 | (d) Substantially all of the fair value | The present value of the payments is at least `lease.substantiallyAll` (90%) of the `fair-value`. |
 | (e) Specialised asset | The line says `specialized`. |
 
-The 75% and 90% are the bright lines that ASC 842-10-55-2 calls one reasonable approach, as PwC's and EY's guides read it. Both are settings. The present value for test (d) takes in every payment, the one made at commencement included, and the purchase option, and is compared with the fair value exactly, as a fraction. The shares are shown to a hundredth of a percent, rounded half up, except that a share just below its threshold never shows as the threshold itself: 89.996% against 90% shows as 89.99%.
+The 75% and 90% are the bright lines that ASC 842-10-55-2 calls one reasonable approach, as PwC's and EY's guides read it. Both are settings. The present value for test (d) takes in every payment, the one made at commencement included, and the purchase option, less any incentive, since ASC 842-10-30-5(a) counts lease payments net of incentives paid or payable to the lessee. It is compared with the fair value exactly, as a fraction. A delivery van like the one above with `incentive 1,000` comes to 3,825.93, 76.52% of its fair value, which no longer meets the test, though its term still does. The shares are shown to a hundredth of a percent, rounded half up, except that a share just below its threshold never shows as the threshold itself: 89.996% against 90% shows as 89.99%.
 
 The delivery van above meets two tests. Its term is 5 / 6 = 83.33% of the van's life, and the present value of its payments is 1,100 × (1 + v + v² + v³ + v⁴) with v = 1 / 1.07, which is 4,825.93, or 96.52% of the fair value. It is a finance lease.
 
@@ -155,7 +155,7 @@ The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80
 
 ### Short-term leases
 
-With `set lease.shortTerm on`, a lease of 12 months or less with no purchase option is kept off the balance sheet: it has no liability or right-of-use asset, and its payments are a straight-line cost over the term. ASC 842 makes the election by class of asset, which Entrypad doesn't track, so the setting covers every lease in the file. It is off by default.
+With `set lease.shortTerm on`, a lease of 12 months or less with no purchase option is kept off the balance sheet: it has no liability or right-of-use asset, and its payments, less any incentive, are a straight-line cost over the term. Initial direct costs aren't lease payments, so they stay out of that cost. ASC 842 makes the election by class of asset, which Entrypad doesn't track, so the setting covers every lease in the file. It is off by default.
 
 ```
 set lease.shortTerm on
@@ -177,7 +177,11 @@ So entries recording a month's lease cost on its last day and the payment on the
 - **At commencement**, the right-of-use asset's net debits are the right-of-use asset, and the liability's net credits are the liability.
 - **In each period**, the liability's net debits are the payment less the interest or accretion. A finance lease's interest account has that period's interest, and an operating lease's cost account has its single cost. The right-of-use asset's net credits are the amortisation.
 
-A short-term lease has only its cost compared, and its windows sit around each payment's date, since its cost is usually recorded as it is paid. A window is compared only once it has closed by the book's latest entry, and only when it starts within the book's period; closing entries are left out. When two leases share an account, that account isn't compared for either, since one account can't tell them apart; the same goes for Interest Expense shared with a loan, so give a lease its own `interest` account to have its interest compared.
+A finance lease's interest counts only in entries that also post to the lease's liability: interest accreted to the liability (debit Interest Expense, credit the lease liability), or recorded with the payment. Other interest in the same account, such as a loan's or an overdraft's, is left alone. Interest accrued to Interest Payable instead isn't counted as the lease's.
+
+A window is compared once it has closed by the book's latest entry. A book whose entries reach its period's last day (the year-end adjusting entries are dated then) is closed out, so the period running past that day is compared too, as it has accrued by then: its interest, amortisation and cost pro rata by calendar days, all of them when the period ends the next day, and its payment only if it falls due by then. An annual lease from 1 January in a calendar-year book is checked this way at 31 December: the year's interest added to the liability and the year's amortisation, with the payment left to the next year. A window that began before the book's period is compared for what falls due from the period's first day, so next year's book checks the 1 January payment that settles the accrual. Closing entries are left out.
+
+A short-term lease has only its cost compared, and its windows sit around each payment's date, since its cost is usually recorded as it is paid. When two leases share an account, that account isn't compared for either, since one account can't tell them apart.
 
 ```
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
@@ -199,11 +203,13 @@ Feb 20 Counter sales
     Sales Revenue
 ```
 
-Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and the cash paid; in a finance lease's period, the interest paid, the principal paid (tagged as financing, so the cash flow statement shows it there) and the amortisation; in an operating lease's period, one entry with the cost, the liability, the cash paid and the plug.
+Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and the cash paid. In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug. For a period running past the book's last day, it adds only what has accrued by then.
 
 ### Current and long-term portions
 
-The schedule also splits the liability at a date into its current portion, the principal of the payments due within the 12 months after that date, and its long-term portion, the rest, as the loan schedule does. At 31 December 2026 the delivery van's liability is 3,725.93, of which 839.18 is repaid by the payment on 1 January 2027 (the current portion) and 2,886.75 is long-term. It is a view only: the balance sheet still shows the liability's account where its statement group puts it.
+The schedule also splits the liability at a date into its current portion and its long-term portion. The liability at a date is what is owed after the payments due on or before it, plus the interest accrued since the last of them: the period's interest pro rata by calendar days, counting the date itself, so all of it on the period's last day. The current portion is the principal of the payments due within the 12 months after the date, plus that accrued interest when the next payment, which settles it, falls within those 12 months. The long-term portion is the rest.
+
+At 31 December 2026 the delivery van's liability is 3,986.75: 3,725.93 owed after the commencement payment, plus the year's interest of 260.82. The payment of 1,100.00 on 1 January 2027 settles that interest and 839.18 of principal, so 1,100.00 is current and 2,886.75 is long-term. Halfway through the year, at 30 June 2026, 181 of the year's 365 days have gone, so 129.34 of interest has accrued. It is a view only: the balance sheet still shows the liability's account where its statement group puts it.
 
 ### The lease schedule visual
 
@@ -256,5 +262,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | --- | --- | --- |
 | `lease-classification` | hint | A lease whose stated type disagrees with the classification tests, or a lease with no facts to test and no type |
 | `lease-mismatch` | hint | A lease's commencement, payment, interest, cost or amortisation in the book that differs from its schedule, or isn't recorded |
+| `lease-too-large` | error | A lease whose payments over the term come to more than Entrypad can show to the cent; no schedule is drawn from it |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

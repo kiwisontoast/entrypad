@@ -58,7 +58,8 @@ describe("LeaseSchedule", () => {
   it("splits the liability at the book's end into its current and long-term portions", () => {
     const text = `book "Copperline Fabrication" period 2026-01-01..2026-12-31\n${leasesText}`;
     const html = renderToStaticMarkup(<LeaseSchedule book={parse(text).book} staticRender />);
-    expect(html).toContain("At Dec 31, 2026: liability 3,725.93, current portion 839.18, long-term portion 2,886.75");
+    // The liability includes the year's interest, accrued by December 31 and paid with the January 1 payment.
+    expect(html).toContain("At Dec 31, 2026: liability 3,986.75, current portion 1,100.00, long-term portion 2,886.75");
   });
 
   it("lays out for a phone, leaving out the payment and amortization columns", () => {
@@ -95,6 +96,13 @@ describe("LeaseSchedule", () => {
     expect(nudgeLease(van!, "term", -10).term).toBe(12);
     // Monthly payments: a month at a time.
     expect(nudgeLease(car!, "term", 1).term).toBe(37);
+  });
+
+  it("refuses a change that would make the lease too large to show", () => {
+    const text = 'lease "Fleet" payment 1,000,000,000,000 annually in arrears term 50 years rate 5% from 2026-01-01\n';
+    const lease = leasesOf(parse(text).book)[0]!;
+    expect(nudgeLease(lease, "payment", 1).payment).toBe(101_000_000_000_000);
+    expect(nudgeLease(lease, "payment", 100)).toBe(lease);
   });
 
   it("refuses a change that would make the right-of-use asset negative", () => {

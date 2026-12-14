@@ -123,6 +123,22 @@ describe("the lease line", () => {
     expect(leases[0]!.account).toBe("Van Lease Payable");
   });
 
+  it("reports a lease too large to show instead of throwing, and draws nothing from it", () => {
+    const text = 'lease "X" payment 1,000 annually term 50 years rate 5% escalation 100% from 2026-01-01\n';
+    const r = read(text);
+    expect(() => diagnose(r.book, r.resolved)).not.toThrow();
+    const found = [...r.diagnostics, ...diagnose(r.book, r.resolved)];
+    expect(found.map((d) => [d.code, d.severity, d.message, text.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
+      [
+        "lease-too-large",
+        "error",
+        "The payments over this lease's term come to more than $90,071,992,547,409.91, the most Entrypad can show, so no schedule is drawn",
+        "100%",
+      ],
+    ]);
+    expect(leasesOf(r.book)).toEqual([]);
+  });
+
   it("allows an incentive that brings the asset to exactly zero", () => {
     // Liability 3,725.93 plus the 1,100.00 paid at commencement.
     expect(findings(`${VAN} incentive 4,825.93`).found).toEqual([]);
@@ -196,6 +212,18 @@ describe("classification", () => {
     expect(formatShare(c.presentValue!)).toBe("89.99%");
     expect(formatShare(classify("fair-value 4,000").presentValue!)).toBe("90.00%");
     expect(formatShare(classify("life 49 months").term!)).toBe("73.47%");
+  });
+
+  it("measures the present value test on the payments less the incentive (ASC 842-10-30-5(a))", () => {
+    const line = 'lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 incentive 1,000\n';
+    const s = leaseSchedule(leaseIn(line));
+    // 4,825.93 - 1,000.00 = 3,825.93, which is 76.52% of 5,000.
+    expect(formatShare(s.classification.presentValue!)).toBe("76.52%");
+    expect([s.classification.presentValue!.met, s.classification.classifiedAs]).toEqual([false, "operating"]);
+    // The incentive comes off the right-of-use asset, not the liability.
+    expect([s.liability, s.rightOfUse]).toEqual([372_593, 382_593]);
+    // With the van's 6-year life, the term test still makes it a finance lease.
+    expect(leaseSchedule(leaseIn(`${VAN} incentive 1,000\n`)).classification.classifiedAs).toBe("finance");
   });
 
   it("uses the thresholds in lease.majorPart and lease.substantiallyAll", () => {
@@ -337,16 +365,37 @@ describe("lease schedules", () => {
     expect(leaseSchedule(leaseIn(option), settingsOf(option)).shortTerm).toBe(false);
   });
 
-  it("splits the liability at a date into the principal due within 12 months and the rest", () => {
+  it("splits the liability at a date, interest accrued since the last payment included, into what is repaid within 12 months and the rest", () => {
     const van = leaseSchedule(leaseIn(`${VAN}\n`));
-    expect(leasePortions(van, "2026-12-31")).toEqual({ asOf: "2026-12-31", balance: 372_593, current: 83_918, longTerm: 288_675 });
-    expect(leasePortions(van, "2027-01-01")).toEqual({ asOf: "2027-01-01", balance: 288_675, current: 89_793, longTerm: 198_882 });
+    // At the year end a whole year's interest (260.82) has accrued, and the 1 January payment of 1,100.00 settles it with 839.18 of principal.
+    expect(leasePortions(van, "2026-12-31")).toEqual({ asOf: "2026-12-31", balance: 398_675, current: 110_000, longTerm: 288_675 });
+    // Halfway through the year, 181 of the period's 365 days have accrued: 260.82 × 181 / 365 = 129.34.
+    expect(leasePortions(van, "2026-06-30")).toEqual({ asOf: "2026-06-30", balance: 385_527, current: 96_852, longTerm: 288_675 });
+    // On a payment date the payment is made, and the day's interest on what is left has accrued: 202.07 / 365 = 0.55.
+    expect(leasePortions(van, "2027-01-01")).toEqual({ asOf: "2027-01-01", balance: 288_730, current: 89_848, longTerm: 198_882 });
     expect(leasePortions(van, "2025-12-31")).toEqual({ asOf: "2025-12-31", balance: 0, current: 0, longTerm: 0 });
+    // The car after its December payment, with December's 56.41 accrued: the liability matches the asset, as an operating lease paid in advance does at a period end.
     const car = leaseSchedule(leaseIn(`${CAR}\n`), { asOf: "2026-12-31" });
-    // After the December payment: 11 payments made; the next 12 (January to December 2027) are current.
-    const rows = car.rows;
-    expect(car.portions!.balance).toBe(rows[10]!.closing);
-    expect(car.portions!.current).toBe(rows.slice(11, 23).reduce((t, r) => t + r.principal, 0));
+    expect(car.portions).toEqual({ asOf: "2026-12-31", balance: 1_133_786, current: 552_837, longTerm: 580_949 });
+    expect(car.portions!.balance).toBe(car.rows[11]!.asset);
+  });
+
+  it("takes the incentive off a short-term lease's straight-line cost", () => {
+    const t = 'set lease.shortTerm on\nlease "Pop-up" payment 1,000 monthly in advance term 12 months rate 6% from 2026-01-01 incentive 1,200\n';
+    const s = leaseSchedule(leaseIn(t), settingsOf(t));
+    expect(s.totalExpense).toBe(1_080_000);
+    expect(s.rows.map((r) => r.expense)).toEqual(Array(12).fill(90_000));
+  });
+
+  it("works out a 50-year monthly lease fast enough to drag", () => {
+    const lease = leaseIn('lease "L" payment 2,000 monthly in arrears escalation 3% term 50 years rate 6% from 2026-01-01 fair-value 900,000 life 50 years\n');
+    leaseSchedule(lease);
+    const times = Array.from({ length: 7 }, () => {
+      const t = performance.now();
+      leaseSchedule(lease);
+      return performance.now() - t;
+    });
+    expect(Math.min(...times)).toBeLessThan(8);
   });
 
   it("groups periods into lease years", () => {
@@ -461,12 +510,84 @@ ${VAN}
     ]);
     expect(found[0]!.fixes!.map((f) => f.label)).toEqual(["Add the Delivery van lease's entries for the period ending January 1, 2027"]);
     const book = fixed(text, found[0]!);
-    expect(book.entries.slice(-3).map((e) => [e.date, e.memo, e.tags, e.lines.map((l) => `${l.side} ${l.account} ${l.amount}`)])).toEqual([
-      ["2027-01-01", "Pay interest on the Delivery van lease", undefined, ["dr interest-expense 26082", "cr cash 26082"]],
+    // Interest accrues on the liability at the period's end; the payment settles it (operating cash) and the principal (financing cash).
+    expect(book.entries.slice(-4).map((e) => [e.date, e.memo, e.tags, e.lines.map((l) => `${l.side} ${l.account} ${l.amount}`)])).toEqual([
+      ["2026-12-31", "Interest on the Delivery van lease", ["adjusting"], ["dr interest-expense 26082", "cr finance-lease-liability 26082"]],
+      ["2026-12-31", "Amortize the Delivery van right-of-use asset", ["adjusting"], ["dr amortization-expense 96518", "cr finance-lease-right-of-use-asset 96518"]],
+      ["2027-01-01", "Pay interest on the Delivery van lease", ["operating"], ["dr finance-lease-liability 26082", "cr cash 26082"]],
       ["2027-01-01", "Pay the Delivery van lease liability", ["financing"], ["dr finance-lease-liability 83918", "cr cash 83918"]],
-      ["2027-01-01", "Amortize the Delivery van right-of-use asset", undefined, ["dr amortization-expense 96518", "cr finance-lease-right-of-use-asset 96518"]],
     ]);
     expect(hintsIn(book)).toEqual([]);
+  });
+
+  it("counts as the lease's interest only what entries posting to the lease liability record, so a loan's interest is left alone", () => {
+    const loan = "2026-06-30 Interest on the bank loan\n  Interest Expense 400\n    Cash\n\n2027-01-01 Van lease payment";
+    const text = BOOK.replace("2027-01-01 Van lease payment", loan);
+    expect(read(text).diagnostics).toEqual([]);
+    expect(hints(text)).toEqual([]);
+  });
+
+  /** The van in a book for 2026 alone, closed at the year end. */
+  const YEAR = `book "Copperline" period 2026-01-01..2026-12-31
+${VAN}
+
+2026-01-01 Delivery van lease commences
+  Finance Lease Right-of-Use Asset 4,825.93
+    Finance Lease Liability 3,725.93
+    Cash 1,100
+
+2026-12-31 Interest on the van lease [adjusting]
+  Interest Expense 260.82
+    Finance Lease Liability
+
+2026-12-31 Amortize the van [adjusting]
+  Amortization Expense 965.18
+    Finance Lease Right-of-Use Asset
+`;
+
+  it("compares the period running past a book's year end as it has accrued by the last day", () => {
+    expect(hints(YEAR)).toEqual([]);
+    expect(messages(YEAR.replace("Interest Expense 260.82", "Interest Expense 250"))).toEqual([
+      "The Delivery van lease schedule has $260.82 of interest for the period ending January 1, 2027, as accrued by December 31, 2026, and the book records $250.00 in Interest Expense for it",
+      "The Delivery van lease schedule adds $260.82 to the lease liability in the period ending January 1, 2027, as accrued by December 31, 2026, and the book records $250.00 in Finance Lease Liability for it",
+    ]);
+    // With no year-end entries the period is flagged, and the fix adds the accruals on the last day.
+    const bare = YEAR.replace(/2026-12-31 Interest[\s\S]*$/, "2026-12-31 Sales\n  Cash 500\n    Sales Revenue\n");
+    const found = hints(bare);
+    expect(found.map((d) => d.message)).toEqual([
+      "The Delivery van lease schedule has $260.82 of interest, $260.82 added to the lease liability and $965.18 of amortization for the period ending January 1, 2027, as accrued by December 31, 2026, and the book records none of it",
+    ]);
+    const book = fixed(bare, found[0]!);
+    expect(book.entries.slice(-2).map((e) => [e.date, e.lines.map((l) => `${l.side} ${l.account} ${l.amount}`)])).toEqual([
+      ["2026-12-31", ["dr interest-expense 26082", "cr finance-lease-liability 26082"]],
+      ["2026-12-31", ["dr amortization-expense 96518", "cr finance-lease-right-of-use-asset 96518"]],
+    ]);
+    expect(hintsIn(book)).toEqual([]);
+    // A book that hasn't reached its year end leaves the open period alone.
+    expect(hints(YEAR.replace(/2026-12-31 Interest[\s\S]*$/, "2026-06-30 Sales\n  Cash 500\n    Sales Revenue\n"))).toEqual([]);
+  });
+
+  it("compares what falls in the book of a period that began in the year before", () => {
+    const next = `book "Copperline" period 2027-01-01..2027-12-31
+${VAN}
+
+2027-01-01 Van lease payment
+  Finance Lease Liability 1,100
+    Cash
+
+2027-12-31 Interest on the van lease [adjusting]
+  Interest Expense 202.07
+    Finance Lease Liability
+
+2027-12-31 Amortize the van [adjusting]
+  Amortization Expense 965.18
+    Finance Lease Right-of-Use Asset
+`;
+    expect(hints(next)).toEqual([]);
+    // Last year's book accrued all the interest the payment settles, so here the whole payment comes off the liability.
+    expect(messages(next.replace("Liability 1,100", "Liability 1,000"))).toEqual([
+      "The Delivery van lease schedule takes $1,100.00 off the lease liability in the period ending January 1, 2027, and the book records $1,000.00 in Finance Lease Liability for it",
+    ]);
   });
 
   it("flags a commencement the book doesn't record, and adds it", () => {

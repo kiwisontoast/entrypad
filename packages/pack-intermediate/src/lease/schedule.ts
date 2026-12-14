@@ -27,7 +27,19 @@
  *   the interest method, and the asset is amortized by the cost less that
  *   accretion, so it reaches zero exactly at the end of the term.
  * - A short-term lease, with `lease.shortTerm` on (decision 43), has no
- *   liability or asset: the payments are a straight-line cost.
+ *   liability or asset: the payments less the incentive are a straight-line
+ *   cost (lease payments are net of incentives, ASC 842-10-30-5(a)).
+ * - The present value the classification test uses is every payment, the
+ *   one at commencement included, and the purchase option, less the
+ *   incentive, for the same reason.
+ * - The liability at a date includes the interest accrued since the last
+ *   payment, pro rata by calendar days (`leasePortions`).
+ *
+ * Every figure is bounded by the payments, purchase option and initial
+ * direct costs together, so a lease whose total exceeds `MAX_CENTS` is
+ * refused (`fitsLease`) rather than shown wrongly. Big fractions are never
+ * reduced: they are rounded by BigInt division alone, which keeps a 50-year
+ * monthly lease to a few milliseconds.
  *
  * To cross-check in Excel or Google Sheets, with the payment in B1, the
  * annual rate in B2, the payments a year in B3 and the number of payments
@@ -38,8 +50,8 @@
  *     Interest in a period:     =ROUND(opening * B2/B3, 2)
  *     Straight-line amounts:    =ROUNDDOWN(total / periods, 2), the last period taking the rest
  */
-import { addMonths, periodDate } from "../dates.js";
-import { fraction, roundHalfUp } from "../rates.js";
+import { actualDays, addMonths, periodDate } from "../dates.js";
+import { fraction } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { classifyLease } from "./classify.js";
 import type { ClassifyOptions, LeaseClassification } from "./classify.js";
@@ -57,13 +69,44 @@ export const periodsOf = (lease: Pick<Lease, "term" | "frequency">) => lease.ter
 /** The periodic rate as an exact fraction: 6% paid monthly is 1/200. */
 export const periodicRate = (lease: Pick<Lease, "rate" | "frequency">): Fraction => fraction(lease.rate, WHOLE * BigInt(PERIODS_PER_YEAR[lease.frequency]));
 
-/** Each lease year's payment, the first as written and each later one grown by the escalation, rounded once (decision 39). */
-export function yearPayments(lease: Pick<Lease, "payment" | "escalation" | "term" | "frequency">): number[] {
+/**
+ * num / den rounded to a whole number, half up on the absolute value, as
+ * `roundHalfUp` rounds, but by BigInt division alone: no common factor is
+ * looked for, which on a long monthly lease (numbers of thousands of digits)
+ * is most of the work (`roundHalfUp(fraction(...))` reduces first).
+ */
+export function roundDiv(num: bigint, den: bigint): bigint {
+  const abs = num < 0n ? -num : num;
+  const q = (2n * abs + den) / (2n * den);
+  return num < 0n ? -q : q;
+}
+
+/** The most cents a lease's figures can come to: what a JavaScript number holds exactly ($90,071,992,547,409.91). */
+export const MAX_CENTS = Number.MAX_SAFE_INTEGER;
+
+/** Each lease year's payment, exactly as rounded, as BigInts, so a payment too large to show can be found before anything else is worked out. */
+function yearPaymentsExact(lease: Pick<Lease, "payment" | "escalation" | "term" | "frequency">): bigint[] {
   const years = Math.ceil(periodsOf(lease) / PERIODS_PER_YEAR[lease.frequency]);
   const e = BigInt(lease.escalation ?? 0);
-  return Array.from({ length: years }, (_, y) =>
-    e === 0n ? lease.payment : roundHalfUp(fraction(BigInt(lease.payment) * (WHOLE + e) ** BigInt(y), WHOLE ** BigInt(y))),
-  );
+  return Array.from({ length: years }, (_, y) => (e === 0n ? BigInt(lease.payment) : roundDiv(BigInt(lease.payment) * (WHOLE + e) ** BigInt(y), WHOLE ** BigInt(y))));
+}
+
+/**
+ * Whether every figure of a lease can be shown exactly. They are all bounded
+ * by the payments over the term, the purchase option and the initial direct
+ * costs together (the liability and asset at commencement, the interest, the
+ * single cost and every total), so that sum must fit in `MAX_CENTS`.
+ */
+export function fitsLease(lease: Pick<Lease, "payment" | "escalation" | "term" | "frequency" | "purchaseOption" | "initialDirectCosts">): boolean {
+  const m = PERIODS_PER_YEAR[lease.frequency];
+  const n = periodsOf(lease);
+  const total = yearPaymentsExact(lease).reduce((t, p, y) => t + p * BigInt(Math.min(m, n - y * m)), 0n);
+  return total + BigInt(lease.purchaseOption ?? 0) + BigInt(lease.initialDirectCosts ?? 0) <= BigInt(MAX_CENTS);
+}
+
+/** Each lease year's payment, the first as written and each later one grown by the escalation, rounded once (decision 39). */
+export function yearPayments(lease: Pick<Lease, "payment" | "escalation" | "term" | "frequency">): number[] {
+  return yearPaymentsExact(lease).map(Number);
 }
 
 /** Every payment, the first to the n-th, in cents. */
@@ -78,34 +121,47 @@ const timeOf = (k: number, lease: Pick<Lease, "timing">) => (lease.timing === "a
 
 /**
  * The exact present value at commencement of every payment (the one made at
- * commencement included) and of the purchase option: step 4 of the plan,
- * the figure the classification test compares with the fair value. Every
- * term goes over one common denominator, (1 + r)^n, so there is a single
- * division at the end.
+ * commencement included) and of the purchase option, before any incentive.
+ * Every term goes over one common denominator, (1 + r)^n, so there is a
+ * single division at the end. The fraction is left unreduced: reducing it
+ * would cost more than everything else in the schedule.
  */
-export function leasePresentValue(lease: Lease, payments: readonly number[] = leasePayments(lease)): Fraction {
+function paymentsPresentValue(lease: Lease, payments: readonly number[]): Fraction {
   const n = payments.length;
   const d = WHOLE * BigInt(PERIODS_PER_YEAR[lease.frequency]);
   const u = d + BigInt(lease.rate);
-  const dPow = [1n];
-  const uPow = [1n];
-  for (let t = 1; t <= n; t++) {
-    dPow.push(dPow[t - 1]! * d);
-    uPow.push(uPow[t - 1]! * u);
+  // What falls due at each time, 0 to n: the payments, and the purchase option at the end.
+  const due = new Array<bigint>(n + 1).fill(0n);
+  payments.forEach((p, i) => (due[timeOf(i + 1, lease)]! += BigInt(p)));
+  due[n]! += BigInt(lease.purchaseOption ?? 0);
+  // An amount a at time t is worth a × (d / u)^t, which over u^n is a × d^t × u^(n - t). Summed by
+  // Horner's rule, acc = Σ (s ≤ t) a_s × d^s × u^(t - s), so each step multiplies a long number by a short one.
+  let acc = 0n;
+  let dPow = 1n;
+  for (let t = 0; t <= n; t++) {
+    acc = acc * u + due[t]! * dPow;
+    dPow *= d;
   }
-  // An amount at time t is worth amount × (d / u)^t, which over u^n is amount × d^t × u^(n - t).
-  let num = 0n;
-  payments.forEach((p, i) => {
-    const t = timeOf(i + 1, lease);
-    num += BigInt(p) * dPow[t]! * uPow[n - t]!;
-  });
-  num += BigInt(lease.purchaseOption ?? 0) * dPow[n]!;
-  return fraction(num, uPow[n]!);
+  return { num: acc, den: u ** BigInt(n) };
+}
+
+/**
+ * The present value the classification test compares with the fair value
+ * (step 4 of the plan): every payment, the one at commencement included,
+ * and the purchase option, less the incentive, since ASC 842-10-30-5(a)
+ * counts lease payments net of incentives paid or payable to the lessee.
+ * The incentive is received at or before commencement, so it isn't
+ * discounted. Exact, and unreduced.
+ */
+export function leasePresentValue(lease: Lease, payments: readonly number[] = leasePayments(lease)): Fraction {
+  const pv = paymentsPresentValue(lease, payments);
+  return { num: pv.num - BigInt(lease.incentive ?? 0) * pv.den, den: pv.den };
 }
 
 /** The figures at commencement, before any short-term election: steps 2 and 3. */
 export interface CommencementFigures {
   payments: number[];
+  /** The present value for classification, net of the incentive (see `leasePresentValue`). */
   presentValue: Fraction;
   /** The payment made at commencement: the first, in advance; nothing in arrears. */
   atCommencement: number;
@@ -115,10 +171,12 @@ export interface CommencementFigures {
 
 export function commencementFigures(lease: Lease): CommencementFigures {
   const payments = leasePayments(lease);
-  const presentValue = leasePresentValue(lease, payments);
+  const gross = paymentsPresentValue(lease, payments);
+  const incentive = BigInt(lease.incentive ?? 0);
+  const presentValue = { num: gross.num - incentive * gross.den, den: gross.den };
   const atCommencement = lease.timing === "advance" ? payments[0]! : 0;
   // The payment at commencement is whole cents, so taking it off before rounding changes nothing.
-  const liability = roundHalfUp(fraction(presentValue.num - BigInt(atCommencement) * presentValue.den, presentValue.den));
+  const liability = Number(roundDiv(gross.num - BigInt(atCommencement) * gross.den, gross.den));
   const rightOfUse = liability + atCommencement + (lease.initialDirectCosts ?? 0) - (lease.incentive ?? 0);
   return { payments, presentValue, atCommencement, liability, rightOfUse };
 }
@@ -218,6 +276,7 @@ export const isShortTerm = (lease: Pick<Lease, "term" | "purchaseOption">, elect
  * posts nothing.
  */
 export function leaseSchedule(lease: Lease, options: ScheduleOptions = {}): LeaseSchedule {
+  if (!fitsLease(lease)) throw new RangeError(`The ${lease.name} lease's payments are too large to show`);
   const m = PERIODS_PER_YEAR[lease.frequency];
   const months = MONTHS_PER_PERIOD[lease.frequency];
   const n = periodsOf(lease);
@@ -237,7 +296,8 @@ export function leaseSchedule(lease: Lease, options: ScheduleOptions = {}): Leas
   const last = shortTerm ? 0 : lease.timing === "advance" && lease.purchaseOption === undefined ? n - 1 : n;
   const paymentAt = (j: number) => (lease.timing === "advance" ? (j < n ? payments[j]! : 0) : payments[j - 1]!) + (j === n ? option : 0);
   const straight = shortTerm
-    ? spread(payments.reduce((s, p) => s + p, 0), n)
+    ? // Lease payments are net of incentives (ASC 842-10-30-5(a)); initial direct costs aren't lease payments.
+      spread(payments.reduce((s, p) => s + p, 0) - (lease.incentive ?? 0), n)
     : type === "finance"
       ? spread(rightOfUse, amortizationPeriods)
       : spread(totalPayments + (lease.initialDirectCosts ?? 0) - (lease.incentive ?? 0), n);
@@ -252,7 +312,7 @@ export function leaseSchedule(lease: Lease, options: ScheduleOptions = {}): Leas
     let payment = 0;
     if (j <= last) {
       payment = paymentAt(j);
-      interest = j === last ? payment - opening : roundHalfUp(fraction(BigInt(opening) * r.num, r.den));
+      interest = j === last ? payment - opening : Number(roundDiv(BigInt(opening) * r.num, r.den));
     } else if (shortTerm) payment = payments[j - 1]!;
     const closing = opening + interest - (j <= last ? payment : 0);
     const line = straight(j);
@@ -301,17 +361,45 @@ export function leaseSchedule(lease: Lease, options: ScheduleOptions = {}): Leas
 }
 
 /**
- * The current and long-term portions of the liability at a date: what is
- * owed after the payments due on or before it, and the principal of the
- * payments due in the 12 months after it. Before commencement nothing is
- * owed.
+ * Days of a period gone by the end of `date`, and the days in it: a period
+ * runs from its start to the day before its end date, so on that last day
+ * it has all gone, and before its start none of it has.
+ */
+export function daysGone(row: Pick<LeaseRow, "start" | "date">, date: string): { gone: number; days: number } {
+  const days = actualDays(row.start, row.date);
+  return { gone: Math.max(0, Math.min(days, actualDays(row.start, date) + 1)), days };
+}
+
+/**
+ * The part of a period's amount accrued by the end of a date, pro rata by
+ * the calendar days gone, rounded once (half up): all of it from the
+ * period's last day on.
+ */
+export function accrued(row: Pick<LeaseRow, "start" | "date">, amount: number, date: string): number {
+  const { gone, days } = daysGone(row, date);
+  if (gone >= days) return amount;
+  return Number(roundDiv(BigInt(amount) * BigInt(gone), BigInt(days)));
+}
+
+/**
+ * The current and long-term portions of the liability at a date. The
+ * balance is what is owed after the payments due on or before the date,
+ * plus the interest accrued since the last of them (the period in
+ * progress's interest, pro rata by days, all of it on the period's last
+ * day). The current portion is the principal of the payments due in the 12
+ * months after the date, and the accrued interest when the next payment,
+ * which settles it, falls in those 12 months. Before commencement nothing
+ * is owed.
  */
 export function leasePortions(schedule: Pick<LeaseSchedule, "lease" | "rows" | "liability">, asOf: string): LeasePortions {
   if (asOf < schedule.lease.from) return { asOf, balance: 0, current: 0, longTerm: 0 };
   const until = addMonths(asOf, 12);
   const paid = schedule.rows.filter((r) => r.date <= asOf).reduce((s, r) => s + r.principal, 0);
-  const balance = schedule.liability - paid;
-  const current = schedule.rows.filter((r) => r.date > asOf && r.date <= until).reduce((s, r) => s + r.principal, 0);
+  const running = schedule.rows.find((r) => r.start <= asOf && asOf < r.date);
+  const interest = running ? accrued(running, running.interest, asOf) : 0;
+  const balance = schedule.liability - paid + interest;
+  const due = schedule.rows.filter((r) => r.date > asOf && r.date <= until).reduce((s, r) => s + r.principal, 0);
+  const current = due + (running && running.date <= until ? interest : 0);
   return { asOf, balance, current, longTerm: balance - current };
 }
 

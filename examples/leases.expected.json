@@ -597,7 +597,7 @@
         "transfersOwnership": false,
         "purchaseOption": false,
         "term": "12.50%",
-        "presentValue": "12.47%",
+        "presentValue": "11.80%",
         "specialized": false
       },
       "classifiedAs": "operating",
@@ -610,7 +610,7 @@
         "2,251.02"
       ],
       "totalPayments": "127,419.24",
-      "presentValue": "112,202.63",
+      "presentValue": "106,202.63",
       "liability": "112,202.63",
       "rightOfUse": "107,702.63",
       "totalExpense": "122,919.24",

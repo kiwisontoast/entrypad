@@ -8,12 +8,12 @@
  * (schedule.ts) are views, and the `lease-mismatch` check compares the
  * book's entries with them.
  */
-import { formatAmount, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "../rates.js";
 import { leaseKeyword } from "./keyword.js";
 import { leaseSettings } from "./settings.js";
-import { commencementFigures, MONTHS_PER_PERIOD } from "./schedule.js";
+import { commencementFigures, fitsLease, MAX_CENTS, MONTHS_PER_PERIOD } from "./schedule.js";
 
 export type LeaseFrequency = "monthly" | "quarterly" | "annually";
 export type LeaseTiming = "advance" | "arrears";
@@ -182,6 +182,7 @@ export function readLease(line: PackLine, { book, settings, report }: ReadContex
   const accounts: Partial<Record<AccountPart, { name: string; span: Span }>> = {};
   const lease: Partial<Lease> = {};
   let timing: LeaseTiming | undefined;
+  let paymentAmountSpan: Span | undefined;
 
   const amount = (label: string, valueText: string, one: string | undefined, span: Span, allowZero: boolean): number | undefined => {
     const r = one === undefined ? undefined : parseAmount(one, settings);
@@ -248,6 +249,7 @@ export function readLease(line: PackLine, { book, settings, report }: ReadContex
         }
         lease.payment = r.cents;
         lease.frequency = f;
+        paymentAmountSpan = first!.span;
         break;
       }
       case "term": {
@@ -356,6 +358,16 @@ export function readLease(line: PackLine, { book, settings, report }: ReadContex
     ...(lease.initialDirectCosts !== undefined && { initialDirectCosts: lease.initialDirectCosts }),
     ...(lease.incentive !== undefined && { incentive: lease.incentive }),
   };
+
+  // Every figure must be one Entrypad can show exactly; otherwise nothing is drawn from the line.
+  if (!fitsLease(read)) {
+    flag(
+      "lease-too-large",
+      `The payments over this lease's term come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, so no schedule is drawn`,
+      read.escalation ? spans.escalation : paymentAmountSpan,
+    );
+    return undefined;
+  }
 
   // An incentive can't take the right-of-use asset below zero.
   if (read.incentive) {

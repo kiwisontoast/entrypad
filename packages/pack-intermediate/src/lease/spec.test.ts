@@ -38,9 +38,17 @@ describe("docs/intermediate.md: leases", () => {
       const rows = s.rows.map((x) => [x.opening, x.interest, x.payment, x.closing, x.amortization, x.expense].map(shown).join(" | "));
       for (const row of rows.slice(0, 4)) expect(section).toContain(row);
       expect(section).toContain("| 2030 | 0.00 | 0.00 | | 0.00 | 965.21 | 965.21 |");
-      expect(leasePortions(s, "2026-12-31")).toEqual({ asOf: "2026-12-31", balance: 372_593, current: 83_918, longTerm: 288_675 });
-      expect(section).toContain("of which 839.18 is repaid by the payment on 1 January 2027 (the current portion) and 2,886.75 is long-term");
+      expect(leasePortions(s, "2026-12-31")).toEqual({ asOf: "2026-12-31", balance: 398_675, current: 110_000, longTerm: 288_675 });
+      expect(section).toContain("At 31 December 2026 the delivery van's liability is 3,986.75: 3,725.93 owed after the commencement payment, plus the year's interest of 260.82.");
+      expect(section).toContain("so 1,100.00 is current and 2,886.75 is long-term");
+      expect(leasePortions(s, "2026-06-30").balance - s.liability).toBe(12_934);
+      expect(section).toContain("181 of the year's 365 days have gone, so 129.34 of interest has accrued");
       expect(hints(r, "lease-classification")).toEqual([]);
+      // The same van with an incentive, as the classification section describes it.
+      const withIncentive = scheduleOf(parse(blocks[0]!.replace("life 6 years", "life 6 years incentive 1,000")));
+      expect([roundHalfUp(withIncentive.presentValue), formatShare(withIncentive.classification.presentValue!), withIncentive.classification.presentValue!.met]).toEqual([382_593, "76.52%", false]);
+      expect(withIncentive.classification.term!.met).toBe(true);
+      expect(section).toContain("comes to 3,825.93, 76.52% of its fair value, which no longer meets the test, though its term still does");
     },
     // The forklift: a stated type the tests disagree with.
     (r) => {

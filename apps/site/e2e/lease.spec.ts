@@ -35,7 +35,7 @@ test.describe("lease schedule", () => {
     await openVisuals(page);
     await expect(page.locator("#lease")).toContainText("Delivery van: lease schedule");
     await expect(page.locator("#lease-caption")).toHaveText("Finance lease: 5 annual payments of 1,100.00 in advance from Jan 1, 2026, at 7%");
-    await expect(page.locator("#lease-portions text")).toHaveText("At Dec 31, 2026: liability 3,725.93, current portion 839.18, long-term portion 2,886.75");
+    await expect(page.locator("#lease-portions text")).toHaveText("At Dec 31, 2026: liability 3,986.75, current portion 1,100.00, long-term portion 2,886.75");
     await expect(page.locator("#lease-test-2-value")).toHaveText("Met: 83.33%");
     await expect(page.locator("#lease-test-3-value")).toHaveText("Met: 96.52%");
 
@@ -159,7 +159,7 @@ test.describe("lease schedule", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }
-    await expect(page.locator("#lease-portions text")).toHaveText("Dec 31, 2026: current 839.18, long-term 2,886.75");
+    await expect(page.locator("#lease-portions text")).toHaveText("Dec 31, 2026: current 1,100.00, long-term 2,886.75");
     // On a phone the table keeps interest, liability, asset and expense.
     await page.locator("#lease [data-entrypad-grain=year]").click();
     await expect(page.locator("#lease-row-1-0")).toHaveText(van.years[0]!.interest);

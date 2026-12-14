@@ -19,11 +19,11 @@
  * 75% and 90% defaults are the bright lines ASC 842-10-55-2 calls one
  * reasonable approach (as PwC's and EY's guides read it).
  */
-import { compare, cents, formatDecimal, fraction, mul } from "../rates.js";
+import { roundHalfUp } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { Lease, LeaseType } from "./read.js";
 
-/** One ratio test: the share (exact), whether it reaches the threshold, and the threshold in basis points. */
+/** One ratio test: the share (exact, and not reduced), whether it reaches the threshold, and the threshold in basis points. */
 export interface RatioTest {
   share: Fraction;
   threshold: number;
@@ -55,20 +55,27 @@ export interface ClassifyOptions {
   substantiallyAll: number;
 }
 
-const ratio = (num: Fraction, den: Fraction, threshold: number): RatioTest => {
-  const share = fraction(num.num * den.den, num.den * den.num);
-  // share ≥ threshold / 10,000, exactly.
-  return { share, threshold, met: compare(mul(share, cents(10_000)), cents(threshold)) >= 0 };
-};
+/**
+ * num / den against a threshold, compared exactly by cross-multiplying (den
+ * is positive). The share is kept as it comes: on a long monthly lease its
+ * terms have thousands of digits, and reducing them would cost more than the
+ * whole schedule.
+ */
+const ratio = (num: bigint, den: bigint, threshold: number): RatioTest => ({
+  share: { num, den },
+  threshold,
+  // share ≥ threshold / 10,000.
+  met: num * 10_000n >= BigInt(threshold) * den,
+});
 
 /**
  * Classifies a lease. `presentValue` is the exact present value of every
  * payment (the one at commencement included) and of the purchase option,
- * from the schedule.
+ * less the incentive, from the schedule (`leasePresentValue`).
  */
 export function classifyLease(lease: Lease, presentValue: Fraction, options: ClassifyOptions): LeaseClassification {
-  const term = lease.life !== undefined ? ratio(fraction(lease.term), fraction(lease.life), options.majorPart) : undefined;
-  const pv = lease.fairValue !== undefined ? ratio(presentValue, fraction(lease.fairValue), options.substantiallyAll) : undefined;
+  const term = lease.life !== undefined ? ratio(BigInt(lease.term), BigInt(lease.life), options.majorPart) : undefined;
+  const pv = lease.fairValue !== undefined ? ratio(presentValue.num, presentValue.den * BigInt(lease.fairValue), options.substantiallyAll) : undefined;
   const transfersOwnership = !!lease.transfersOwnership;
   const purchaseOption = lease.purchaseOption !== undefined;
   const specialized = !!lease.specialized;
@@ -93,11 +100,11 @@ export function classifyLease(lease: Lease, presentValue: Fraction, options: Cla
  * against 90% shows as 89.99%, so the figure never contradicts the test.
  */
 export function formatShare(test: RatioTest): string {
-  const hundredths = fraction(test.share.num * 10_000n, test.share.den);
-  let text = formatDecimal(hundredths, 0);
-  if (!test.met && Number(text) >= test.threshold) text = String(test.threshold - 1);
-  const n = Number(text);
-  return `${Math.floor(n / 100)}.${String(n % 100).padStart(2, "0")}%`;
+  // Hundredths of a percent, by BigInt division alone (roundHalfUp doesn't reduce).
+  let n = roundHalfUp({ num: test.share.num * 10_000n, den: test.share.den });
+  if (!test.met && n >= test.threshold) n = test.threshold - 1;
+  const a = Math.abs(n);
+  return `${n < 0 ? "-" : ""}${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}%`;
 }
 
 /** The threshold as a percentage with no trailing zeros: 75%. */

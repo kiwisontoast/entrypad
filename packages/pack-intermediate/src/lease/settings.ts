@@ -102,6 +102,7 @@ export const leaseSettingSpecs: readonly PackSetting[] = [
 export const leaseChecks: readonly PackCheck[] = [
   { code: "lease-classification", severity: "hint", label: "A lease's stated type disagrees with the classification tests, or there are no facts to test" },
   { code: "lease-mismatch", severity: "hint", label: "A lease's commencement, payment, interest, cost or amortization in the book differs from its schedule" },
+  { code: "lease-too-large", severity: "error", label: "A lease's payments are too large to show" },
 ];
 
 /** The lease settings, read into numbers. Percentages are basis points. */

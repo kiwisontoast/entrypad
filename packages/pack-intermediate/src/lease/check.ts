@@ -21,15 +21,22 @@
  * - at commencement, the right-of-use asset's net debits are the asset at
  *   commencement and the liability's net credits are the liability;
  * - in a period, the liability's net debits are the payment less interest
- *   (or accretion); a finance lease's interest account has the interest; an
- *   operating lease's cost account has the single lease cost; and the
- *   asset's net credits are the amortization.
+ *   (or accretion); a finance lease's interest account has the interest,
+ *   counting only entries that also post to the lease's liability (interest
+ *   accreted to it or paid with it), so a loan's interest in the same
+ *   Interest Expense is left alone; an operating lease's cost account has
+ *   the single lease cost; and the asset's net credits are the amortization.
  *
- * A window is compared only once it has closed by the book's latest entry,
- * and only when it starts within the book's period; closing entries are
- * left out. An account is compared only when no other lease in the book uses
- * it, since one account can't tell two leases apart. A short-term lease has
- * only its cost compared.
+ * A window is compared once it has closed by the book's latest entry. When
+ * the book's entries reach its period's last day, the period running past
+ * that day is compared too, as accrued by it: its interest, amortization
+ * and cost pro rata by days (all of them when the period ends the next day),
+ * and its payment only if due by then. A window that began before the book's
+ * period is compared for what falls due from the period's first day, so
+ * next year's book checks the payment that settles this year's accrual.
+ * Closing entries are left out. An account is compared only when no other
+ * lease in the book uses it, since one account can't tell two leases apart.
+ * A short-term lease has only its cost compared.
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, Line, Rule, RuleFinding } from "@entrypad/core";
@@ -37,8 +44,8 @@ import { classifyLease, describeTest, TEST_PARAGRAPH } from "./classify.js";
 import type { LeaseClassification } from "./classify.js";
 import { leasesOf } from "./read.js";
 import type { Lease, LeaseType } from "./read.js";
-import { commencementFigures, leaseSchedule } from "./schedule.js";
-import type { LeaseSchedule } from "./schedule.js";
+import { accrued, commencementFigures, fitsLease, leaseSchedule } from "./schedule.js";
+import type { LeaseRow, LeaseSchedule } from "./schedule.js";
 import { leaseSettings } from "./settings.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -141,7 +148,8 @@ export const leaseClassificationRule: Rule<Book> = {
   check(book, { settings }) {
     const ls = leaseSettings(settings);
     const out: RuleFinding[] = [];
-    for (const lease of leasesOf(book)) {
+    // A lease too large to show is reported by the reader and checked no further.
+    for (const lease of leasesOf(book).filter(fitsLease)) {
       const c = classifyLease(lease, commencementFigures(lease).presentValue, ls);
       const message = classificationMessage(c);
       if (message) out.push({ message: `${lease.name}: ${message}`, target: { ...(lease.source && { source: lease.source }) } });
@@ -161,10 +169,17 @@ interface Recorded {
   lines: { entry: Entry; index: number }[];
 }
 
-function recorded(entries: readonly Entry[], account: string, after: string, upTo: string): Recorded {
+/**
+ * The net debits a window records in one account. With `alongside`, only
+ * entries that also post to that account count: a lease's interest is the
+ * interest recorded with its liability (accreted to it, or paid with it), so
+ * other interest in a shared Interest Expense, such as a loan's, is left out.
+ */
+function recorded(entries: readonly Entry[], account: string, after: string, upTo: string, alongside?: string): Recorded {
   const out: Recorded = { net: 0, lines: [] };
   for (const entry of entries) {
     if (entry.date! <= after || entry.date! > upTo) continue;
+    if (alongside !== undefined && !entry.lines.some((l) => l.account === alongside)) continue;
     entry.lines.forEach((line, index) => {
       if (line.account !== account) return;
       out.net += line.side === "dr" ? line.amount : -line.amount;
@@ -208,10 +223,43 @@ function changeFix(r: Recorded, due: number, side: "dr" | "cr", what: string): D
 const lineFor = (account: string, side: "dr" | "cr", amount: number): Line[] =>
   amount === 0 ? [] : [{ account, side: amount > 0 ? side : side === "dr" ? "cr" : "dr", amount: Math.abs(amount) }];
 
-/** The entries a window should hold, for the fix that adds them when the book records none. */
-function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, t: number): Omit<Entry, "id">[] {
+/** What a period asks of the book in a window: interest (or accretion), the payment, amortization and the period's expense or cost. */
+interface Due {
+  interest: number;
+  payment: number;
+  amortization: number;
+  expense: number;
+}
+
+const fullDue = (row: LeaseRow): Due => ({ interest: row.interest, payment: row.payment, amortization: row.amortization, expense: row.expense });
+
+/**
+ * What a period asks of the book by the end of a date: the part of its
+ * interest, amortization and cost accrued by then (pro rata by days, all of
+ * it on the period's last day), and its payment if it falls due by then. An
+ * operating lease's amortization is its cost less its accretion, so the
+ * accrued amounts still balance.
+ */
+function dueThrough(s: LeaseSchedule, row: LeaseRow, date: string): Due {
+  const interest = accrued(row, row.interest, date);
+  const expense = accrued(row, row.expense, date);
+  const finance = s.type === "finance" && !s.shortTerm;
+  return { interest, payment: row.date <= date ? row.payment : 0, amortization: finance ? accrued(row, row.amortization, date) : expense - interest, expense };
+}
+
+const minus = (a: Due, b: Due): Due => ({ interest: a.interest - b.interest, payment: a.payment - b.payment, amortization: a.amortization - b.amortization, expense: a.expense - b.expense });
+
+/**
+ * The entries a window should hold, for the fix that adds them when the
+ * book records none. A finance lease's interest accrues on its liability
+ * and its amortization is recorded on `accrual` (the period's last day, or
+ * the book's); the payment settles the interest (operating cash) and the
+ * principal (financing cash) on its due date. An operating lease's cost,
+ * accretion, payment and plug go in one entry.
+ */
+function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, row: LeaseRow | undefined, due: Due | undefined, accrual: string): Omit<Entry, "id">[] {
   const { lease } = s;
-  if (t === 0) {
+  if (!row || !due) {
     const cash = s.rightOfUse - s.liability;
     return [
       {
@@ -221,28 +269,42 @@ function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, t: number): Om
       },
     ];
   }
-  const row = s.rows[t - 1]!;
   const out: Omit<Entry, "id">[] = [];
   if (s.type === "finance") {
-    if (row.interest) out.push({ date: row.date, memo: `Pay interest on the ${lease.name} lease`, lines: [...lineFor(ids.interest, "dr", row.interest), ...lineFor("cash", "cr", row.interest)] });
-    if (row.principal)
+    if (due.interest)
+      out.push({ date: accrual, memo: `Interest on the ${lease.name} lease`, tags: ["adjusting"], lines: [...lineFor(ids.interest, "dr", due.interest), ...lineFor(ids.liability, "cr", due.interest)] });
+    if (due.amortization)
       out.push({
-        date: row.date,
-        memo: `Pay the ${lease.name} lease liability`,
-        tags: ["financing"],
-        lines: [...lineFor(ids.liability, "dr", row.principal), ...lineFor("cash", "cr", row.principal)],
+        date: accrual,
+        memo: `Amortize the ${lease.name} right-of-use asset`,
+        tags: ["adjusting"],
+        lines: [...lineFor(ids.expense, "dr", due.amortization), ...lineFor(ids.asset, "cr", due.amortization)],
       });
-    if (row.amortization) out.push({ date: row.date, memo: `Amortize the ${lease.name} right-of-use asset`, lines: [...lineFor(ids.expense, "dr", row.amortization), ...lineFor(ids.asset, "cr", row.amortization)] });
+    if (due.payment) {
+      const interest = Math.min(due.payment, row.interest);
+      if (interest) out.push({ date: row.date, memo: `Pay interest on the ${lease.name} lease`, tags: ["operating"], lines: [...lineFor(ids.liability, "dr", interest), ...lineFor("cash", "cr", interest)] });
+      if (due.payment - interest)
+        out.push({
+          date: row.date,
+          memo: `Pay the ${lease.name} lease liability`,
+          tags: ["financing"],
+          lines: [...lineFor(ids.liability, "dr", due.payment - interest), ...lineFor("cash", "cr", due.payment - interest)],
+        });
+    }
   } else {
-    const lines = [...lineFor(ids.expense, "dr", row.expense), ...lineFor(ids.liability, "dr", row.principal), ...lineFor("cash", "cr", row.payment), ...lineFor(ids.asset, "cr", row.amortization)];
-    if (lines.length) out.push({ date: row.date, memo: `Record the ${lease.name} lease cost`, lines });
+    const lines = [
+      ...lineFor(ids.expense, "dr", due.expense),
+      ...lineFor(ids.liability, "dr", due.payment - due.interest),
+      ...lineFor("cash", "cr", due.payment),
+      ...lineFor(ids.asset, "cr", due.amortization),
+    ];
+    out.push({ date: due.payment ? row.date : accrual, memo: `Record the ${lease.name} lease cost`, ...(!due.payment && { tags: ["adjusting" as const] }), lines });
   }
   return out.filter((e) => e.lines.length >= 2);
 }
 
-function addFix(book: Book, s: LeaseSchedule, ids: LeaseAccountIds, t: number, when: string): Diagnostic["fixes"] {
+function addFix(book: Book, s: LeaseSchedule, ids: LeaseAccountIds, entries: Omit<Entry, "id">[], t: number, when: string): Diagnostic["fixes"] {
   if (s.shortTerm) return [];
-  const entries = scheduledEntries(s, ids, t);
   const known = new Set(book.chart.map((a) => a.id));
   if (!entries.length || entries.some((e) => e.lines.some((l) => !known.has(l.account)))) return [];
   return [
@@ -268,7 +330,8 @@ export const leaseMismatch: Rule<Book> = {
   code: "lease-mismatch",
   severity: "hint",
   check(book, { settings }) {
-    const leases = leasesOf(book);
+    // A lease too large to show draws nothing (the reader reports it), so there is nothing to compare.
+    const leases = leasesOf(book).filter(fitsLease);
     const period = book.period;
     const dated = book.entries.filter(
       (e) =>
@@ -280,6 +343,8 @@ export const leaseMismatch: Rule<Book> = {
     const dates = dated.map((e) => e.date!).sort();
     const first = period?.start ?? dates[0]!;
     const last = dates[dates.length - 1]!;
+    // A book whose entries reach its period's last day is closed out, so a period running past that day is compared as accrued by it.
+    const yearEnd = period && last === period.end ? period.end : undefined;
     const schedules = leases.map((l) => leaseSchedule(l, ls));
     const idsOf = schedules.map((s) => leaseAccountIds(s.lease, s.type, s.shortTerm));
     const inChart = new Map(book.chart.map((a) => [a.id, a] as const));
@@ -300,36 +365,55 @@ export const leaseMismatch: Rule<Book> = {
 
       for (let e = 0; e < events.length; e++) {
         const t = e + offset;
+        const row = t === 0 ? undefined : s.rows[t - 1]!;
         // The first window starts on the earlier of commencement and its own date.
         const after = e === 0 ? addDays(events[0]! < lease.from ? events[0]! : lease.from, -1) : ends[e - 1]!;
         const upTo = ends[e]!;
-        // Compared once the window has closed, and only when it starts within the book.
-        if (upTo > last) break;
-        if (addDays(after, 1) < first) continue;
-        const row = t === 0 ? undefined : s.rows[t - 1]!;
+        // A window still open at the book's latest entry is compared only as accrued by a closed-out book's last day.
+        let through: string | undefined;
+        if (upTo > last) {
+          if (!yearEnd || after >= yearEnd) break;
+          // Commencement, and a short-term lease's payment, are wholly due on their date or not at all.
+          if (!row || s.shortTerm) {
+            if (events[e]! > yearEnd) break;
+          } else through = yearEnd;
+        }
+        // A window that began before the book is compared for what falls due from the book's first day.
+        let since: string | undefined;
+        if (addDays(after, 1) < first) {
+          if (!period || !row || s.shortTerm || upTo < period.start) continue;
+          since = period.start;
+        }
+        const partial = row !== undefined && through !== undefined && row.date > through;
         const when = !row
           ? `commencement on ${longDate(lease.from)}`
           : s.shortTerm && lease.timing === "advance"
             ? `the period starting ${longDate(row.start)}`
-            : `the period ending ${longDate(row.date)}`;
+            : `the period ending ${longDate(row.date)}${partial ? `, as accrued by ${longDate(through!)}` : ""}`;
 
+        let due: Due | undefined;
+        if (row) {
+          due = through ? dueThrough(s, row, through) : fullDue(row);
+          if (since) due = minus(due, dueThrough(s, row, addDays(since, -1)));
+        }
         // What each compared account should show, as net debits.
-        const due: Record<Part, number> = row
-          ? { liability: row.principal, asset: -row.amortization, interest: row.interest, expense: row.expense }
+        const want: Record<Part, number> = due
+          ? { liability: due.payment - due.interest, asset: -due.amortization, interest: due.interest, expense: due.expense }
           : { liability: -s.liability, asset: s.rightOfUse, interest: 0, expense: 0 };
         // At commencement the asset comes first, as it does in the entry.
         const parts = row ? compared : (["asset", "liability"] as Part[]).filter((p) => compared.includes(p));
-        const found = new Map(parts.map((p) => [p, recorded(dated, ids[p], after, upTo)] as const));
+        const found = new Map(parts.map((p) => [p, recorded(dated, ids[p], after, upTo, p === "interest" ? ids.liability : undefined)] as const));
         const none = parts.every((p) => !found.get(p)!.lines.length);
+        const costWord = s.type === "finance" && !s.shortTerm ? "amortization expense" : "lease cost";
         if (none) {
-          const owed = parts.filter((p) => due[p] !== 0);
+          const owed = parts.filter((p) => want[p] !== 0);
           if (!owed.length) continue;
           const phrase: Record<Part, (n: number) => string> = row
             ? {
                 interest: (n) => `${dollars(n)} of interest`,
-                expense: (n) => `${dollars(n)} of ${s.type === "finance" && !s.shortTerm ? "amortization expense" : "lease cost"}`,
-                liability: (n) => `${dollars(n)} off the lease liability`,
-                asset: (n) => `${dollars(-n)} of amortization`,
+                expense: (n) => `${dollars(n)} of ${costWord}`,
+                liability: (n) => (n > 0 ? `${dollars(n)} off the lease liability` : `${dollars(-n)} added to the lease liability`),
+                asset: (n) => (n < 0 ? `${dollars(-n)} of amortization` : `${dollars(n)} added to the right-of-use asset`),
               }
             : {
                 interest: () => "",
@@ -337,9 +421,10 @@ export const leaseMismatch: Rule<Book> = {
                 asset: (n) => `a right-of-use asset of ${dollars(n)}`,
                 liability: (n) => `a lease liability of ${dollars(-n)}`,
               };
-          const list = owed.map((p) => phrase[p](due[p]));
+          const list = owed.map((p) => phrase[p](want[p]));
           const joined = list.length === 1 ? list[0]! : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-          const fixes = addFix(book, s, ids, t, row ? when : "its commencement");
+          const accrual = partial ? through! : row ? [addDays(row.date, -1), addDays(after, 1)].sort()[1]! : lease.from;
+          const fixes = addFix(book, s, ids, scheduledEntries(s, ids, row, due, accrual), t, row ? when : "its commencement");
           out.push({
             message: `The ${lease.name} lease schedule has ${joined} for ${when}, and the book records none of it`,
             target: { ...(lease.source && { source: lease.source }) },
@@ -350,18 +435,18 @@ export const leaseMismatch: Rule<Book> = {
 
         for (const p of parts) {
           const r = found.get(p)!;
-          if (r.net === due[p]) continue;
+          if (r.net === want[p]) continue;
           const account = inChart.get(ids[p])!;
-          // Shown in the direction the schedule expects: credits for the liability at commencement and the asset in a period.
-          const credit = due[p] < 0 || (due[p] === 0 && ((p === "liability" && !row) || (p === "asset" && !!row)));
-          const shownDue = credit ? -due[p] : due[p];
+          // Shown in the direction the schedule expects: credits for the liability at commencement, for accretion, and for amortization.
+          const credit = want[p] < 0 || (want[p] === 0 && ((p === "liability" && !row) || (p === "asset" && !!row)));
+          const shownDue = credit ? -want[p] : want[p];
           const shownNet = credit ? -r.net : r.net;
           const what: Record<Part, string> = row
             ? {
                 interest: `has ${dollars(shownDue)} of interest for`,
-                expense: `has ${dollars(shownDue)} of ${s.type === "finance" && !s.shortTerm ? "amortization expense" : "lease cost"} for`,
-                liability: `takes ${dollars(shownDue)} off the lease liability in`,
-                asset: `amortizes ${dollars(shownDue)} of the right-of-use asset in`,
+                expense: `has ${dollars(shownDue)} of ${costWord} for`,
+                liability: credit ? `adds ${dollars(shownDue)} to the lease liability in` : `takes ${dollars(shownDue)} off the lease liability in`,
+                asset: credit ? `amortizes ${dollars(shownDue)} of the right-of-use asset in` : `adds ${dollars(shownDue)} to the right-of-use asset in`,
               }
             : {
                 interest: "",

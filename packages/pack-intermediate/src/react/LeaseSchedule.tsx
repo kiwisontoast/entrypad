@@ -25,7 +25,7 @@ import { describeTest, formatShare } from "../lease/classify.js";
 import type { LeaseClassification } from "../lease/classify.js";
 import { formatMonths, leasesOf, MAX_TERM, withLease } from "../lease/read.js";
 import type { Lease, LeaseType } from "../lease/read.js";
-import { commencementFigures, leaseSchedule, leaseYears, MONTHS_PER_PERIOD, periodsOf } from "../lease/schedule.js";
+import { commencementFigures, fitsLease, leaseSchedule, leaseYears, MONTHS_PER_PERIOD, periodsOf } from "../lease/schedule.js";
 import type { LeaseSchedule as Schedule } from "../lease/schedule.js";
 import { leaseSettings } from "../lease/settings.js";
 import type { LeaseSettings } from "../lease/settings.js";
@@ -120,8 +120,8 @@ function axisFor(lease: Lease, opts: Partial<LeaseSettings>): Axis {
   };
 }
 
-/** Whether a changed lease still reads: its right-of-use asset can't go below zero. */
-const readable = (lease: Lease) => commencementFigures(lease).rightOfUse >= 0;
+/** Whether a changed lease still reads: its figures can be shown, and its right-of-use asset can't go below zero. */
+const readable = (lease: Lease) => fitsLease(lease) && commencementFigures(lease).rightOfUse >= 0;
 
 /**
  * The lease with one handle moved by a number of steps (the arrow keys),
@@ -220,6 +220,9 @@ function geometry(maxWidth: number): Geometry {
     colW,
   };
 }
+
+/** A rectangle as path data, always the same commands, so it blends between any two sizes, zero included. */
+const bar = (x: number, y: number, w: number, h: number) => `M${x.toFixed(2)} ${y.toFixed(2)}h${w.toFixed(2)}v${h.toFixed(2)}h${(-w).toFixed(2)}Z`;
 
 const heightFor = (g: Geometry, rows: number) => g.tableTop + HEADER_H + (rows + 1) * ROW_H + 4 + g.pad;
 
@@ -397,7 +400,7 @@ function makeDraggable(
 ): Draggable<LState> {
   return ({ state, d, draggedId }) => {
     const book = state.book;
-    const lease = leasesOf(book).find((l) => l.id === state.leaseId);
+    const lease = leasesOf(book).find((l) => l.id === state.leaseId && fitsLease(l));
     if (!lease) return <g />;
     const g = geometry(maxWidth);
     const { width, narrow } = g;
@@ -703,9 +706,10 @@ function makeDraggable(
           return (
             <g id={`lease-exp-${i}`} transform={translate(cx, 0)}>
               <title>{`${label}: ${finance ? `interest ${money(interest)}, amortization ${money(main)}, expense ${money(interest + main)}` : `lease cost ${money(main)}`}${s.shortTerm ? "" : `; as ${finance ? "an operating" : "a finance"} lease, ${money(otherTotal)}`}`}</title>
-              <rect transform={translate(-expBarW / 2 - 3, yE(otherTotal))} width={expBarW + 6} height={g.expBase - yE(otherTotal)} fill="none" stroke={theme.muted} strokeWidth={1} strokeDasharray="3 2" />
-              <rect transform={translate(-expBarW / 2, yE(main))} width={expBarW} height={g.expBase - yE(main)} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={0.75} />
-              <rect transform={translate(-expBarW / 2, yE(main + interest))} width={expBarW} height={yE(main) - yE(main + interest)} fill={theme.accent} />
+              {/* Paths, not rects: Dragology's animation overshoots a little, and a rect's height can't go below zero while a bar shrinks to nothing. */}
+              <path d={bar(-expBarW / 2 - 3, yE(otherTotal), expBarW + 6, g.expBase - yE(otherTotal))} fill="none" stroke={theme.muted} strokeWidth={1} strokeDasharray="3 2" />
+              <path d={bar(-expBarW / 2, yE(main), expBarW, g.expBase - yE(main))} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={0.75} />
+              <path d={bar(-expBarW / 2, yE(main + interest), expBarW, yE(main) - yE(main + interest))} fill={theme.accent} />
               <text transform={translate(0, g.expBase + 14)} textAnchor="middle" fontSize={10.5} fill={theme.muted}>
                 {shownLabel}
               </text>
@@ -844,7 +848,8 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const opts = useMemo(() => leaseSettings(props.settings), [props.settings]);
-  const leases = leasesOf(book);
+  // A lease too large to show is reported where it is written, and has nothing to draw.
+  const leases = leasesOf(book).filter(fitsLease);
   const [chosen, setChosen] = useState<string | undefined>(props.lease);
   useEffect(() => setChosen(props.lease), [props.lease]);
   const lease = leases.find((l) => l.id === chosen || l.name === chosen) ?? leases[0];

@@ -10,9 +10,10 @@
  *   discounted to commencement by v^(payments before that year), summed as
  *   one fraction, the first payment taken off in advance, and rounded once
  *   (the pack sums each payment's present value instead);
- * - the classification percentages are the same present value over the
- *   fair value, and the term in months over the life in months, compared by
- *   cross-multiplying;
+ * - the classification percentages are the same present value, less any
+ *   incentive (lease payments are net of incentives, ASC 842-10-30-5(a)),
+ *   over the fair value, and the term in months over the life in months,
+ *   compared by cross-multiplying;
  * - each schedule is then built from the rounded liability: interest is the
  *   opening balance times the periodic rate, rounded half up, and the last
  *   period's interest is whatever brings the liability to zero; straight-line
@@ -210,6 +211,7 @@ export interface ExpectedLease {
   /** The first year's payment and each later lease year's, rounded once. */
   yearPayments: string[];
   totalPayments: string;
+  /** The present value the classification test uses: every payment and the purchase option, less the incentive. */
   presentValue: string;
   liability: string;
   rightOfUse: string;
@@ -248,9 +250,11 @@ function expectedFor(l: LeaseSpec): ExpectedLease {
   const liability = roundQ(plus(pv, q(-first)));
   const rightOfUse = liability + first + BigInt(l.initialDirectCosts ?? 0) - BigInt(l.incentive ?? 0);
 
-  // Classification: the bright lines are 75% and 90%, compared exactly.
+  // Classification: the bright lines are 75% and 90%, compared exactly. The present value test
+  // counts the payments net of the incentive (ASC 842-10-30-5(a)), received at commencement.
+  const pvTested = plus(pv, q(-BigInt(l.incentive ?? 0)));
   const termTest = l.life === undefined ? null : BigInt(l.term) * 100n >= 75n * BigInt(l.life);
-  const pvTest = l.fairValue === undefined ? null : pv[0] * 100n >= 90n * BigInt(l.fairValue) * pv[1];
+  const pvTest = l.fairValue === undefined ? null : pvTested[0] * 100n >= 90n * BigInt(l.fairValue) * pvTested[1];
   const classifiedAs = l.transfersOwnership || l.purchaseOption !== undefined || termTest || pvTest || l.specialized ? "finance" : "operating";
   const type = l.type ?? classifiedAs;
 
@@ -317,14 +321,14 @@ function expectedFor(l: LeaseSpec): ExpectedLease {
       transfersOwnership: !!l.transfersOwnership,
       purchaseOption: l.purchaseOption !== undefined,
       term: l.life === undefined ? null : percent(BigInt(l.term), BigInt(l.life)),
-      presentValue: l.fairValue === undefined ? null : percent(pv[0], pv[1] * BigInt(l.fairValue)),
+      presentValue: l.fairValue === undefined ? null : percent(pvTested[0], pvTested[1] * BigInt(l.fairValue)),
       specialized: !!l.specialized,
     },
     classifiedAs,
     type,
     yearPayments: yearPay.map(dollars),
     totalPayments: dollars(totalPayments),
-    presentValue: dollars(roundQ(pv)),
+    presentValue: dollars(roundQ(pvTested)),
     liability: dollars(liability),
     rightOfUse: dollars(rightOfUse),
     totalExpense: dollars(total),

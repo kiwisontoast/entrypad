@@ -23,8 +23,13 @@ export type { Lease, LeaseFrequency, LeaseSpans, LeaseTiming, LeaseType } from "
 export { classifyLease, describeTest, formatShare } from "./lease/classify.js";
 export type { ClassifyOptions, LeaseClassification, RatioTest } from "./lease/classify.js";
 export {
+  accrued as accruedInterest,
   commencementFigures,
+  daysGone,
+  fitsLease,
   isShortTerm,
+  MAX_CENTS as MAX_LEASE_CENTS,
+  roundDiv,
   leasePayments,
   leasePortions,
   leasePresentValue,
