@@ -56,3 +56,26 @@ export { couponPayment, priceFromYield, solveRate } from "./bond/rate.js";
 export { bondMismatch, bondStraightLine, bondWindows } from "./bond/check.js";
 export { bondSettings, bondSettingSpecs } from "./bond/settings.js";
 export type { BondSettings } from "./bond/settings.js";
+
+export { deferredTaxAllowance, deferredTaxLoss, deferredTaxMismatch } from "./tax/check.js";
+export { bookPretaxIncome, deferredTax, deferredTaxForShow, deferredTaxModels, effectiveRate, formatRatio, rateAt } from "./tax/deferred.js";
+export type { DeferredBalances, DeferredTaxResult, DeferredTaxYear, DifferenceYear, MeasuredReversal } from "./tax/deferred.js";
+export { balanceAt, bookDepreciationByYear, differenceTracks, reversalSchedule, taxDepreciation } from "./tax/differences.js";
+export type { DepreciationYear, DifferenceTrack, Reversal } from "./tax/differences.js";
+export { deferredTaxChanges } from "./tax/edit.js";
+export { MACRS_TABLE_A1, macrsAmounts } from "./tax/macrs.js";
+export type { MacrsClass } from "./tax/macrs.js";
+export { deferredTaxReader, MAX_TAX_YEARS } from "./tax/read.js";
+export type {
+  DeferredTaxInputs,
+  DepreciationDifference,
+  ListedDifference,
+  PermanentDifference,
+  PretaxIncome,
+  TaxAccounts,
+  TaxMethod,
+  TaxRate,
+  TemporaryDifference,
+  YearAmounts,
+} from "./tax/read.js";
+export { taxSettings } from "./tax/settings.js";

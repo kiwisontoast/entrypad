@@ -1,0 +1,37 @@
+# Deferred tax blocks for the intermediate pack: taxable income, current tax, deferred balances and expense.
+
+# D1: One taxable difference and a future rate, enacted in the first year before any balance existed, so no remeasurement.
+deferred-tax "Copperline Fabrication" years 2026..2029
+pretax-income 200,000 200,000 200,000 200,000
+rate 21%
+rate 25% from 2028 enacted 2026
+difference "Depreciation" 90,000 60,000 30,000 0
+show deferred-tax
+
+# D2: A rate change enacted for its own year, a deductible and a taxable difference, permanent differences, and an allowance.
+deferred-tax "Warranty and depreciation" years 2026..2028
+pretax-income 100,000 120,000 90,000
+rate 21%
+rate 25% from 2027 enacted 2027
+difference "Warranty reserve" -10,000 -14,000 -6,000
+difference "Depreciation" 20,000 30,000 25,000
+nondeductible "Fines" 2,000 0 0
+tax-exempt "Municipal bond interest" 1,000 1,000 1,000
+valuation-allowance 0 1,000 0
+show deferred-tax
+
+# D3: MACRS 5-year against straight-line book depreciation of 10,000 a year, written as the balances it leaves; the difference turns deductible in 2030.
+deferred-tax "Press brake, listed balances" years 2026..2031
+pretax-income 80,000 85,000 90,000 95,000 100,000 105,000
+rate 21%
+difference "Press brake" 0 6,000 5,600 1,360 -2,880 0
+show deferred-tax
+
+# D3 linked: The same press brake linked to its asset line, so book depreciation is the asset's monthly straight-line schedule: 833.33 a month and 833.53 in the last, which is 9,999.96 a year for four years and 10,000.16 in 2030. The balances and figures move by cents from D3.
+asset "Press brake" account Equipment cost 50,000 life 5 years from 2026-01-01
+
+deferred-tax "Press brake" years 2026..2031
+pretax-income 80,000 85,000 90,000 95,000 100,000 105,000
+rate 21%
+depreciation "Press brake" tax macrs 5-year
+show deferred-tax

@@ -51,8 +51,10 @@ describe("postings whose account starts with an intermediate keyword, with the p
     const lease = read('lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01\n');
     expect(lease.diagnostics).toEqual([]);
     expect((lease.book.directives?.lease ?? []).map((l) => (l as { name: string }).name)).toEqual(["Delivery van"]);
+    const tax = read('deferred-tax "Copperline" years 2026..2029\npretax-income 200,000 200,000 200,000 200,000\nrate 21%\n');
+    expect(tax.diagnostics).toEqual([]);
+    expect(tax.models.map((m) => [m.kind, m.pack, m.name])).toEqual([["deferred-tax", "intermediate", "Copperline"]]);
     for (const [text, keyword] of [
-      ['deferred-tax "Copperline" years 2026..2029\npretax-income 200,000 200,000 200,000 200,000\n', "deferred-tax"],
       ['contract "Boat and mooring" price 32,500 from 2026-03-01\nbill 32,500 on 2026-03-01\n', "contract"],
     ] as const) {
       const findings = read(text).diagnostics;
@@ -79,6 +81,8 @@ describe("postings whose account starts with an intermediate keyword, with the p
     const findings = read("lease Delivery van payment 1,100 annually term 5 years rate 7% from 2026-01-01\n").diagnostics;
     expect(findings.map((d) => d.code)).toEqual(["unreadable-line"]);
     expect(findings[0]!.message).toContain("Put the lease's name in double quotes");
+    const tax = read("deferred-tax Copperline years 2026..2029\npretax-income 1 1 1 1\nrate 21%\n").diagnostics;
+    expect(tax.map((d) => [d.code, d.message])).toEqual([["unreadable-line", 'Write the block\'s first line as: deferred-tax "Name" years 2026..2029']]);
   });
 });
 

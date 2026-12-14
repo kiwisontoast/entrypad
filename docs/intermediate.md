@@ -408,6 +408,182 @@ With the face in B1, the coupon rate in B2, the yield in B3, the coupons a year 
 
 ## Deferred tax
 
+A `deferred-tax` block works out income taxes for one tax jurisdiction over a run of calendar years, following ASC 740: taxable income and current tax, the deferred tax on each temporary difference, and deferred tax expense, with the effect of a change in an enacted rate shown on its own.
+
+```entrypad
+deferred-tax "Copperline Fabrication" years 2026..2029
+pretax-income 200,000 200,000 200,000 200,000
+rate 21%
+rate 25% from 2028 enacted 2026
+difference "Depreciation" 90,000 60,000 30,000 0
+show deferred-tax
+```
+
+| Line | What it says |
+| --- | --- |
+| `deferred-tax "<Name>" years <first>..<last>` | Starts the block. The name is required, in double quotes; the years run from the first to the last, at most 50 of them. |
+| `pretax-income <amount per year>` | Pretax financial income for each year. Required. A negative amount is a pretax loss. `book` in place of an amount takes the year's income before income taxes from the book in the same file (see below). |
+| `rate <percent> [from <year>] [enacted <year>]` | An enacted tax rate, from 0% to 100%. One line without `from` is required: the rate for every year. A line with `from` applies from that year on; with `enacted` as well, it is known only from the end of the year it is enacted in. |
+| `difference "<Name>" <balance per year> [opening <amount>]` | A temporary difference's cumulative balance at each year end: positive for a taxable difference (an amount that will be taxable later, so a deferred tax liability), negative for a deductible one. `opening` is the balance before the first year, 0 if left out. |
+| `depreciation "<Asset>" tax <method>` | A temporary difference worked out from the book's `asset` line of that name and a tax depreciation method (see below). |
+| `nondeductible "<Name>" <amount per year>` | A permanent difference added to taxable income, such as fines. |
+| `tax-exempt "<Name>" <amount per year>` | A permanent difference taken off taxable income, such as municipal bond interest. |
+| `valuation-allowance <amount per year> [opening <amount>]` | The valuation allowance at each year end. Optional; 0 if left out. |
+| `accounts ...` | Optional: the accounts the block's figures belong in (see "Matching the book"). |
+
+Every list gives one amount per year. Amounts are read as in entries (commas, cents, `$`, and `k` when `parsing.thousandsSuffix` is on), and a minus sign or parentheses make a balance negative; nondeductible and tax-exempt amounts and the allowance can't be negative. The lines can be indented and come in any order, and the block ends at the next blank line or directive. None of its words is a core directive, which is why the line that links an asset starts with `depreciation`: a line starting with `asset` would end the block.
+
+### What the block works out
+
+For each year:
+
+| Figure | Worked out as |
+| --- | --- |
+| Taxable income | Pretax income, plus nondeductible items, less tax-exempt items, less the change in each temporary difference's balance over the year |
+| Current tax | Taxable income times the year's rate as enacted by the year end, rounded to the cent once |
+| A difference's deferred tax | Each part of its year-end balance times the rate enacted for the year that part reverses in (see "Scheduling the reversals"), added up exactly and rounded to the cent once |
+| Gross deferred tax liability | The positive deferred taxes added up |
+| Gross deferred tax asset | The negative deferred taxes added up |
+| Net deferred tax | The liability less the asset, plus the allowance: positive is a net liability, presented as noncurrent (ASU 2015-17) |
+| Deferred tax expense | The change in the liability, less the change in the asset, plus the change in the allowance |
+| Total tax expense | Current plus deferred; the effective rate is total tax expense over pretax income, shown to 0.01% |
+
+Each difference's deferred tax is rounded once and deferred tax expense is the change in the rounded balances, so the expense and the balances agree to the cent with no footing step. Deferred tax expense is shown in three parts: the effect of rate changes (see below), the change in the valuation allowance, and the rest, the origination and reversal of temporary differences.
+
+For the block above: in 2026 the company deducts 90,000 more for tax than for its books, so taxable income is 200,000 less 90,000, 110,000, and current tax at 21% is 23,100.00. The 90,000 reverses 30,000 a year: in 2027 at 21%, and in 2028 and 2029 at the 25% enacted in 2026. That is 6,300 + 7,500 + 7,500 = 21,300.00 of deferred tax liability, so total tax expense is 44,400.00, an effective rate of 22.20%.
+
+| Year | Taxable income | Current tax | Deferred tax liability | Deferred tax expense | Total tax expense | Effective rate |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026 | 110,000.00 | 23,100.00 | 21,300.00 | 21,300.00 | 44,400.00 | 22.20% |
+| 2027 | 230,000.00 | 48,300.00 | 15,000.00 | (6,300.00) | 42,000.00 | 21.00% |
+| 2028 | 230,000.00 | 57,500.00 | 7,500.00 | (7,500.00) | 50,000.00 | 25.00% |
+| 2029 | 230,000.00 | 57,500.00 | 0.00 | (7,500.00) | 50,000.00 | 25.00% |
+
+The 25% rate was enacted before any balance existed, so no rate change effect appears in any year.
+
+### Enacted rates
+
+The rate for a year, as known at a year end, comes from the rate lines enacted by then (a line with no `enacted` is known from the start). Of those whose `from` is at or before the year (a line with no `from` counts for every year), the one with the latest `from` applies; a tie goes to the later `enacted`, then to the line written later. Current tax uses each year's rate as known at its own end, and a deferred tax balance measures each reversal at the rate for its year as known at the balance sheet date.
+
+A rate change is recognised in full in the year it is enacted, in income from continuing operations (ASC 740-10-45-15). The block remeasures each difference's deferred tax at the end of the year before at the rates known at the end of the year of enactment, and shows the difference as the rate change part of deferred tax expense. A rate enacted after the year it applies from would be retroactive, which isn't modelled, so such a line is flagged.
+
+```entrypad
+deferred-tax "Warranty and depreciation" years 2026..2028
+pretax-income 100,000 120,000 90,000
+rate 21%
+rate 25% from 2027 enacted 2027
+difference "Warranty reserve" -10,000 -14,000 -6,000
+difference "Depreciation" 20,000 30,000 25,000
+nondeductible "Fines" 2,000 0 0
+tax-exempt "Municipal bond interest" 1,000 1,000 1,000
+valuation-allowance 0 1,000 0
+```
+
+| Year | Taxable income | Current tax | Liability | Asset | Allowance | Deferred tax expense | Of which rate change | Total | Effective rate |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026 | 91,000.00 | 19,110.00 | 4,200.00 | 2,100.00 | 0.00 | 2,100.00 | 0.00 | 21,210.00 | 21.21% |
+| 2027 | 113,000.00 | 28,250.00 | 7,500.00 | 3,500.00 | 1,000.00 | 2,900.00 | 400.00 | 31,150.00 | 25.96% |
+| 2028 | 86,000.00 | 21,500.00 | 6,250.00 | 1,500.00 | 0.00 | (250.00) | 0.00 | 21,250.00 | 23.61% |
+
+In 2027 the new rate remeasures the balances at the end of 2026 by 4 percentage points: 20,000 × 4% less 10,000 × 4% is 400.00. The rest of 2027's deferred tax expense is the 1,000.00 increase in the allowance and 1,500.00 of origination and reversal.
+
+### Scheduling the reversals
+
+A balance at a year end reverses in the later years in which the difference's balance falls. With s the balance's sign and U its size, each later year k leaves min(U, s × B(k)) of it outstanding, or nothing when that is negative, where B(k) is the balance at the end of k; the rest reverses in k. A later increase is a new difference and doesn't reverse the existing one: a balance of 100 followed by 150, 120 and then 0 reverses all 100 in the year the balance reaches 0, and followed by 150, 80 and 0 it reverses 20 in the year the balance falls to 80 and the other 80 in the year it reaches 0. A balance that changes sign reverses in full in the year it does. Whatever is left after the last year listed reverses in the year after it.
+
+With a single rate the schedule makes no difference, since every reversal is measured at the same rate.
+
+### Linking to the book's assets
+
+A `depreciation` line works a difference out from an `asset` line in the same file and a tax method, instead of listing its balances:
+
+```entrypad
+asset "Press brake" account Equipment cost 50,000 life 5 years from 2026-01-01
+
+deferred-tax "Press brake" years 2026..2031
+pretax-income 80,000 85,000 90,000 95,000 100,000 105,000
+rate 21%
+depreciation "Press brake" tax macrs 5-year
+```
+
+| Method | Tax depreciation |
+| --- | --- |
+| `macrs 3-year`, `macrs 5-year`, `macrs 7-year`, `macrs 10-year` | The cost times each tax year's percentage from IRS Publication 946, Table A-1 (half-year convention), each year rounded half up to the cent and the last taking what is left, so the total is the cost |
+| `straight-line <n> years` | The cost over n calendar years, each rounded down to the cent and the last taking what is left |
+| `double-declining <n> years` | Each year, twice the straight-line rate (2 ÷ n) of the tax basis left at its start, rounded half up; the last year takes the basis down to zero |
+| a list of amounts, such as `tax 30,000 12,000 8,000` | The amounts as written, one per calendar year; they can't add up to more than the cost. Bonus depreciation and section 179 are entered this way |
+
+Tax years are calendar years, starting with the year the asset is placed in service, and tax depreciation takes no account of salvage. The half-year convention applies whatever the month placed in service; the mid-quarter convention and 15- and 20-year property are out of scope (list their amounts instead). The MACRS percentages, transcribed from the publication's Table A-1:
+
+| Tax year | 3-year | 5-year | 7-year | 10-year |
+| --- | --- | --- | --- | --- |
+| 1 | 33.33% | 20.00% | 14.29% | 10.00% |
+| 2 | 44.45% | 32.00% | 24.49% | 18.00% |
+| 3 | 14.81% | 19.20% | 17.49% | 14.40% |
+| 4 | 7.41% | 11.52% | 12.49% | 11.52% |
+| 5 | | 11.52% | 8.93% | 9.22% |
+| 6 | | 5.76% | 8.92% | 7.37% |
+| 7 | | | 8.93% | 6.55% |
+| 8 | | | 4.46% | 6.55% |
+| 9 | | | | 6.56% |
+| 10 | | | | 6.55% |
+| 11 | | | | 3.28% |
+
+The balance at each year end is the asset's cumulative tax depreciation less its cumulative book depreciation, which is the book's carrying amount less the tax basis. Book depreciation is the asset's own schedule, the one `show schedule` draws, month by month and added up by calendar year, so it follows `schedules.firstMonth`. The years known for the reversals run to the end of both schedules, and a salvage value left on the book side stays as a taxable balance that reverses in the year after them.
+
+The press brake's book schedule takes 833.33 a month and 833.53 in the last month, which is 9,999.96 a year for four years and 10,000.16 in 2030, while MACRS takes 10,000.00, 16,000.00, 9,600.00, 5,760.00, 5,760.00 and 2,880.00. The difference is 0.04, 6,000.08, 5,600.12 and 1,360.16 at the ends of 2026 to 2029, turns deductible at (2,880.00) at the end of 2030, when book depreciation continues after most of the tax depreciation is taken, and is gone at the end of 2031:
+
+| Year | Pretax income | Taxable income | Current tax | Liability | Asset | Deferred tax expense | Total tax expense |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026 | 80,000.00 | 79,999.96 | 16,799.99 | 0.01 | 0.00 | 0.01 | 16,800.00 |
+| 2027 | 85,000.00 | 78,999.96 | 16,589.99 | 1,260.02 | 0.00 | 1,260.01 | 17,850.00 |
+| 2028 | 90,000.00 | 90,399.96 | 18,983.99 | 1,176.03 | 0.00 | (83.99) | 18,900.00 |
+| 2029 | 95,000.00 | 99,239.96 | 20,840.39 | 285.63 | 0.00 | (890.40) | 19,949.99 |
+| 2030 | 100,000.00 | 104,240.16 | 21,890.43 | 0.00 | 604.80 | (890.43) | 21,000.00 |
+| 2031 | 105,000.00 | 102,120.00 | 21,445.20 | 0.00 | 0.00 | 604.80 | 22,050.00 |
+
+With one rate, total tax expense is pretax income times 21% to within a cent: each figure is rounded once on its own, so 2029 comes to 19,949.99.
+
+### Pretax income from the book
+
+`book` in place of an amount takes income before income taxes from the book's income statement. It can stand only for the year the book's `period` ends in, and the file needs a `book` line with a period.
+
+### The valuation allowance and losses
+
+The valuation allowance is entered by hand, as its balance at each year end: whether it is more likely than not that a deferred tax asset will be realised is a judgement the block doesn't make. A `deferred-tax-allowance` warning flags a year whose allowance is above the gross deferred tax asset it reduces.
+
+Negative taxable income is shown as negative current tax, a refund, with a `deferred-tax-loss` warning: loss carryforwards and carrybacks aren't modelled.
+
+### Matching the book
+
+`deferred-tax-mismatch` compares the book with the block for the block year the book's `period` ends in. It compares the book's balances at the period end in the deferred tax liability, deferred tax asset and valuation allowance accounts with the block's gross liability, gross asset and allowance, and the book's income tax expense for the period (closing entries left out) with total tax expense. A book with no entries isn't compared, and neither is a book whose year two blocks cover with an account in common.
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+
+Dec 31 Jobs billed for the year
+  Accounts Receivable 200,000
+    Sales Revenue
+
+Dec 31 Current income taxes   [adjusting]
+  Income Tax Expense 23,100
+    Income Taxes Payable
+
+deferred-tax "Copperline Fabrication" years 2026..2029
+pretax-income book 200,000 200,000 200,000
+rate 21%
+rate 25% from 2028 enacted 2026
+difference "Depreciation" 90,000 60,000 30,000 0
+```
+
+Here the book records current tax but no deferred tax, so the hint says that at December 31, 2026 the deferred tax liability is $21,300.00 and the book's Deferred Tax Liability shows $0.00, and that income tax expense for 2026 is $44,400.00 against the $23,100.00 the book shows. Its fix adds one entry on the period's last day that moves each account to the block's figure: here a debit of 21,300.00 to Income Tax Expense and a credit of 21,300.00 to Deferred Tax Liability. Anything the entry would leave unbalanced goes to Income Taxes Payable, as current tax not yet recorded.
+
+The accounts default to Deferred Tax Liability, Deferred Tax Asset, Valuation Allowance for Deferred Tax Assets, Income Tax Expense and Income Taxes Payable. An `accounts` line can name others with any of the parts `liability`, `asset`, `allowance`, `expense` and `payable`, such as `accounts liability Deferred Income Taxes` for an account the book's `account` lines add. The part words are read only in lower case, since every default account's name holds one; a name that holds one of them in lower case goes in double quotes. Each must be an account of the right type (an asset for `asset` and `allowance`, a liability for `liability` and `payable`, an expense for `expense`), and one that isn't in the chart is kept as written and flagged as an unknown account.
+
+### Cross-checking in Excel or Google Sheets
+
+With a year's taxable income in B1 and its rate in B2, current tax is `=ROUND(B1*B2, 2)`. With one difference's reversals in C1:Cn and the rate for each reversal year, as enacted at the year end, in D1:Dn, its deferred tax is `=ROUND(SUMPRODUCT(C1:Cn, D1:Dn), 2)`. The effective rate is `=ROUND(total/pretax, 4)`, and a MACRS amount is `=ROUND(cost*percentage, 2)`, the last year taking the rest.
+
 ## Revenue from contracts
 
 ## Settings
@@ -428,6 +604,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond.accruedInterest` | `interest-payable` | Where the accrued interest buyers pay on bonds sold between interest dates is credited: `interest-payable` or `interest-expense` |
 | `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
+| `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |
 
 ## Checks
 
@@ -439,5 +616,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond-mismatch` | hint | A bond's issue, interest, change in carrying amount or gain or loss on retirement in the book that differs from its schedule, or isn't recorded |
 | `bond-too-large` | error | A bond whose price, interest or carrying amount comes to more than $90,071,992,547,409.91, the most Entrypad can show |
 | `bond-straight-line` | hint | Straight-line interest expense that differs from the effective interest figure by more than `bond.straightLineTolerance` in some period |
+| `deferred-tax-mismatch` | hint | The book's deferred tax liability, asset or allowance at its period end, or its income tax expense for the period, differs from its deferred-tax block |
+| `deferred-tax-allowance` | warning | A valuation allowance larger than the gross deferred tax asset it reduces |
+| `deferred-tax-loss` | warning | Negative taxable income, shown as a refund since loss carryforwards aren't modelled |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

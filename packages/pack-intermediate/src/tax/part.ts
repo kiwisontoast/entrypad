@@ -1,11 +1,15 @@
 import { taxAccounts } from "../accounts.js";
-import { notReadYet } from "../part.js";
 import type { PackPart } from "../part.js";
-import { taxKeyword } from "./keyword.js";
+import { taxRules } from "./check.js";
+import { deferredTaxReader } from "./read.js";
+import { taxChecks, taxSettingSpecs } from "./settings.js";
 
 /** Deferred tax (ASC 740): the `deferred-tax` block, temporary differences, enacted rates, the tax checks, and `show deferred-tax`. */
 export const taxPart: PackPart = {
   accounts: taxAccounts,
-  // Milestone 4 replaces `read` with the block reader, keeping `taxKeyword`.
-  blocks: [{ ...taxKeyword, read: notReadYet(taxKeyword, "Deferred tax blocks") }],
+  settings: taxSettingSpecs,
+  checks: taxChecks,
+  blocks: [deferredTaxReader],
+  visuals: ["deferred-tax"],
+  modelRules: taxRules,
 };
