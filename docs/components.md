@@ -218,7 +218,7 @@ In Markdown, `registerBlockVisuals(financeVisuals)` from `@entrypad/markdown` le
 <!-- not-on-site -->
 ## Intermediate visuals
 
-The intermediate pack, `@entrypad/pack-intermediate`, adds visuals for the lines and blocks it reads. Register the pack with core before reading any text; its visuals are in `@entrypad/pack-intermediate/react`, and `intermediateVisuals` maps their show names to `PackVisual`s, exactly as `financeVisuals` does for the finance pack (see "Drawing a show line" above). They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw. Figures always show cents.
+The intermediate pack, `@entrypad/pack-intermediate`, adds visuals for the lines and blocks it reads. Register the pack with core before reading any text; its visuals are in `@entrypad/pack-intermediate/react`, and `intermediateVisuals` maps their show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above). They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw. Figures always show cents.
 
 | Show name | Component | What it draws |
 | --- | --- | --- |
@@ -272,7 +272,7 @@ A bond's carrying amount from the issue price to face at maturity, with each ret
 | `controls` | `boolean` | Show the bond menu and the switch between effective interest and straight-line. On by default; exports leave them out. |
 
 - Drag the yield (or the price, on a line with a price) and the coupon rate up or down in steps of `bond.rateStep`, and the term left or right a year at a time.
-- Drag a retirement marker a month at a time; to maturity, it is removed. The open marker at maturity adds a retirement of the face still outstanding.
+- Drag a retirement marker a month at a time; dragged to maturity, it is removed. The open marker at maturity adds a retirement of the face still outstanding.
 - Every handle moves with the arrow keys too, Shift for ten steps.
 
 ### DeferredTax
@@ -300,7 +300,7 @@ A `contract` block as the five steps side by side (stacked on a phone): the cont
 | `model` | `Model<ContractInputs>` | The `contract` block, from `parse(text).models`. |
 | `onChange` | `(inputs: ContractInputs) => void` | Called with the contract's new inputs when a drag or key press changes them. `contractChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
 | `settings` | `EntrypadSettings` | The settings the text was read with, for `revenue.variableMethod` and `revenue.overTimeBasis`. |
-| `asOf` | `string` | An ISO date to show the contract's position at as well, such as the end of the book's period, which `intermediateVisuals.contract` passes. |
+| `asOf` | `string` | An ISO date to show the contract's position at as well. `intermediateVisuals.contract` passes the end of the book's period. |
 
 - Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles.
 
