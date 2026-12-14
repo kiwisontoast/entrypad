@@ -2,7 +2,7 @@ import type { Account } from "@entrypad/core";
 
 /**
  * The accounts the intermediate pack adds to the default chart while it is
- * registered (decision 31, through `Pack.accounts`), grouped by the area
+ * registered (through `Pack.accounts`), grouped by the area
  * that posts to them. Names are what users type and see, so they are
  * American English. Contra accounts follow core's convention: the type of
  * the account they offset, the opposite normal side, and `contraOf` naming

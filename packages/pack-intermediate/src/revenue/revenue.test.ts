@@ -227,7 +227,7 @@ describe("allocation", () => {
     expect(largestRemainder(1, [1, 1])).toEqual([1, 0]);
   });
 
-  it("agrees with footCents except where shares tie at exactly half a cent (proposed decision 242)", () => {
+  it("agrees with footCents except where shares tie at exactly half a cent", () => {
     const shares = (total: number, weights: number[]) => weights.map((w) => fraction(BigInt(total) * BigInt(w), BigInt(weights.reduce((a, b) => a + b, 0))));
     for (const [total, weights] of [
       [3_250_000, [3_000_000, 500_000]],

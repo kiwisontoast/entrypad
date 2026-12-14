@@ -12,7 +12,7 @@ import { roundHalfUp } from "../rates.js";
 /**
  * The four leases of examples/leases.entrypad against the figures
  * examples/leases.ts works out by its own route (closed-form annuities),
- * without the pack's code. They are the plan's: PwC's "Delivery van" and
+ * without the pack's code: PwC's "Delivery van" and
  * "Company car", and two worked by hand.
  */
 const dir = new URL("../../../../examples/", import.meta.url);
@@ -102,7 +102,7 @@ describe("the lease goldens in examples/leases.entrypad", () => {
     });
   }
 
-  it("matches the plan's hand-worked figures (PwC LG 4-2 and 4-4, and the two own cases)", () => {
+  it("matches the hand-worked figures (PwC LG 4-2 and 4-4, and the two own cases)", () => {
     const [van, car, shop, kiln] = golden.leases;
     expect([van!.liability, van!.rightOfUse, van!.tests.presentValue, van!.tests.term]).toEqual(["3,725.93", "4,825.93", "96.52%", "83.33%"]);
     expect(van!.rows.map((r) => r.interest)).toEqual(["260.82", "202.07", "139.22", "71.96", "0.00"]);

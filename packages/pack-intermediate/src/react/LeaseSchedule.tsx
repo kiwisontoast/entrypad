@@ -289,7 +289,7 @@ interface StaticPartProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the lease's name does (Phase 0 rule 2). */
+/** The heading, which only changes when the lease's name does. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: StaticPartProps & { name: string }) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });

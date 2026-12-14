@@ -127,7 +127,7 @@ describe("examples/bonds.entrypad", () => {
   }
 });
 
-describe("the plan's figures", () => {
+describe("the hand-worked figures", () => {
   const byName = (name: string) => expected.find((e) => e.name === name)!;
 
   it("price the textbook discount at 92,278.27 and the premium at 105,154.19", () => {

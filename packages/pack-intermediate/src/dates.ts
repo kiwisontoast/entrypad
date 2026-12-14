@@ -1,6 +1,6 @@
 /**
- * Dates for lease and bond schedules (decision 32), and the day counts
- * bonds accrue interest by (decision 48). Dates are ISO strings
+ * Dates for lease and bond schedules, and the day counts
+ * bonds accrue interest by. Dates are ISO strings
  * (`2026-01-31`); nothing here reads the time zone.
  */
 
@@ -47,7 +47,7 @@ export function addMonths(iso: string, months: number): string {
  * The date `periods` periods of `monthsPerPeriod` months after `from`,
  * always counted from `from` itself, so a lease or bond dated on the 31st
  * comes back to the 31st: 31 January, 28 February, 31 March. This is the
- * loan's rule (decision 12) for any period length.
+ * loan's rule for any period length.
  */
 export function periodDate(from: string, periods: number, monthsPerPeriod: number): string {
   if (!Number.isSafeInteger(monthsPerPeriod) || monthsPerPeriod < 1) throw new RangeError(`A period must be a whole number of months: ${monthsPerPeriod}`);

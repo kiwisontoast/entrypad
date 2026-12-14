@@ -279,7 +279,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the bond does (Phase 0 rule 2). */
+/** The heading, which only changes when the bond does. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
@@ -442,7 +442,7 @@ function makeDraggable(
         ...(retirement !== undefined && { "data-entrypad-retire": String(retirement) }),
         tabIndex: 0,
         role: "slider",
-        // A fixed name per handle (rule 6: never two different strings); the value is in aria-valuenow, aria-valuetext and the <title>.
+        // A fixed name per handle (Dragology throws on blending two different strings); the value is in aria-valuenow, aria-valuetext and the <title>.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,

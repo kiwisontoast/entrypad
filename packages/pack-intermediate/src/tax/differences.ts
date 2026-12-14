@@ -1,9 +1,9 @@
 /**
- * Temporary differences as balances by year end (decision 52), and how the
- * balance at one year end reverses in the years after it (decision 54).
+ * Temporary differences as balances by year end, and how the
+ * balance at one year end reverses in the years after it.
  *
  * A listed difference gives its balances outright. A difference linked to a
- * book `asset` (decision 59) is the asset's cumulative tax depreciation less
+ * book `asset` is the asset's cumulative tax depreciation less
  * its cumulative book depreciation at each year end: the book's carrying
  * amount less the tax basis, positive while tax depreciation runs ahead.
  * Book depreciation is core's schedule for the asset, month by month,
@@ -33,7 +33,7 @@ export interface DifferenceTrack {
   start: number;
   /** Integer cents at the end of each year from `start` to `lastKnown`: positive taxable, negative deductible. */
   balances: number[];
-  /** The last year whose balance is known. Whatever is left after it reverses in the year after (decision 54). */
+  /** The last year whose balance is known. Whatever is left after it reverses in the year after. */
   lastKnown: number;
   /** For a linked asset: book and tax depreciation by calendar year, every year either is above zero. */
   depreciation?: DepreciationYear[];
@@ -139,7 +139,7 @@ export interface Reversal {
 
 /**
  * How the balance at the end of year `t` reverses, first in, first out
- * (decision 54): the balance is the oldest layer, a later increase adds a
+ *: the balance is the oldest layer, a later increase adds a
  * newer layer on top of it, and every fall in the balance comes off the
  * oldest layers first. So with s its sign and U what is left of it, each
  * later known year k whose balance (on its side of zero, s × B(k), or

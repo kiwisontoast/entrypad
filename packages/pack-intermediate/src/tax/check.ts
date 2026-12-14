@@ -1,9 +1,9 @@
 /**
  * The deferred tax checks: `deferred-tax-mismatch` compares the book's year
  * end with the block, `deferred-tax-allowance` flags an allowance above the
- * asset it reduces (decision 56), and `deferred-tax-loss` flags negative
+ * asset it reduces, and `deferred-tax-loss` flags negative
  * taxable income, which is shown as a refund since carryforwards aren't
- * modelled (decision 57).
+ * modelled.
  */
 import { formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, Line, Model, ModelSubject, Rule, RuleFinding } from "@entrypad/core";

@@ -254,7 +254,7 @@ interface FramesProps {
   theme: Theme;
 }
 
-/** The card, the title and each panel's box and heading, which no drag changes (Phase 0 rule 2). */
+/** The card, the title and each panel's box and heading, which no drag changes. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const Frames = memo(function Frames(props: FramesProps) {
   return <g ref={outOfTabOrder}>{frames(props)}</g>;
 });

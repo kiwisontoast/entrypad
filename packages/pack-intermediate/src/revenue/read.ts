@@ -1,5 +1,5 @@
 /**
- * The `contract` block (decision 60): one contract with a customer, read
+ * The `contract` block: one contract with a customer, read
  * from lines such as
  *
  *     contract "Boat and mooring" price 32,500 from 2026-03-01
@@ -21,7 +21,7 @@ import { residualSsp } from "./allocate.js";
 import { revenueSettings } from "./settings.js";
 import { transactionPrice } from "./price.js";
 
-/** When an obligation is satisfied: at a point in time, evenly over a range, or by measured progress (decision 64). */
+/** When an obligation is satisfied: at a point in time, evenly over a range, or by measured progress. */
 export type Satisfaction =
   | { kind: "at"; date: string }
   | { kind: "over"; start: string; end: string }
@@ -68,7 +68,7 @@ export interface Outcome {
 
 export type VariableMethod = "expected-value" | "most-likely";
 
-/** Variable consideration, from a `variable` line (decisions 61 to 63). */
+/** Variable consideration, from a `variable` line. */
 export interface Variable {
   name: string;
   outcomes: Outcome[];

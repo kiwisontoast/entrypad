@@ -1,5 +1,5 @@
 /**
- * The lease settings (decisions 35, 37, 43, 66 and 69) and the checks they
+ * The lease settings and the checks they
  * belong to. Every default is a setting, so a file can say otherwise with
  * `set`, and the settings screen lists them.
  */
@@ -13,7 +13,7 @@ const GROUP = "Leases";
 export const GRACE_DAYS = 7;
 
 const percents = (from: number, to: number) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => `${from + i * 5}%`);
-/** Steps the rate handle can move by, written as a `set` line spells them (decision 69). */
+/** Steps the rate handle can move by, written as a `set` line spells them. */
 const RATE_STEPS = ["0.01%", "0.05%", "0.1%", "0.25%", "0.5%", "1%"] as const;
 
 export const leaseSettingSpecs: readonly PackSetting[] = [

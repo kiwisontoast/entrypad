@@ -1,5 +1,5 @@
 /**
- * Writes `leases.entrypad`, the four leases of the intermediate pack's plan
+ * Writes `leases.entrypad`, the intermediate pack's four reference leases
  * (two from PwC's Leases guide, two worked by hand), and
  * `leases.expected.json`, their figures worked out here with plain BigInt
  * arithmetic. Nothing in this file uses Entrypad's code, and the route
@@ -112,7 +112,7 @@ const LEASES: LeaseSpec[] = [
     life: 480,
     lifeText: "40 years",
     note: "An operating lease paid monthly in arrears, rising 3% a year, with initial direct costs and an incentive.",
-    source: "Worked by hand for the plan",
+    source: "Worked by hand",
   },
   {
     name: "Kiln",
@@ -127,7 +127,7 @@ const LEASES: LeaseSpec[] = [
     life: 48,
     lifeText: "4 years",
     note: "A finance lease because ownership transfers, so the asset is amortized over its 4-year life rather than the 3-year term.",
-    source: "Worked by hand for the plan",
+    source: "Worked by hand",
   },
 ];
 

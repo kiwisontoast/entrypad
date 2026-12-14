@@ -6,8 +6,8 @@ import { intermediatePack } from "./index.js";
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const namesOf = (a: { name: string; aliases?: string[] }) => [a.name, ...(a.aliases ?? [])].map(norm);
 
-/** The accounts table in the Phase 4 plan: name, type and statement group. */
-const PLANNED: [string, string, string][] = [
+/** The pack's accounts as an accountant would set them up: name, type and statement group. */
+const EXPECTED: [string, string, string][] = [
   ["Operating Lease Right-of-Use Asset", "asset", "other-assets"],
   ["Finance Lease Right-of-Use Asset", "asset", "property-plant-equipment"],
   ["Operating Lease Liability", "liability", "long-term-liabilities"],
@@ -26,8 +26,8 @@ const PLANNED: [string, string, string][] = [
 ];
 
 describe("the intermediate pack's accounts", () => {
-  it("are the plan's accounts, with its types and groups", () => {
-    expect(intermediateAccounts.map((a) => [a.name, a.type, a.group])).toEqual(PLANNED);
+  it("are the accounts above, with their types and groups", () => {
+    expect(intermediateAccounts.map((a) => [a.name, a.type, a.group])).toEqual(EXPECTED);
   });
 
   it("reach the pack through its parts, all of them once", () => {

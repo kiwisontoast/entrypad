@@ -8,10 +8,10 @@ show lease: Delivery van
 lease "Company car" payment 500 monthly in advance term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
 show lease: Company car
 
-# An operating lease paid monthly in arrears, rising 3% a year, with initial direct costs and an incentive. (Worked by hand for the plan)
+# An operating lease paid monthly in arrears, rising 3% a year, with initial direct costs and an incentive. (Worked by hand)
 lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 5 years rate 5% from 2026-01-01 initial-direct-costs 1,500 incentive 6,000 fair-value 900,000 life 40 years
 show lease: Shop on Main Street
 
-# A finance lease because ownership transfers, so the asset is amortized over its 4-year life rather than the 3-year term. (Worked by hand for the plan)
+# A finance lease because ownership transfers, so the asset is amortized over its 4-year life rather than the 3-year term. (Worked by hand)
 lease "Kiln" payment 10,000 annually in arrears term 3 years rate 8% from 2026-01-01 transfers-ownership life 4 years
 show lease: Kiln

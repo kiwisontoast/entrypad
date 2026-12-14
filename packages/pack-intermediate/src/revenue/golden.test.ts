@@ -79,7 +79,7 @@ describe("examples/contracts.ts", () => {
     });
   }
 
-  it("matches the plan's figures (PwC Viewpoint RR 5-1 and RR 4-1)", () => {
+  it("matches the hand-worked figures (PwC Viewpoint RR 5-1 and RR 4-1)", () => {
     const by = (name: string) => golden.contracts.find((c) => c.name === name)!;
     const at = (name: string, date: string) => by(name).positions.find((p) => p.date === date)!;
     expect(by("Boat and mooring").obligations.map((o) => o.allocated)).toEqual(["27,857.14", "4,642.86"]);

@@ -1,6 +1,6 @@
 /**
  * Step 4 of ASC 606: allocating the transaction price to the performance
- * obligations by relative standalone selling price (decision 63).
+ * obligations by relative standalone selling price.
  */
 import type { ContractInputs } from "./read.js";
 import type { TransactionPrice } from "./price.js";
@@ -21,11 +21,11 @@ export function residualSsp(inputs: Pick<ContractInputs, "obligations">, tp: Tra
  * add up to `total` exactly: each share is total x weight / sum of weights,
  * rounded down to the cent, and the cents left over go one at a time to the
  * shares that lost most in rounding down; on a tie, to the larger share,
- * then to the earlier line (decision 63). This is the largest remainder
+ * then to the earlier line. This is the largest remainder
  * method. It gives the same shares as `footCents` except when shares tie
  * at exactly half a cent and rounding each half up overshoots: `footCents`
- * then takes the cent back from the larger, earlier share, where decision
- * 63 says the larger, earlier share keeps it (proposed decision 242).
+ * then takes the cent back from the larger, earlier share, where this
+ * method lets the larger, earlier share keep it.
  * Exact in BigInt.
  */
 export function largestRemainder(total: number, weights: readonly number[]): number[] {

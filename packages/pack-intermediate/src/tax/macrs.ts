@@ -1,5 +1,5 @@
 /**
- * MACRS percentages for tax depreciation (decision 59): IRS Publication
+ * MACRS percentages for tax depreciation: IRS Publication
  * 946, How To Depreciate Property, Appendix A, Table A-1 (3-, 5-, 7-, 10-,
  * 15-, and 20-Year Property, Half-Year Convention), transcribed on
  * 7 December 2026 from https://www.irs.gov/pub/irs-pdf/p946.pdf (the

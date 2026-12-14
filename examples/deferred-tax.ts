@@ -1,6 +1,6 @@
 /**
  * Writes `deferred-tax.entrypad`, the intermediate pack's deferred tax
- * goldens (the Phase 4 plan's D1 to D3), and `deferred-tax.expected.json`,
+ * goldens, and `deferred-tax.expected.json`,
  * their figures worked out here. Run it with `node examples/deferred-tax.ts`
  * from the repo root.
  *

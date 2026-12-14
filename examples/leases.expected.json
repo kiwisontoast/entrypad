@@ -1329,7 +1329,7 @@
         "presentValue": "=NPV(B2/B3, C2:C61)"
       },
       "note": "An operating lease paid monthly in arrears, rising 3% a year, with initial direct costs and an incentive.",
-      "source": "Worked by hand for the plan"
+      "source": "Worked by hand"
     },
     {
       "name": "Kiln",
@@ -1442,7 +1442,7 @@
         "presentValue": "=PV(B2/B3, B4, -B1)"
       },
       "note": "A finance lease because ownership transfers, so the asset is amortized over its 4-year life rather than the 3-year term.",
-      "source": "Worked by hand for the plan"
+      "source": "Worked by hand"
     }
   ]
 }

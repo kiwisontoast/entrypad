@@ -6,9 +6,9 @@ import { intermediatePack } from "./index.js";
 
 /**
  * The pack's keywords (`lease`, `bond`, `deferred-tax`, `contract`) start a
- * directive or block only before a quoted name (decision 30), so a debit
+ * directive or block only before a quoted name, so a debit
  * whose account starts with one stays a posting; and the pack's accounts
- * join the default chart while it is registered (decision 31).
+ * join the default chart while it is registered.
  */
 const read = (text: string) => parse(text, defaultSettings(), { today: new Date(2026, 0, 1) });
 const summary = (text: string) => read(text).book.entries.map((e) => e.lines.map((l) => `${l.side} ${l.account} ${l.amount / 100}`));

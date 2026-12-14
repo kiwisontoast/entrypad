@@ -1,6 +1,6 @@
 /**
  * Step 5 of ASC 606: revenue recognised as each obligation is satisfied
- * (decision 64). Revenue to a date is worked out on the cumulative amount
+ *. Revenue to a date is worked out on the cumulative amount
  * and rounded once, so each period's revenue (the change in it) always adds
  * up to the allocation in the end.
  */
@@ -13,7 +13,7 @@ import type { RevenueOptions } from "./settings.js";
 /**
  * The months of a range for `revenue.overTimeBasis months` that have
  * started by `date`: month k starts k - 1 whole months after the range's
- * start (decision 32's rule, so a range from 31 January has months from 28
+ * start (counted from the start itself, so a range from 31 January has months from 28
  * February and 31 March). With no `date`, every month of the range: those
  * that start on or before its end.
  */
@@ -26,8 +26,8 @@ export function monthsStarted(start: string, end: string, date: string = end): n
 }
 
 /**
- * The share of a range satisfied by a date on the months basis (proposed
- * decision 254, replacing 241): each month of the range carries an equal
+ * The share of a range satisfied by a date on the months basis: each month
+ * of the range carries an equal
  * share, and the month in progress accrues its share by the days elapsed
  * in it, both ends included, so revenue tracks the time elapsed (ASC
  * 606-10-25-31) rather than taking a whole month on its first day. The

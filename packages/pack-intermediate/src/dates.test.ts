@@ -28,7 +28,7 @@ describe("dates", () => {
     expect(addMonths("2026-01-01", -1)).toBe("2025-12-01");
   });
 
-  it("counts every period from the start, so a date on the 31st comes back to the 31st (decision 12)", () => {
+  it("counts every period from the start, so a date on the 31st comes back to the 31st", () => {
     expect([0, 1, 2, 3].map((k) => periodDate("2026-01-31", k, 1))).toEqual(["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
     expect([1, 2, 3, 4].map((k) => periodDate("2026-08-31", k, 6))).toEqual(["2027-02-28", "2027-08-31", "2028-02-29", "2028-08-31"]);
     expect([1, 2, 3, 4].map((k) => periodDate("2026-01-01", k, 3))).toEqual(["2026-04-01", "2026-07-01", "2026-10-01", "2027-01-01"]);
@@ -49,7 +49,7 @@ describe("dates", () => {
     expect(days360("2008-02-27", "2009-03-31")).toBe(394);
     // Microsoft's VBA reference: 28 February to 28 March gives 28.
     expect(days360("2026-02-28", "2026-03-28")).toBe(28);
-    // A bond dated 1 January sold 1 April: three 30-day months (plan, B4).
+    // A bond dated 1 January sold 1 April: three 30-day months.
     expect(days360("2026-01-01", "2026-04-01")).toBe(90);
     expect(days360("2028-07-01", "2028-09-01")).toBe(60);
     expect(days360("2026-01-01", "2026-07-01")).toBe(180);

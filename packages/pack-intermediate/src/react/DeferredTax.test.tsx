@@ -42,7 +42,7 @@ describe("DeferredTax, drawn statically", () => {
     const html = renderToStaticMarkup(<DeferredTax {...read(D2)} staticRender />);
     expect(html).toContain('aria-label="Deferred tax, Warranty and depreciation"');
     expect(html).toContain("Warranty and depreciation: deferred tax");
-    // Current tax, deferred expense with the rate change, totals and effective rates, as the plan's D2 gives them.
+    // Current tax, deferred expense with the rate change, totals and effective rates, as the hand-worked D2 case gives them.
     for (const text of ["19,110.00", "28,250.00", "21,500.00", "2,900.00", "(250.00)", "31,150.00", "21.21%", "25.96%", "23.61%", "rate change 400.00"]) {
       expect(html, text).toContain(text);
     }

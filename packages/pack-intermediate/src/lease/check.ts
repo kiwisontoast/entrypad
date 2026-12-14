@@ -1,11 +1,11 @@
 /**
  * The lease checks.
  *
- * `lease-classification` (decision 35) says when a lease's stated `type`
+ * `lease-classification` says when a lease's stated `type`
  * disagrees with the classification tests, and when a lease gives no facts
  * to test and no type.
  *
- * `lease-mismatch` (decision 66) compares a lease's schedule with what the
+ * `lease-mismatch` compares a lease's schedule with what the
  * book records for it, as `loan-mismatch` does for loans. Every entry falls
  * in exactly one window:
  *
@@ -66,7 +66,7 @@ export function addDays(iso: string, days: number): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-/** The accounts a lease posts to: those its line names, or the pack's defaults for its classification (decision 33). */
+/** The accounts a lease posts to: those its line names, or the pack's defaults for its classification. */
 export interface LeaseAccountIds {
   liability: string;
   asset: string;

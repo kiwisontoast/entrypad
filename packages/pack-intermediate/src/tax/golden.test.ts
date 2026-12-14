@@ -76,7 +76,7 @@ describe("the deferred tax goldens in examples/deferred-tax.entrypad", () => {
   });
 });
 
-/** The Phase 4 plan's hand-worked tables, typed in, against the generator's figures. */
+/** The hand-worked tables, typed in, against the generator's figures. */
 describe("the goldens match the hand-worked figures to the cent", () => {
   const byId = (id: string) => golden.cases.find((c) => c.id === id)!;
   const pick = (id: string, keys: string[]) => byId(id).years.map((y) => [y.year, ...keys.map((k) => (y as unknown as Record<string, string>)[k])]);

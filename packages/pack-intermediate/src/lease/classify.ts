@@ -1,5 +1,5 @@
 /**
- * Lessee classification (decision 35): the five tests of ASC 842-10-25-2,
+ * Lessee classification: the five tests of ASC 842-10-25-2,
  * run on whatever facts the lease line gives.
  *
  * (a) ownership transfers by the end of the term (`transfers-ownership`);

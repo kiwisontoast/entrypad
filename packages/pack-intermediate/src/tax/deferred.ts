@@ -1,12 +1,11 @@
 /**
- * What a `deferred-tax` block works out, year by year (the plan's
- * arithmetic, steps 1 to 8): taxable income and current tax, each
- * difference's deferred tax from its reversal schedule at the rates
+ * What a `deferred-tax` block works out, year by year: taxable income and
+ * current tax, each difference's deferred tax from its reversal schedule at the rates
  * enacted for the reversal years, the gross and net balances, and
  * deferred tax expense with the effect of a rate change shown apart.
  *
  * Every figure is integer cents. Each difference's deferred tax is one
- * exact fraction rounded once, half up (decision 55); the gross balances
+ * exact fraction rounded once, half up; the gross balances
  * are sums of those, and deferred tax expense is the change in them, so
  * the tables foot to the balance sheet with no footing step.
  */
@@ -19,7 +18,7 @@ import type { DifferenceTrack } from "./differences.js";
 import type { DeferredTaxInputs, TaxRate } from "./read.js";
 
 /**
- * The rate for year `k` as enacted by the end of year `t` (decision 53):
+ * The rate for year `k` as enacted by the end of year `t`:
  * among the rate lines known by then (enacted in or before t, or with no
  * `enacted`) whose `from` is at or before k (or that have none), the one
  * with the latest `from`; ties go to the later `enacted`, then to the later
@@ -67,7 +66,7 @@ export interface DeferredBalances {
   /** The gross deferred tax asset: the negative deferred taxes added up, as a positive figure. */
   asset: number;
   allowance: number;
-  /** Liability less asset plus allowance: positive is a net liability (decision 58). */
+  /** Liability less asset plus allowance: positive is a net liability. */
   net: number;
 }
 
@@ -85,7 +84,7 @@ export interface DeferredTaxYear extends DeferredBalances {
   taxableIncome: number;
   /** The year's rate as enacted at its end, in basis points. */
   rate: number;
-  /** Taxable income times the rate, rounded once; negative is a refund (decision 57). */
+  /** Taxable income times the rate, rounded once; negative is a refund. */
   current: number;
   differenceYears: DifferenceYear[];
   /** Deferred tax expense: the change in the liability, less the change in the asset, plus the change in the allowance. */

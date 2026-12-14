@@ -1,5 +1,5 @@
 /**
- * The `lease` directive (decision 34): a lease the book carries as the
+ * The `lease` directive: a lease the book carries as the
  * lessee, read from one line such as
  *
  *     lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
@@ -39,7 +39,7 @@ export interface Lease {
   rate: number;
   /** ISO commencement date. */
   from: string;
-  /** The classification the line states, which wins over the tests (decision 35). */
+  /** The classification the line states, which wins over the tests. */
   type?: LeaseType;
   fairValue?: number;
   /** The asset's remaining economic life in months, at least the term. */
@@ -48,7 +48,7 @@ export interface Lease {
   /** A purchase option the lessee is reasonably certain to exercise, paid at the end of the term. */
   purchaseOption?: number;
   specialized?: boolean;
-  /** The rise in the payment each lease year, compounding (decision 39). */
+  /** The rise in the payment each lease year, compounding. */
   escalation?: number;
   initialDirectCosts?: number;
   incentive?: number;

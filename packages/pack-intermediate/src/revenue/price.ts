@@ -1,6 +1,6 @@
 /**
  * Step 3 of ASC 606: the transaction price, the fixed price plus each
- * variable line's estimate, as constrained (decisions 61 and 62).
+ * variable line's estimate, as constrained.
  */
 import { fraction, roundHalfUp, sum } from "../rates.js";
 import type { ContractInputs, Variable, VariableMethod } from "./read.js";

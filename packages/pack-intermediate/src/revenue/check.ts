@@ -2,7 +2,7 @@
  * The revenue checks.
  *
  * `contract-mismatch` compares a contract with the book at the book's latest
- * month end (proposed decision 243, as revised by 253): the period's end
+ * month end: the period's end
  * when the latest dated entry falls in the period's last month; otherwise
  * the latest entry's date when it is a month's last day, or else the last
  * day of the month before it. Two things are compared:

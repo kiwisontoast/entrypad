@@ -1,7 +1,7 @@
 import type { KeywordReader } from "@entrypad/core";
 
 /**
- * The `lease` keyword (decision 30): it starts a lease line only before a
+ * The `lease` keyword: it starts a lease line only before a
  * quoted name, so a debit such as `Lease Liability 1,000` at the first
  * column stays a posting. The words are the parts of a lease line, so a
  * line that leaves out the quotes still reaches the reader to be flagged

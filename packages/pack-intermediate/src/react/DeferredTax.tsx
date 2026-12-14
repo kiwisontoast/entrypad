@@ -222,7 +222,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the block's name or years do (Phase 0 rule 2). */
+/** The heading, which only changes when the block's name or years do. As a memoised component it is opaque to Dragology, so it isn't walked or blended on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });

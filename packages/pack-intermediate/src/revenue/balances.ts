@@ -1,5 +1,5 @@
 /**
- * Contract balances (decision 65, as amended by proposed decision 252) and
+ * Contract balances and
  * everything else a contract's visual and checks need, worked out from its
  * inputs and the revenue settings.
  *

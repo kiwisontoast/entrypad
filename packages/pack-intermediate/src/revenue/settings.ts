@@ -4,7 +4,7 @@ import type { VariableMethod } from "./read.js";
 
 const GROUP = "Revenue from contracts";
 
-/** The revenue settings (decisions 61 and 64). */
+/** The revenue settings. */
 export const revenueSettingSpecs: readonly PackSetting[] = [
   {
     key: "revenue.variableMethod",

@@ -304,7 +304,7 @@ describe("scheduling reversals", () => {
   });
 
   it("reverses the oldest layers first: a fall after a later origination reverses the existing balance", () => {
-    // 100 at the end of 2026, then 150, 120 and 0: the fall of 30 in 2028 comes off the 100 first (decision 54).
+    // 100 at the end of 2026, then 150, 120 and 0: the fall of 30 in 2028 comes off the 100 first.
     expect(reversalSchedule(track([0, 100, 150, 120, 0]), 2026)).toEqual([
       { year: 2028, amount: 30 },
       { year: 2029, amount: 70 },

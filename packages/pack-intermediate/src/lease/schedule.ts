@@ -2,11 +2,13 @@
  * Lease schedules, lessee side (ASC 842), worked out exactly.
  *
  * With m payments a year and n over the term, the periodic rate r is the
- * annual rate over m (decision 38), held as an exact fraction. Payment k
+ * annual rate over m, held as an exact fraction. Payment k
  * (1 to n) is the first year's payment grown by the escalation once each
- * lease year, rounded half up to the cent (decision 39). In advance it falls
+ * lease year, rounded half up to the cent. In advance it falls
  * at the start of its period (time k - 1, the first at commencement); in
- * arrears at the end (time k). Payment dates follow decision 32.
+ * arrears at the end (time k). Payment dates are always counted from the
+ * commencement date, so a lease from the 31st pays on each month's last day
+ * when the month is shorter (see `periodDate`).
  *
  * - The liability at commencement is the present value of the payments
  *   after commencement and of any purchase option (at time n), one exact
@@ -16,17 +18,17 @@
  * - Each period's interest is the opening liability times r, rounded half
  *   up; the payment at the period's end comes off. The last period's
  *   interest is whatever brings the liability to exactly zero, so it
- *   absorbs the rounding of the periods before it (decision 40).
+ *   absorbs the rounding of the periods before it.
  * - A finance lease amortizes the asset straight-line by period over the
  *   term, or over the asset's life when ownership transfers or a purchase
- *   option is reasonably certain (decision 41): each period takes the amount
+ *   option is reasonably certain: each period takes the amount
  *   rounded down to the cent and the last takes the rest.
- * - An operating lease has one straight-line cost (decision 42): the
+ * - An operating lease has one straight-line cost: the
  *   payments and any purchase option, plus initial direct costs, less the
  *   incentive, spread the same way over the term. The liability accretes by
  *   the interest method, and the asset is amortized by the cost less that
  *   accretion, so it reaches zero exactly at the end of the term.
- * - A short-term lease, with `lease.shortTerm` on (decision 43), has no
+ * - A short-term lease, with `lease.shortTerm` on, has no
  *   liability or asset: the payments less the incentive are a straight-line
  *   cost (lease payments are net of incentives, ASC 842-10-30-5(a)).
  * - The present value the classification test uses is every payment, the
@@ -104,7 +106,7 @@ export function fitsLease(lease: Pick<Lease, "payment" | "escalation" | "term" |
   return total + BigInt(lease.purchaseOption ?? 0) + BigInt(lease.initialDirectCosts ?? 0) <= BigInt(MAX_CENTS);
 }
 
-/** Each lease year's payment, the first as written and each later one grown by the escalation, rounded once (decision 39). */
+/** Each lease year's payment, the first as written and each later one grown by the escalation, rounded once. */
 export function yearPayments(lease: Pick<Lease, "payment" | "escalation" | "term" | "frequency">): number[] {
   return yearPaymentsExact(lease).map(Number);
 }
@@ -146,12 +148,12 @@ function paymentsPresentValue(lease: Lease, payments: readonly number[]): Fracti
 }
 
 /**
- * The present value the classification test compares with the fair value
- * (step 4 of the plan): every payment, the one at commencement included,
- * and the purchase option, less the incentive, since ASC 842-10-30-5(a)
- * counts lease payments net of incentives paid or payable to the lessee.
- * The incentive is received at or before commencement, so it isn't
- * discounted. Exact, and unreduced.
+ * The present value the classification test compares with the fair value:
+ * every payment, the one at commencement included, and the purchase
+ * option, less the incentive, since ASC 842-10-30-5(a) counts lease
+ * payments net of incentives paid or payable to the lessee. The incentive
+ * is received at or before commencement, so it isn't discounted. Exact,
+ * and unreduced.
  */
 export function leasePresentValue(lease: Lease, payments: readonly number[] = leasePayments(lease)): Fraction {
   const pv = paymentsPresentValue(lease, payments);
@@ -208,7 +210,7 @@ export interface LeaseRow {
 
 /**
  * A lease's liability split as a balance sheet would split it at a date
- * (decision 22's rule for loans): the principal of the payments due within
+ * (the rule the loan schedule uses): the principal of the payments due within
  * the next 12 months, and the rest. A view only.
  */
 export interface LeasePortions {

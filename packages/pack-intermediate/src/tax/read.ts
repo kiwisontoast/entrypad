@@ -1,5 +1,5 @@
 /**
- * The `deferred-tax` block (decision 51): one jurisdiction over a run of
+ * The `deferred-tax` block: one jurisdiction over a run of
  * calendar years, read from lines such as
  *
  *     deferred-tax "Copperline Fabrication" years 2026..2029
@@ -31,7 +31,7 @@ export interface PretaxIncome {
   sources: SourceRange[];
 }
 
-/** An enacted rate (decision 53). Without `from` it is the rate for every year; without `enacted` it is known from the start. */
+/** An enacted rate. Without `from` it is the rate for every year; without `enacted` it is known from the start. */
 export interface TaxRate {
   /** Basis points: 2100 is 21%. */
   bp: number;
@@ -42,14 +42,14 @@ export interface TaxRate {
   sources: { line: SourceRange; rate: SourceRange; from?: SourceRange; enacted?: SourceRange };
 }
 
-/** How a linked asset is depreciated for tax, by calendar year from the year it is placed in service (decision 59). */
+/** How a linked asset is depreciated for tax, by calendar year from the year it is placed in service. */
 export type TaxMethod =
   | { kind: "macrs"; recovery: MacrsClass }
   | { kind: "straight-line"; years: number }
   | { kind: "double-declining"; years: number }
   | { kind: "listed"; amounts: number[] };
 
-/** A temporary difference given as its balance at each year end (decision 52): positive is taxable, negative deductible. */
+/** A temporary difference given as its balance at each year end: positive is taxable, negative deductible. */
 export interface ListedDifference {
   kind: "difference";
   name: string;
@@ -59,7 +59,7 @@ export interface ListedDifference {
   sources: { line: SourceRange; name: SourceRange; opening?: SourceRange };
 }
 
-/** A temporary difference worked out from a book `asset` and a tax method (decision 59). */
+/** A temporary difference worked out from a book `asset` and a tax method. */
 export interface DepreciationDifference {
   kind: "depreciation";
   /** The asset's name, as its asset line writes it. */
@@ -98,7 +98,7 @@ export interface DeferredTaxInputs {
   rates: TaxRate[];
   differences: TemporaryDifference[];
   permanent: PermanentDifference[];
-  /** The valuation allowance at each year end (decision 56); absent when the block has no such line. */
+  /** The valuation allowance at each year end; absent when the block has no such line. */
   allowance?: { amounts: YearAmounts; opening: number; sources: { line: SourceRange; opening?: SourceRange } };
   accounts: TaxAccounts;
   sources: {
