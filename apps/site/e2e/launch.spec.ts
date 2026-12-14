@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { center, grabPoint, mouseDrag } from "./helpers.js";
+import { allowClipboard, center, copiedText, grabPoint, mouseDrag } from "./helpers.js";
 
 /**
  * The Phase 2 gate: what a visitor does on the public pages, at desktop and
@@ -58,19 +58,20 @@ for (const size of [
       const target = hero.locator("#hero-t-rent-expense");
       // The whole board fits on a phone screen once it is scrolled to the top.
       const board = (await hero.locator("svg").boundingBox())!;
-      await page.evaluate((y) => window.scrollBy(0, y), board.y);
+      // At once: the landing page scrolls smoothly, and WebKit would still be scrolling when the drag starts.
+      await page.evaluate((y) => window.scrollBy({ top: y, behavior: "instant" }), board.y);
       await mouseDrag(page, await grabPoint(card), await center(target));
       await expect(target).toContainText("1,200");
     });
 
     test("an embed link plays in an iframe", async ({ page, context }) => {
-      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await allowClipboard(context);
       const editor = await context.newPage();
       await editor.setViewportSize({ width: 1280, height: 1000 });
       await openEditor(editor);
       await editor.locator("#copy-embed").click();
       await expect(editor.locator("#share-status")).toContainText("copied");
-      const link = await editor.evaluate(() => navigator.clipboard.readText());
+      const link = await copiedText(editor);
       await page.setContent(`<!doctype html><title>Host</title><iframe src="${link}" style="width:100%;height:520px;border:0"></iframe>`);
       const frame = page.frameLocator("iframe");
       await expect(frame.locator("#t-cash")).toBeVisible();
@@ -94,7 +95,7 @@ test.describe("launch, the editor round trip", () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
 
   test("typing, dragging, exporting and sharing all go through the text", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await openEditor(page);
     await page.locator("#example").selectOption("blank");
     await page.locator(".cm-content").click();
@@ -115,7 +116,7 @@ test.describe("launch, the editor round trip", () => {
     // Share: the link opens the same text.
     const text = await page.evaluate(() => window.__editor.text());
     await page.locator("#copy-link").click();
-    const link = await page.evaluate(() => navigator.clipboard.readText());
+    const link = await copiedText(page);
     const other = await context.newPage();
     await other.goto(link);
     await other.waitForFunction(() => window.__editor !== undefined);

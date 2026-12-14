@@ -21,12 +21,29 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: remote ?? `http://localhost:${port}`,
-    ...devices["Desktop Chrome"],
-    // Tall enough for the whole 30-account board without scrolling.
-    viewport: { width: 1280, height: 1100 },
-    deviceScaleFactor: 1,
     trace: "retain-on-failure",
   },
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Tall enough for the whole 30-account board without scrolling.
+        viewport: { width: 1280, height: 1100 },
+        deviceScaleFactor: 1,
+      },
+    },
+    // Safari's engine, for the public pages a reader lands on, phone-sized cases included.
+    {
+      name: "webkit",
+      testMatch: /[\\/](docs|home|launch|share)\.spec\.ts$/,
+      use: {
+        ...devices["Desktop Safari"],
+        viewport: { width: 1280, height: 1100 },
+        deviceScaleFactor: 1,
+      },
+    },
+  ],
   webServer: remote
     ? undefined
     : {

@@ -22,7 +22,7 @@ jobs:
   check:
     name: Typecheck, test, build and e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,10 +50,11 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Install Playwright Chromium
-        run: pnpm --filter @entrypad/site exec playwright install --with-deps chromium
+      # WebKit is Safari's engine: its project runs the public pages' tests (see playwright.config.ts).
+      - name: Install Playwright Chromium and WebKit
+        run: pnpm --filter @entrypad/site exec playwright install --with-deps chromium webkit
 
-      - name: End-to-end tests
+      - name: End-to-end tests, in Chromium and WebKit
         run: pnpm e2e
 
       - name: Upload Playwright report

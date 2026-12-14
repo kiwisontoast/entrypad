@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import lz from "lz-string";
 import { crc32, decodeBook, encodeBook } from "../src/share.js";
+import { allowClipboard, copiedText } from "./helpers.js";
 
 async function openEditor(page: Page, url = "/editor/"): Promise<void> {
   await page.goto(url);
@@ -16,7 +17,7 @@ const text = (page: Page) => page.evaluate(() => window.__editor.text());
 async function copied(page: Page, button: string): Promise<string> {
   await page.locator(button).click();
   await expect(page.locator("#share-status")).toContainText("copied");
-  return page.evaluate(() => navigator.clipboard.readText());
+  return copiedText(page);
 }
 
 /** The book in a link, read by hand from the format described in share.ts: `#v2:<check>.<book>`. */
@@ -27,10 +28,6 @@ function bookIn(link: string): string {
 }
 
 const bakery = readFileSync(new URL("../../../examples/sunrise-bakery.entrypad", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
-
-async function allowClipboard(context: BrowserContext) {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-}
 
 async function openEmbed(page: Page, url: string): Promise<void> {
   await page.goto(url);
@@ -156,7 +153,7 @@ test.describe("embed", () => {
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
-    test("a swipe steps through and the visual fits the screen", async ({ page, context }) => {
+    test("a swipe steps through and the visual fits the screen", async ({ page, context, browserName }) => {
       const desktop = await context.newPage();
       await desktop.setViewportSize({ width: 1440, height: 1100 });
       const link = await embedLink(desktop, context);
@@ -165,14 +162,32 @@ test.describe("embed", () => {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(391);
 
-      const cdp = await context.newCDPSession(page);
-      const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
-        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 8, radiusY: 8, force: 1 }] });
+      // Chromium takes a finger's touches through its DevTools protocol. WebKit
+      // has no such channel, so there the touch events come from a script in
+      // the page (they reach the same handlers) and a tap from the touchscreen.
+      const cdp = browserName === "chromium" ? await context.newCDPSession(page) : undefined;
+      const touch = async (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) => {
+        if (cdp) return void (await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 8, radiusY: 8, force: 1 }] }));
+        await page.evaluate(
+          ([kind, px, py]) => {
+            const point = { identifier: 1, clientX: px, clientY: py, pageX: px, pageY: py, screenX: px, screenY: py };
+            const held = kind === "touchEnd" ? [] : [point];
+            const event = new Event(kind.toLowerCase(), { bubbles: true, cancelable: true });
+            Object.defineProperties(event, { touches: { value: held }, targetTouches: { value: held }, changedTouches: { value: [point] } });
+            (document.elementFromPoint(px, py) ?? document.body).dispatchEvent(event);
+          },
+          [type, x, y] as const,
+        );
+      };
+      const tap = async (x: number, y: number) => {
+        if (!cdp) return page.touchscreen.tap(x, y);
+        await touch("touchStart", x, y);
+        await touch("touchEnd", x, y);
+      };
       // The buttons answer a tap. (Tapped first: the first touch after a fast
       // swipe only stops the browser's fling, as on a real phone.)
       const prev = (await page.locator("#prev").boundingBox())!;
-      await touch("touchStart", prev.x + prev.width / 2, prev.y + prev.height / 2);
-      await touch("touchEnd", prev.x + prev.width / 2, prev.y + prev.height / 2);
+      await tap(prev.x + prev.width / 2, prev.y + prev.height / 2);
       await expect(page.locator("#position")).toHaveText("19 of 20");
       // Swiping right to left, from the empty canvas below the visual, goes forward.
       const y = Math.min(box.y + box.height + 40, 760);

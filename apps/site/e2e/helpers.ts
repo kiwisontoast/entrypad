@@ -1,4 +1,27 @@
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+
+/**
+ * Lets the pages of a context copy to the clipboard, and keeps what they
+ * copy on the window for `copiedText`. Chromium has clipboard permissions to
+ * grant; WebKit has none, and copies when a click asks, as Safari does.
+ * Reading the text back from the page rather than from the system clipboard
+ * works the same in every engine. Call it before the page is opened.
+ */
+export async function allowClipboard(context: BrowserContext): Promise<void> {
+  if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.addInitScript(() => {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    const write = clipboard.writeText.bind(clipboard);
+    clipboard.writeText = async (text: string) => {
+      await write(text);
+      (window as unknown as { __copied?: string }).__copied = text;
+    };
+  });
+}
+
+/** The text a page last copied to the clipboard (see `allowClipboard`). */
+export const copiedText = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as { __copied?: string }).__copied ?? "");
 
 export interface Point {
   x: number;
