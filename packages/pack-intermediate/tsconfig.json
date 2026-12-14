@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The golden tests import the generators in examples/, which Node runs directly.
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src"]
+}
