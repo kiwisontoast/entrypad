@@ -84,7 +84,7 @@ The five tests of ASC 842-10-25-2 run on whatever facts the line gives. Meeting 
 | (d) Substantially all of the fair value | The present value of the payments is at least `lease.substantiallyAll` (90%) of the `fair-value`. |
 | (e) Specialised asset | The line says `specialized`. |
 
-The 75% and 90% thresholds are common practice for judging "major part" and "substantially all", not bright lines, so both are settings, `lease.majorPart` and `lease.substantiallyAll`, and a file can use others. The present value for test (d) takes in every payment, the one made at commencement included, and the purchase option, less any incentive, since ASC 842-10-30-5(a) counts lease payments net of incentives paid or payable to the lessee. It is compared with the fair value exactly, as a fraction. A delivery van like the one above with `incentive 1,000` comes to 3,825.93, 76.52% of its fair value, which no longer meets the test, though its term still does. The shares are shown to a hundredth of a percent, rounded half up, except that a share just below its threshold never shows as the threshold itself: 89.996% against 90% shows as 89.99%.
+The 75% and 90% thresholds are common practice for judging "major part" and "substantially all", not bright lines, so both are settings, `lease.majorPart` and `lease.substantiallyAll`, and a file can use others. The present value for test (d) takes in every payment, the one made at commencement included, and the purchase option, less any incentive, since lease payments are counted net of incentives paid or payable to the lessee. It is compared with the fair value exactly, as a fraction. A delivery van like the one above with `incentive 1,000` comes to 3,825.93, 76.52% of its fair value, which no longer meets the test, though its term still does. The shares are shown to a hundredth of a percent, rounded half up, except that a share just below its threshold never shows as the threshold itself: 89.996% against 90% shows as 89.99%.
 
 The delivery van above meets two tests. Its term is 5 / 6 = 83.33% of the van's life, and the present value of its payments is 1,100 × (1 + v + v² + v³ + v⁴) with v = 1 / 1.07, which is 4,825.93, or 96.52% of the fair value. It is a finance lease.
 
@@ -155,7 +155,7 @@ lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 
 
 The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80, 2,185.45 and 2,251.02, which come to 127,419.24 over the term. The liability is 112,202.63 and the right-of-use asset 112,202.63 + 1,500.00 - 6,000.00 = 107,702.63. The cost is (127,419.24 + 1,500.00 - 6,000.00) / 60 = 2,048.654, so 2,048.65 a month and 2,048.89 in the last.
 
-An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)). By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
+An operating lease's payments are operating cash flows. By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
 
 ### Short-term leases
 
@@ -207,9 +207,9 @@ Feb 20 Counter sales
     Sales Revenue
 ```
 
-Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below). In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, since ASC 842-20-45-5 puts an operating lease's payments in operating activities. For a period running past the book's last day, it adds only what has accrued by then.
+Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below). In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, where an operating lease's payments belong. For a period running past the book's last day, it adds only what has accrued by then.
 
-A finance lease paid in advance makes its first payment at commencement, and how that payment is presented on the cash flow statement varies in practice. Entrypad presents it as investing by default, as a payment for the right-of-use asset. With `set lease.commencementPayment financing` the fix tags it as financing instead, with the lease's principal payments. An entry the book records itself goes where its own tag puts it, and an untagged one is read as investing, from its debit to the right-of-use asset.
+A finance lease paid in advance makes its first payment at commencement, and how that payment is presented on the cash flow statement varies in practice. PwC's guide to financial statement presentation (section 6.8.16.1) classifies a finance lease prepayment as investing, since it acquires the right-of-use asset before the lease liability is recorded, and accepts financing as well. Entrypad presents it as investing by default, as a payment for the right-of-use asset. With `set lease.commencementPayment financing` the fix tags it as financing instead, with the lease's principal payments. An entry the book records itself goes where its own tag puts it, and an untagged one is read as investing, from its debit to the right-of-use asset.
 
 ### Current and long-term portions
 
@@ -325,7 +325,7 @@ book "Copperline Fabrication" period 2026-01-01..2026-12-31
 bond "Mortgage bonds" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 issued 2026-04-01
 ```
 
-These are sold on 1 April 2026, 90 days of 180 into the first half year under 30/360, so the buyers pay 50,000 × 3% × 90/180 = 750.00 of accrued interest with the price, 50,750.00 in cash. The 1 July coupon of 1,500.00 is then 750.00 of interest expense and 750.00 of the accrued interest paid back. Under `actual/actual` it is 90 days of 181, so 745.86. The `bond.accruedInterest` setting says where the issuer credits it: `interest-payable` (the default) or `interest-expense`, the two treatments textbooks use.
+These are sold on 1 April 2026, 90 days of 180 into the first half year under 30/360, so the buyers pay 50,000 × 3% × 90/180 = 750.00 of accrued interest with the price, 50,750.00 in cash. The 1 July coupon of 1,500.00 is then 750.00 of interest expense and 750.00 of the accrued interest paid back. Under `actual/actual` it is 90 days of 181, so 745.86. The `bond.accruedInterest` setting says where the issuer credits it: `interest-payable` (the default) or `interest-expense`.
 
 ### Retiring bonds early
 
@@ -535,12 +535,12 @@ depreciation "Press brake" tax macrs 5-year
 
 | Method | Tax depreciation |
 | --- | --- |
-| `macrs 3-year`, `macrs 5-year`, `macrs 7-year`, `macrs 10-year` | The cost times each tax year's percentage from IRS Publication 946, Table A-1 (half-year convention), each year rounded half up to the cent and the last taking what is left, so the total is the cost |
+| `macrs 3-year`, `macrs 5-year`, `macrs 7-year`, `macrs 10-year` | The cost times each tax year's MACRS percentage (half-year convention), each year rounded half up to the cent and the last taking what is left, so the total is the cost |
 | `straight-line <n> years` | The cost over n calendar years, each rounded down to the cent and the last taking what is left |
 | `double-declining <n> years` | Each year, twice the straight-line rate (2 ÷ n) of the tax basis left at its start, rounded half up; the last year takes the basis down to zero |
 | a list of amounts, such as `tax 30,000 12,000 8,000` | The amounts as written, one per calendar year; they can't add up to more than the cost. Bonus depreciation and section 179 are entered this way |
 
-Tax years are calendar years, starting with the year the asset is placed in service, and tax depreciation takes no account of salvage. The half-year convention applies whatever the month placed in service; the mid-quarter convention and 15- and 20-year property are out of scope (list their amounts instead). The MACRS percentages, transcribed from the publication's Table A-1:
+Tax years are calendar years, starting with the year the asset is placed in service, and tax depreciation takes no account of salvage. The half-year convention applies whatever the month placed in service; the mid-quarter convention and 15- and 20-year property are out of scope (list their amounts instead). The MACRS percentages the block uses:
 
 | Tax year | 3-year | 5-year | 7-year | 10-year |
 | --- | --- | --- | --- | --- |
