@@ -609,15 +609,6 @@ function ProjectTables({ name, inputs, paybackDecimals }: { name: string; inputs
   );
 }
 
-/**
- * A single project's cash flows and what they are worth: NPV, IRR, payback
- * and discounted payback, a bar for each year (the cash flow, with its
- * present value inside), the NPV profile with an IRR marked wherever it crosses
- * zero, and a table of present values. Drag a bar up or down to change
- * that year's cash flow, or the rate handle along the profile to change
- * the rate (or focus either and use the arrow keys); `onChange` gets the
- * new inputs, for `projectChanges` to write back.
- */
 /** The findings given, or the list the last render returned when it draws the same: the same codes, severities and messages. */
 function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
   const kept = useRef(next);
@@ -627,6 +618,15 @@ function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
   return kept.current;
 }
 
+/**
+ * A single project's cash flows and what they are worth: NPV, IRR, payback
+ * and discounted payback, a bar for each year (the cash flow, with its
+ * present value inside), the NPV profile with an IRR marked wherever it crosses
+ * zero, and a table of present values. Drag a bar up or down to change
+ * that year's cash flow, or the rate handle along the profile to change
+ * the rate (or focus either and use the arrow keys); `onChange` gets the
+ * new inputs, for `projectChanges` to write back.
+ */
 export function ProjectCashFlows(props: ProjectCashFlowsProps) {
   const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
