@@ -520,6 +520,27 @@ ${VAN}
     expect(hintsIn(book)).toEqual([]);
   });
 
+  it("tags a finance lease's payment at commencement as investing by default, or as financing when lease.commencementPayment says so", () => {
+    const van = (set: string) => `${set}book "Copperline" period 2026-01-01..2026-12-31
+lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
+
+2026-01-20 Counter sales
+  Cash 900
+    Sales Revenue
+`;
+    for (const [set, section] of [
+      ["", "investing"],
+      ["set lease.commencementPayment financing\n", "financing"],
+    ] as const) {
+      const r = read(van(set));
+      const d = diagnose(r.book, r.resolved).find((x) => x.code === "lease-mismatch" && x.fixes?.length)!;
+      const added = d.fixes![0]!.apply(r.book).entries.at(-1)!;
+      expect([added.memo, added.tags], section).toEqual(["Commence the Delivery van lease", [section]]);
+      const cf = cashFlow(d.fixes![0]!.apply(r.book), "direct");
+      expect(cf[section].items.map((i) => [i.memo, i.amount]), section).toEqual([["Commence the Delivery van lease", -110_000]]);
+    }
+  });
+
   it("tags the entries it adds for an operating lease as operating, so the whole payment shows in operating activities", () => {
     const car = `book "Copperline" period 2026-01-01..2026-12-31
 lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
@@ -705,7 +726,7 @@ Mar 20 Sales
 
 describe("settings", () => {
   it("are read with their defaults", () => {
-    expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, graceDays: 7, rateStep: 25, grain: "year" });
+    expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, commencementPayment: "investing", graceDays: 7, rateStep: 25, grain: "year" });
     expect(leaseSettings(resolveSettings({ lease: { rateStep: "1%", graceDays: 3 } } as never).settings)).toMatchObject({ rateStep: 100, graceDays: 3 });
   });
 });

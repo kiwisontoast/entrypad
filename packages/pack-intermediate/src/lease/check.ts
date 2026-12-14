@@ -47,6 +47,7 @@ import type { Lease, LeaseType } from "./read.js";
 import { accrued, commencementFigures, fitsLease, leaseSchedule } from "./schedule.js";
 import type { LeaseRow, LeaseSchedule } from "./schedule.js";
 import { leaseSettings } from "./settings.js";
+import type { LeaseSettings } from "./settings.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const longDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
@@ -257,7 +258,14 @@ const minus = (a: Due, b: Due): Due => ({ interest: a.interest - b.interest, pay
  * principal (financing cash) on its due date. An operating lease's cost,
  * accretion, payment and plug go in one entry.
  */
-function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, row: LeaseRow | undefined, due: Due | undefined, accrual: string): Omit<Entry, "id">[] {
+function scheduledEntries(
+  s: LeaseSchedule,
+  ids: LeaseAccountIds,
+  row: LeaseRow | undefined,
+  due: Due | undefined,
+  accrual: string,
+  commencementPayment: LeaseSettings["commencementPayment"],
+): Omit<Entry, "id">[] {
   const { lease } = s;
   if (!row || !due) {
     const cash = s.rightOfUse - s.liability;
@@ -266,7 +274,8 @@ function scheduledEntries(s: LeaseSchedule, ids: LeaseAccountIds, row: LeaseRow 
         date: lease.from,
         memo: `Commence the ${lease.name} lease`,
         // A payment at commencement on an operating lease is an operating cash flow, as its other payments are.
-        ...(cash > 0 && s.type === "operating" && { tags: ["operating" as const] }),
+        // On a finance lease it goes where lease.commencementPayment says: investing by default, or financing.
+        ...(cash > 0 && { tags: [s.type === "operating" ? ("operating" as const) : commencementPayment] }),
         lines: [...lineFor(ids.asset, "dr", s.rightOfUse), ...lineFor(ids.liability, "cr", s.liability), ...lineFor("cash", "cr", cash)],
       },
     ];
@@ -427,7 +436,7 @@ export const leaseMismatch: Rule<Book> = {
           const list = owed.map((p) => phrase[p](want[p]));
           const joined = list.length === 1 ? list[0]! : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
           const accrual = partial ? through! : row ? [addDays(row.date, -1), addDays(after, 1)].sort()[1]! : lease.from;
-          const fixes = addFix(book, s, ids, scheduledEntries(s, ids, row, due, accrual), t, row ? when : "its commencement");
+          const fixes = addFix(book, s, ids, scheduledEntries(s, ids, row, due, accrual, ls.commencementPayment), t, row ? when : "its commencement");
           out.push({
             message: `The ${lease.name} lease schedule has ${joined} for ${when}, and the book records none of it`,
             target: { ...(lease.source && { source: lease.source }) },

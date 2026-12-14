@@ -63,6 +63,20 @@ export const leaseSettingSpecs: readonly PackSetting[] = [
     default: false,
   },
   {
+    key: "lease.commencementPayment",
+    group: GROUP,
+    label: "Finance lease payment at commencement",
+    description:
+      "Where the entry a fix adds for a finance lease's commencement shows a payment made at commencement on the cash flow statement. Investing is the default; financing is also accepted in practice.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "investing", label: "Investing activities" },
+      { value: "financing", label: "Financing activities" },
+    ],
+    default: "investing",
+  },
+  {
     key: "lease.graceDays",
     group: GROUP,
     label: "Days a lease payment can be recorded late",
@@ -111,6 +125,8 @@ export interface LeaseSettings {
   majorPart: number;
   substantiallyAll: number;
   shortTerm: boolean;
+  /** The cash flow section of a finance lease's payment at commencement, in the entry a fix adds. */
+  commencementPayment: "investing" | "financing";
   graceDays: number;
   rateStep: number;
   grain: "year" | "period";
@@ -130,6 +146,7 @@ export function leaseSettings(settings?: EntrypadSettings): LeaseSettings {
     majorPart: bp(get("lease.majorPart"), 7_500),
     substantiallyAll: bp(get("lease.substantiallyAll"), 9_000),
     shortTerm: get("lease.shortTerm") === true,
+    commencementPayment: get("lease.commencementPayment") === "financing" ? "financing" : "investing",
     graceDays: typeof grace === "number" ? grace : GRACE_DAYS,
     rateStep: bp(get("lease.rateStep"), 25),
     grain: get("display.leaseGrain") === "period" ? "period" : "year",
