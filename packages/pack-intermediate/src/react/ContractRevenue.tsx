@@ -14,6 +14,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -344,8 +345,11 @@ function makeDraggable(
   theme: Theme,
   memoised: boolean,
   editable: boolean,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<CState> {
   return ({ state, d, draggedId }) => {
+    // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
+    onRender.current?.();
     const { inputs, axis } = state;
     const figures = contractFigures(inputs, options);
     const rows = positionDates(figures, asOf);
@@ -978,6 +982,18 @@ function firstHandle(o: Obligation, i: number): string {
   return o.satisfied.kind === "at" ? `at-${i}` : o.satisfied.kind === "over" ? `start-${i}` : `progress-${i}-0`;
 }
 
+/** Whether two findings draw the same squiggle: the same code, severity and message on the same part. */
+const drawnAlike = (a: Diagnostic, b: Diagnostic) =>
+  a.code === b.code && a.severity === b.severity && a.message === b.message && a.target.account === b.target.account && a.target.entry === b.target.entry && a.target.line === b.target.line;
+
+/** The findings given, or the list the last render returned when it would draw the same squiggles. */
+function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
+  const kept = useRef(next);
+  const was = kept.current;
+  if (was.length !== next.length || was.some((f, i) => !drawnAlike(f, next[i]!))) kept.current = next;
+  return kept.current;
+}
+
 /**
  * A contract with a customer as the five steps of ASC 606, side by side
  * (stacked on a phone): the contract; its performance obligations and how
@@ -1001,12 +1017,17 @@ export function ContractRevenue(props: ContractRevenueProps) {
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(wrapper);
+  // Read on each draw; a ref, so a new callback doesn't make the drawing new.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
 
-  const findings = useMemo(() => {
+  const found = useMemo(() => {
     if (!showDiagnostics) return [];
     if (props.diagnostics) return props.diagnostics.filter((f) => f.target.source && f.target.source.from >= model.source.from && f.target.source.to <= model.source.to);
     return diagnoseModels([model], { chart: [], entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: 0 } } satisfies Book, settings);
   }, [showDiagnostics, props.diagnostics, model, settings]);
+  // The same list while it draws the same squiggle, so a change to the file's other findings doesn't redraw the contract.
+  const findings = useSameFindings(found);
   const axis = useMemo(() => axisFor(inputs, options), [inputs, options]);
   const figures = useMemo(() => contractFigures(inputs, options), [inputs, options]);
   const g = layout(maxWidth, inputs, axis.yearEnds.length + 2);
@@ -1040,10 +1061,15 @@ export function ContractRevenue(props: ContractRevenueProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable, onRender),
     [maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<CState>(() => ({ inputs, axis }), [inputs, axis]);
+  // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
+  const onDropState = useLatest((s: CState) => {
+    if (s.inputs !== inputs) onChange?.(s.inputs);
+  });
+  const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
   const label = `Revenue from the contract, ${name}`;
   const tables = <Tables name={name} inputs={inputs} figures={figures} asOf={asOf} />;
 
@@ -1066,10 +1092,8 @@ export function ContractRevenue(props: ContractRevenueProps) {
             state={state}
             width={g.width}
             height={g.height}
-            onDropState={(s) => {
-              if (s.inputs !== inputs) onChange?.(s.inputs);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={onDropState}
+            onDragStatus={onRendererStatus}
           />
           {tables}
         </div>

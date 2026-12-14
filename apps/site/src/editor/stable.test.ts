@@ -73,6 +73,13 @@ describe("sameContent", () => {
     expect(sameContent({ source: { from: 1, to: 2 } }, { source: undefined })).toBe(false);
   });
 
+  it("ignores sources given as a list of positions, one for each year of a model", () => {
+    const pretax = (at: number, second = 200) => ({ values: [100, second], sources: [{ from: at, to: at + 3 }, { from: at + 4, to: at + 7 }] });
+    expect(sameContent(pretax(10), pretax(40))).toBe(true);
+    expect(sameContent(pretax(10), pretax(40, 201))).toBe(false);
+    expect(sameContent({ sources: [{ from: 1, to: 2 }, "b"] }, { sources: [{ from: 1, to: 2 }, "c"] })).toBe(false);
+  });
+
   it("compares functions and other objects by identity", () => {
     const f = () => 1;
     expect(sameContent({ f }, { f })).toBe(true);

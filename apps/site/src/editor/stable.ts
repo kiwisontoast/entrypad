@@ -21,11 +21,10 @@ function isPosition(value: unknown): boolean {
   return isPosition(v.line) && isPosition(v.account) && (v.amount === undefined || isPosition(v.amount));
 }
 
-/** Whether a value is positions only: a position, or a record of them, as a model block's `sources`. */
+/** Whether a value is positions only: a position, or a record or list of them, as a model block's `sources` (a list has one per year, say). */
 function isPositions(value: unknown): boolean {
   if (isPosition(value)) return true;
-  if (!isPlain(value)) return false;
-  const values = Object.values(value);
+  const values = Array.isArray(value) ? value : isPlain(value) ? Object.values(value) : [];
   return values.length > 0 && values.every(isPositions);
 }
 

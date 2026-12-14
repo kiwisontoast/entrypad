@@ -14,6 +14,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -341,6 +342,7 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<TState> {
   const { rateStep } = taxSettings(settings);
   const cache = new WeakMap<DeferredTaxInputs, DeferredTaxResult>();
@@ -350,6 +352,8 @@ function makeDraggable(
     return r;
   };
   return ({ state, d, draggedId }) => {
+    // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
+    onRender.current?.();
     const { inputs, axis, selected } = state;
     const result = resultOf(inputs);
     const ys = result.years;
@@ -889,6 +893,18 @@ function ScreenReaderTable({ result, name }: { result: DeferredTaxResult; name: 
 const DEFAULTS = defaultSettings();
 const EMPTY_BOOK: Book = { chart: [], entries: [], settings: { standard: "us-gaap", currency: "USD", decimals: 0 } };
 
+/** Whether two findings draw the same squiggle: the same code, severity and message on the same part. */
+const drawnAlike = (a: Diagnostic, b: Diagnostic) =>
+  a.code === b.code && a.severity === b.severity && a.message === b.message && a.target.account === b.target.account && a.target.entry === b.target.entry && a.target.line === b.target.line;
+
+/** The findings given, or the list the last render returned when it would draw the same squiggles. */
+function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
+  const kept = useRef(next);
+  const was = kept.current;
+  if (was.length !== next.length || was.some((f, i) => !drawnAlike(f, next[i]!))) kept.current = next;
+  return kept.current;
+}
+
 /**
  * A `deferred-tax` block year by year: the tax rates with the base rate and
  * each rate change; for a linked asset, book against tax depreciation with
@@ -913,15 +929,20 @@ export function DeferredTax(props: DeferredTaxProps) {
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(wrapper);
+  // Read on each draw; a ref, so a new callback doesn't make the drawing new.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const count = inputs.lastYear - inputs.firstYear + 1;
   const [chosen, setChosen] = useState(() => clamp((props.year ?? inputs.firstYear) - inputs.firstYear, 0, count - 1));
   const selected = clamp(chosen, 0, count - 1);
 
-  const findings = useMemo(() => {
+  const found = useMemo(() => {
     if (!showDiagnostics) return [];
     if (props.diagnostics) return props.diagnostics.filter((f) => f.target.source && f.target.source.from >= model.source.from && f.target.source.to <= model.source.to);
     return diagnoseModels([model], book ?? EMPTY_BOOK, settings);
   }, [showDiagnostics, props.diagnostics, model, book, settings]);
+  // The same list while it draws the same squiggle, so a change to the file's other findings doesn't redraw the block.
+  const findings = useSameFindings(found);
   const result = useMemo(() => deferredTax(inputs, book, settings), [inputs, book, settings]);
   const axis = useMemo(() => axisFor(result), [result]);
   const { rateStep } = taxSettings(settings);
@@ -982,10 +1003,15 @@ export function DeferredTax(props: DeferredTaxProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable, onRender),
     [maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<TState>(() => ({ inputs, axis, selected }), [inputs, axis, selected]);
+  // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
+  const onDropState = useLatest((s: TState) => {
+    if (s.inputs !== inputs) onChange?.(s.inputs);
+  });
+  const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
   const label = `Deferred tax, ${name}`;
   const table = <ScreenReaderTable result={result} name={name} />;
 
@@ -1028,10 +1054,8 @@ export function DeferredTax(props: DeferredTaxProps) {
             state={state}
             width={g.width}
             height={g.height}
-            onDropState={(s) => {
-              if (s.inputs !== inputs) onChange?.(s.inputs);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={onDropState}
+            onDragStatus={onRendererStatus}
           />
           {table}
         </div>

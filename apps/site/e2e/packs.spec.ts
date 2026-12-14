@@ -436,6 +436,29 @@ test.describe("intermediate visuals in the editor and the embed player", () => {
     await expect(statement).not.toContainText("Operating Lease Right-of-Use Asset");
   });
 
+  test("a line typed above everything redraws none of the four, and a contract's hint stays under its title", async ({ page }) => {
+    // The stairs' bonus has two outcomes but names the expected value, so the contract has a hint.
+    const hinted = copperline.replace('variable "Early finish bonus" 2,000 70%', 'variable "Early finish bonus" 2,000 70% method expected-value');
+    await openEditor(page, hinted);
+    await page.locator("#contract-pick").selectOption({ label: "Mill stairs and railings" });
+    await expect(page.locator("#dx-contract")).toHaveCount(1);
+    for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("svg").first()).toBeVisible();
+    const renders = () => page.evaluate(() => window.__editor.renders());
+    // Long enough for a visual to have redrawn, had it been going to.
+    const settle = () => page.waitForTimeout(700);
+    await settle();
+    const start = await renders();
+    for (const name of ["lease", "bond", "deferred-tax", "contract"]) expect(start[name], name).toBeGreaterThan(0);
+    // Typed as a reader would, at the start of the text.
+    await page.evaluate(() => window.__editor.select(0, 0));
+    await page.keyboard.type("; A note above everything\n");
+    await expect.poll(() => editorText(page)).toMatch(/^; A note above everything\n/);
+    await settle();
+    const after = await renders();
+    for (const name of ["lease", "bond", "deferred-tax", "contract"]) expect(after[name], name).toBe(start[name]);
+    await expect(page.locator("#dx-contract")).toHaveCount(1);
+  });
+
   test("the embed player draws a lease stepping through the entries, and a contract without", async ({ page }) => {
     await page.goto(embedUrl(copperline, "?visual=lease"));
     await page.waitForFunction(() => window.__embed !== undefined);

@@ -16,6 +16,7 @@ import {
   useFindings,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   viewBook,
   VisualShell,
 } from "@entrypad/react";
@@ -388,9 +389,12 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   settings: EntrypadSettings,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<BState> {
   const { dayCount, rateStep } = bondSettings(settings);
   return ({ state, d, draggedId }) => {
+    // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
+    onRender.current?.();
     const book = state.book;
     const bond = bondsOf(book).find((b) => b.id === state.bondId);
     const s = bond && bondSchedule(bond, { method: state.method, dayCount });
@@ -834,6 +838,9 @@ export function BondSchedule(props: BondScheduleProps) {
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(wrapper);
+  // Read on each draw; a ref, so a new callback doesn't make the drawing new.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
 
   const schedule = useMemo(() => (bond ? bondSchedule(bond, { method, dayCount }) : undefined), [bond, method, dayCount]);
   const axis = useMemo(() => (bond ? axisFor(bond, schedule, method) : { months: 24, lo: 0, hi: 100, barTop: 100 }), [bond, schedule, method]);
@@ -867,10 +874,15 @@ export function BondSchedule(props: BondScheduleProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings),
+    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings, onRender),
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings],
   );
   const state = useMemo<BState | undefined>(() => (bond ? { book, bondId: bond.id, method, axis } : undefined), [book, bond, method, axis]);
+  // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
+  const onDropState = useLatest((s: BState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
   if (!bond || !state || !schedule) {
     return (
@@ -935,10 +947,8 @@ export function BondSchedule(props: BondScheduleProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(s) => {
-              if (s.book !== book) onBookChange?.(s.book);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={onDropState}
+            onDragStatus={onRendererStatus}
           />
           <ScreenReaderTable s={schedule} />
         </div>

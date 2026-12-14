@@ -16,6 +16,7 @@ import {
   useFindings,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   viewBook,
   VisualShell,
 } from "@entrypad/react";
@@ -389,8 +390,11 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   opts: LeaseSettings,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<LState> {
   return ({ state, d, draggedId }) => {
+    // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
+    onRender.current?.();
     const book = state.book;
     const lease = leasesOf(book).find((l) => l.id === state.leaseId && fitsLease(l));
     if (!lease) return <g />;
@@ -834,6 +838,9 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const editable = onBookChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(wrapper);
+  // Read on each draw; a ref, so a new callback doesn't make the drawing new.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
 
   // The scales follow the lease as it was when the drawing settled, so they hold still while a handle moves.
   const leaseKey = lease ? JSON.stringify({ ...lease, source: undefined }) : "";
@@ -879,10 +886,15 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts),
+    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, onRender),
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts],
   );
   const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis } : undefined), [book, lease, grain, axis]);
+  // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
+  const onDropState = useLatest((s: LState) => {
+    if (s.book !== book) onBookChange?.(s.book);
+  });
+  const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
   if (!lease || !state) {
     return (
@@ -951,10 +963,8 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(next) => {
-              if (next.book !== book) onBookChange?.(next.book);
-            }}
-            onDragStatus={(st) => report(st.type)}
+            onDropState={onDropState}
+            onDragStatus={onRendererStatus}
           />
           {table}
         </div>
