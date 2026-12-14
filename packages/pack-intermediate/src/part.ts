@@ -1,12 +1,4 @@
-import type { Account, Pack } from "@entrypad/core";
-
-/**
- * A pack with the accounts it adds to the default chart (decision 31,
- * `Pack.accounts`, which core gains on the `core-groundwork` branch for
- * 0.2.0). Until this branch is rebased onto it, the field is spelled out
- * here; afterwards this type is simply `Pack`.
- */
-export type PackWithAccounts = Pack & { accounts?: readonly Account[] };
+import type { KeywordReader, Pack, ReadContext, SourceRange } from "@entrypad/core";
 
 /**
  * One area of the intermediate pack (leases, bonds, deferred tax, revenue):
@@ -17,16 +9,31 @@ export type PackWithAccounts = Pack & { accounts?: readonly Account[] };
  * Adapted from the finance pack's helper of the same name, which that pack
  * doesn't export, with accounts added. Both can give way to one in core.
  */
-export type PackPart = Omit<PackWithAccounts, "id">;
+export type PackPart = Omit<Pack, "id">;
 
 const LISTS = ["accounts", "settings", "checks", "blocks", "directives", "visuals", "bookRules", "modelRules"] as const;
 
 /** Joins parts into one pack, keeping each list in part order. */
-export function joinParts(id: string, parts: readonly PackPart[]): PackWithAccounts {
-  const pack: PackWithAccounts = { id };
+export function joinParts(id: string, parts: readonly PackPart[]): Pack {
+  const pack: Pack = { id };
   for (const key of LISTS) {
     const items = parts.flatMap((p) => (p[key] ?? []) as readonly unknown[]);
     if (items.length) (pack as unknown as Record<string, unknown>)[key] = items;
   }
   return pack;
+}
+
+/**
+ * Stands in for an area's reader until that area is built: the keyword is
+ * registered (so a line with a quoted name after it is the area's, and a
+ * posting such as `Lease Liability 1,000` stays a posting), and the line is
+ * flagged as not read yet. Each area replaces it with its real `read`.
+ */
+export function notReadYet(keyword: KeywordReader, what: string) {
+  return (line: { from: number; start: number; end: number } | { header: { from: number; start: number; end: number } }, context: ReadContext): undefined => {
+    const l = "header" in line ? line.header : line;
+    const source: SourceRange = { from: l.from + l.start, to: l.from + l.end };
+    context.report({ code: "unreadable-line", message: `${what} aren't read yet: this part of the intermediate pack is still being built (${keyword.keyword})`, target: { source } });
+    return undefined;
+  };
 }

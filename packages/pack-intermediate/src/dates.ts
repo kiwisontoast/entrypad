@@ -4,6 +4,8 @@
  * (`2026-01-31`); nothing here reads the time zone.
  */
 
+import { daysInMonth } from "@entrypad/core";
+
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Year, month (1 to 12) and day of an ISO date. Throws on anything else. */
@@ -19,12 +21,8 @@ export function isoDate(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-
-/** Days in a month, `month` from 1 to 12. */
-export function daysInMonth(year: number, month: number): number {
-  return month === 2 ? (isLeap(year) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
-}
+/** Days in a month, `month` from 1 to 12: core's, re-exported so the areas take every date helper from here. */
+export { daysInMonth };
 
 export function isLastDayOfMonth(iso: string): boolean {
   const { year, month, day } = dateParts(iso);

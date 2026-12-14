@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { defaultSettings, getSetting, isValidSetting, registerPack, settingSpecs, unregisterPack } from "@entrypad/core";
 import { financePack } from "@entrypad/pack-finance";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { intermediatePack } from "./index.js";
+import { intermediateAccounts, intermediatePack } from "./index.js";
 import { fraction, roundHalfUp } from "./rates.js";
 
 const doc = readFileSync(new URL("../../../docs/intermediate.md", import.meta.url), "utf8");
@@ -58,6 +58,12 @@ describe("docs/intermediate.md", () => {
     for (const key of fileKeys) expect(doc, key).toContain(`\`${key}\``);
     const documented = [...doc.matchAll(/^\| `([a-z]+\.[A-Za-z]+)` \|/gm)].map((m) => m[1]);
     for (const key of documented) expect(fileKeys, key).toContain(key);
+  });
+
+  it("lists every account the pack adds, with its aliases", () => {
+    for (const a of intermediateAccounts) {
+      for (const name of [a.name, ...(a.aliases ?? [])]) expect(doc, name).toContain(`\`${name}\``);
+    }
   });
 
   it("lists every check's code", () => {

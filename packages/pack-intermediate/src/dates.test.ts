@@ -1,3 +1,4 @@
+import { paymentDate } from "@entrypad/pack-finance";
 import { describe, expect, it } from "vitest";
 import { actualDays, addMonths, dateParts, days360, daysInMonth, isLastDayOfMonth, periodDate } from "./dates.js";
 
@@ -60,5 +61,15 @@ describe("dates", () => {
     // An end on the 30th of a 30-day month stays the 30th (see the note in dates.ts).
     expect(days360("2026-01-01", "2026-04-30")).toBe(119);
     expect(days360("2026-07-01", "2026-01-01")).toBe(-180);
+  });
+
+  it("agrees with the loan's payment dates, monthly and yearly, from every day of a leap year and the year after", () => {
+    for (let day = 0; day < 366 + 365; day++) {
+      const from = new Date(Date.UTC(2028, 0, 1 + day)).toISOString().slice(0, 10);
+      for (let k = 0; k <= 60; k++) {
+        expect(periodDate(from, k, 1), `${from} plus ${k} months`).toBe(paymentDate(from, k, "monthly"));
+        if (k <= 30) expect(periodDate(from, k, 12), `${from} plus ${k} years`).toBe(paymentDate(from, k, "annually"));
+      }
+    }
   });
 });
