@@ -75,6 +75,58 @@ const terminalShare: Rule<ModelSubject> = {
   },
 };
 
+/** Cents as a sentence writes them: -$1,234.56. */
+const dollars = (amount: number) => `${amount < 0 ? "-" : ""}$${formatCents(Math.abs(amount), 2)}`;
+
+/**
+ * A negative terminal value: the years after the last are valued as a loss
+ * that runs forever, from negative free cash flow in the final year (a
+ * perpetuity) or negative EBITDA (an exit multiple).
+ */
+const negativeTerminal: Rule<ModelSubject> = {
+  code: "terminal-value-negative",
+  severity: "hint",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    if (!m || unlinked(m, subject)) return [];
+    const result = valued(m, subject.book, settings);
+    const { terminal } = result;
+    const last = result.years[result.years.length - 1];
+    if (result.tooLarge || !last || terminal.value === undefined || terminal.value >= 0) return [];
+    const perpetuity = terminal.method === "perpetuity";
+    const source = m.sources[perpetuity ? "terminal-growth" : "multiple"];
+    const message = perpetuity
+      ? `Free cash flow in ${last.year} is ${dollars(last.fcf)}, so the terminal value is ${dollars(terminal.value)}: the model has the business losing cash every year after ${last.year}. A business that never turns cash positive is more likely to be sold or closed, so the valuation is doubtful.`
+      : `EBITDA in ${last.year} is ${dollars(terminal.ebitda ?? last.ebitda)}, so the exit multiple gives a terminal value of ${dollars(terminal.value)}. A multiple of negative earnings isn't a price a buyer would pay, so the valuation is doubtful.`;
+    return [{ message, target: { source: source ?? subject.model.source } }];
+  },
+};
+
+/**
+ * Negative free cash flow in the final year while the terminal value isn't
+ * negative: an exit multiple of positive EBITDA values a business that is
+ * still using cash.
+ */
+const negativeFinalYear: Rule<ModelSubject> = {
+  code: "final-cash-flow-negative",
+  severity: "hint",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    if (!m || unlinked(m, subject)) return [];
+    const result = valued(m, subject.book, settings);
+    const { terminal } = result;
+    const last = result.years[result.years.length - 1];
+    // A perpetuity of a negative cash flow is itself negative, which the other hint reports.
+    if (result.tooLarge || !last || last.fcf >= 0 || terminal.method !== "multiple" || terminal.value === undefined || terminal.value < 0) return [];
+    return [
+      {
+        message: `Free cash flow in ${last.year} is ${dollars(last.fcf)}, yet the exit multiple values the business at ${dollars(terminal.value)} on its EBITDA. A terminal value assumes the business has settled by its final year, and one still using cash hasn't, so the valuation is doubtful.`,
+        target: { source: m.sources.multiple ?? subject.model.source },
+      },
+    ];
+  },
+};
+
 /** A figure beyond what Entrypad can show exactly (more than `MAX_CENTS`). */
 const tooLarge: Rule<ModelSubject> = {
   code: "model-too-large",
@@ -147,4 +199,4 @@ const baseYearGap: Rule<ModelSubject> = {
   },
 };
 
-export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, shortBaseYear, baseYearGap, tooLarge];
+export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, negativeTerminal, negativeFinalYear, shortBaseYear, baseYearGap, tooLarge];

@@ -112,7 +112,19 @@ describe("nudgeModel", () => {
   it("keeps rates within their limits", () => {
     expect(nudgeModel({ ...model.data, tax: 5 }, "tax", -1).tax).toBe(0);
     // A one-rate list applies to every year, so its first point moves them all.
-    expect(nudgeModel(model.data, "margin.0", -1000).margin).toEqual([0]);
+    expect(nudgeModel(model.data, "margin.0", -3000).margin).toEqual([-10_000]);
+  });
+  it("takes the operating margin and working capital below zero, as the text can", () => {
+    expect(nudgeModel(model.data, "margin.0", -1000).margin).toEqual([-8500]);
+    expect(nudgeModel(model.data, "working-capital", -200).workingCapital).toBe(-1000);
+    expect(nudgeModel(model.data, "working-capital", -2000).workingCapital).toBe(-10_000);
+  });
+  it("never pulls a value written beyond a limit back to the limit in one step", () => {
+    const deep = { ...model.data, margin: [-15_000], workingCapital: 12_000 };
+    expect(nudgeModel(deep, "margin.0", 1).margin).toEqual([-14_990]);
+    expect(nudgeModel(deep, "margin.0", -1).margin).toEqual([-15_000]);
+    expect(nudgeModel(deep, "working-capital", -1).workingCapital).toBe(11_990);
+    expect(nudgeModel(deep, "working-capital", 1).workingCapital).toBe(12_000);
   });
   it("moves one year's growth, filling out the list", () => {
     expect(nudgeModel(model.data, "growth.3", 10).growth).toEqual([800, 800, 800, 900]);
@@ -168,6 +180,133 @@ ${LINKED}`);
   it("shares one line when both moved the same way", () => {
     const bk = { name: "", revenue: 0, operatingIncome: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 100 };
     expect(label(statementLines(year(), false, 2500, bk, false, 900, 1))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
+  });
+});
+
+describe("a loss year's statement", () => {
+  const lines = (text: string, bk?: Parameters<typeof statementLines>[3], at = 0, narrow = false) => {
+    const { model, result } = read(text);
+    const year = dcf(model, result.book, result.resolved).years[at]!;
+    return statementLines(year, false, model.data.tax, bk, narrow, 1200, at + 1)
+      .filter((l) => ["ebit", "tax", "nopat", "nwc"].includes(l.id))
+      .map((l) => [l.label, l.amount]);
+  };
+
+  it("names an operating loss and a net operating loss, with no tax: the loss is carried forward", () => {
+    // 2027 as docs/finance.md works it: a loss of 312,000, no tax, and working capital down 36,000.
+    expect(lines(dcfCases[4]!.text)).toEqual([
+      ["Operating loss (EBIT)", -31_200_000],
+      ["No taxes: loss carried forward", 0],
+      ["Net operating loss after tax", -31_200_000],
+      ["Decrease in working capital", 3_600_000],
+    ]);
+  });
+
+  it("names the loss carried forward that a later year's tax is reduced by", () => {
+    // 2029 offsets 62,400 of its 78,000, so tax is 21% of 15,600.
+    expect(lines(dcfCases[4]!.text, undefined, 2)[1]).toEqual(["Taxes at 21%, after 62,400.00 of loss carryforward", -327_600]);
+    expect(lines(dcfCases[4]!.text, undefined, 2, true)[1]).toEqual(["Taxes, after loss carryforward", -327_600]);
+  });
+
+  it("names a tax benefit with dcf.losses benefit", () => {
+    expect(lines(`set dcf.losses benefit
+
+${dcfCases[4]!.text}`)[1]).toEqual(["Tax benefit at 21%", 6_552_000]);
+  });
+
+  it("names a profitable year as before", () => {
+    expect(lines(PLAN)).toEqual([
+      ["Operating income (EBIT)", 19_440_000],
+      ["Taxes at 25%", -4_860_000],
+      ["Net operating profit after tax", 14_580_000],
+      ["Increase in working capital", -960_000],
+    ]);
+  });
+
+  it("calls the line operating income (loss) when the book's base year and the projected year differ in sign", () => {
+    const bk = { name: "", revenue: 0, operatingIncome: 500_000, da: 0, capex: 0, nwc: 0, deltaNwc: 0 };
+    expect(lines(dcfCases[4]!.text, bk)[0]).toEqual(["Operating income (loss)", -31_200_000]);
+    expect(lines(dcfCases[4]!.text, { ...bk, operatingIncome: -500_000 })[0]).toEqual(["Operating loss (EBIT)", -31_200_000]);
+  });
+});
+
+describe("negative figures, drawn below zero", () => {
+  const FRESH = dcfCases[4]!.text;
+  // The margin left at -12%: 2031's free cash flow is -469,507.58, so the terminal value is negative.
+  const LOSING = FRESH.replace("operating-margin -12% -5% 2% 8% 12%", "operating-margin -12%");
+  const draw = (text: string) => {
+    const { model, result } = read(text);
+    return renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender maxWidth={760} />);
+  };
+  const num = "(-?[\\d.]+)";
+  /** A translate as the markup writes it: "translate(12,34.5) ", a space after. */
+  const tr = `translate\\(${num},${num}\\)\\s*`;
+  /** The markup of an element, up to the next element with an id. */
+  const part = (html: string, id: string) => {
+    const at = html.indexOf(`id="${id}"`);
+    expect(at, id).toBeGreaterThan(-1);
+    const next = html.indexOf(' id="', at + id.length + 5);
+    return html.slice(at, next < 0 ? undefined : next);
+  };
+  /** The nth rect of an element: its top and bottom. */
+  const rect = (markup: string, n: number) => {
+    const all = [...markup.matchAll(new RegExp(`<rect transform="${tr}" width="${num}" height="${num}"`, "g"))];
+    const m = all[n]!;
+    return { top: Number(m[2]), bottom: Number(m[2]) + Number(m[4]), height: Number(m[4]) };
+  };
+  /** The nth text of an element: its baseline and words. */
+  const text = (markup: string, n: number) => {
+    const m = [...markup.matchAll(new RegExp(`<text transform="${tr}"[^>]*>([^<]*)<`, "g"))][n]!;
+    return { y: Number(m[2]), words: m[3] };
+  };
+
+  it("hangs a negative terminal value and its present value below the zero line, labelled beneath", () => {
+    const html = draw(LOSING);
+    const zero = Number(new RegExp(`<line x1="${num}" x2="${num}" y1="${num}"`).exec(part(html, "dcf-tv"))![3]);
+    for (const id of ["dcf-tv-value", "dcf-tv-pv"]) {
+      const bar = rect(part(html, id), 0);
+      const label = text(part(html, id), 0);
+      expect(bar.top, id).toBeCloseTo(zero, 5);
+      expect(bar.height, id).toBeGreaterThan(20);
+      expect(label.y, id).toBeGreaterThan(bar.bottom);
+    }
+    expect(text(part(html, "dcf-tv-value"), 0).words).toBe("(6,324,634.11)");
+  });
+
+  it("labels a negative free cash flow beneath its bar, and a positive one above", () => {
+    const html = draw(FRESH);
+    const loss = part(html, "dcf-bar-0");
+    expect(text(loss, 0).words).toBe("(302,000.00)");
+    expect(text(loss, 0).y).toBeGreaterThan(rect(loss, 1).bottom);
+    const gain = part(html, "dcf-bar-4");
+    expect(text(gain, 0).words).toBe("436,190.66");
+    expect(text(gain, 0).y).toBeLessThan(rect(gain, 1).top);
+  });
+
+  it("labels a negative enterprise value and equity value beneath their bars", () => {
+    const html = draw(LOSING);
+    for (const id of ["dcf-bridge-ev", "dcf-bridge-equity"]) {
+      const markup = part(html, id);
+      expect(text(markup, 0).words, id).toMatch(/^\(/);
+      expect(text(markup, 0).y, id).toBeGreaterThan(rect(markup, 1).bottom);
+    }
+  });
+
+  it("explains a perpetuity whose first year is taxed afresh, the final year having used losses carried forward", () => {
+    const html = draw(FRESH);
+    expect(html).toContain("the 2032 free cash flow, 418,564.47 (the 2031 cash flow before tax, grown once more, then taxed at 21%)");
+    const short = draw(FRESH.replace("2027..2031", "2027..2029").replace("growth 30% 25% 20% 12% 6%", "growth 30% 25% 20%").replace("-12% -5% 2% 8% 12%", "-12% -5% 2%"));
+    expect(short).toContain("the 2030 free cash flow, 76,592.10 (the 2029 cash flow before tax, grown once more, then taxed at 21% after 63,960.00 of loss carryforward)");
+  });
+
+  it("draws the operating margin's points below the rates chart's zero line, which always has a tick", () => {
+    const html = draw(FRESH);
+    const zero = Number(new RegExp(`<g transform="translate\\(0,${num}\\)\\s*"><line [^>]*></line><text [^>]*>0%<`).exec(part(html, "dcf-rates-chart"))![1]);
+    const point = (i: number) => Number(new RegExp(`id="dcf-point-margin-${i}" transform="${tr}"`).exec(html)![2]);
+    expect(html).toContain("Operating margin in 2027, -12%");
+    expect(point(0)).toBeGreaterThan(zero);
+    expect(point(1)).toBeGreaterThan(zero);
+    expect(point(2)).toBeLessThan(zero);
   });
 });
 

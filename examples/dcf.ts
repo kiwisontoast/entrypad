@@ -13,6 +13,11 @@
  * FCF = EBIT * (1 - tax) + revenue * d&a - revenue * capex - (NWC_t - NWC_(t-1))
  * with NWC = revenue * working capital; PV = FCF / (1 + wacc)^t (mid-year:
  * ^(t - 0.5)); TV = FCF_n * (1 + g) / (wacc - g) or multiple * (EBIT_n + D&A_n);
+ * with losses carried forward, a loss year's tax is 0 and later tax is
+ * (EBIT - MIN(carried, ROUNDDOWN(80% * EBIT, 2))) * tax (from 2021; before,
+ * the whole of EBIT can be offset), and the perpetuity's first cash
+ * flow is (FCF_n + tax_n) * (1 + g) less the tax on EBIT_n * (1 + g) after
+ * whatever loss is left;
  * EV = SUM(PV) + TV / (1 + wacc)^n (a mid-year perpetuity: ^(n - 0.5)).
  */
 
@@ -81,6 +86,10 @@ export interface DcfCase {
     shares?: number;
     midYear: boolean;
     method: "perpetuity" | "multiple";
+    /** How a loss year is taxed (`dcf.losses`), carried forward unless given. */
+    losses?: "carryforward" | "benefit";
+    /** Basis points of a year's income a loss carried forward can offset (`dcf.lossLimit`), 8000 unless given. */
+    lossLimit?: number;
   };
 }
 
@@ -121,26 +130,47 @@ export function expectedDcf(c: DcfCase, base?: { revenue: number; nwc: number })
   let pvTotal = 0n;
   let lastFcf = 0n;
   let lastEbitda = 0n;
+  let lastEbit = 0n;
   const halfStep = root(onePlus(m.wacc));
+  // The loss carried forward, and the tax on a year's operating income after it.
+  let carried = 0n;
+  let lastTax = 0n;
+  const taxOf = (ebit: Scaled, year: number): Scaled => {
+    if (m.losses === "benefit") return times(ebit, ofBp(m.tax));
+    if (ebit <= 0n) {
+      carried -= ebit;
+      return 0n;
+    }
+    // From 2021 the limit's share of income, rounded down to the cent; before, all of it.
+    const most = year < 2021 ? ebit : (times(ebit, ofBp(m.lossLimit ?? 8000)) / SCALE) * SCALE;
+    const used = carried < most ? carried : most;
+    carried -= used;
+    return times(ebit - used, ofBp(m.tax));
+  };
   for (let i = 0; i < n; i++) {
     revenue = times(revenue, onePlus(at(m.growth, i)));
     const ebit = times(revenue, ofBp(at(m.margin, i)));
     const da = times(revenue, ofBp(m.da));
     const capex = times(revenue, ofBp(m.capex));
     const nwc = times(revenue, ofBp(m.workingCapital));
-    const fcf = times(ebit, SCALE - ofBp(m.tax)) + da - capex - (nwc - nwcBefore);
+    const tax = taxOf(ebit, m.firstYear + i);
+    const fcf = ebit - tax + da - capex - (nwc - nwcBefore);
     nwcBefore = nwc;
     let growth = power(onePlus(m.wacc), i + 1);
     if (m.midYear) growth = over(growth, halfStep);
     pvTotal += over(fcf, growth);
     years.push({ year: m.firstYear + i, revenue: toCents(revenue), ebit: toCents(ebit), fcf: toCents(fcf) });
     lastFcf = fcf;
+    lastTax = tax;
+    lastEbit = ebit;
     lastEbitda = ebit + da;
   }
   let tv: Scaled;
   let tvGrowth = power(onePlus(m.wacc), n);
   if (m.method === "perpetuity") {
-    tv = over(times(lastFcf, onePlus(m.terminalGrowth!)), ofBp(m.wacc) - ofBp(m.terminalGrowth!));
+    const grow = onePlus(m.terminalGrowth!);
+    const next = times(lastFcf + lastTax, grow) - taxOf(times(lastEbit, grow), m.lastYear + 1);
+    tv = over(next, ofBp(m.wacc) - ofBp(m.terminalGrowth!));
     if (m.midYear) tvGrowth = over(tvGrowth, halfStep);
   } else {
     tv = (lastEbitda * BigInt(m.multiple!)) / 100n;
@@ -192,6 +222,44 @@ net-debt 300,000
 shares 100,000
 `;
 
+/**
+ * Operating losses in the first two years, carried forward against the
+ * income after them, and working capital below zero: the business collects
+ * from its customers before it pays its suppliers, so growth releases cash.
+ */
+const freshCrate: DcfCase = {
+  name: "Operating losses and negative working capital",
+  text: `model "Fresh Crate DCF" years 2027..2031
+revenue 2,000,000 growth 30% 25% 20% 12% 6%
+operating-margin -12% -5% 2% 8% 12%
+tax 21%
+d&a 3% of revenue
+capex 4% of revenue
+working-capital -6% of revenue
+wacc 12%
+terminal growth 2.5%
+net-debt -150,000
+shares 500,000
+`,
+  inputs: {
+    firstYear: 2027,
+    lastYear: 2031,
+    revenue: 200_000_000,
+    growth: [3000, 2500, 2000, 1200, 600],
+    margin: [-1200, -500, 200, 800, 1200],
+    tax: 2100,
+    da: 300,
+    capex: 400,
+    workingCapital: -600,
+    wacc: 1200,
+    terminalGrowth: 250,
+    netDebt: -15_000_000,
+    shares: 500_000,
+    midYear: false,
+    method: "perpetuity",
+  },
+};
+
 /** The models the golden tests read, with their assumptions written out independently of the parser. */
 export const dcfCases: DcfCase[] = [
   { name: "The plan's example", text: PLAN_TEXT, inputs: plan },
@@ -233,4 +301,6 @@ net-debt -71,157.17
       method: "perpetuity",
     },
   },
+  freshCrate,
+  { ...freshCrate, name: "Operating losses taxed as a benefit", set: ["set dcf.losses benefit"], inputs: { ...freshCrate.inputs, losses: "benefit" } },
 ];

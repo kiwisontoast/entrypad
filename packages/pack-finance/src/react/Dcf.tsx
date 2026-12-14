@@ -108,6 +108,9 @@ function chipLimits(key: ChipKey): [number, number] {
       return [1, 10_000];
     case "wacc":
       return [0, 5_000];
+    // Below zero for a business that collects from its customers before it pays its suppliers.
+    case "working-capital":
+      return [-10_000, 10_000];
     default:
       return [0, 10_000];
   }
@@ -115,6 +118,9 @@ function chipLimits(key: ChipKey): [number, number] {
 
 const showChip = (key: ChipKey, value: number) => (key === "multiple" ? formatMultiple(value) : formatPercent(value));
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Moves from `now` to `to` within the limits, never pulling a value written beyond them back to the limit in one go. */
+const within = (now: number, to: number, lo: number, hi: number) => clamp(to, Math.min(lo, now), Math.max(hi, now));
 
 /**
  * The inputs with one handle moved by a number of steps (the arrow keys),
@@ -126,14 +132,15 @@ export function nudgeModel(inputs: DcfInputs, handle: HandleKey, steps: number, 
     const [series, at] = handle.split(".") as ["growth" | "margin", string];
     const year = Number(at);
     const now = yearValue(inputs[series], year);
-    const lo = series === "growth" ? -9_900 : 0;
-    return withYearRate(inputs, series, year, clamp(now + steps * step, lo, 10_000));
+    // Growth stays above -100%; a margin can be a loss as large as revenue.
+    const lo = series === "growth" ? -9_900 : -10_000;
+    return withYearRate(inputs, series, year, within(now, now + steps * step, lo, 10_000));
   }
   const key = handle as ChipKey;
   const now = chipValue(inputs, key);
   if (now === undefined) return inputs;
   const [lo, hi] = chipLimits(key);
-  return withChip(inputs, key, clamp(now + steps * step, lo, hi));
+  return withChip(inputs, key, within(now, now + steps * step, lo, hi));
 }
 
 // ---------------------------------------------------------------------------
@@ -151,7 +158,7 @@ interface Frame {
   /** The free cash flow bars, in cents. */
   fcf: { lo: number; hi: number };
   /** The terminal value bars, in cents. */
-  tv: number;
+  tv: { lo: number; hi: number };
   /** The value bridge, in cents. */
   bridge: { lo: number; hi: number };
   /** The assumptions the sensitivity grid is centered on: the model's own, not a drag's. */
@@ -273,6 +280,21 @@ function niceCeil(n: number): number {
 
 const span = (lo: number, hi: number) => ({ lo: lo < 0 ? -niceCeil(-lo) : 0, hi: Math.max(niceCeil(hi), 100) });
 
+/**
+ * A chart's scale for figures from `min` to `max`, with room beyond them for
+ * the labels: `headroom` more above and below, and below a negative figure at
+ * least an eighth of the chart's height, so the label under its bar stays
+ * clear of the names along the bottom however small the bar is.
+ */
+function scale(min: number, max: number, headroom: number): { lo: number; hi: number } {
+  const s = span(Math.min(0, min) * headroom, Math.max(0, max) * headroom);
+  if (min >= 0) return s;
+  // Below the lowest bar: (-lo - -min) / (hi - lo) >= 1/8.
+  const share = 1 / 8;
+  const need = (-min + share * s.hi) / (1 - share);
+  return -s.lo >= need ? s : { lo: -niceCeil(need), hi: s.hi };
+}
+
 const interned = new Map<string, unknown>();
 
 /** The same object for the same value, so a part drawn from a scale that didn't change isn't drawn again. */
@@ -293,13 +315,15 @@ function frameFor(inputs: DcfInputs, v: DcfValuation): Frame {
   const lo = Math.min(0, Math.floor((Math.min(...rates) - 250) / 500) * 500);
   const hi = Math.max(lo + 1_000, Math.ceil((Math.max(...rates) + 500) / 500) * 500);
   const flows = v.years.flatMap((y) => [y.fcf, y.pv]);
-  const fcf = span(Math.min(0, ...flows) * 1.2, Math.max(0, ...flows) * 1.25);
+  const fcf = scale(Math.min(...flows), Math.max(...flows), 1.25);
   const bridgeValues = [v.pvCashFlows, v.enterpriseValue ?? 0, v.equityValue ?? 0];
-  const bridge = span(Math.min(0, ...bridgeValues) * 1.15, Math.max(0, ...bridgeValues) * 1.15);
+  const bridge = scale(Math.min(...bridgeValues), Math.max(...bridgeValues), 1.15);
+  // The terminal value and its present value share a sign, and the value is the larger.
+  const tv = scale(v.terminal.value ?? 0, v.terminal.value ?? 0, 1.2);
   return {
     rates: intern({ lo, hi }),
     fcf: intern(fcf),
-    tv: Math.max(100, niceCeil((v.terminal.value ?? 0) * 1.2)),
+    tv: intern(tv),
     bridge: intern(bridge),
     centre: {
       wacc: inputs.wacc,
@@ -545,7 +569,7 @@ function valueDrag(
     return (frame) => {
       const { y } = frame.pointer;
       originY ??= y;
-      let value = clamp(start + Math.round((originY - y) / pxPerStep) * step, lo, hi);
+      let value = within(start, start + Math.round((originY - y) / pxPerStep) * step, lo, hi);
       // Past a value whose figures are too large to show, the drag holds at the last one that can be shown.
       let next = value === start ? undefined : apply(value);
       while (next && !showable(next)) {
@@ -698,7 +722,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         part("dcf-rates-chart", [g, frame.rates, n, inputs.firstYear], () => {
           const every = frame.rates.hi - frame.rates.lo > 4_000 ? 1_000 : 500;
           const ticks: number[] = [];
-          for (let t = frame.rates.lo; t <= frame.rates.hi; t += every) ticks.push(t);
+          // From a multiple of the step, so one tick is always at zero.
+          for (let t = Math.ceil(frame.rates.lo / every) * every; t <= frame.rates.hi; t += every) ticks.push(t);
           return [
             heading(g.left, r.y, "Revenue growth and operating margin", theme),
             <line x1={g.right - (narrow ? 118 : 150)} x2={g.right - (narrow ? 102 : 134)} y1={r.y + 12} y2={r.y + 12} stroke={theme.accent} strokeWidth={2} />,
@@ -748,7 +773,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         values.forEach((bp, i) => {
           const key: PointKey = `${series}.${i}`;
           const id = `dcf-point-${series}-${i}`;
-          const lo = series === "growth" ? Math.max(-9_900, frame.rates.lo) : Math.max(0, frame.rates.lo);
+          const lo = Math.max(series === "growth" ? -9_900 : -10_000, frame.rates.lo);
           const written = i < list.length;
           const year = inputs.firstYear + i;
           parts.push(
@@ -823,7 +848,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                 <rect transform={translate(-slot / 2 + 2, f.top - 14)} width={slot - 4} height={f.bottom - f.top + 64} fill={open ? theme.accentSoft : "transparent"} rx={4} />
                 <rect transform={translate(-barW / 2, fTop)} width={barW} height={Math.abs(yAt(y.fcf) - base)} fill={mix(theme.surface, theme.accent, 0.18)} stroke={theme.accent} strokeWidth={1} />
                 <rect transform={translate(-barW / 2 + 4, pTop)} width={Math.max(0, barW - 8)} height={Math.abs(yAt(y.pv) - base)} fill={theme.accent} />
-                <text transform={translate(0, fTop - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
+                {/* Above a bar that rises, below one that falls. */}
+                <text transform={translate(0, y.fcf < 0 ? yAt(y.fcf) + 14 : fTop - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
                   {slot >= 74 ? money(y.fcf) : ""}
                 </text>
                 <text transform={translate(0, f.bottom + 15)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
@@ -843,25 +869,35 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
     );
 
     // The terminal value: its value at the end of the last year, and what it's worth today.
-    flag("tv-share", ["terminal-value-share"], g.tv.x, g.tv.y + 20, 96);
+    // The hints about the terminal value, under its heading.
+    flag("tv-share", ["terminal-value-negative", "final-cash-flow-negative", "terminal-value-share"], g.tv.x, g.tv.y + 20, 96);
     parts.push(
-      part("dcf-terminal", [g, frame.tv, v, state.method, inputs.lastYear, n], () => {
+      part("dcf-terminal", [g, frame.tv, v, state.method, inputs.lastYear, inputs.tax, n], () => {
         const t = g.tv;
         const tvValue = v.terminal.value;
         const tvPv = v.terminal.pv;
-        const tvPer = (t.bottom - t.top) / frame.tv;
-        const tvY = (c: number) => t.bottom - clamp(c, 0, frame.tv) * tvPer;
-        const over = (c: number | undefined) => c !== undefined && c > frame.tv;
+        const tvPer = (t.bottom - t.top) / (frame.tv.hi - frame.tv.lo);
+        const tvY = (c: number) => t.bottom - (clamp(c, frame.tv.lo, frame.tv.hi) - frame.tv.lo) * tvPer;
+        const zero = tvY(0);
+        // A bar runs off the scale while a drag holds the scale it started from.
+        const over = (c: number | undefined) => c !== undefined && c > frame.tv.hi;
+        const under = (c: number | undefined) => c !== undefined && c < frame.tv.lo;
         const tvBarW = Math.min(52, t.w / 4);
         const tvX = [t.x + t.w * 0.3, t.x + t.w * 0.72];
         const by = power(v.wacc, n, v.midYear && state.method === "perpetuity");
         const pvNote = tvValue !== undefined && tvPv !== undefined ? centNote(tvValue, v.terminal.factor, tvPv) : "";
+        // The perpetuity's first year: the final year's free cash flow grown, or, where losses carried
+        // forward make its tax differ, the final year's cash flow before tax grown and taxed afresh.
+        const nextFcf = money(v.terminal.nextFcf ?? 0);
+        const nextText = v.terminal.retaxed || v.terminal.lossUsed
+          ? `the ${inputs.lastYear + 1} free cash flow, ${nextFcf} (the ${inputs.lastYear} cash flow before tax, grown once more, then taxed at ${formatPercent(inputs.tax)}${v.terminal.lossUsed ? ` after ${money(v.terminal.lossUsed)} of loss carryforward` : ""})`
+          : `the ${inputs.lastYear} free cash flow grown once more, ${nextFcf}`;
         const methodText = state.method === "perpetuity" ? `Perpetuity growing at ${formatPercent(v.terminal.growth ?? 0)}` : `${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA`;
         const tvTitle =
           tvValue === undefined
             ? "No terminal value: terminal growth must be below the WACC"
             : state.method === "perpetuity"
-              ? `Terminal value ${money(tvValue)}: the ${inputs.lastYear} free cash flow grown once more, ${money(v.terminal.nextFcf ?? 0)}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? 0)}). Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`
+              ? `Terminal value ${money(tvValue)}: ${nextText}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? 0)}). Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`
               : `Terminal value ${money(tvValue)}: ${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA of ${money(v.terminal.ebitda ?? 0)}. Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`;
         const tvBars: [string, number | undefined, string, Seg[]][] = [
           ["dcf-tv-value", tvValue, `In ${inputs.lastYear}`, []],
@@ -876,20 +912,30 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
           </g>,
           <g id="dcf-tv">
             <title>{tvTitle}</title>
-            <line x1={t.x} x2={t.x + t.w} y1={t.bottom} y2={t.bottom} stroke={theme.ink} strokeWidth={1} />
+            <line x1={t.x} x2={t.x + t.w} y1={zero} y2={zero} stroke={theme.ink} strokeWidth={1} />
             <text transform={translate(t.x + t.w / 2, t.top + (t.bottom - t.top) / 2)} textAnchor="middle" fontSize={11.5} fill={theme.error}>
               {tvValue === undefined ? "No value" : ""}
             </text>
           </g>,
           ...tvBars.map(([id, c, label, sub], k) => {
             const value = c ?? 0;
-            const top = tvY(value);
+            // Up from zero for a value, down for a negative one.
+            const top = Math.min(zero, tvY(value));
+            const bottom = Math.max(zero, tvY(value));
             return (
               <g id={id} transform={translate(tvX[k]!, 0)}>
-                <rect transform={translate(-tvBarW / 2, top)} width={tvBarW} height={t.bottom - top} fill={k === 0 ? mix(theme.surface, theme.accent, 0.18) : theme.accent} stroke={theme.accent} strokeWidth={1} />
-                {/* A break across the top of a bar too tall for the scale. */}
-                <path transform={translate(-tvBarW / 2 - 3, t.top + 8)} d={`M0 4L${(tvBarW + 6) / 2} 0L${tvBarW + 6} 4`} stroke={theme.surface} strokeWidth={3} fill="none" opacity={over(c) ? 1 : 0} />
-                <text transform={translate(0, top - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
+                <rect transform={translate(-tvBarW / 2, top)} width={tvBarW} height={bottom - top} fill={k === 0 ? mix(theme.surface, theme.accent, 0.18) : theme.accent} stroke={theme.accent} strokeWidth={1} />
+                {/* A break across the end of a bar too long for the scale. */}
+                <path
+                  transform={translate(-tvBarW / 2 - 3, under(c) ? t.bottom - 12 : t.top + 8)}
+                  d={`M0 4L${(tvBarW + 6) / 2} 0L${tvBarW + 6} 4`}
+                  stroke={theme.surface}
+                  strokeWidth={3}
+                  fill="none"
+                  opacity={over(c) || under(c) ? 1 : 0}
+                />
+                {/* Above a bar that rises, below one that falls. */}
+                <text transform={translate(0, value < 0 ? bottom + 14 : top - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
                   {c === undefined ? "" : money(value)}
                 </text>
                 <text transform={translate(0, t.bottom + 15)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
@@ -1043,7 +1089,8 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                 <rect transform={translate(-slot / 2 + 2, b.top - 24)} width={slot - 4} height={b.bottom - b.top + 60} rx={4} fill={lit ? theme.accentSoft : "transparent"} />
                 <rect transform={translate(-barW / 2, top)} width={barW} height={h} fill={s.total ? theme.accent : s.key === "debt" ? mix(theme.surface, theme.ink, 0.35) : mix(theme.surface, theme.accent, 0.45)} />
                 {i < 4 && <line x1={barW / 2} x2={slot - barW / 2} y1={yAt(s.to)} y2={yAt(s.to)} stroke={theme.muted} strokeWidth={0.75} strokeDasharray="2 2" />}
-                <text transform={translate(0, top - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
+                {/* Above a step up, below a step down. */}
+                <text transform={translate(0, value < 0 ? top + h + 14 : top - 6)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={TABULAR}>
                   {missing ? "" : narrow ? formatCents(value) : money(value)}
                 </text>
                 <text transform={translate(0, b.bottom + 15)} textAnchor="middle" fontSize={11} fill={theme.ink}>
@@ -1197,7 +1244,32 @@ function workingCapitalLabel(delta: number, narrow: boolean): string {
 }
 
 /**
- * The lines of an open year's statement. The working capital line is
+ * The operating line's label, by its sign: income, or a loss. When the
+ * projected year and the book's base year beside it differ in sign, the line
+ * reads "Operating income (loss)", as a statement with both would.
+ */
+function operatingLabel(projected: number, based: number | undefined, narrow: boolean): string {
+  if (based !== undefined && based !== 0 && projected !== 0 && Math.sign(based) !== Math.sign(projected)) return "Operating income (loss)";
+  const what = projected < 0 ? "Operating loss" : "Operating income";
+  return narrow ? what : `${what} (EBIT)`;
+}
+
+/**
+ * The tax line's label: no tax in a year whose loss is carried forward, the
+ * loss carried forward that reduced it, or a benefit where a loss is taxed
+ * at the rate (`dcf.losses` set to `benefit`).
+ */
+function taxLabel(year: DcfYear, tax: number, narrow: boolean): string {
+  if (year.lossAdded > 0) return "No taxes: loss carried forward";
+  if (year.lossUsed > 0) return narrow ? "Taxes, after loss carryforward" : `Taxes at ${formatPercent(tax)}, after ${money(year.lossUsed)} of loss carryforward`;
+  return `${year.tax < 0 ? "Tax benefit" : "Taxes"} at ${formatPercent(tax)}`;
+}
+
+/**
+ * The lines of an open year's statement. The operating income, tax and
+ * NOPAT lines are named by their signs (an operating loss, no tax on it, a
+ * loss carried forward used).
+ * The working capital line is
  * labelled by its sign (decision 27): "Increase in working capital" with the
  * figure taken away, or "Decrease in working capital" with it added back as
  * a source of cash. When the projected year and the book's base year moved
@@ -1216,9 +1288,9 @@ export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk:
       ];
   return [
     { id: "revenue", label: "Revenue", amount: year.revenue, ...(bk && { base: bk.revenue }) },
-    { id: "ebit", label: narrow ? "Operating income" : "Operating income (EBIT)", amount: year.ebit, ...(bk && { base: bk.operatingIncome }) },
-    { id: "tax", label: `Taxes at ${formatPercent(tax)}`, amount: -year.tax },
-    { id: "nopat", label: narrow ? "NOPAT" : "Net operating profit after tax", amount: year.nopat, strong: true, rule: true },
+    { id: "ebit", label: operatingLabel(year.ebit, bk?.operatingIncome, narrow), amount: year.ebit, ...(bk && { base: bk.operatingIncome }) },
+    { id: "tax", label: taxLabel(year, tax, narrow), amount: -year.tax || 0 },
+    { id: "nopat", label: narrow ? "NOPAT" : `Net operating ${year.nopat < 0 ? "loss" : "profit"} after tax`, amount: year.nopat, strong: true, rule: true },
     { id: "da", label: narrow ? "Depreciation, amortization" : "Depreciation and amortization", amount: year.da, ...(bk && { base: bk.da, link: "da" as const }) },
     { id: "capex", label: "Capital spending", amount: -year.capex, ...(bk && { base: -bk.capex, link: "capex" as const }) },
     ...nwc,

@@ -14,11 +14,13 @@ export interface DcfInputs {
   /** Revenue in the base year, the year before the first projected one. Absent when the base year comes from the book. */
   revenue?: number;
   growth: number[];
+  /** Below zero in a year with an operating loss. */
   margin: number[];
   tax: number;
   /** Shares of revenue. */
   da: number;
   capex: number;
+  /** Below zero for a business that collects from its customers before it pays its suppliers. */
   workingCapital: number;
   wacc: number;
   terminalGrowth?: number;
@@ -87,6 +89,9 @@ const FORMS = new Map<string, string>([
 
 const HEADER = 'Write the model line as: model "Name" years 2027..2031';
 
+/** The assumptions that can be below zero, by the name the reader gives them. */
+const SIGNED = new Set(["growth", "An operating margin", "Working capital"]);
+
 /** Reads a `model` block. */
 export const modelReader: BlockReader = {
   keyword: "model",
@@ -121,7 +126,12 @@ export const modelReader: BlockReader = {
     const values: Partial<DcfInputs> = {};
     let ok = true;
 
-    /** Reads a percentage token, reporting a problem with it. */
+    /**
+     * Reads a percentage token, reporting a problem with it. Growth, an
+     * operating margin (an operating loss) and working capital (collected
+     * from customers before suppliers are paid) can be negative; the other
+     * rates can't.
+     */
     const percent = (line: PackLine, t: Token | undefined, key: string, what: string): number | undefined => {
       if (!t) return undefined;
       const read = parsePercent(t.text);
@@ -130,7 +140,7 @@ export const modelReader: BlockReader = {
         ok = false;
         return undefined;
       }
-      if (read.bp < 0 && what !== "growth") {
+      if (read.bp < 0 && !SIGNED.has(what)) {
         report({ code: "invalid-amount", message: `${what} can't be negative`, target: { source: at(line, t) } });
         ok = false;
         return undefined;

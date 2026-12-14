@@ -7,6 +7,7 @@ import { financePack } from "../index.js";
 import { applyRate, formatDecimal, isqrt, roundHalfUp } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { bookBase, dcf, dcfGrid, settledAtRoot, valueProjection } from "./dcf.js";
+import type { ExactYear } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
 const examples = new URL("../../../../examples/", import.meta.url);
@@ -37,7 +38,7 @@ describe.each(dcfCases.map((c) => [c.name, c] as const))("DCF golden: %s", (_nam
 
   it("reads the assumptions the case lists", () => {
     const { sources: _s, baseYearBook: _b, ...inputs } = model.data;
-    const { midYear: _m, method: _t, ...listed } = c.inputs;
+    const { midYear: _m, method: _t, losses: _l, lossLimit: _ll, ...listed } = c.inputs;
     expect(inputs).toEqual(Object.fromEntries(Object.entries(listed).filter(([, v]) => v !== undefined)));
   });
 
@@ -300,12 +301,136 @@ describe("DCF checks", () => {
     expect(checks(`set dcf.terminalShareHint 90%\n\n${base}`)).toEqual([]);
   });
 
+  /** The findings with a code, with the text each underlines. */
+  const found = (text: string, code: string) => {
+    const r = parse(text);
+    expect(r.diagnostics).toEqual([]);
+    return diagnoseModels(r.models, r.book, r.resolved)
+      .filter((d) => d.code === code)
+      .map((d) => [d.severity, d.message, text.slice(d.target.source!.from, d.target.source!.to)]);
+  };
+  const fresh = dcfCases[4]!.text;
+  const DOUBT = "so the valuation is doubtful.";
+
+  it("hints when the terminal value is negative, naming the final year's free cash flow or EBITDA behind it", () => {
+    // Worked by hand: with the margin at -12% throughout, every year is a loss and pays no tax.
+    // 2031 revenue is 4,630,080, so free cash flow is -555,609.60 + 3% - 4% of revenue + the
+    // fall in working capital of 15,724.80, -586,185.60, and the perpetuity that x 1.025 / (12% - 2.5%).
+    const losing = fresh.replace("operating-margin -12% -5% 2% 8% 12%", "operating-margin -12%");
+    expect(found(losing, "terminal-value-negative")).toEqual([
+      [
+        "hint",
+        `Free cash flow in 2031 is -$586,185.60, so the terminal value is -$6,324,634.11: the model has the business losing cash every year after 2031. A business that never turns cash positive is more likely to be sold or closed, ${DOUBT}`,
+        "2.5%",
+      ],
+    ]);
+    // EBITDA is 2031 revenue times -12% + 3%, -416,707.20, and the terminal value 8 times that.
+    expect(found(losing.replace("terminal growth 2.5%", "terminal multiple 8x"), "terminal-value-negative")).toEqual([
+      ["hint", `EBITDA in 2031 is -$416,707.20, so the exit multiple gives a terminal value of -$3,333,657.60. A multiple of negative earnings isn't a price a buyer would pay, ${DOUBT}`, "8x"],
+    ]);
+    // Losses in the early years alone leave the terminal value positive.
+    expect(found(fresh, "terminal-value-negative")).toEqual([]);
+  });
+
+  it("hints when the final year's free cash flow is negative while an exit multiple still values it", () => {
+    // Worked by hand: 2031 revenue is 1,763,193.69216; capital spending of 40% of it outweighs
+    // NOPAT and D&A, so free cash flow is -449,451.13, while EBITDA is 335,006.80.
+    const spending = base.replace("capex 5% of revenue", "capex 40% of revenue").replace("terminal growth 2.5%", "terminal multiple 8x");
+    expect(found(spending, "final-cash-flow-negative")).toEqual([
+      [
+        "hint",
+        `Free cash flow in 2031 is -$449,451.13, yet the exit multiple values the business at $2,680,054.41 on its EBITDA. A terminal value assumes the business has settled by its final year, and one still using cash hasn't, ${DOUBT}`,
+        "8x",
+      ],
+    ]);
+    expect(found(spending, "terminal-value-negative")).toEqual([]);
+    // As a perpetuity the same year makes the terminal value negative, which the other hint says.
+    const perpetuity = spending.replace("terminal multiple 8x", "terminal growth 2.5%");
+    expect(found(perpetuity, "final-cash-flow-negative")).toEqual([]);
+    expect(found(perpetuity, "terminal-value-negative").map(([severity]) => severity)).toEqual(["hint"]);
+    // Each can be turned off like any check.
+    expect(found(`set diagnostics.final-cash-flow-negative off\n\n${spending}`, "final-cash-flow-negative")).toEqual([]);
+  });
+
   it("hints when a linked book covers less than a year, and warns when the years don't follow it", () => {
     const month = read("sunrise-bakery.entrypad");
     const linked = dcfCases[3]!.text;
     expect(checks(`${month}\n${linked}`)).toEqual([["short-base-year", "hint"]]);
     expect(checks(`${yearBook}\n${linked}`).map(([code]) => code)).not.toContain("short-base-year");
     expect(checks(`${yearBook}\n${linked.replace("2027..2031", "2028..2032")}`)).toContainEqual(["base-year-gap", "warning"]);
+  });
+});
+
+describe("operating losses", () => {
+  const value = (text: string) => {
+    const r = parse(text);
+    expect(r.diagnostics).toEqual([]);
+    return dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
+  };
+  const fresh = dcfCases[4]!.text;
+  /** Fresh Crate for its first three years only, so losses are left over at the end. */
+  const short = fresh.replace("2027..2031", "2027..2029").replace("growth 30% 25% 20% 12% 6%", "growth 30% 25% 20%").replace("-12% -5% 2% 8% 12%", "-12% -5% 2%");
+
+  it("pay no tax and are carried forward, offsetting at most 80% of a later year's income", () => {
+    const got = value(fresh);
+    // Worked by hand: losses of 312,000 and 162,500, then 80% of 2029's 78,000 (62,400) used,
+    // tax 21% of 15,600; 2030 uses 80% of 349,440, 279,552; 2031 the last 132,548.
+    expect(got.years.map((y) => [y.year, y.tax, y.lossUsed, y.lossAdded])).toEqual([
+      [2027, 0, 0, 31_200_000],
+      [2028, 0, 0, 16_250_000],
+      [2029, 327_600, 6_240_000, 0],
+      [2030, 1_467_648, 27_955_200, 0],
+      [2031, 8_884_294, 13_254_800, 0],
+    ]);
+    expect(got.projection.years[4]!.lossLeft).toEqual({ num: 0n, den: 1n });
+  });
+
+  it("offset all of a year's income before 2021, and from 2021 at most the limit, rounded down to the cent", () => {
+    const got = value(`model "Early" years 2019..2021
+revenue 1,000,000.01 growth 0%
+operating-margin -50% 10.01%
+tax 21%
+wacc 10%
+terminal growth 2%
+`);
+    const [loss, before, after] = got.projection.years as [ExactYear, ExactYear, ExactYear];
+    // 2019 loses 50,000,000.5 cents. 2020's income of 10,010,000.1001 cents is offset in full.
+    expect(loss.lossAdded).toEqual({ num: 100_000_001n, den: 2n });
+    expect(before.lossUsed).toEqual(before.ebit);
+    expect(before.tax).toEqual({ num: 0n, den: 1n });
+    // 2021: 80% of the same income is 8,008,000.08008 cents, rounded down to 8,008,000.
+    expect(after.lossUsed).toEqual({ num: 8_008_000n, den: 1n });
+    expect(got.years[2]!.tax).toBe(420_420);
+  });
+
+  it("left after the final year lower the tax of the year after it, where the perpetuity starts", () => {
+    const got = value(short);
+    // Worked by hand: 412,100 is left after 2029. 2030's income, 78,000 x 1.025 = 79,950, uses 80% of
+    // it, 63,960, so tax is 21% of 15,990, 3,357.90, and the first cash flow 79,950 - 3,357.90 = 76,592.10.
+    expect(got.terminal).toMatchObject({ nextFcf: 7_659_210, lossUsed: 6_396_000, value: 80_623_263 });
+    // The limit holds in both years, so the year after the last is taxed in the same proportion: 2029's grown.
+    expect(got.terminal.retaxed).toBeUndefined();
+  });
+
+  it("used up in the final year leave the year after it taxed in full, so the perpetuity doesn't keep the saving", () => {
+    const got = value(fresh);
+    // 2031 before tax (436,190.66 + 88,842.94), grown 2.5%, less 21% of 2031's operating income grown 2.5%.
+    expect(got.terminal).toMatchObject({ nextFcf: 41_856_447, retaxed: true });
+    expect(got.terminal.lossUsed).toBeUndefined();
+    expect(got.terminal.nextFcf).not.toBe(Math.round(got.years[4]!.fcf * 1.025));
+  });
+
+  it("are a tax benefit in their own year with dcf.losses benefit, and offset all of a year's income with dcf.lossLimit 100%", () => {
+    const benefit = value(`set dcf.losses benefit
+
+${fresh}`);
+    expect([benefit.years[0]!.tax, benefit.years[0]!.fcf, benefit.enterpriseValue]).toEqual([-6_552_000, -23_648_000, 263_284_619]);
+    expect(benefit.terminal.retaxed).toBeUndefined();
+    const whole = value(`set dcf.lossLimit 100%
+
+${fresh}`);
+    expect(whole.years.map((y) => y.tax)).toEqual([0, 0, 0, 0, 10_679_542]);
+    expect(whole.enterpriseValue).toBe(261_104_441);
   });
 });
 
@@ -439,6 +564,18 @@ describe("reading a model", () => {
     expect(problems(dcfCases[0]!.text.replace("terminal growth 2.5%", `terminal multiple ${"9".repeat(20)}x`))).toEqual([
       `"${"9".repeat(20)}x" isn't a multiple, e.g. 8x or 8.5x`,
     ]);
+  });
+
+  it("takes a negative operating margin, year by year, and negative working capital", () => {
+    const text = dcfCases[0]!.text.replace("operating-margin 15%", "operating-margin -12% -5% 2%").replace("working-capital 10% of revenue", "working-capital -6% of revenue");
+    const r = parse(text);
+    expect(r.diagnostics).toEqual([]);
+    const model = r.models[0] as Model<DcfInputs>;
+    expect([model.data.margin, model.data.workingCapital]).toEqual([[-1200, -500, 200], -600]);
+    expect(text.slice(model.data.sources["margin.0"]!.from, model.data.sources["margin.0"]!.to)).toBe("-12%");
+    expect(text.slice(model.data.sources["working-capital"]!.from, model.data.sources["working-capital"]!.to)).toBe("-6%");
+    // A margin below -100% is a loss larger than revenue, which is still a margin.
+    expect(problems(dcfCases[0]!.text.replace("operating-margin 15%", "operating-margin -150%"))).toEqual([]);
   });
 
   it("refuses a negative WACC, tax rate, D&A or capital spending, naming the assumption", () => {

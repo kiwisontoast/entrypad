@@ -41,11 +41,11 @@ show dcf
 | --- | --- |
 | `model "<Name>" years <first>..<last>` | Starts the block. The years are the projected ones, at most 50; the year before the first is the base year. |
 | `revenue <amount> growth <rate>` | Revenue in the base year, and how fast it grows. Required. Give one growth rate for every year, or several (`growth 12% 10% 8%`): a short list repeats its last rate. Growth must be above -100%. |
-| `operating-margin <rate>` | Operating income (EBIT) as a share of revenue. Required. Can list a rate per year, like growth. |
+| `operating-margin <rate>` | Operating income (EBIT) as a share of revenue. Required. Can list a rate per year, like growth. A negative rate is an operating loss. |
 | `tax <rate>` | The tax rate on operating income, from 0% to 100%. Required. |
 | `d&a <rate> of revenue` | Depreciation and amortisation. Optional; 0 if left out. |
 | `capex <rate> of revenue` | Capital spending. Optional; 0 if left out. |
-| `working-capital <rate> of revenue` | Net working capital held at the end of each year. Optional; 0 if left out. |
+| `working-capital <rate> of revenue` | Net working capital held at the end of each year. Optional; 0 if left out. A negative rate is a business that collects from its customers before it pays its suppliers. |
 | `wacc <rate>` | The discount rate. Required. |
 | `terminal growth <rate>` or `terminal multiple <n>x` | How the years after the last are valued: a growing perpetuity (growth above -100%), or a multiple of the final year's EBITDA. At least one is required; when both are given, `dcf.terminalMethod` picks one. |
 | `net-debt <amount>` | Debt less cash, subtracted from enterprise value to reach equity value. Optional; a negative amount is net cash. |
@@ -62,7 +62,7 @@ For each projected year:
 | --- | --- |
 | Revenue | the year before's revenue grown by that year's rate |
 | EBIT | revenue times the operating margin |
-| NOPAT | EBIT less tax at the tax rate |
+| NOPAT | EBIT less tax at the tax rate, after any loss carried forward (see below) |
 | D&A, capital spending, working capital | revenue times each rate |
 | Free cash flow | NOPAT plus D&A, less capital spending, less the increase in working capital |
 | Present value | free cash flow divided by (1 + WACC) to the power of the year's number, counting the first projected year as 1 |
@@ -107,18 +107,54 @@ The revenue line then gives only growth. The base year's revenue comes from the 
 
 A book shorter than a year still links. Its figures are used as they stand, never scaled up to a year, and a `short-base-year` hint says so. If the first projected year isn't the year after the book's period ends, `base-year-gap` warns.
 
+### Losses and negative working capital
+
+A negative operating margin is an operating loss. Negative working capital belongs to a business that collects from its customers before it pays its suppliers, such as one whose subscribers pay in advance. Both are written with a minus sign:
+
+```entrypad
+model "Fresh Crate DCF" years 2027..2031
+revenue 2,000,000 growth 30% 25% 20% 12% 6%
+operating-margin -12% -5% 2% 8% 12%
+tax 21%
+d&a 3% of revenue
+capex 4% of revenue
+working-capital -6% of revenue
+wacc 12%
+terminal growth 2.5%
+net-debt -150,000
+shares 500,000
+```
+
+A year with an operating loss pays no tax, and the loss is carried forward against the operating income of the years after it, oldest first and with no time limit. In a tax year beginning before 2021 it can offset all of a year's income. From 2021 it can offset at most 80% of it, rounded down to the cent, so a year with income always pays some tax while losses are left. That is the federal rule for losses arising in tax years beginning after 31 December 2017, in section 172 of the Internal Revenue Code ([26 U.S.C. 172(a) and (b)](https://www.law.cornell.edu/uscode/text/26/172); the IRS [Instructions for Form 172](https://www.irs.gov/instructions/i172) apply it). `dcf.lossLimit` changes the 80%; at `100%` there is no limit. The model carries only the losses it projects: a loss in the base year, or one the business already carries, isn't known to it.
+
+Working capital below zero falls further as revenue grows. Each year's decrease is cash the business keeps, so it is added to free cash flow.
+
+In 2027 revenue is 2,600,000, and a margin of -12% makes an operating loss of 312,000. The year pays no tax, so NOPAT is -312,000, and the loss is carried forward. Working capital goes from -120,000 to -156,000, a decrease of 36,000. With D&A of 78,000 and capital spending of 104,000, the year ends with free cash flow of -302,000. 2028 loses another 162,500, so 474,500 is carried into 2029. That year's operating income of 78,000 can be offset by at most 80% of it, 62,400, so its tax is 21% of 15,600, 3,276. 2030 uses 279,552 more, and 2031 the last 132,548.
+
+A loss still carried after the final year lowers the tax of the year after it, which is where a growing perpetuity starts. So the perpetuity's first cash flow is the final year's cash flow before tax, grown once more, then taxed on its own, after whatever loss is left. Taxed as the final year was, that is the final year's free cash flow grown once more, as above. Here 2031 used the last of the losses, so 2032 is taxed in full: the perpetuity starts from free cash flow of 418,564.47 rather than from 2031's lower tax, and the terminal value is 4,405,941.83. A loss still left in that year lowers the tax of every year of the perpetuity, as if it were never used up, so a projection should run until its losses are used.
+
+Enterprise value is 2,609,572.17, equity value 2,759,572.17 (net cash of 150,000 is added) and value per share 5.52. Because the early years lose money, the terminal value is 95.80% of enterprise value, and the model gets a `terminal-value-share` hint.
+
+With `set dcf.losses benefit`, a loss is taxed at the rate in its own year instead, a negative tax, as if it saved tax on the business's other income. That is the textbook simplification for a company that can use its losses elsewhere. Fresh Crate's 2027 then has a tax benefit of 65,520, free cash flow of -236,480, and enterprise value of 2,632,846.19.
+
+Two hints flag losses that make a valuation doubtful.
+
+`terminal-value-negative` fires when the terminal value is below zero. With a growing perpetuity that happens when the final year's free cash flow is negative, since the perpetuity carries the loss on forever. Had the margin stayed at -12% every year, free cash flow in 2031 would be -586,185.60 and the terminal value -6,324,634.11. With an exit multiple it happens when the final year's EBITDA is negative.
+
+`final-cash-flow-negative` fires when the final year's free cash flow is negative but its EBITDA isn't, so an exit multiple still gives a value. The terminal value assumes the business has settled by the final year, and a business still using cash hasn't.
+
 ### The DCF visual
 
 `show dcf` draws the `Dcf` visual (from `@entrypad/pack-finance/react`) for the model above it, or for the one its option names. It runs top to bottom in the order the valuation does:
 
 1. **Assumptions.** A handle each for the tax rate, D&A, capital spending, working capital, the WACC, and terminal growth or the exit multiple.
 2. **Revenue growth and operating margin.** Two lines with a point for each projected year. A hollow point is a year that repeats the last rate written.
-3. **Free cash flow.** A bar for each year with its present value inside it. Under each bar is the division that discounts it: ÷ 1.09 raised to the year's number, or to that number less a half with mid-year discounting (2.5 for the third year). The divisor is written exactly rather than as a rounded discount factor, since a factor rounded to four places and multiplied back can miss by dollars. Each figure is still rounded once from its exact value, and the present values are footed to the bridge, so the shown free cash flow divided as shown can land a cent from the shown present value. Where it does, the bar's description and the statement panel say so.
-4. **Terminal value.** Its value at the end of the last year and its present value, with the method beside it. When a model gives both a terminal growth rate and an exit multiple, a switch above the drawing shows either; otherwise the method the model gives is the only one.
-5. **Value bridge.** Present value of the cash flows, present value of the terminal value, enterprise value, net debt (or net cash), and equity value, with value per share below when the model gives shares. The bars are read only: pointing to one, or focusing it, shows the working behind it.
+3. **Free cash flow.** A bar for each year with its present value inside it. Under each bar is the division that discounts it: ÷ 1.09 raised to the year's number, or to that number less a half with mid-year discounting (2.5 for the third year). The divisor is written exactly rather than as a rounded discount factor, since a factor rounded to four places and multiplied back can miss by dollars. Each figure is still rounded once from its exact value, and the present values are footed to the bridge, so the shown free cash flow divided as shown can land a cent from the shown present value. Where it does, the bar's description and the statement panel say so. A year with negative free cash flow hangs below the zero line, with its figure beneath it.
+4. **Terminal value.** Its value at the end of the last year and its present value, with the method beside it. A negative terminal value hangs below zero. When a model gives both a terminal growth rate and an exit multiple, a switch above the drawing shows either; otherwise the method the model gives is the only one.
+5. **Value bridge.** Present value of the cash flows, present value of the terminal value, enterprise value, net debt (or net cash), and equity value, with value per share below when the model gives shares. Each figure sits above a bar that rises and below one that falls. The bars are read only: pointing to one, or focusing it, shows the working behind it.
 6. **Sensitivity grid.** Value per share (or equity value, without shares) with the WACC down the side and terminal growth, or the exit multiple, across. It is centred on the model's own assumptions, which are outlined. A cell is empty where there is no value: terminal growth at or above the WACC, a rate of -100% or below, or a value too large to show.
 
-Clicking a free cash flow bar, or pressing Enter or Space on it, opens that year's statement panel: revenue, operating income, taxes, net operating profit after tax, D&A, capital spending, the change in working capital, free cash flow, the division and the present value. The working capital line follows its sign. "Increase in working capital" takes the figure away, and "Decrease in working capital" adds it back as a source of cash. For a model linked to its book, a second column gives the base year from the book. If the base year and the projected year moved in opposite directions, each has its own working capital line. Pointing to the base year's D&A, capital spending or working capital lights the rows it comes from on the book's `CashFlow` statement when both visuals sit inside one `HighlightProvider`, and pointing to an investing entry on the statement lights capital spending in the panel.
+Clicking a free cash flow bar, or pressing Enter or Space on it, opens that year's statement panel: revenue, operating income, taxes, net operating profit after tax, D&A, capital spending, the change in working capital, free cash flow, the division and the present value. The lines follow their signs. In a year with a loss, operating income reads "Operating loss", the tax line "No taxes: loss carried forward", and NOPAT "Net operating loss after tax". A later year's tax line names the loss carried forward that reduced it, and with `dcf.losses` set to `benefit` a loss year's tax is a "Tax benefit" added back. Beside a base year from the book that made a profit, the operating line reads "Operating income (loss)". "Increase in working capital" takes the figure away, and "Decrease in working capital" adds it back as a source of cash. For a model linked to its book, a second column gives the base year from the book. If the base year and the projected year moved in opposite directions, each has its own working capital line. Pointing to the base year's D&A, capital spending or working capital lights the rows it comes from on the book's `CashFlow` statement when both visuals sit inside one `HighlightProvider`, and pointing to an investing entry on the statement lights capital spending in the panel.
 
 | To change | Drag | Keys |
 | --- | --- | --- |
@@ -127,7 +163,7 @@ Clicking a free cash flow bar, or pressing Enter or Space on it, opens that year
 | The WACC and terminal growth (or multiple) together | Not draggable | Click a grid cell, or press Enter or Space on it |
 | The open statement panel | Not draggable | Click a bar, or press Enter or Space on it |
 
-One step is `dcf.dragStep` (0.1% by default) and Shift moves ten. The exit multiple moves by the same number as a multiple, so a step of 0.1% moves it 0.1x. While a drag changes the projection, the sensitivity grid keeps the figures the drag started from, dimmed, and is worked out again when the drag ends. A drag or a key press never reaches a value whose figures are too large to show (terminal growth a few basis points under the WACC for a very large business, say): it holds at the last value that can be shown, or steps past to the next one. A model whose own figures are too large draws a note saying so in place of the visual.
+One step is `dcf.dragStep` (0.1% by default) and Shift moves ten. An operating margin point and the working capital handle go below zero, as far as -100%. The tax rate, D&A, capital spending and the WACC stop at zero. A value written beyond a handle's range moves a step at a time from where it is. The exit multiple moves by the same number as a multiple, so a step of 0.1% moves it 0.1x. While a drag changes the projection, the sensitivity grid keeps the figures the drag started from, dimmed, and is worked out again when the drag ends. A drag or a key press never reaches a value whose figures are too large to show (terminal growth a few basis points under the WACC for a very large business, say): it holds at the last value that can be shown, or steps past to the next one. A model whose own figures are too large draws a note saying so in place of the visual.
 
 Each change is handed back through `onModelChange`, and `modelChanges` writes it into the text, rewriting only the value that changed. A list of growth or margin rates is filled out when a later year changes, and trimmed again when the change is undone.
 
@@ -331,6 +367,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | --- | --- | --- |
 | `dcf.terminalMethod` | `perpetuity` | The terminal value method when a model gives both: `perpetuity` or `multiple` |
 | `dcf.midYear` | `off` | Discount cash flows from the middle of each year |
+| `dcf.losses` | `carryforward` | How a year with an operating loss is taxed: `carryforward` (no tax, and the loss offsets later years' operating income) or `benefit` (tax at the rate, a benefit in the year) |
+| `dcf.lossLimit` | `80%` | From 2021, the most of a year's operating income that losses carried forward can offset, rounded down to the cent (`50%` to `100%`; `100%` is no limit) |
 | `dcf.terminalGrowthCap` | `3%` | Terminal growth above this is flagged (`2%` to `5%`) |
 | `dcf.terminalShareHint` | `75%` | A terminal value above this share of enterprise value is flagged (`50%` to `90%`) |
 | `dcf.gridSize` | `5` | Rows and columns in the sensitivity grid: `3`, `5` or `7` |
@@ -349,6 +387,8 @@ These settings can be written in a file with `set`, like the core settings in th
 | `terminal-growth-at-wacc` | error | Terminal growth at or above the WACC, where a growing perpetuity has no value |
 | `terminal-growth-cap` | warning | Terminal growth above `dcf.terminalGrowthCap` |
 | `terminal-value-share` | hint | A terminal value worth more than `dcf.terminalShareHint` of enterprise value |
+| `terminal-value-negative` | hint | A terminal value below zero: the final year's free cash flow is negative (a growing perpetuity), or its EBITDA is (an exit multiple) |
+| `final-cash-flow-negative` | hint | The final year's free cash flow is negative, yet an exit multiple of its EBITDA still gives a value |
 | `short-base-year` | hint | A linked book that covers less than a year |
 | `base-year-gap` | warning | A model whose first year isn't the year after its linked book's period |
 | `model-too-large` | error | A model's figure is more than $90,071,992,547,409.91, too large to show |

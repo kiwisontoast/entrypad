@@ -17,7 +17,7 @@ afterAll(() => unregisterPack(financePack.id));
 /** Every example in the DCF section of docs/finance.md, checked against what the pack makes of it. */
 describe("docs/finance.md: discounted cash flow models", () => {
   it("has the examples these tests expect", () => {
-    expect(blocks).toHaveLength(2);
+    expect(blocks).toHaveLength(3);
   });
 
   it("values the first example as the text says", () => {
@@ -43,6 +43,48 @@ describe("docs/finance.md: discounted cash flow models", () => {
     expect(findings.map((f) => [f.code, f.severity])).toEqual([["terminal-value-share", "hint"]]);
     expect(findings[0]!.message).toContain("75.59%");
     expect(section).toContain("so the model gets a `terminal-value-share` hint");
+  });
+
+  it("values the loss-making example as the text says, figures worked by hand", () => {
+    const r = parse(blocks[2]!);
+    expect(r.diagnostics).toEqual([]);
+    const model = r.models[0] as Model<DcfInputs>;
+    expect([model.data.margin, model.data.workingCapital]).toEqual([[-1200, -500, 200, 800, 1200], -600]);
+    const d = dcf(model, r.book, r.resolved);
+    // 2027: revenue 2,600,000 at -12% is an operating loss of 312,000, which pays no tax and is
+    // carried forward. Working capital goes from -120,000 to -156,000, a decrease of 36,000 that
+    // adds cash: -312,000 + 78,000 - 104,000 + 36,000 = -302,000.
+    expect(d.years[0]).toMatchObject({ revenue: 260_000_000, ebit: -31_200_000, tax: 0, nopat: -31_200_000, da: 7_800_000, capex: 10_400_000, nwc: -15_600_000, deltaNwc: -3_600_000, fcf: -30_200_000 });
+    // 2029 may offset 80% of its 78,000, 62,400 of the 474,500 carried; tax is 21% of 15,600.
+    expect(d.years[2]).toMatchObject({ lossUsed: 6_240_000, tax: 327_600 });
+    expect([d.years[3]!.lossUsed, d.years[4]!.lossUsed, d.terminal.nextFcf]).toEqual([27_955_200, 13_254_800, 41_856_447]);
+    for (const words of ["an operating loss of 312,000", "NOPAT is -312,000", "from -120,000 to -156,000", "free cash flow of -302,000", "474,500 is carried into 2029", "at most 80% of it, 62,400", "21% of 15,600, 3,276", "uses 279,552", "the last 132,548", "418,564.47"]) {
+      expect(section, words).toContain(words);
+    }
+    expect({ pvCashFlows: d.pvCashFlows, tv: d.terminal.value, ev: d.enterpriseValue, equity: d.equityValue, perShare: d.perShare, share: d.terminalShare }).toEqual({
+      pvCashFlows: 10_952_245,
+      tv: 440_594_183,
+      ev: 260_957_217,
+      equity: 275_957_217,
+      perShare: 552,
+      share: 9580,
+    });
+    for (const figure of ["4,405,941.83", "2,609,572.17", "2,759,572.17", "5.52", "95.80%"]) expect(section).toContain(figure);
+    const findings = diagnoseModels(r.models, r.book, r.resolved);
+    expect(findings.map((f) => [f.code, f.severity])).toEqual([["terminal-value-share", "hint"]]);
+    // Taxed as a benefit instead.
+    const benefit = parse(`set dcf.losses benefit
+
+${blocks[2]!}`);
+    const b = dcf(benefit.models[0] as Model<DcfInputs>, benefit.book, benefit.resolved);
+    expect([b.years[0]!.tax, b.years[0]!.fcf, b.enterpriseValue]).toEqual([-6_552_000, -23_648_000, 263_284_619]);
+    expect(section).toContain("a tax benefit of 65,520, free cash flow of -236,480, and enterprise value of 2,632,846.19");
+    // With the margin left at -12% every year, the terminal value is negative.
+    const losing = parse(blocks[2]!.replace("operating-margin -12% -5% 2% 8% 12%", "operating-margin -12%"));
+    const l = dcf(losing.models[0] as Model<DcfInputs>, losing.book, losing.resolved);
+    expect([l.years[4]!.fcf, l.terminal.value]).toEqual([-58_618_560, -632_463_411]);
+    expect(section).toContain("free cash flow in 2031 would be -586,185.60 and the terminal value -6,324,634.11");
+    expect(diagnoseModels(losing.models, losing.book, losing.resolved).map((f) => f.code)).toContain("terminal-value-negative");
   });
 
   it("links the second example to the book above it", () => {

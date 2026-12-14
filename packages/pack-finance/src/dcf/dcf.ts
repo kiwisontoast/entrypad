@@ -6,6 +6,14 @@
  *     TV    = FCF_n x (1 + g) / (WACC - g),  or  multiple x EBITDA_n
  *     EV    = sum of FCF_t / (1 + WACC)^t  +  TV / (1 + WACC)^n
  *
+ * The formulas hold whatever the signs. A year with an operating loss pays
+ * no tax, and the loss is carried forward against later years' operating
+ * income without time limit, offsetting all of a year's income before 2021
+ * and from 2021 at most `dcf.lossLimit` of it (80%, rounded down to the cent:
+ * 26 U.S.C. 172(a)(2) for losses arising after 2017); with `dcf.losses` set to
+ * `benefit`, the loss is taxed at the rate instead, a benefit. Working capital below zero falls
+ * further as revenue grows, adding to free cash flow.
+ *
  * Every figure is an exact fraction until it is shown; each shown figure is
  * rounded to the cent once, half up, and the free cash flow build-up and the
  * value bridge foot: their lines add up to the totals shown. Mid-year
@@ -19,6 +27,7 @@ import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import {
   add,
   cents,
+  compare,
   discountFactor,
   div,
   footCentsIfSafe,
@@ -33,6 +42,7 @@ import {
   sign,
   sub,
   sum,
+  ZERO,
 } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { yearValue } from "./read.js";
@@ -61,8 +71,23 @@ export interface ExactYear {
   capex: Fraction;
   nwc: Fraction;
   deltaNwc: Fraction;
+  /** Tax on operating income: EBIT less NOPAT. */
+  tax: Fraction;
+  /** The loss carried forward from earlier years that this year's income used. */
+  lossUsed: Fraction;
+  /** The loss this year adds to the carryforward. */
+  lossAdded: Fraction;
+  /** The carryforward left at the end of the year. */
+  lossLeft: Fraction;
   nopat: Fraction;
   fcf: Fraction;
+}
+
+/** How operating losses are taxed (`dcf.losses`, `dcf.lossLimit`). */
+export interface LossRule {
+  losses: "carryforward" | "benefit";
+  /** Basis points of a year's operating income that a loss carried forward can offset. */
+  limit: number;
 }
 
 /** The base year: the last actual year before the projections. */
@@ -92,6 +117,8 @@ export interface Projection {
   inputs: DcfInputs;
   base: DcfBase;
   years: ExactYear[];
+  /** How the projection taxed its losses; the year after the last is taxed the same way. */
+  rule: LossRule;
 }
 
 /** One year as shown, in cents. The build-up (NOPAT + D&A - capex - change in NWC) foots to `fcf`. */
@@ -104,6 +131,9 @@ export interface DcfYear {
   ebit: number;
   ebitda: number;
   tax: number;
+  /** The loss carried forward that this year's income used, and the loss the year adds to it. */
+  lossUsed: number;
+  lossAdded: number;
   nopat: number;
   da: number;
   capex: number;
@@ -122,8 +152,16 @@ export interface DcfTerminal {
   growth?: number;
   /** Hundredths of a times, for the exit multiple method. */
   multiple?: number;
-  /** The perpetuity's first cash flow, FCF_n x (1 + g). */
+  /**
+   * The perpetuity's first cash flow: the final year's free cash flow before
+   * tax grown once more, less that year's tax. Taxed as the final year was,
+   * it is FCF_n x (1 + g); `retaxed` is set when it isn't, because the final
+   * year used a loss carried forward or the year after uses one.
+   */
   nextFcf?: number;
+  /** The loss carried forward that the year after the last uses. */
+  lossUsed?: number;
+  retaxed?: boolean;
   /** The final year's EBITDA, for the exit multiple method. */
   ebitda?: number;
   /** Undefined when terminal growth is at or above the WACC. */
@@ -173,7 +211,31 @@ export interface DcfResult extends DcfValuation {
   projection: Projection;
 }
 
-const ONE_LESS = (bp: number) => rate(10_000 - bp);
+/** The first tax year whose income a loss carried forward can offset only in part. */
+export const LOSS_LIMIT_FROM = 2021;
+
+/**
+ * A year's tax on its operating income, and the loss carried forward used
+ * and left. A loss pays no tax and is added to the carryforward; income is
+ * taxed after the carryforward offsets as much of it as it can: all of it
+ * before 2021, and from 2021 the limit's share, rounded down to the cent.
+ * With the benefit rule a loss is taxed at the rate, a negative tax.
+ */
+export function taxOn(ebit: Fraction, carried: Fraction, taxRate: number, rule: LossRule, year: number): { tax: Fraction; used: Fraction; added: Fraction; left: Fraction } {
+  if (rule.losses === "benefit") return { tax: mul(ebit, rate(taxRate)), used: ZERO, added: ZERO, left: carried };
+  if (sign(ebit) <= 0) return { tax: ZERO, used: ZERO, added: neg(ebit), left: sub(carried, ebit) };
+  // Income is positive here, so dividing whole cents down is rounding down.
+  const share = mul(ebit, rate(rule.limit));
+  const most = year < LOSS_LIMIT_FROM ? ebit : fraction(share.num / share.den);
+  const used = compare(carried, most) < 0 ? carried : most;
+  return { tax: mul(sub(ebit, used), rate(taxRate)), used, added: ZERO, left: sub(carried, used) };
+}
+
+/** The loss rule the settings give. */
+export function lossRule(settings: EntrypadSettings): LossRule {
+  const s = dcfSettings(settings);
+  return { losses: s.losses, limit: s.lossLimit };
+}
 
 /** The base year from the book's statements (decisions 2, 6 and 14). */
 export function bookBase(book: Book, year: number, settings: EntrypadSettings = defaultSettings()): DcfBase {
@@ -220,8 +282,11 @@ export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettin
     base = { year: baseYear, revenue, nwc: mul(revenue, rate(inputs.workingCapital)) };
   }
   const years: ExactYear[] = [];
+  const rule = lossRule(settings);
   let revenue = base.revenue;
   let nwcBefore = base.nwc;
+  // The model knows only the losses it projects: none are carried into the first year.
+  let carried = ZERO;
   for (let i = 0; i <= inputs.lastYear - inputs.firstYear; i++) {
     const growth = yearValue(inputs.growth, i);
     const margin = yearValue(inputs.margin, i);
@@ -231,12 +296,14 @@ export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettin
     const capex = mul(revenue, rate(inputs.capex));
     const nwc = mul(revenue, rate(inputs.workingCapital));
     const deltaNwc = sub(nwc, nwcBefore);
-    const nopat = mul(ebit, ONE_LESS(inputs.tax));
+    const taxed = taxOn(ebit, carried, inputs.tax, rule, inputs.firstYear + i);
+    const nopat = sub(ebit, taxed.tax);
     const fcf = sub(sub(add(nopat, da), capex), deltaNwc);
-    years.push({ year: inputs.firstYear + i, growth, margin, revenue, ebit, da, capex, nwc, deltaNwc, nopat, fcf });
+    years.push({ year: inputs.firstYear + i, growth, margin, revenue, ebit, da, capex, nwc, deltaNwc, tax: taxed.tax, lossUsed: taxed.used, lossAdded: taxed.added, lossLeft: taxed.left, nopat, fcf });
     nwcBefore = nwc;
+    carried = taxed.left;
   }
-  return { inputs, base, years };
+  return { inputs, base, years, rule };
 }
 
 /** The exact valuation behind the figures. */
@@ -246,7 +313,7 @@ interface ExactValue {
   method: TerminalMethod;
   factors: Fraction[];
   pvs: Fraction[];
-  terminal: { growth?: number; multiple?: number; nextFcf?: Fraction; ebitda?: Fraction; value?: Fraction; factor: Fraction; pv?: Fraction };
+  terminal: { growth?: number; multiple?: number; nextFcf?: Fraction; lossUsed?: Fraction; retaxed?: boolean; ebitda?: Fraction; value?: Fraction; factor: Fraction; pv?: Fraction };
   ev?: Fraction;
 }
 
@@ -269,8 +336,16 @@ function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growt
     out.terminal = { growth: g, factor: factor(n) };
     // The reader refuses growth of -100% or less, but a drag or a grid column can reach it: no value then.
     if (g > -10_000) {
-      out.terminal.nextFcf = mul(last.fcf, growthFactor(g, 1));
-      if (g < wacc) out.terminal.value = div(out.terminal.nextFcf, sub(rate(wacc), rate(g)));
+      // The year after the last: the final year's cash flow before tax grown
+      // once more, then taxed, using whatever loss is still carried forward.
+      const grow = growthFactor(g, 1);
+      const taxed = taxOn(mul(last.ebit, grow), last.lossLeft, p.inputs.tax, p.rule, last.year + 1);
+      const nextFcf = sub(mul(add(last.fcf, last.tax), grow), taxed.tax);
+      const plain = mul(last.fcf, grow);
+      out.terminal.nextFcf = nextFcf;
+      if (sign(taxed.used) > 0) out.terminal.lossUsed = taxed.used;
+      if (compare(nextFcf, plain) !== 0) out.terminal.retaxed = true;
+      if (g < wacc) out.terminal.value = div(nextFcf, sub(rate(wacc), rate(g)));
     }
   } else {
     const m = multiple ?? 0;
@@ -319,7 +394,7 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   /** A projection too large to show: every figure 0, and no bridge. */
   const nothing = (tooLarge: DcfTooLarge) =>
     valuation(
-      p.years.map((y, i) => ({ year: y.year, growth: y.growth, margin: y.margin, revenue: 0, ebit: 0, ebitda: 0, tax: 0, nopat: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 0, fcf: 0, factor: v.factors[i]!, pv: 0 })),
+      p.years.map((y, i) => ({ year: y.year, growth: y.growth, margin: y.margin, revenue: 0, ebit: 0, ebitda: 0, tax: 0, lossUsed: 0, lossAdded: 0, nopat: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 0, fcf: 0, factor: v.factors[i]!, pv: 0 })),
       0,
       { tooLarge },
     );
@@ -332,12 +407,15 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
     const ebit = roundIfSafe(y.ebit);
     const ebitda = roundIfSafe(add(y.ebit, y.da));
     const nwc = roundIfSafe(y.nwc);
+    // A loss carried forward is no larger than the losses before it, which are no larger than EBIT can be shown.
+    const lossUsed = roundIfSafe(y.lossUsed) ?? 0;
+    const lossAdded = roundIfSafe(y.lossAdded) ?? 0;
     if (revenue === undefined || ebit === undefined || ebitda === undefined || nwc === undefined || !build) {
       const figure = revenue === undefined ? "revenue" : ebit === undefined ? "EBIT" : ebitda === undefined ? "EBITDA" : nwc === undefined ? "working capital" : "free cash flow";
       return nothing({ figure, year: y.year, part: "projection" });
     }
     const [nopat, da, capex, deltaNwc] = build.parts as [number, number, number, number];
-    years.push({ year: y.year, growth: y.growth, margin: y.margin, revenue, ebit, ebitda, tax: ebit - nopat, nopat, da, capex: -capex, nwc, deltaNwc: -deltaNwc, fcf: build.total, factor: v.factors[i]! });
+    years.push({ year: y.year, growth: y.growth, margin: y.margin, revenue, ebit, ebitda, tax: ebit - nopat, lossUsed, lossAdded, nopat, da, capex: -capex, nwc, deltaNwc: -deltaNwc, fcf: build.total, factor: v.factors[i]! });
   }
 
   /** The years with their present values footed to `total` (or to their own total), or the projection too large to show. */
@@ -361,8 +439,11 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   const value = t.value ? roundIfSafe(t.value) : undefined;
   if (t.value && value === undefined) return noValue("terminal value");
   const ebitda = t.ebitda ? roundIfSafe(t.ebitda) : undefined;
+  const lossUsed = t.lossUsed ? roundIfSafe(t.lossUsed) : undefined;
   const figures: Partial<DcfTerminal> = {
     ...(nextFcf !== undefined && { nextFcf }),
+    ...(lossUsed !== undefined && { lossUsed }),
+    ...(t.retaxed && { retaxed: true }),
     ...(ebitda !== undefined && { ebitda }),
     ...(value !== undefined && { value }),
   };

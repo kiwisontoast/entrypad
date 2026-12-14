@@ -35,6 +35,30 @@ export const dcfSettingSpecs: readonly PackSetting[] = [
     default: false,
   },
   {
+    key: "dcf.losses",
+    group: "Discounted cash flow",
+    label: "Operating losses",
+    description:
+      "How a year with an operating loss is taxed. Carried forward: no tax that year, and the loss reduces taxable operating income in later years, up to the carryforward limit. Tax benefit: tax at the rate, a benefit, as if the loss saved tax on other income.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "carryforward", label: "Carried forward" },
+      { value: "benefit", label: "Tax benefit in the year" },
+    ],
+    default: "carryforward",
+  },
+  {
+    key: "dcf.lossLimit",
+    group: "Discounted cash flow",
+    label: "Loss carryforward limit",
+    description: "The most of a year's taxable operating income that losses carried forward can offset. 80% is the federal limit on losses arising after 2017.",
+    scope: "file",
+    type: "choice",
+    choices: percentChoices(["50%", "60%", "70%", "80%", "90%", "100%"]),
+    default: "80%",
+  },
+  {
     key: "dcf.terminalGrowthCap",
     group: "Discounted cash flow",
     label: "Flag terminal growth above",
@@ -119,6 +143,8 @@ export const dcfChecks: readonly PackCheck[] = [
   { code: "terminal-growth-at-wacc", severity: "error", label: "Terminal growth is at or above the WACC" },
   { code: "terminal-growth-cap", severity: "warning", label: "Terminal growth is above the long-run cap" },
   { code: "terminal-value-share", severity: "hint", label: "The terminal value is most of the enterprise value" },
+  { code: "terminal-value-negative", severity: "hint", label: "The terminal value is negative" },
+  { code: "final-cash-flow-negative", severity: "hint", label: "The final year's free cash flow is negative, yet the terminal value isn't" },
   { code: "short-base-year", severity: "hint", label: "A linked book covers less than a year" },
   { code: "base-year-gap", severity: "warning", label: "A model's first year doesn't follow its linked book" },
   { code: "model-too-large", severity: "error", label: "A model's figure is too large to show" },
@@ -127,6 +153,10 @@ export const dcfChecks: readonly PackCheck[] = [
 export interface DcfSettings {
   terminalMethod: "perpetuity" | "multiple";
   midYear: boolean;
+  /** How an operating loss is taxed: carried forward against later income, or a benefit in its own year. */
+  losses: "carryforward" | "benefit";
+  /** Basis points: the most of a year's taxable operating income a loss carried forward can offset. */
+  lossLimit: number;
   /** Basis points. */
   terminalGrowthCap: number;
   /** Basis points. */
@@ -158,6 +188,8 @@ export function dcfSettings(settings: EntrypadSettings): DcfSettings {
   return {
     terminalMethod: get("dcf.terminalMethod") === "multiple" ? "multiple" : "perpetuity",
     midYear: get("dcf.midYear") === true,
+    losses: get("dcf.losses") === "benefit" ? "benefit" : "carryforward",
+    lossLimit: bp(get("dcf.lossLimit"), "80%"),
     terminalGrowthCap: bp(get("dcf.terminalGrowthCap"), "3%"),
     terminalShareHint: bp(get("dcf.terminalShareHint"), "75%"),
     gridSize: Number(get("dcf.gridSize") ?? 5),
