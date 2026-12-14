@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { applyChanges, bookChanges, defaultSettings, diagnose, getSetting, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { applyChanges, balanceSheet, bookChanges, cashFlow, defaultSettings, diagnose, getSetting, parse, registerPack, setSetting, trialBalance, unregisterPack } from "@entrypad/core";
 import type { Book, Diagnostic } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
@@ -645,6 +645,87 @@ Feb 20 Sales
     );
     expect(found.filter((m) => m.startsWith("The Van loan schedule has") && m.includes("Advertising Expense"))).toEqual([]);
     expect(found.filter((m) => m.startsWith("The Van loan schedule has $5.00 of interest for the payment due February 3, 2026, and the book records none of it"))).toHaveLength(1);
+  });
+});
+
+describe("the loan on the balance sheet", () => {
+  const yearText = readFileSync(new URL("../../../../examples/sunrise-bakery-2026.entrypad", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  // Read once the pack is registered, so the loan line counts.
+  let year: Book;
+  let whole: Book;
+  beforeAll(() => {
+    year = read(yearText).book;
+    whole = parse(yearText, setSetting(defaultSettings(), "balanceSheet.splitBalances", false), { today }).book;
+  });
+  const CURRENT = "Current portion of long-term debt";
+  const LONG_TERM = "Long-term debt, less current portion";
+  const lines = (book: Book, at?: number) => balanceSheet(book, at).liabilities.map((s) => [s.id, s.lines.map((l) => [l.label ?? l.account.name, l.amount])]);
+
+  it("shows the principal due within 12 months as a current liability and the rest as long-term", () => {
+    // At 31 December 2026 the bakery owes 4,279.60. Payments 12 to 23 (3 January to 3 December 2027)
+    // repay 1,987.66 of principal, the current portion; the other 2,291.94 is long-term.
+    const bs = balanceSheet(year);
+    expect(lines(year)).toEqual([
+      [
+        "current-liabilities",
+        [
+          ["Accounts Payable", 244_200],
+          ["Interest Payable", 2_140],
+          ["Income Taxes Payable", 1_313_200],
+          ["Utilities Payable", 46_617],
+          [CURRENT, 198_766],
+        ],
+      ],
+      ["long-term-liabilities", [[LONG_TERM, 229_194]]],
+    ]);
+    expect(bs.liabilities.map((s) => s.total)).toEqual([1_804_923, 229_194]);
+    // Total liabilities, and so the balance sheet's totals, are as before.
+    expect([bs.totalLiabilities, bs.totalLiabilitiesAndEquity, bs.balanced]).toEqual([2_034_117, 9_274_134, true]);
+    expect(balanceSheet(whole).totalLiabilities).toBe(2_034_117);
+    // Both lines are the loan's account, so pointing at Notes Payable lights them up.
+    expect(bs.liabilities.flatMap((s) => s.lines).filter((l) => l.label).map((l) => l.account.id)).toEqual(["notes-payable", "notes-payable"]);
+  });
+
+  it("shows the whole balance in Notes Payable with balanceSheet.splitBalances off", () => {
+    const current = lines(whole);
+    expect(current).toHaveLength(1);
+    expect(current[0]![1]).toContainEqual(["Notes Payable", 427_960]);
+  });
+
+  it("leaves the trial balance and the cash flow statement as they are, by either method", () => {
+    expect(trialBalance(year)).toEqual(trialBalance(whole));
+    expect(trialBalance(year).rows.find((r) => r.account.id === "notes-payable")).toMatchObject({ debit: 0, credit: 427_960 });
+    for (const method of ["direct", "indirect"] as const) {
+      expect(cashFlow(year, method), method).toEqual(cashFlow(whole, method));
+    }
+    // The indirect method counts no change in current liabilities for the reclassified principal.
+    const changes = cashFlow(year, "indirect").operating.currentLiabilities.map((l) => l.account.name);
+    expect(changes).toEqual(["Accounts Payable", "Interest Payable", "Income Taxes Payable", "Utilities Payable"]);
+    // Borrowing 6,000 and repaying 1,720.40 of it are financing activities.
+    expect(cashFlow(year, "indirect").financing.total).toBe(cashFlow(whole, "indirect").financing.total);
+  });
+
+  it("splits at the date shown while stepping through the book", () => {
+    // After 3 January's entry the whole 6,000 is owed: payments 1 to 12 (3 February 2026 to 3 January 2027) repay 1,881.53.
+    const loanEntry = year.entries.findIndex((e) => e.date === "2026-01-03" && e.lines.some((l) => l.account === "notes-payable")) + 1;
+    expect(balanceSheet(year, loanEntry).liabilities.map((s) => s.lines.filter((l) => l.label).map((l) => [l.label, l.amount]))).toEqual([
+      [[CURRENT, 188_153]],
+      [[LONG_TERM, 411_847]],
+    ]);
+  });
+
+  it("keeps principal the schedule says is paid on the account's own line, and takes early repayments off the long-term portion", () => {
+    const base = `book "B" period 2026-01-01..2026-12-31\n${LINE}\n\nJan 3 Borrow   [financing]\n  Cash   6,000\n      Notes Payable   6,000\n`;
+    // No payments recorded by 30 June: five are overdue, and the 770.31 of principal they repay stays on Notes Payable.
+    // The schedule's 5,229.69 still owed splits into 1,929.05 due in payments 6 to 17 and 3,300.64 after.
+    const overdue = read(base.replace("2026-12-31", "2026-06-30")).book;
+    expect(lines(overdue)).toEqual([
+      ["current-liabilities", [["Notes Payable", 77_031], [CURRENT, 192_905]]],
+      ["long-term-liabilities", [[LONG_TERM, 330_064]]],
+    ]);
+    // 5,000 repaid at once by 30 June leaves 1,000: all of it current, as the next year's payments come to more.
+    const early = read(`${base.replace("2026-12-31", "2026-06-30")}\nJun 30 Repay most of the loan   [financing]\n  Notes Payable   5,000\n      Cash   5,000\n`).book;
+    expect(lines(early)).toEqual([["current-liabilities", [[CURRENT, 100_000]]]]);
   });
 });
 

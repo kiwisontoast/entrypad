@@ -74,6 +74,7 @@ export { MAX_PROJECT_YEARS, projectReader } from "./project/read.js";
 export type { ProjectFlow, ProjectInputs } from "./project/read.js";
 export { projectSettings } from "./project/settings.js";
 export { projectForShow } from "./project/show.js";
+export { CURRENT_PORTION, LONG_TERM_PORTION, loanBalanceSheetParts } from "./loan/balanceSheet.js";
 export { formatLoan, formatTerm, loanKeywords, loanLineChanges, loansOf, loanValueSpans, withLoan } from "./loan/loan.js";
 export type { Loan, LoanPayments } from "./loan/loan.js";
 export { exactPayment, loanPortions, loanSchedule, loanYears, paymentDate, periodsOf } from "./loan/schedule.js";

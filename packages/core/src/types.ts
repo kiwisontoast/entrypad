@@ -80,6 +80,8 @@ export interface BookSettings {
   decimals: 0 | 2;
   /** How the balance sheet shows overdrawn cash accounts (the `balanceSheet.overdrafts` setting). Absent means `per-account`. */
   overdrafts?: "per-account" | "net";
+  /** False when the balance sheet shows each account whole, with no parts from packs (the `balanceSheet.splitBalances` setting). Absent means true. */
+  splitBalances?: boolean;
 }
 
 export interface Book {

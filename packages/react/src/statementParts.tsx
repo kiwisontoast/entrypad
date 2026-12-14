@@ -1,3 +1,4 @@
+import { statementDate } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { memo } from "react";
 import type { CSSProperties } from "react";
@@ -19,13 +20,14 @@ export function longDate(iso: string): string {
 
 const lastDayOf = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
-/** The first and last dates the shown entries cover: the book's period, cut short by a step-through. */
+/**
+ * The first and last dates the shown entries cover: the book's period, cut
+ * short by a step-through. The last is the balance sheet date core splits
+ * balances at (see `statementDate`).
+ */
 export function statementDates(book: Book, at?: number): { start?: string; end?: string } {
-  const dated = (entries: Book["entries"]) => entries.map((e) => e.date).filter((d): d is string => d !== undefined);
-  const all = dated(book.entries);
-  const start = book.period?.start ?? all[0];
-  const partial = at !== undefined && at < book.entries.length;
-  const end = partial ? (dated(book.entries.slice(0, Math.max(0, at))).at(-1) ?? start) : (book.period?.end ?? all.at(-1));
+  const start = book.period?.start ?? book.entries.find((e) => e.date !== undefined)?.date;
+  const end = statementDate(book, at);
   return { ...(start !== undefined && { start }), ...(end !== undefined && { end }) };
 }
 

@@ -383,7 +383,13 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   const book: Book = {
     chart: [...(options.chart ?? defaultChart())],
     entries: [],
-    settings: { standard: "us-gaap", currency: "USD", decimals: s.book.decimals, overdrafts: s.balanceSheet?.overdrafts ?? "per-account" },
+    settings: {
+      standard: "us-gaap",
+      currency: "USD",
+      decimals: s.book.decimals,
+      overdrafts: s.balanceSheet?.overdrafts ?? "per-account",
+      ...(s.balanceSheet?.splitBalances === false && { splitBalances: false }),
+    },
   };
   const shows: Show[] = [];
 

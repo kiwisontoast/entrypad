@@ -323,6 +323,8 @@ Beginning retained earnings, plus net income, less dividends, gives ending retai
 
 A classified balance sheet. Assets are shown as current assets (the `cash` accounts first), investments, property, plant and equipment, intangible assets and other assets. Liabilities are shown as current liabilities (any bank overdraft first, short-term debt included) and long-term liabilities. Equity is the `contributed-capital` accounts plus ending retained earnings from the statement above, so income not yet closed is included and the balance sheet balances whenever the entries do. Contra accounts are shown as negative lines within their section.
 
+A pack can show part of an account's balance on a line of its own in another section, at the balance sheet date: the end of the book's period, or the date of the latest entry shown while stepping through. The finance pack does this with a loan, showing the principal due within 12 months under current liabilities as "Current portion of long-term debt" and the rest under long-term liabilities as "Long-term debt, less current portion". Parts with the same name in a section are shown as one line, and whatever the parts leave stays on the account's own line. This is presentation only: the account keeps its whole balance on the trial balance, and the cash flow statement doesn't change, since moving an amount between sections of the balance sheet moves no cash. With `balanceSheet.splitBalances` off, every account is shown whole in its own statement group.
+
 Cash overdrawn at the bank is a liability under US GAAP, not negative cash. A `cash` account with a credit balance is therefore left out of the assets and shown as "Bank overdraft", first among the current liabilities, so total assets are never negative because of it. Each account is taken on its own, since accounts at different banks can't be offset against each other: with Cash at 8,000 and an overdrawn payroll account at (3,500), the balance sheet shows Cash of 8,000 and a bank overdraft of 3,500. When more than one account is overdrawn, each line names its account, such as "Bank overdraft, Payroll Account". With `balanceSheet.overdrafts` set to `net`, the cash accounts are offset against each other instead, as accounts at one bank with a right of offset can be: they stay in the assets while their total is positive, and only a negative total is shown, as one bank overdraft.
 
 ### Cash flow statement
@@ -381,7 +383,7 @@ Both methods give the same operating total, and so the same net change in cash. 
 - Debt settled with stock, such as bonds converted to stock, and a current balance settled with an investing or financing item, such as a supplier paid with a note.
 - An investing or financing activity left owing in a current account, such as equipment bought on account or a dividend declared, for the part still owed at the end of the period. A payment within the period is shown in its section instead.
 
-Moving an amount within one section isn't listed: reclassifying the current portion of a long-term note, scrapping a fully depreciated asset, a stock dividend, or trading in one asset for another.
+Moving an amount within one section isn't listed: reclassifying the current portion of a long-term note, scrapping a fully depreciated asset, a stock dividend, or trading in one asset for another. A balance sheet that shows part of an account in another section (see [Balance sheet](#balance-sheet)) changes nothing here: it is not an entry.
 
 ## Depreciation schedules
 
@@ -451,6 +453,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `autofix.inferBlankAmount` | `on` | The one blank amount in an entry is filled in. When off, it stays blank and the entry is flagged as unbalanced. |
 | `diagnostics.<code>` | as listed under [Errors](#errors-and-how-the-parser-recovers) | The severity of each check: `error`, `warning`, `hint` or `off`. |
 | `balanceSheet.overdrafts` | `per-account` | Each overdrawn `cash` account is shown as a bank overdraft under current liabilities, or the cash accounts are offset against each other and only a negative total is (`net`). |
+| `balanceSheet.splitBalances` | `on` | Part of an account's balance that a pack places in another section, such as a loan's current and long-term portions, is shown there. When off, each account is shown whole in its own statement group. |
 | `cashFlow.inferSections` | `on` | An untagged entry that moves cash is placed in a cash flow section by its other lines. When off, it is operating. |
 | `cashFlow.splitEntries` | `on` | An untagged entry's cash is split between sections by its lines, so a loan payment's interest is operating and its principal financing. When off, all of it goes to the section with the largest share. |
 | `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance. When off, it is operating. |

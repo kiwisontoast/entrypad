@@ -16,6 +16,8 @@ export type {
 export { registerPack } from "./register.js";
 export { defaultChart, registeredPacks, unregisterPack } from "./packs.js";
 export type {
+  BalanceSheetAt,
+  BalanceSheetPart,
   BlockReader,
   DirectiveReader,
   KeywordReader,
@@ -52,7 +54,7 @@ export { equation, ledger } from "./views.js";
 export { entryMonths, monthOfEntry } from "./months.js";
 export type { EntryMonth } from "./months.js";
 export type { AccountLedger, Equation, LedgerRow } from "./views.js";
-export { balanceSheet, incomeStatement, retainedEarnings, trialBalance } from "./statements.js";
+export { balanceSheet, incomeStatement, retainedEarnings, statementDate, trialBalance } from "./statements.js";
 export type {
   BalanceSheet,
   IncomeStatement,

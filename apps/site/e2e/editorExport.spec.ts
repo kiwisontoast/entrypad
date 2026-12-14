@@ -116,6 +116,24 @@ test.describe("editor export", () => {
     expect(first).toContain(">Month<");
   });
 
+  test("the year book's balance sheet splits the loan between current and long-term liabilities, on screen and in its SVG", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/editor/?example=bakery-2026");
+    await page.locator(".cm-content").waitFor();
+    await page.waitForFunction(() => window.__editor !== undefined);
+    // At 31 December 2026 the loan's 4,279.60 is 1,987.66 due within a year and 2,291.94 after, shown in whole dollars.
+    const sheet = page.locator("#statement-flow #sf-bs");
+    await expect(sheet).toContainText("Current portion of long-term debt1,988");
+    await expect(sheet).toContainText("Total current liabilities18,049");
+    await expect(sheet).toContainText("Long-term liabilities");
+    await expect(sheet).toContainText("Long-term debt, less current portion2,292");
+    await expect(sheet).toContainText("Total liabilities20,341");
+    await expect(sheet).not.toContainText("Notes Payable");
+    const svg = (await exportFile(page, "statement-flow", "export-svg")).bytes.toString("utf8");
+    expect(svg).toContain("Current portion of long-term debt");
+    expect(svg).toContain("Long-term debt, less current portion");
+  });
+
   test.describe("a book longer than the GIF limit", () => {
     async function openYear(page: Page, limit: number) {
       await openEditor(page);

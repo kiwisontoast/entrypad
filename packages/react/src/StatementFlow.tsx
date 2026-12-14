@@ -175,7 +175,8 @@ function addSection(rows: Row[], title: string, s: StatementSection, total: stri
   const single = s.lines.length === 1;
   for (const l of s.lines) {
     rows.push({
-      key: l.account.id,
+      // A line showing part of an account's balance has a key of its own, as the account can have several lines.
+      key: l.key ?? l.account.id,
       label: l.label ?? l.account.name,
       indent,
       amount: l.amount,
@@ -212,7 +213,7 @@ const sectionNode = (s: StatementSection, sign: 1 | -1 = 1): FootNode => ({
   id: `${s.id}-total`,
   value: s.total,
   sign,
-  parts: s.lines.map((l) => ({ id: l.account.id, value: l.amount })),
+  parts: s.lines.map((l) => ({ id: l.key ?? l.account.id, value: l.amount })),
 });
 
 /**
@@ -223,16 +224,17 @@ const sectionNode = (s: StatementSection, sign: 1 | -1 = 1): FootNode => ({
  * than that total, and the difference would land on some other asset.
  */
 const assetNode = (s: StatementSection, isCash: (accountId: string) => boolean): FootNode => {
-  const cash = s.lines.filter((l) => isCash(l.account.id));
+  const cashLine = (l: StatementSection["lines"][number]) => isCash(l.account.id) && !l.key;
+  const cash = s.lines.filter(cashLine);
   if (!cash.length) return sectionNode(s);
-  const line = (l: StatementSection["lines"][number]): FootNode => ({ id: l.account.id, value: l.amount });
+  const line = (l: StatementSection["lines"][number]): FootNode => ({ id: l.key ?? l.account.id, value: l.amount });
   return {
     id: `${s.id}-total`,
     value: s.total,
     parts: [
       // Account ids are slugs, so a "#" keeps this id apart from them.
       { id: "#cash", value: cash.reduce((sum, l) => sum + l.amount, 0), fixed: true, parts: cash.map(line) },
-      ...s.lines.filter((l) => !isCash(l.account.id)).map(line),
+      ...s.lines.filter((l) => !cashLine(l)).map(line),
     ],
   };
 };

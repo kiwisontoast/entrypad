@@ -24,7 +24,9 @@ type Normal = "debit" | "credit";
 /**
  * Where an account goes on the statements, as an accountant would present
  * it. Notes Payable is a short-term bank loan or note: a current liability
- * on the balance sheet, and borrowing on the cash flow statement.
+ * on the balance sheet, and borrowing on the cash flow statement. When it
+ * holds a loan with a schedule (see LOANS), the principal due more than 12
+ * months after the balance sheet date is a long-term liability instead.
  */
 type Place =
   | "cash"
@@ -529,6 +531,8 @@ export interface Expected {
     propertyPlantEquipment: string;
     totalAssets: string;
     currentLiabilities: string;
+    /** The principal of the books' scheduled loans due more than 12 months after the end of the period. */
+    longTermLiabilities: string;
     totalLiabilities: string;
     contributedCapital: string;
     retainedEarnings: string;
@@ -626,9 +630,15 @@ function expectedFor(b: Business): Expected {
   const endingRE = beginningRE + netIncome - dividends;
   const currentAssets = at("cash") + at("current-asset");
   const totalAssets = currentAssets + at("fixed-asset");
-  const currentLiabilities = at("current-liability") + at("borrowing");
+  // A scheduled loan's principal due after the next 12 months comes out of borrowing and is long-term.
+  const splits = (LOANS[b.slug] ?? []).map((l) => loanSplit(l, periodOf(b).end));
+  const owed = splits.reduce((sum, s) => sum + s.owed, 0);
+  if (splits.length && owed !== at("borrowing")) throw new Error(`${b.name}: Notes Payable doesn't hold exactly what the loans' schedules leave owing`);
+  const longTermLiabilities = splits.reduce((sum, s) => sum + s.longTerm, 0);
+  const currentLiabilities = at("current-liability") + at("borrowing") - longTermLiabilities;
+  const totalLiabilities = currentLiabilities + longTermLiabilities;
   const totalEquity = at("stock") + endingRE;
-  if (totalAssets !== currentLiabilities + totalEquity) throw new Error(`${b.name}: the balance sheet doesn't balance`);
+  if (totalAssets !== totalLiabilities + totalEquity) throw new Error(`${b.name}: the balance sheet doesn't balance`);
 
   // Cash flow, direct method: each transaction's cash, in its activity.
   const flows: Record<Section, number> = { operating: 0, investing: 0, financing: 0 };
@@ -704,11 +714,12 @@ function expectedFor(b: Business): Expected {
       propertyPlantEquipment: dollars(at("fixed-asset")),
       totalAssets: dollars(totalAssets),
       currentLiabilities: dollars(currentLiabilities),
-      totalLiabilities: dollars(currentLiabilities),
+      longTermLiabilities: dollars(longTermLiabilities),
+      totalLiabilities: dollars(totalLiabilities),
       contributedCapital: dollars(at("stock")),
       retainedEarnings: dollars(endingRE),
       totalEquity: dollars(totalEquity),
-      totalLiabilitiesAndEquity: dollars(currentLiabilities + totalEquity),
+      totalLiabilitiesAndEquity: dollars(totalLiabilities + totalEquity),
     },
     cashFlow: {
       operating: dollars(flows.operating),
@@ -949,6 +960,19 @@ interface ExpectedLoan {
   rows: { number: number; date: string; opening: string; payment: string; interest: string; principal: string; closing: string }[];
 }
 
+/**
+ * What a loan leaves owing at a date (the books' period ends, none of them
+ * 29 February), and how much of it the payments dated within the next 12
+ * months repay (the current portion) and how much is left after them.
+ */
+function loanSplit(l: LoanSpec, end: string): { owed: number; current: number; longTerm: number } {
+  const rows = loanRows(l);
+  const nextYearEnd = `${+end.slice(0, 4) + 1}${end.slice(4)}`;
+  const owed = l.principal - rows.filter((r) => r.date <= end).reduce((s, r) => s + r.principal, 0);
+  const current = rows.filter((r) => r.date > end && r.date <= nextYearEnd).reduce((s, r) => s + r.principal, 0);
+  return { owed, current, longTerm: owed - current };
+}
+
 function loansFor(b: Business): { loans?: ExpectedLoan[] } {
   const specs = LOANS[b.slug];
   if (!specs?.length) return {};
@@ -956,9 +980,7 @@ function loansFor(b: Business): { loans?: ExpectedLoan[] } {
     loans: specs.map((l) => {
       const rows = loanRows(l);
       const end = periodOf(b).end;
-      const nextYearEnd = `${+end.slice(0, 4) + 1}${end.slice(4)}`;
-      const owed = l.principal - rows.filter((r) => r.date <= end).reduce((s, r) => s + r.principal, 0);
-      const current = rows.filter((r) => r.date > end && r.date <= nextYearEnd).reduce((s, r) => s + r.principal, 0);
+      const { owed, current } = loanSplit(l, end);
       return {
         name: l.name,
         account: l.account,

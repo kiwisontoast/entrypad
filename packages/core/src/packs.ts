@@ -13,6 +13,7 @@ import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import type { Diagnostic, Severity } from "./diagnostics.js";
 import type { TextChange } from "./edit.js";
 import { groupsFor, isGroupFor } from "./groups.js";
+import type { AccountGroup } from "./groups.js";
 import type { Rule } from "./rules.js";
 import type { EntrypadSettings, SettingSpec, SettingValue } from "./settings.js";
 import type { Account, AccountType, Book, Model, SourceRange } from "./types.js";
@@ -111,6 +112,35 @@ export interface DirectiveReader extends KeywordReader {
   rewrite?: (text: string, was: unknown, next: unknown, context: { book: Book }) => TextChange[];
 }
 
+/** Where a balance sheet stands, for a pack's `balanceSheetParts`. */
+export interface BalanceSheetAt {
+  /** The balance sheet date (see `statementDate`). Absent when the book has no dates. */
+  date?: string;
+  /** An account's balance at that point, in integer cents, positive on its normal side; 0 for an account not in the chart. */
+  balance: (account: string) => number;
+}
+
+/**
+ * Part of an account's balance that the balance sheet shows on a line of its
+ * own, in another section or under another name: presentation only, so the
+ * account, its postings, the trial balance and the cash flow statement are
+ * unchanged. What the parts of an account leave stays on its own line.
+ */
+export interface BalanceSheetPart {
+  /** The id of the account the amount is part of. */
+  account: string;
+  /**
+   * Integer cents, more than zero, on the account's normal side. Parts never
+   * take more than the account's balance: once it is used up, later parts of
+   * the account are shown smaller or not at all.
+   */
+  amount: number;
+  /** The statement group the line goes in: an asset or liability group of the account's own type, such as `long-term-liabilities`. */
+  group: AccountGroup;
+  /** The line's name, e.g. "Current portion of long-term debt". Parts with the same name in the same group are shown as one line. */
+  label: string;
+}
+
 /** What a model rule checks: one model, with the book and the other models in its file. */
 export interface ModelSubject {
   model: Model;
@@ -138,6 +168,13 @@ export interface Pack {
   accounts?: readonly Account[];
   bookRules?: readonly Rule<Book>[];
   modelRules?: readonly Rule<ModelSubject>[];
+  /**
+   * Parts of accounts' balances the balance sheet shows apart, at its date:
+   * a loan's principal due after the next 12 months under long-term
+   * liabilities, for example. Called for each balance sheet unless
+   * `balanceSheet.splitBalances` is off.
+   */
+  balanceSheetParts?: (book: Book, at: BalanceSheetAt) => readonly BalanceSheetPart[];
 }
 
 /** Core's own directive keywords, which no pack can take. How each starts its line is in parse/classify.ts. */

@@ -93,6 +93,8 @@ export interface EntrypadSettings {
   balanceSheet: {
     /** Show each overdrawn cash account as a bank overdraft, or net the cash accounts and show one only when their total is negative. */
     overdrafts: "per-account" | "net";
+    /** Show the parts of a balance that a pack places in other sections there, such as a loan's current and long-term portions. */
+    splitBalances: boolean;
   };
   cashFlow: {
     /** Place an untagged entry that moves cash by the accounts on its other side. */
@@ -220,7 +222,7 @@ function coreDefaults(): EntrypadSettings {
       exportAccountNames: "type-prefixed",
       exportCurrencySymbol: true,
     },
-    balanceSheet: { overdrafts: "per-account" },
+    balanceSheet: { overdrafts: "per-account", splitBalances: true },
     cashFlow: { inferSections: true, splitEntries: true, traceBalances: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: {
@@ -532,6 +534,15 @@ export const settingsSpec: readonly SettingSpec[] = [
       { value: "per-account", label: "Show each overdrawn account as a bank overdraft" },
       { value: "net", label: "Net all cash accounts, and show an overdraft only if the total is negative" },
     ],
+  },
+  {
+    key: "balanceSheet.splitBalances",
+    group: "Statements",
+    label: "Split a balance between current and long-term",
+    description:
+      "Show the part of an account's balance that falls in another section on a line there, such as a loan's principal due within 12 months as the current portion of long-term debt and the rest under long-term liabilities. When off, each account is shown whole in its own statement group. The trial balance and the cash flow statement are the same either way.",
+    scope: "file",
+    ...onOff,
   },
   {
     key: "cashFlow.inferSections",

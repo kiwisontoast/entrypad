@@ -315,9 +315,13 @@ Once the payment's window has closed (the 20 February entry shows the book has m
 
 ### Current and long-term portions
 
-The schedule also splits the balance owed at a date into its current portion, the principal of the payments due within the 12 months after that date, and its long-term portion, the rest. Both come from the exact schedule, and the payment that falls on the date itself counts as made. The loan schedule visual shows the split at the book's end date, or at the latest entry while stepping through the book. It is a view only: the balance sheet still shows the loan's account where its statement group puts it.
+The schedule also splits the balance owed at a date into its current portion, the principal of the payments due within the 12 months after that date, and its long-term portion, the rest. Both come from the exact schedule, and the payment that falls on the date itself counts as made. The loan schedule visual shows the split at the book's end date, or at the latest entry while stepping through the book.
 
-At 31 December 2026 the bakery owes $4,279.60 on its loan. The twelve payments from 3 January to 3 December 2027 repay $1,987.66 of principal, the current portion, which leaves $2,291.94 as the long-term portion.
+The balance sheet splits the loan's account the same way, as a classified balance sheet under US GAAP does: the current portion is shown under current liabilities as "Current portion of long-term debt", and the long-term portion under long-term liabilities as "Long-term debt, less current portion". Loans that share an account are added together, and the portions of all the book's loans are shown as one line each. The split is made at the balance sheet date, which is the end of the book's period, or the latest entry while stepping through. It is presentation only. The loan's account keeps its whole balance in the ledger and on the trial balance, and the cash flow statement doesn't change, since showing principal as current or long-term moves no cash; the indirect method doesn't count it as a change in current liabilities.
+
+The split is taken from the account's balance in the book, current portion first. When the account holds more than the schedule leaves owing, as when payments are overdue or another note is carried in the same account, the difference stays on the account's own line. When it holds less, as after principal is repaid early, the difference comes off the long-term portion. With the core setting `balanceSheet.splitBalances` off, the account is shown whole where its statement group puts it, as Notes Payable is under current liabilities.
+
+At 31 December 2026 the bakery owes $4,279.60 on its loan. The twelve payments from 3 January to 3 December 2027 repay $1,987.66 of principal, the current portion, which leaves $2,291.94 as the long-term portion. Its balance sheet shows the $1,987.66 among its current liabilities and the $2,291.94 as its long-term liabilities, and total liabilities stay at $20,341.17.
 
 ## Settings
 

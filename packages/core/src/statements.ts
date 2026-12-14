@@ -1,5 +1,7 @@
-import { accountGroups, effectiveGroup } from "./groups.js";
+import { accountGroups, effectiveGroup, isGroupFor } from "./groups.js";
 import type { AccountGroup } from "./groups.js";
+import { registeredPacks } from "./packs.js";
+import type { BalanceSheetAt } from "./packs.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import type { Account, AccountType, Book, Entry } from "./types.js";
 import { entriesUpTo, ledger, memo } from "./views.js";
@@ -37,6 +39,13 @@ export interface StatementLine {
   label?: string;
   /** Every account the line nets together, when there are several; `account` is the first of them. */
   accounts?: Account[];
+  /**
+   * Set on a line that shows part of an account's balance (see
+   * `Pack.balanceSheetParts`): a key unique among the statement's lines,
+   * since such an account can have several. Other lines are keyed by
+   * `account.id`.
+   */
+  key?: string;
 }
 
 export interface StatementSection {
@@ -87,7 +96,12 @@ export interface RetainedEarningsStatement {
   ending: number;
 }
 
-/** A classified balance sheet. */
+/**
+ * A classified balance sheet. Registered packs can show part of an
+ * account's balance on a line of its own in another section, such as a
+ * loan's long-term portion under long-term liabilities (see
+ * `Pack.balanceSheetParts` and the `balanceSheet.splitBalances` setting).
+ */
 export interface BalanceSheet {
   /** Current assets (cash first), investments, property, plant, and equipment, and so on. Empty sections are left out. */
   assets: StatementSection[];
@@ -264,30 +278,132 @@ export const retainedEarnings = memo((book: Book, at: At): RetainedEarningsState
 });
 
 /**
+ * The date a balance sheet is drawn up at: the end of the book's period, or
+ * of its last dated entry when it has no period. While stepping through, the
+ * date of the latest dated entry shown, or the start of the period (or the
+ * first dated entry) before there is one. Undefined when nothing is dated.
+ */
+export function statementDate(book: Book, at?: number): string | undefined {
+  const dated = (entries: readonly Entry[]) => entries.map((e) => e.date).filter((d): d is string => d !== undefined);
+  if (at === undefined || at >= book.entries.length) return book.period?.end ?? dated(book.entries).at(-1);
+  return dated(book.entries.slice(0, Math.max(0, Math.floor(at)))).at(-1) ?? book.period?.start ?? dated(book.entries)[0];
+}
+
+/** A balance sheet line and the group that places it. */
+interface Placed {
+  line: StatementLine;
+  group: AccountGroup;
+}
+
+/** Debit-balance types add to their sections as debits, the rest as credits. */
+const sheetSign = (type: AccountType): 1 | -1 => (type === "asset" ? 1 : -1);
+
+/**
+ * Every account on the balance sheet as a line, in chart order, with the
+ * parts registered packs show apart (see `Pack.balanceSheetParts`). A part
+ * is left out unless its account is an asset or liability in the chart, its
+ * group is one of that type's, and its amount is a whole number of cents
+ * above zero; parts never take more than the account's balance on its
+ * normal side, and what they leave stays on the account's own line.
+ */
+function placedLines(book: Book, at: At, net: ReadonlyMap<string, number>): Placed[] {
+  const groupOf = groupsOf(book.chart);
+  const byId = new Map(book.chart.map((a) => [a.id, a]));
+  const balance = (id: string) => {
+    const account = byId.get(id);
+    const n = net.get(id) ?? 0;
+    return account ? (account.normal === "debit" ? n : -n) : 0;
+  };
+  const parts = new Map<string, Placed[]>();
+  const packs = book.settings.splitBalances === false ? [] : registeredPacks().filter((p) => p.balanceSheetParts);
+  if (packs.length) {
+    const date = statementDate(book, at);
+    const where: BalanceSheetAt = { ...(date !== undefined && { date }), balance };
+    const left = new Map<string, number>();
+    for (const part of packs.flatMap((p) => p.balanceSheetParts!(book, where))) {
+      const account = byId.get(part.account);
+      if (!account || (account.type !== "asset" && account.type !== "liability") || !isGroupFor(account.type, part.group)) continue;
+      if (!Number.isInteger(part.amount) || part.amount <= 0) continue;
+      const room = left.get(account.id) ?? Math.max(0, balance(account.id));
+      const amount = Math.min(part.amount, room);
+      if (amount <= 0) continue;
+      left.set(account.id, room - amount);
+      const slug = part.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const line: StatementLine = {
+        account,
+        amount: sheetSign(account.type) * (account.normal === "debit" ? amount : -amount),
+        label: part.label,
+        key: `${account.id}#${part.group}#${slug}`,
+      };
+      parts.set(account.id, [...(parts.get(account.id) ?? []), { line, group: part.group }]);
+    }
+  }
+  const out: Placed[] = [];
+  for (const account of book.chart) {
+    const own = parts.get(account.id) ?? [];
+    const amount = sheetSign(account.type) * (net.get(account.id) ?? 0) - own.reduce((sum, p) => sum + p.line.amount, 0);
+    if (amount !== 0) out.push({ line: { account, amount }, group: groupOf.get(account.id)! });
+    out.push(...own);
+  }
+  return out;
+}
+
+/**
+ * The placed lines in the given groups as one section, by group and then in
+ * chart order. Parts with the same name in the same group are shown as one
+ * line, which lists their accounts.
+ */
+function sheetSection(placed: readonly Placed[], id: AccountGroup, groups: readonly AccountGroup[]): StatementSection {
+  const lines: StatementLine[] = [];
+  const joined = new Map<string, number>();
+  const inSection = placed.filter((p) => groups.includes(p.group));
+  // Array sort is stable, so chart order holds within each group.
+  inSection.sort((a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)!);
+  for (const { line, group } of inSection) {
+    if (!line.key) {
+      lines.push(line);
+      continue;
+    }
+    const name = `${group}#${line.label}`;
+    const at = joined.get(name);
+    if (at === undefined) {
+      joined.set(name, lines.length);
+      lines.push(line);
+      continue;
+    }
+    const first = lines[at]!;
+    const accounts = [...(first.accounts ?? [first.account])];
+    if (!accounts.includes(line.account)) accounts.push(line.account);
+    lines[at] = { ...first, amount: first.amount + line.amount, ...(accounts.length > 1 && { accounts }) };
+  }
+  const shown = lines.filter((l) => l.amount !== 0);
+  return { id, lines: shown, total: shown.reduce((sum, l) => sum + l.amount, 0) };
+}
+
+/**
  * The classified balance sheet after the first `at` entries. Retained
  * earnings come from the statement of retained earnings, so the sheet
  * balances before closing as well as after, as the equation does.
- * Overdrawn cash is a current liability (see `withOverdrafts`).
+ * Overdrawn cash is a current liability (see `withOverdrafts`), and packs
+ * can show parts of a balance apart (see `placedLines`).
  */
 export const balanceSheet = memo((book: Book, at: At): BalanceSheet => {
   const net = new Map<string, number>();
   for (const [id, row] of ledger(book, at)) net.set(id, row.debits - row.credits);
+  const placed = placedLines(book, at, net);
   const [currentAssets, currentLiabilities] = withOverdrafts(
     book,
-    section(book, net, "current-assets", ["cash", "current-assets"], 1),
-    section(book, net, "current-liabilities", ["current-liabilities", "short-term-debt"], -1),
+    sheetSection(placed, "current-assets", ["cash", "current-assets"]),
+    sheetSection(placed, "current-liabilities", ["current-liabilities", "short-term-debt"]),
   );
   const assets = [
     currentAssets,
-    section(book, net, "investments", ["investments"], 1),
-    section(book, net, "property-plant-equipment", ["property-plant-equipment"], 1),
-    section(book, net, "intangible-assets", ["intangible-assets"], 1),
-    section(book, net, "other-assets", ["other-assets"], 1),
+    sheetSection(placed, "investments", ["investments"]),
+    sheetSection(placed, "property-plant-equipment", ["property-plant-equipment"]),
+    sheetSection(placed, "intangible-assets", ["intangible-assets"]),
+    sheetSection(placed, "other-assets", ["other-assets"]),
   ].filter((s) => s.lines.length);
-  const liabilities = [
-    currentLiabilities,
-    section(book, net, "long-term-liabilities", ["long-term-liabilities"], -1),
-  ].filter((s) => s.lines.length);
+  const liabilities = [currentLiabilities, sheetSection(placed, "long-term-liabilities", ["long-term-liabilities"])].filter((s) => s.lines.length);
   const contributedCapital = section(book, net, "contributed-capital", ["contributed-capital"], -1);
   const re = retainedEarnings(book, at).ending;
   const totalAssets = assets.reduce((sum, s) => sum + s.total, 0);
@@ -322,7 +438,8 @@ const OVERDRAFT = "Bank overdraft";
  */
 function withOverdrafts(book: Book, current: StatementSection, owed: StatementSection): [StatementSection, StatementSection] {
   const groupOf = groupsOf(book.chart);
-  const cash = current.lines.filter((l) => groupOf.get(l.account.id) === "cash");
+  // A part of a cash account's balance shown apart (see `Pack.balanceSheetParts`) stays where it is.
+  const cash = current.lines.filter((l) => groupOf.get(l.account.id) === "cash" && !l.key);
   const net = book.settings.overdrafts === "net";
   const cashTotal = cash.reduce((sum, l) => sum + l.amount, 0);
   const overdrawn = net ? (cashTotal < 0 ? cash : []) : cash.filter((l) => l.amount < 0);

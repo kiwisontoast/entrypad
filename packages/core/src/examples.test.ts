@@ -123,12 +123,15 @@ describe.each(samples().map((s) => [s.slug, s] as const))("sample book %s", (slu
     const section = (sections: typeof bs.assets, id: string) => sections.find((s) => s.id === id)?.total ?? 0;
     expect(bs.balanced).toBe(true);
     for (const s of bs.assets) expect(["current-assets", "property-plant-equipment"]).toContain(s.id);
-    expect(bs.liabilities.map((s) => s.id)).toEqual(["current-liabilities"]);
+    // A scheduled loan's principal due after the next 12 months is the only long-term liability in the samples.
+    const longTerm = cents(expected.balanceSheet.longTermLiabilities) !== 0;
+    expect(bs.liabilities.map((s) => s.id)).toEqual(longTerm ? ["current-liabilities", "long-term-liabilities"] : ["current-liabilities"]);
     expect({
       currentAssets: section(bs.assets, "current-assets"),
       propertyPlantEquipment: section(bs.assets, "property-plant-equipment"),
       totalAssets: bs.totalAssets,
       currentLiabilities: section(bs.liabilities, "current-liabilities"),
+      longTermLiabilities: section(bs.liabilities, "long-term-liabilities"),
       totalLiabilities: bs.totalLiabilities,
       contributedCapital: bs.contributedCapital.total,
       retainedEarnings: bs.retainedEarnings,

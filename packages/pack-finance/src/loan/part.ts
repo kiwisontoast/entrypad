@@ -1,8 +1,13 @@
 import type { PackPart } from "../part.js";
+import { loanBalanceSheetParts } from "./balanceSheet.js";
 import { GRACE_DAYS, loanMismatch } from "./check.js";
 import { loanReader } from "./loan.js";
 
-/** Loans in books: the `loan` directive, its schedule, the `loan-mismatch` check, and `show loan`. */
+/**
+ * Loans in books: the `loan` directive, its schedule, the `loan-mismatch`
+ * check, `show loan`, and the split of a loan's account between current and
+ * long-term liabilities on the balance sheet.
+ */
 export const loanPart: PackPart = {
   settings: [
     {
@@ -22,4 +27,5 @@ export const loanPart: PackPart = {
   directives: [loanReader],
   visuals: ["loan"],
   bookRules: [loanMismatch],
+  balanceSheetParts: loanBalanceSheetParts,
 };
