@@ -3,15 +3,16 @@ import type { Book, Model } from "@entrypad/core";
 import { financePack, projectChanges } from "@entrypad/pack-finance";
 import type { ProjectInputs } from "@entrypad/pack-finance";
 import { LoanSchedule, ProjectCashFlows } from "@entrypad/pack-finance/react";
-import { deferredTaxChanges, intermediatePack } from "@entrypad/pack-intermediate";
-import type { DeferredTaxInputs } from "@entrypad/pack-intermediate";
-import { BondSchedule, DeferredTax, LeaseSchedule } from "@entrypad/pack-intermediate/react";
+import { contractChanges, deferredTaxChanges, intermediatePack } from "@entrypad/pack-intermediate";
+import type { ContractInputs, DeferredTaxInputs } from "@entrypad/pack-intermediate";
+import { BondSchedule, ContractRevenue, DeferredTax, LeaseSchedule } from "@entrypad/pack-intermediate/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import taxText from "../../../../examples/deferred-tax.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
+import contractsText from "../../../../examples/contracts.entrypad?raw";
 import bondsText from "../../../../examples/bonds.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import leasesText from "../../../../examples/leases.entrypad?raw";
@@ -32,9 +33,11 @@ import "./visuals.css";
  * leases in examples/leases.entrypad (in a book for 2026, so the liability
  * splits at its end) and writes drags back into that text through
  * `bookChanges`, as the editor does; for the bond schedule, which draws the
- * bonds in examples/bonds.entrypad and writes drags back the same way; and
- * for the deferred tax section, which draws the blocks in
- * examples/deferred-tax.entrypad and writes drags back into that text.
+ * bonds in examples/bonds.entrypad and writes drags back the same way; for
+ * the deferred tax section, which draws the blocks in
+ * examples/deferred-tax.entrypad and writes drags back into that text; and
+ * for the contract section, which draws the contracts in
+ * examples/contracts.entrypad and writes drags back into that text.
  */
 
 registerPack(financePack);
@@ -76,6 +79,9 @@ declare global {
       /** The deferred tax blocks' text, which the deferred tax visual writes back into. */
       taxText: () => string;
       setTaxText: (text: string) => void;
+      /** The contracts' text, which the contract visual writes back into. */
+      contractText: () => string;
+      setContractText: (text: string) => void;
     };
   }
 }
@@ -101,6 +107,10 @@ function App() {
   const [taxName, setTaxName] = useState("Copperline Fabrication");
   const taxRef = useRef(taxSource);
   taxRef.current = taxSource;
+  const [contractText, setContractText] = useState(() => contractsText.replace(/\r\n/g, "\n"));
+  const [contractName, setContractName] = useState("Boat and mooring");
+  const contractRef = useRef(contractText);
+  contractRef.current = contractText;
   const bookRef = useRef(book);
   bookRef.current = book;
   const atRef = useRef(at);
@@ -125,6 +135,8 @@ function App() {
       setBondText,
       taxText: () => taxRef.current,
       setTaxText,
+      contractText: () => contractRef.current,
+      setContractText,
     };
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -146,6 +158,9 @@ function App() {
   const parsedTax = parse(taxSource);
   const taxBlocks = parsedTax.models.filter((m): m is Model<DeferredTaxInputs> => m.kind === "deferred-tax");
   const taxBlock = taxBlocks.find((b) => b.name === taxName) ?? taxBlocks[0];
+  const parsedContracts = parse(contractText);
+  const contracts = parsedContracts.models.filter((m): m is Model<ContractInputs> => m.kind === "contract");
+  const contract = contracts.find((c) => c.name === contractName) ?? contracts[0];
 
   return (
     <HighlightProvider>
@@ -299,6 +314,31 @@ function App() {
               settings={parsedTax.resolved}
               showDiagnostics
               diagnostics={diagnoseModels(parsedTax.models, parsedTax.book, parsedTax.resolved)}
+              maxWidth={width}
+              onDragStatus={perf.onStatus}
+            />
+          )}
+        </section>
+        <section id="contract">
+          <div className="controls">
+            <label>
+              Contract{" "}
+              <select id="contract-pick" value={contract?.name} onChange={(e) => setContractName(e.target.value)}>
+                {contracts.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {contract && (
+            <ContractRevenue
+              model={contract}
+              onChange={(next) => setContractText((text) => applyChanges(text, contractChanges(text, contract, next)))}
+              settings={parsedContracts.resolved}
+              showDiagnostics
+              diagnostics={diagnoseModels(parsedContracts.models, parsedContracts.book, parsedContracts.resolved)}
               maxWidth={width}
               onDragStatus={perf.onStatus}
             />

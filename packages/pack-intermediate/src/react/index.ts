@@ -9,3 +9,5 @@ export { BondSchedule, bondCaptions, nudgeBond } from "./BondSchedule.js";
 export type { BondHandle, BondScheduleProps } from "./BondSchedule.js";
 export { DeferredTax } from "./DeferredTax.js";
 export type { DeferredTaxProps } from "./DeferredTax.js";
+export { ContractRevenue } from "./ContractRevenue.js";
+export type { ContractRevenueProps } from "./ContractRevenue.js";
