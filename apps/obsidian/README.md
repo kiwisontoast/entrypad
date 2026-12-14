@@ -19,11 +19,27 @@ show equation
 
 A block with no `show` line draws T-accounts. The shorthand is described at https://entrypad.devshroff.com/docs/.
 
+## Finance and intermediate accounting
+
+The plugin also reads the models, projects, loans, leases, bonds, deferred tax blocks and contracts of Entrypad's corporate finance and intermediate accounting packs, and draws each where a `show` line names it:
+
+| `show` line | What it draws |
+| --- | --- |
+| `show dcf` | A `model` block valued by discounted cash flow: the assumptions, free cash flow year by year, the terminal value, the bridge to equity value and a sensitivity grid |
+| `show npv` | A `project` block's cash flows, with NPV, IRR, payback and NPV plotted against the rate |
+| `show loan` | A loan's schedule, from the book's `loan` line |
+| `show lease` | A lease's classification and schedule, from the book's `lease` line |
+| `show bond` | A bond's carrying amount, interest and retirements, from the book's `bond` line |
+| `show deferred-tax` | A `deferred-tax` block's current and deferred tax, year by year |
+| `show contract` | A `contract` block's five steps of revenue recognition and the contract balance |
+
+An option picks one by name when a note has several, as in `show loan: Bank loan`. The [finance reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/finance.md) and the [intermediate accounting reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/intermediate.md) describe the shorthand for each.
+
 ## What it does
 
 - Draws the visuals in reading view and in live preview, on desktop and on mobile.
 - Follows your theme, light or dark, including community themes.
-- Lets you drag amounts and cards to explore a block. Drags change only what you see: the note itself is never edited.
+- Lets you drag amounts, cards and the finance and intermediate visuals' handles to explore a block. Drags change only what you see: the note itself is never edited.
 - Lists any errors in a block, with their line numbers, under its visuals.
 
 The plugin works offline. It makes no network requests, collects nothing and reads no files apart from the note being shown.
