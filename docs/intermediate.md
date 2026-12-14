@@ -45,7 +45,7 @@ Every figure is worked out exactly, as in the finance pack. Rates are written to
 
 A `lease` line describes a lease the book carries as the lessee, under ASC 842. Like `loan`, it posts nothing: the lease's classification and schedules are worked out from the line, and hints flag a lease whose stated type disagrees with the classification tests, or an entry that differs from the schedule.
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
 ```
@@ -90,7 +90,7 @@ The delivery van above meets two tests. Its term is 5 / 6 = 83.33% of the van's 
 
 Classification is a judgement, so a `type` written on the line wins over the tests. The `lease-classification` hint says when the stated type disagrees with them, naming the test and its figure, and when a lease gives no facts to test (no `fair-value`, `life` or flag) and no type. Such a lease is treated as an operating lease.
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Forklift" payment 1,000 monthly in arrears term 48 months rate 6% from 2026-01-01 fair-value 44,000 life 8 years type operating
 ```
@@ -120,7 +120,7 @@ The delivery van pays 1,100 at commencement, so its liability is 4,825.93 - 1,10
 
 A finance lease's right-of-use asset is amortised straight-line by period over the lease term, or over the asset's `life` when ownership transfers or a purchase option is reasonably certain. Each period takes the amount rounded down to the cent, and the last takes what is left, as core's straight-line depreciation does. The expense each period is the interest plus the amortisation, so it is highest at the start and falls over the term. The delivery van's amortisation is 4,825.93 / 5 = 965.186, so 965.18 for four years and 965.21 in the fifth.
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Kiln" payment 10,000 annually in arrears term 3 years rate 8% from 2026-01-01 transfers-ownership life 4 years
 ```
@@ -131,7 +131,7 @@ Ownership of the kiln transfers, so its asset of 25,770.97 is amortised over the
 
 An operating lease has a single lease cost, straight-line over the term: the total of the payments and any purchase option, plus initial direct costs, less the incentive, spread by period and rounded down to the cent, the last period taking what is left. The liability still accretes interest by the same method, and the right-of-use asset is amortised by the cost less that accretion (the "plug"), so the asset reaches exactly zero at the end of the term. The income statement shows only the single cost.
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
 ```
@@ -148,7 +148,7 @@ The last interest, in the 35th month, is 2.45 where the rate gives 2.49: the fin
 
 Escalation, initial direct costs and an incentive all go into the single cost:
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 5 years rate 5% from 2026-01-01 initial-direct-costs 1,500 incentive 6,000 fair-value 900,000 life 40 years
 ```
@@ -159,7 +159,7 @@ The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80
 
 With `set lease.shortTerm on`, a lease of 12 months or less with no purchase option is kept off the balance sheet: it has no liability or right-of-use asset, and its payments, less any incentive, are a straight-line cost over the term. Initial direct costs aren't lease payments, so they stay out of that cost. ASC 842 makes the election by class of asset, which Entrypad doesn't track, so the setting covers every lease in the file. It is off by default.
 
-```
+```entrypad
 set lease.shortTerm on
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Pop-up stand" payment 1,000 monthly in advance term 6 months rate 6% from 2026-01-01
@@ -185,7 +185,7 @@ A window is compared once it has closed by the book's latest entry. A book whose
 
 A short-term lease has only its cost compared, and its windows sit around each payment's date, since its cost is usually recorded as it is paid. When two leases share an account, that account isn't compared for either, since one account can't tell them apart.
 
-```
+```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
 
@@ -213,9 +213,9 @@ The schedule also splits the liability at a date into its current portion and it
 
 At 31 December 2026 the delivery van's liability is 3,986.75: 3,725.93 owed after the commencement payment, plus the year's interest of 260.82. The payment of 1,100.00 on 1 January 2027 settles that interest and 839.18 of principal, so 1,100.00 is current and 2,886.75 is long-term. Halfway through the year, at 30 June 2026, 181 of the year's 365 days have gone, so 129.34 of interest has accrued. It is a view only: the balance sheet still shows the liability's account where its statement group puts it.
 
-### The lease schedule visual
+### The visual
 
-A `show lease` line draws every lease in the file, and `show lease: Delivery van` draws one. The visual shows:
+`show lease` draws the lease schedule visual, `LeaseSchedule` from `@entrypad/pack-intermediate/react`, starting on the book's first lease or the one its option names, as in `show lease: Delivery van`; with several leases, a menu picks another. The visual shows:
 
 - the five classification tests, each met or not, with the term and present value shares against their thresholds, and the classification in force (marked as stated when the line gives a `type`);
 - the liability and the right-of-use asset over the lease, with the payment dates marked: an operating lease's asset bends, a finance lease's falls in a straight line;
@@ -224,7 +224,7 @@ A `show lease` line draws every lease in the file, and `show lease: Delivery van
 
 The rate, the first payment and the term can be dragged, or moved with the arrow keys (Shift for ten steps), and the finance or operating switch writes `type` into the line. The rate moves in steps of `lease.rateStep`. Each change rewrites only the value that changed.
 
-### Cross-checking in Excel
+### Cross-checking in Excel or Google Sheets
 
 With the payment in B1, the annual rate in B2, the payments a year in B3 and the number of payments in B4:
 
@@ -381,7 +381,7 @@ Dec 31 Accrue interest [adjusting]
 
 Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, the hint would say that the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it. Its fix changes the interest to the scheduled amount and moves the discount line with it. A coupon not recorded by the end of its window gets a fix that adds the scheduled entry, and an issue or a retirement recorded in one entry that differs gets a fix that rewrites the entry to match the schedule.
 
-### The schedule visual
+### The visual
 
 `show bond` draws the bond schedule visual, `BondSchedule` from `@entrypad/pack-intermediate/react`, starting on the first bond in the file or the one its option names; with several bonds, a menu picks another.
 
@@ -394,7 +394,7 @@ The visual shows the carrying amount from the issue price to face at maturity, w
 
 The handles are the yield (or, on a line with a price, the price, at the start of the line), the coupon rate, the term at maturity, and a marker for each retirement on a track under the time axis. The yield and coupon move in steps of `bond.rateStep`, the term a year at a time (or a coupon period, for a term that isn't a whole number of years), and a retirement a month at a time; dragged to maturity, a retirement is removed. The open marker at maturity adds a retirement of the face still outstanding, priced at its carrying amount on the date, so that it shows no gain or loss until its price is changed. Every handle can be reached with Tab and moved with the arrow keys, with Shift for ten steps (a year, for a retirement). A drag rewrites only the value it changes in the bond line. Bonds sold between interest dates keep their price, yield and coupon, since they are read at par only, and a screen reader gets the schedule as a table.
 
-### Cross-checking in a spreadsheet
+### Cross-checking in Excel or Google Sheets
 
 With the face in B1, the coupon rate in B2, the yield in B3, the coupons a year in B4, the number of periods in B5 and the carrying amount after issue costs in B6:
 

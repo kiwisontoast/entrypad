@@ -70,6 +70,22 @@ describe("docs/intermediate.md", () => {
     for (const c of intermediatePack.checks ?? []) expect(doc).toContain(`\`${c.code}\``);
   });
 
+  it("has a test for every example: each area's spec test takes its section's, and the opening one registers the pack", () => {
+    const text = doc.replace(/\r\n/g, "\n");
+    const sections = text.split(/\n(?=## )/);
+    const blocksIn = (s: string) => [...s.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)];
+    const count = (title: string) => blocksIn(sections.find((s) => s.startsWith(`## ${title}\n`)) ?? "").length;
+    // The spec tests in lease/, bond/, tax/ and revenue/ each check these counts against their own expectations.
+    expect([count("Leases"), count("Bonds"), count("Deferred tax"), count("Revenue from contracts")]).toEqual([7, 7, 5, 7]);
+    const all = blocksIn(text);
+    expect(all).toHaveLength(1 + 7 + 7 + 5 + 7);
+    // Every example names its language, and the only one outside the four areas is the opening registration.
+    expect(all.filter((m) => m[1] === "")).toEqual([]);
+    expect(all[0]![1]).toBe("ts");
+    expect(all[0]![2]).toBe('import { registerPack } from "@entrypad/core";\nimport { intermediatePack } from "@entrypad/pack-intermediate";\n\nregisterPack(intermediatePack);\n');
+    expect(intermediatePack.id).toBe("intermediate");
+  });
+
   it("uses no dashes the project style rules out", () => {
     expect(doc).not.toMatch(DASHES);
   });

@@ -143,7 +143,7 @@ describe("docs/intermediate.md: bonds", () => {
     const r = read(blocks[6]!);
     expect(r.shows.map((x) => [x.visual, x.options])).toEqual([["bond", ["Premium notes"]]]);
     expect(bondsOf(r.book).map((b) => b.name)).toEqual(["Premium notes"]);
-    const text = part("### The schedule visual");
+    const text = part("### The visual");
     for (const words of ["`bond.rateStep`", "Shift for ten steps", "rewrites only the value it changes", "as a table"]) expect(text).toContain(words);
   });
 
@@ -163,7 +163,7 @@ describe("docs/intermediate.md: bonds", () => {
   });
 
   it("gives the spreadsheet formulas", () => {
-    const text = part("### Cross-checking in a spreadsheet");
+    const text = part("### Cross-checking in Excel or Google Sheets");
     for (const formula of ["=ROUND(PV(B3/B4, B5, -B1*B2/B4, -B1), 2)", "=RATE(B5, B1*B2/B4, -B6, B1) * B4", "=DAYS360(start, end, FALSE)"]) expect(text).toContain(formula);
   });
 });
