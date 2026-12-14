@@ -11,7 +11,7 @@ import type { KeywordReader, Pack, ReadContext, SourceRange } from "@entrypad/co
  */
 export type PackPart = Omit<Pack, "id">;
 
-const LISTS = ["accounts", "settings", "checks", "blocks", "directives", "visuals", "bookRules", "modelRules"] as const;
+const LISTS = ["accounts", "settings", "checks", "blocks", "directives", "visuals", "bookRules", "modelRules", "cashFlowAdjustments"] as const;
 
 /** Joins parts into one pack, keeping each list in part order. */
 export function joinParts(id: string, parts: readonly PackPart[]): Pack {

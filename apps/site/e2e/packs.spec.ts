@@ -428,6 +428,14 @@ test.describe("intermediate visuals in the editor and the embed player", () => {
     await expect(section(page, "contract").locator(".export-gif, .export-gif-link")).toHaveCount(0);
   });
 
+  test("the indirect cash flow statement names deferred tax and the operating lease's noncash cost on lines of their own", async ({ page }) => {
+    await openEditor(page, copperline.replace("show cash-flow\n", "show cash-flow: indirect\n"));
+    const statement = page.locator("#cash-flow");
+    await expect(statement).toContainText("Deferred income taxes");
+    await expect(statement).toContainText("Noncash lease expense");
+    await expect(statement).not.toContainText("Operating Lease Right-of-Use Asset");
+  });
+
   test("the embed player draws a lease stepping through the entries, and a contract without", async ({ page }) => {
     await page.goto(embedUrl(copperline, "?visual=lease"));
     await page.waitForFunction(() => window.__embed !== undefined);

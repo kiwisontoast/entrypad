@@ -155,6 +155,8 @@ lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 
 
 The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80, 2,185.45 and 2,251.02, which come to 127,419.24 over the term. The liability is 112,202.63 and the right-of-use asset 112,202.63 + 1,500.00 - 6,000.00 = 107,702.63. The cost is (127,419.24 + 1,500.00 - 6,000.00) / 60 = 2,048.654, so 2,048.65 a month and 2,048.89 in the last.
 
+An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)). By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
+
 ### Short-term leases
 
 With `set lease.shortTerm on`, a lease of 12 months or less with no purchase option is kept off the balance sheet: it has no liability or right-of-use asset, and its payments, less any incentive, are a straight-line cost over the term. Initial direct costs aren't lease payments, so they stay out of that cost. ASC 842 makes the election by class of asset, which Entrypad doesn't track, so the setting covers every lease in the file. It is off by default.
@@ -464,6 +466,8 @@ For the block above: in 2026 the company deducts 90,000 more for tax than for it
 | 2029 | 230,000.00 | 57,500.00 | 0.00 | (7,500.00) | 50,000.00 | 25.00% |
 
 The 25% rate was enacted before any balance existed, so no rate change effect appears in any year.
+
+Deferred tax expense moves the deferred tax accounts and no cash, so by the indirect method the statement of cash flows adds it back as one adjustment, "Deferred income taxes".
 
 ### Enacted rates
 

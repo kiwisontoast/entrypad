@@ -152,26 +152,41 @@ describe("the Copperline Fabrication year", () => {
     expect(cf.nonCashActivities.map((a) => ({ date: a.date, memo: a.memo, amount: a.amount }))).toEqual(want.nonCash.map((a) => ({ ...a, amount: cents(a.amount) })));
   });
 
-  it("reaches the same operating cash by the indirect method, each noncash item adding up from the lines that carry it", () => {
-    const op = cashFlow(parsed().book, "indirect").operating;
+  it("reaches the same operating cash by the indirect method, with deferred tax and the operating lease on lines of their own", () => {
+    const { book } = parsed();
+    const op = cashFlow(book, "indirect").operating;
     const want = expected.cashFlow.indirect;
-    const byName = (lines: typeof op.adjustments) => Object.fromEntries(lines.map((l) => [l.account.name, l.amount]));
+    const byName = (lines: typeof op.adjustments) => Object.fromEntries(lines.map((l) => [l.label ?? l.account.name, l.amount]));
     const adjustments = byName(op.adjustments);
-    const sum = (...names: string[]) => names.reduce((s, n) => s + (adjustments[n] ?? 0), 0);
     expect(op.netIncome).toBe(cents(want.netIncome));
-    // The statement lists each noncash item under the account its entry posts it from: depreciation and
-    // amortisation under their expenses, deferred tax under Income Tax Expense, and the operating lease
-    // across its asset, its liability and the accretion in its cost.
-    expect(sum("Depreciation Expense")).toBe(cents(want.depreciation));
-    expect(sum("Amortization Expense")).toBe(cents(want.rightOfUseAmortization));
-    expect(sum("Discount on Bonds Payable")).toBe(cents(want.bondDiscountAmortization));
-    expect(sum("Income Tax Expense")).toBe(cents(want.deferredIncomeTaxes));
-    expect(sum("Operating Lease Right-of-Use Asset", "Operating Lease Liability", "Operating Lease Cost")).toBe(cents(want.operatingLease));
-    expect(sum("Interest Expense", "Finance Lease Liability")).toBe(cents(want.financeLeaseInterest));
+    // The pack names deferred tax and the operating lease's noncash cost; core lists the other items under their accounts,
+    // and the finance lease's interest accrued less paid under the expense and the liability it moved.
+    expect(Object.keys(adjustments)).toEqual([
+      "Depreciation Expense",
+      "Interest Expense",
+      "Deferred income taxes",
+      "Noncash lease expense",
+      "Finance Lease Liability",
+      "Amortization Expense",
+      "Discount on Bonds Payable",
+    ]);
+    expect(adjustments["Depreciation Expense"]).toBe(cents(want.depreciation));
+    expect(adjustments["Amortization Expense"]).toBe(cents(want.rightOfUseAmortization));
+    expect(adjustments["Discount on Bonds Payable"]).toBe(cents(want.bondDiscountAmortization));
+    expect(adjustments["Deferred income taxes"]).toBe(cents(want.deferredIncomeTaxes));
+    expect(adjustments["Noncash lease expense"]).toBe(cents(want.operatingLease));
+    expect(adjustments["Interest Expense"]! + adjustments["Finance Lease Liability"]!).toBe(cents(want.financeLeaseInterest));
     expect(Object.values(adjustments).reduce((s, a) => s + a, 0)).toBe(cents(want.adjustments));
     expect(byName(op.currentAssets)).toEqual(allCents(want.currentAssets));
     expect(byName(op.currentLiabilities)).toEqual(allCents(want.currentLiabilities));
     expect(op.total).toBe(cents(want.operating));
+    // Both methods agree on the change in cash after every entry.
+    for (let at = 0; at <= book.entries.length; at++) {
+      const direct = cashFlow(book, "direct", at);
+      const indirect = cashFlow(book, "indirect", at);
+      expect(indirect.operating.total, `after ${at}`).toBe(direct.operating.total);
+      expect(indirect.netChange, `after ${at}`).toBe(direct.netChange);
+    }
   });
 
   it("follows each lease's schedule, and leaves each lease's accounts at its year-end figures", () => {

@@ -724,6 +724,23 @@ Mar 20 Sales
   });
 });
 
+describe("the indirect cash flow statement", () => {
+  it("nets each operating lease's asset, liability and cost into one noncash lease expense line, and leaves a finance lease's accounts alone", () => {
+    const group = intermediatePack.cashFlowAdjustments!.find((g) => g.label === "Noncash lease expense")!;
+    const shop = 'lease "Shop" payment 2,000 monthly term 24 months rate 5% from 2026-01-01 type operating asset "Shop Right of Use" account "Shop Lease Liability" expense "Shop Rent"';
+    const book = read(`account "Shop Right of Use" asset\naccount "Shop Lease Liability" liability\naccount "Shop Rent" expense\n${VAN}\n${CAR}\n${shop}\n`).book;
+    expect(group.accounts(book)).toEqual([
+      "operating-lease-right-of-use-asset",
+      "operating-lease-liability",
+      "operating-lease-cost",
+      "shop-right-of-use",
+      "shop-lease-liability",
+      "shop-rent",
+    ]);
+    expect(group.accounts(read(`${VAN}\n`).book)).toEqual([]);
+  });
+});
+
 describe("settings", () => {
   it("are read with their defaults", () => {
     expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, commencementPayment: "investing", graceDays: 7, rateStep: 25, grain: "year" });
