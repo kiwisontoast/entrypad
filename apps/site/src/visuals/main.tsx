@@ -1,14 +1,17 @@
-import { applyChanges, diagnose, diagnoseModels, parse, registerPack, resolveSettings } from "@entrypad/core";
+import { applyChanges, bookChanges, diagnose, diagnoseModels, parse, registerPack, resolveSettings } from "@entrypad/core";
 import type { Book, Model } from "@entrypad/core";
 import { financePack, projectChanges } from "@entrypad/pack-finance";
 import type { ProjectInputs } from "@entrypad/pack-finance";
 import { LoanSchedule, ProjectCashFlows } from "@entrypad/pack-finance/react";
+import { intermediatePack } from "@entrypad/pack-intermediate";
+import { LeaseSchedule } from "@entrypad/pack-intermediate/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import { Profiler, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import projectsText from "../../../../examples/projects.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
+import leasesText from "../../../../examples/leases.entrypad?raw";
 import { createPerf } from "../spike/perf.js";
 import { DcfSection } from "./dcf.js";
 import { thirtyAccounts } from "../spike/sample.js";
@@ -22,9 +25,14 @@ import "./visuals.css";
  * The finance pack is registered for two sections: the project section draws
  * the projects in examples/projects.entrypad and writes drags back into that
  * text, and the loan schedule draws the full-year bakery, whose note is a loan.
+ * The intermediate pack is registered for the lease schedule, which draws the
+ * leases in examples/leases.entrypad (in a book for 2026, so the liability
+ * splits at its end) and writes drags back into that text through
+ * `bookChanges`, as the editor does.
  */
 
 registerPack(financePack);
+registerPack(intermediatePack);
 
 const params = new URLSearchParams(location.search);
 const footColumns = params.get("foot") !== "off";
@@ -32,6 +40,7 @@ const settings = resolveSettings({ display: { footColumns } }).settings;
 const initial = (): Book => parse(bakery).book;
 const initialYear = (): Book => parse(bakeryYear).book;
 const accounts = params.get("accounts") === "30" ? thirtyAccounts : undefined;
+const initialLeases = () => `book "Copperline Fabrication" period 2026-01-01..2026-12-31\n\n${leasesText.replace(/\r\n/g, "\n")}`;
 const perf = createPerf();
 const countRender = () => {
   if (window.__visuals) window.__visuals.renders++;
@@ -52,6 +61,9 @@ declare global {
       /** The projects' text, which the project visual writes back into. */
       projectText: () => string;
       setProjectText: (text: string) => void;
+      /** The leases' text, which the lease schedule writes back into. */
+      leaseText: () => string;
+      setLeaseText: (text: string) => void;
     };
   }
 }
@@ -67,6 +79,9 @@ function App() {
   const [projectName, setProjectName] = useState("Second oven");
   const projectRef = useRef(projectText);
   projectRef.current = projectText;
+  const [leaseText, setLeaseText] = useState(initialLeases);
+  const leaseRef = useRef(leaseText);
+  leaseRef.current = leaseText;
   const bookRef = useRef(book);
   bookRef.current = book;
   const atRef = useRef(at);
@@ -85,6 +100,8 @@ function App() {
       renders: 0,
       projectText: () => projectRef.current,
       setProjectText,
+      leaseText: () => leaseRef.current,
+      setLeaseText,
     };
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -95,6 +112,13 @@ function App() {
   const parsedProjects = parse(projectText);
   const projects = parsedProjects.models.filter((m): m is Model<ProjectInputs> => m.kind === "project");
   const project = projects.find((p) => p.name === projectName) ?? projects[0];
+  const parsedLeases = parse(leaseText);
+  // A drag hands back a new book; its change goes into the text the way the editor writes it.
+  const writeLeases = (next: Book) =>
+    setLeaseText((text) => {
+      const before = parse(text);
+      return applyChanges(text, bookChanges(text, before.book, next, before.resolved));
+    });
 
   return (
     <HighlightProvider>
@@ -123,6 +147,7 @@ function App() {
               onClick={() => {
                 setBook(initial());
                 setYearBook(initialYear());
+                setLeaseText(initialLeases());
               }}
             >
               Reset
@@ -197,6 +222,17 @@ function App() {
         </section>
         <section id="loan">
           <LoanSchedule book={yearBook} onBookChange={setYearBook} showDiagnostics maxWidth={width} />
+        </section>
+        <section id="lease">
+          <LeaseSchedule
+            book={parsedLeases.book}
+            onBookChange={writeLeases}
+            settings={parsedLeases.resolved}
+            showDiagnostics
+            diagnostics={diagnose(parsedLeases.book, parsedLeases.resolved)}
+            maxWidth={width}
+            onDragStatus={perf.onStatus}
+          />
         </section>
       </main>
     </HighlightProvider>
