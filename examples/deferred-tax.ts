@@ -95,7 +95,7 @@ export interface CaseSpec {
 
 const $ = (dollars: number) => Math.round(dollars * 100);
 
-/** IRS Publication 946, Table A-1, 5-year property, half-year convention, in basis points. */
+/** MACRS percentages for 5-year property, half-year convention, in basis points. */
 const MACRS_5 = [2000, 3200, 1920, 1152, 1152, 576];
 
 const CASES: CaseSpec[] = [

@@ -55,7 +55,7 @@ function spread(total: number, years: number): number[] {
  * Tax depreciation by tax year from the year the asset is placed in
  * service (index 0), with no salvage:
  *
- * - MACRS: IRS Publication 946, Table A-1 (see macrs.ts).
+ * - MACRS: the half-year convention percentages (see macrs.ts).
  * - Straight-line: the cost over the years, each rounded down to the cent
  *   and the last taking the rest, as core's straight-line does.
  * - Double-declining: each year twice the straight-line rate (2 / years) of

@@ -1,9 +1,7 @@
 /**
- * MACRS percentages for tax depreciation: IRS Publication
- * 946, How To Depreciate Property, Appendix A, Table A-1 (3-, 5-, 7-, 10-,
- * 15-, and 20-Year Property, Half-Year Convention), transcribed on
- * 7 December 2026 from https://www.irs.gov/pub/irs-pdf/p946.pdf (the
- * edition "For use in preparing 2025 Returns").
+ * MACRS percentages for tax depreciation under the general depreciation
+ * system with the half-year convention, for 3-, 5-, 7- and 10-year
+ * property.
  *
  * Each column is held in basis points, one entry per tax year from the
  * year the asset is placed in service, and adds up to exactly 10,000

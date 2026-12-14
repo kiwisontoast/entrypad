@@ -205,7 +205,7 @@ describe("linking a difference to a book asset", () => {
     expect(found(`${ASSET}${head}depreciation "Press brake" tax macrs 5-year\ndepreciation "Press brake" tax macrs 7-year\n`)[0]![1]).toBe('"Press brake" is listed more than once');
   });
 
-  it("holds the IRS table: each column adds up to 100%, and the amounts to the cost", () => {
+  it("holds the MACRS table: each column adds up to 100%, and the amounts to the cost", () => {
     for (const c of MACRS_CLASSES) {
       expect(MACRS_TABLE_A1[c].reduce((a, b) => a + b, 0), `${c}-year`).toBe(10_000);
       expect(MACRS_TABLE_A1[c]).toHaveLength(c + 1);

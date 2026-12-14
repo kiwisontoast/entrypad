@@ -214,7 +214,7 @@ describe("classification", () => {
     expect(formatShare(classify("life 49 months").term!)).toBe("73.47%");
   });
 
-  it("measures the present value test on the payments less the incentive (ASC 842-10-30-5(a))", () => {
+  it("measures the present value test on the payments less the incentive", () => {
     const line = 'lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 incentive 1,000\n';
     const s = leaseSchedule(leaseIn(line));
     // 4,825.93 - 1,000.00 = 3,825.93, which is 76.52% of 5,000.

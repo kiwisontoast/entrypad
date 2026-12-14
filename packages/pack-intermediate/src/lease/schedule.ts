@@ -30,7 +30,7 @@
  *   accretion, so it reaches zero exactly at the end of the term.
  * - A short-term lease, with `lease.shortTerm` on, has no
  *   liability or asset: the payments less the incentive are a straight-line
- *   cost (lease payments are net of incentives, ASC 842-10-30-5(a)).
+ *   cost (lease payments are net of incentives).
  * - The present value the classification test uses is every payment, the
  *   one at commencement included, and the purchase option, less the
  *   incentive, for the same reason.
@@ -150,7 +150,7 @@ function paymentsPresentValue(lease: Lease, payments: readonly number[]): Fracti
 /**
  * The present value the classification test compares with the fair value:
  * every payment, the one at commencement included, and the purchase
- * option, less the incentive, since ASC 842-10-30-5(a) counts lease
+ * option, less the incentive, since lease
  * payments net of incentives paid or payable to the lessee. The incentive
  * is received at or before commencement, so it isn't discounted. Exact,
  * and unreduced.
@@ -298,7 +298,7 @@ export function leaseSchedule(lease: Lease, options: ScheduleOptions = {}): Leas
   const last = shortTerm ? 0 : lease.timing === "advance" && lease.purchaseOption === undefined ? n - 1 : n;
   const paymentAt = (j: number) => (lease.timing === "advance" ? (j < n ? payments[j]! : 0) : payments[j - 1]!) + (j === n ? option : 0);
   const straight = shortTerm
-    ? // Lease payments are net of incentives (ASC 842-10-30-5(a)); initial direct costs aren't lease payments.
+    ? // Lease payments are net of incentives; initial direct costs aren't lease payments.
       spread(payments.reduce((s, p) => s + p, 0) - (lease.incentive ?? 0), n)
     : type === "finance"
       ? spread(rightOfUse, amortizationPeriods)

@@ -11,7 +11,7 @@
  *   one fraction, the first payment taken off in advance, and rounded once
  *   (the pack sums each payment's present value instead);
  * - the classification percentages are the same present value, less any
- *   incentive (lease payments are net of incentives, ASC 842-10-30-5(a)),
+ *   incentive (lease payments are net of incentives),
  *   over the fair value, and the term in months over the life in months,
  *   compared by cross-multiplying;
  * - each schedule is then built from the rounded liability: interest is the
@@ -251,7 +251,7 @@ export function expectedFor(l: LeaseSpec): ExpectedLease {
   const rightOfUse = liability + first + BigInt(l.initialDirectCosts ?? 0) - BigInt(l.incentive ?? 0);
 
   // Classification: the bright lines are 75% and 90%, compared exactly. The present value test
-  // counts the payments net of the incentive (ASC 842-10-30-5(a)), received at commencement.
+  // counts the payments net of the incentive, received at commencement.
   const pvTested = plus(pv, q(-BigInt(l.incentive ?? 0)));
   const termTest = l.life === undefined ? null : BigInt(l.term) * 100n >= 75n * BigInt(l.life);
   const pvTest = l.fairValue === undefined ? null : pvTested[0] * 100n >= 90n * BigInt(l.fairValue) * pvTested[1];

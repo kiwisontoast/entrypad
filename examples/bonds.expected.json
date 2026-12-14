@@ -231,7 +231,7 @@
         "firstInterest": "=ROUND(B6 * RATE(B5, B1*B2/B4, -B6, B1), 2)",
         "straightLine": "=ROUNDDOWN(ABS(B1 - B6)/B5, 2)"
       },
-      "note": "The textbook discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27."
+      "note": "A discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27."
     },
     {
       "name": "Series A notes, called",

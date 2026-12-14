@@ -309,7 +309,7 @@ function scheduledEntries(
       ...lineFor("cash", "cr", due.payment),
       ...lineFor(ids.asset, "cr", due.amortization),
     ];
-    // An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)); the tag keeps the liability line from making them financing.
+    // An operating lease's payments are operating cash flows; the tag keeps the liability line from making them financing.
     out.push({ date: due.payment ? row.date : accrual, memo: `Record the ${lease.name} lease cost`, tags: [due.payment ? ("operating" as const) : ("adjusting" as const)], lines });
   }
   return out.filter((e) => e.lines.length >= 2);

@@ -2,7 +2,7 @@
 
 book "Bond examples" period 2026-01-01..2026-12-31
 
-# The textbook discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27.
+# A discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27.
 bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01
 
 # The same bonds, all retired on a coupon date for 98,000: a loss.

@@ -195,7 +195,7 @@ const BOND: BondSpec = {
 };
 
 const MACHINE = { name: "CNC plasma table", cost: $(84_000), lifeMonths: 84, from: `${YEAR}-04-01` };
-/** IRS Publication 946, Table A-1, 7-year property, half-year convention, in basis points. */
+/** MACRS percentages for 7-year property, half-year convention, in basis points. */
 const MACRS_7 = [1429, 2449, 1749, 1249, 893, 892, 893, 446];
 const ASSET_LINE = `asset "${MACHINE.name}" account Equipment cost ${money(MACHINE.cost)} salvage 0 life ${MACHINE.lifeMonths / 12} years method straight-line from ${MACHINE.from}`;
 /** Pretax income the company projects for 2028 to 2034, for the deferred tax block; 2027's comes from the book. */

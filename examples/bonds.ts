@@ -81,7 +81,7 @@ const BONDS: BondSpec[] = [
     perYear: 2,
     from: "2026-01-01",
     straightLine: true,
-    note: "The textbook discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27.",
+    note: "A discount: 8% semiannual coupons sold to yield 10%, priced at 92,278.27.",
   },
   {
     name: "Series A notes, called",

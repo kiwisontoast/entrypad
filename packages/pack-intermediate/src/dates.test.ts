@@ -45,7 +45,7 @@ describe("dates", () => {
   });
 
   it("counts days on a 360-day year as Excel's DAYS360 with the US method", () => {
-    // Microsoft's worksheet help: =DAYS360("2/27/2008", "3/31/2009", 0) is 394.
+    // An end on the 31st after a start before the 30th counts as the 1st of the next month: 394 days.
     expect(days360("2008-02-27", "2009-03-31")).toBe(394);
     // Microsoft's VBA reference: 28 February to 28 March gives 28.
     expect(days360("2026-02-28", "2026-03-28")).toBe(28);

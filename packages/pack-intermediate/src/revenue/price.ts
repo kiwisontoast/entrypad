@@ -13,9 +13,9 @@ export function outcomesOf(v: Pick<Variable, "outcomes">): { amount: number; bp:
 }
 
 /**
- * The method `auto` picks: the most likely amount when there are two
- * outcomes, the expected value when there are more (ASC 606-10-32-8, as
- * the Deloitte guidance reads it for two outcomes).
+ * The method `auto` picks of the two ASC 606-10-32-8 allows: the most
+ * likely amount when there are two outcomes, the expected value when there
+ * are more.
  */
 export function autoMethod(v: Pick<Variable, "outcomes">): VariableMethod {
   return outcomesOf(v).length === 2 ? "most-likely" : "expected-value";
