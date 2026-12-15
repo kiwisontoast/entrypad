@@ -7,8 +7,34 @@ import lz from "lz-string";
 // Accessibility (WCAG 2.2 AA). Each test states the behaviour a keyboard or
 // screen reader user needs; they began as an outside audit's findings.
 
-const bakery = readFileSync(new URL("../../../examples/sunrise-bakery.entrypad", import.meta.url), "utf8");
+const example = (file: string) => readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const bakery = example("sunrise-bakery.entrypad");
 const embedUrl = (visual: string) => `/embed/?visual=${visual}#v1:${lz.compressToEncodedURIComponent(bakery)}`;
+
+/** The full-year book with its loan, a DCF model linked to it and a project: every finance visual. */
+const financeFile = `${example("sunrise-bakery-2026.entrypad")}show loan
+
+model "Sunrise Bakery, five years out" years 2027..2031
+base-year from book "Sunrise Bakery"
+revenue growth 12% 10% 8% 6% 4%
+operating-margin 30% 31% 32% 32.5%
+tax 21%
+d&a 2.5% of revenue
+capex 3% of revenue
+working-capital 1.5% of revenue
+wacc 11.25%
+terminal growth 3%
+net-debt -71,157.17
+show dcf
+
+project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+`;
 
 async function openEditor(page: Page, query = "") {
   await page.goto(`/editor/${query}`);
@@ -47,6 +73,36 @@ async function ghostStops(page: Page, presses: number) {
     if (g) ghosts.push(g);
   }
   return ghosts;
+}
+
+/**
+ * Tabs through one section of the page, from its start until the focus
+ * leaves it, and returns the stops inside its drawing that lack a role or an
+ * accessible name, with the number of stops it made.
+ */
+async function ghostStopsIn(page: Page, section: string, presses = 300) {
+  // A section can take the focus from a script only, so the next Tab goes to its first control.
+  await page.locator(section).evaluate((el) => {
+    el.setAttribute("tabindex", "-1");
+    (el as HTMLElement).focus();
+  });
+  const ghosts: string[] = [];
+  let stops = 0;
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press("Tab");
+    const g = await page.evaluate((sel) => {
+      const e = document.activeElement;
+      if (!e || !document.querySelector(sel)!.contains(e)) return "OUT";
+      if (!(e instanceof SVGElement)) return "";
+      const name = (e.getAttribute("aria-label") ?? e.querySelector(":scope > title")?.textContent ?? "").trim();
+      return e.getAttribute("role") && name ? "" : `<${e.tagName}${e.id ? ` id="${e.id}"` : ""}> ${(e.textContent ?? "").slice(0, 40)}`;
+    }, section);
+    if (g === "OUT") break;
+    stops++;
+    if (g) ghosts.push(g);
+  }
+  await page.locator(section).evaluate((el) => el.removeAttribute("tabindex"));
+  return { ghosts, stops };
 }
 
 /** WCAG contrast of a text colour against a rect's fill, blended over the canvas. */
@@ -134,6 +190,29 @@ test.describe("keyboard", () => {
     test.setTimeout(120_000);
     await openEditor(page);
     expect(await ghostStops(page, 160)).toEqual([]);
+  });
+
+  test("every Tab stop inside the finance and intermediate drawings in the editor has a role and a name", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openEditor(page, "?example=blank");
+    await page.evaluate((t) => window.__editor.setText(t), financeFile);
+    for (const id of ["#dcf", "#loan", "#npv"]) await page.locator(`${id} svg`).first().waitFor();
+    // A year's build-up opens the DCF's statement panel, whose linked lines take the focus too.
+    await page.locator('#dcf [data-entrypad-year="0"]').focus();
+    await page.keyboard.press("Enter");
+    await page.locator('#dcf [data-entrypad-dcf-link]').first().waitFor();
+    for (const id of ["#dcf", "#loan", "#npv"]) {
+      const { ghosts, stops } = await ghostStopsIn(page, id);
+      expect(stops, id).toBeGreaterThan(2);
+      expect.soft(ghosts, id).toEqual([]);
+    }
+    await page.evaluate((t) => window.__editor.setText(t), example("copperline-fabrication-2027.entrypad"));
+    for (const id of ["#lease", "#bond", "#deferred-tax", "#contract"]) {
+      await page.locator(`${id} svg`).first().waitFor();
+      const { ghosts, stops } = await ghostStopsIn(page, id);
+      expect(stops, id).toBeGreaterThan(2);
+      expect.soft(ghosts, id).toEqual([]);
+    }
   });
 
   test("after picking up a posting the focus is on a 'Move to' target, and the move keeps the focus on the posting", async ({ page }) => {

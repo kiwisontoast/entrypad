@@ -8,6 +8,7 @@ import {
   DRAG_HANDLE,
   DraggableRenderer,
   KEEP_CLICKS,
+  outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
@@ -133,7 +134,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the loan does (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, width, theme }: TitleProps): Svgx {

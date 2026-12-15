@@ -992,7 +992,10 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               const shown = l.power ? segments([l.power.base, { sup: l.power.exp }], 12) : l.amount === undefined ? "" : money(l.amount);
               const titleText = `${l.label}: ${l.power ? `${l.power.base} to the power ${l.power.exp}` : shown || "none projected"}${l.base !== undefined ? `; ${o.base!.year} from the book, ${money(l.base)}` : ""}${l.link ? ", from its cash flow statement" : ""}`;
               return (
-                <g id={`dcf-st-${l.id}`} transform={translate(0, top + k * ROW_H)} {...(l.link && { "data-entrypad-dcf-link": l.link, ...(o.interactive && { tabIndex: 0 }) })}>
+                // A line taken from the book lights up its rows in the book's cash flow statement when
+                // pointed to or focused. It does nothing when pressed, so it is a graphic named by its
+                // <title>, not a button.
+                <g id={`dcf-st-${l.id}`} transform={translate(0, top + k * ROW_H)} {...(l.link && { "data-entrypad-dcf-link": l.link, ...(o.interactive && { tabIndex: 0, role: "img" }) })}>
                   <title>{titleText}</title>
                   <rect transform={translate(g.left - 4, 0)} width={g.right - g.left + 8} height={ROW_H} rx={3} fill={lit ? theme.accentSoft : "transparent"} />
                   {l.rule && <line x1={amountRight - 96} x2={amountRight} y1={0.5} y2={0.5} stroke={theme.ink} strokeWidth={0.75} />}
@@ -1098,7 +1101,9 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
             const missing = (s.key === "tv" && v.terminal.value === undefined) || ((s.key === "ev" || s.key === "equity") && ev === undefined);
             const lit = state.hover === s.key;
             return (
-              <g id={`dcf-bridge-${s.key}`} transform={translate(xAt(i), 0)} data-entrypad-bridge={s.key} {...(o.interactive && { tabIndex: 0 })}>
+              // Read only: pointing to a bar or focusing it shows its working under the bridge. It does
+              // nothing when pressed, so it is a graphic named by its <title>, not a button.
+              <g id={`dcf-bridge-${s.key}`} transform={translate(xAt(i), 0)} data-entrypad-bridge={s.key} {...(o.interactive && { tabIndex: 0, role: "img" })}>
                 <title>{inWords(s.formula)}</title>
                 <rect transform={translate(-slot / 2 + 2, b.top - 24)} width={slot - 4} height={b.bottom - b.top + 60} rx={4} fill={lit ? theme.accentSoft : "transparent"} />
                 <rect transform={translate(-barW / 2, top)} width={barW} height={h} fill={s.total ? theme.accent : s.key === "debt" ? mix(theme.surface, theme.ink, 0.35) : mix(theme.surface, theme.accent, 0.45)} />
