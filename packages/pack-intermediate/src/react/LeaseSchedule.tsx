@@ -36,6 +36,7 @@ import { commencementFigures, fitsLease, leaseSchedule, leaseYears, MONTHS_PER_P
 import type { LeaseSchedule as Schedule } from "../lease/schedule.js";
 import { leaseSettings } from "../lease/settings.js";
 import type { LeaseSettings } from "../lease/settings.js";
+import { wrapLines } from "./text.js";
 
 export type LeaseGrain = "year" | "period";
 
@@ -67,6 +68,8 @@ interface LState {
   leaseId: string;
   grain: LeaseGrain;
   axis: Axis;
+  /** The lines the caption takes up, held for the length of a drag like the scales, so nothing under it moves. */
+  captionLines: number;
 }
 
 type Handle = "payment" | "rate" | "term";
@@ -145,6 +148,8 @@ interface Geometry {
   width: number;
   pad: number;
   narrow: boolean;
+  /** Baseline of the portions line, under the caption. */
+  portionsY: number;
   stripTop: number;
   cellW: number;
   cellH: number;
@@ -168,14 +173,22 @@ interface Geometry {
 
 const GAP = 6;
 
-function geometry(maxWidth: number): Geometry {
+/** The caption's type size, and the distance between its lines. */
+const captionSize = (narrow: boolean) => (narrow ? 10.5 : 12);
+const captionLeading = (narrow: boolean) => (narrow ? 13 : 15);
+/** The most lines the caption is drawn on; a longer caption runs on in its last line. */
+const CAPTION_LINES = 3;
+
+function geometry(maxWidth: number, captionLines = 1): Geometry {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const narrow = width < 520;
   const pad = narrow ? 16 : 24;
   const perRow = narrow ? 3 : 6;
   const cellW = (width - 2 * pad - (perRow - 1) * GAP) / perRow;
   const cellH = 46;
-  const stripTop = 84;
+  // Each line of the caption after the first moves everything under it down.
+  const below = (Math.min(CAPTION_LINES, Math.max(1, captionLines)) - 1) * captionLeading(narrow);
+  const stripTop = 84 + below;
   const stripBottom = stripTop + (narrow ? 2 * cellH + GAP : cellH);
   const plotTop = stripBottom + 58;
   const plotH = narrow ? 140 : 170;
@@ -194,6 +207,7 @@ function geometry(maxWidth: number): Geometry {
     width,
     pad,
     narrow,
+    portionsY: 72 + below,
     stripTop,
     cellW,
     cellH,
@@ -238,6 +252,12 @@ function caption(s: Schedule): string {
   const count = `${s.periods} ${FREQUENCY_WORD[lease.frequency]} payment${s.periods === 1 ? "" : "s"}`;
   const amount = lease.escalation ? `from ${money(lease.payment)}, rising ${formatPercent(lease.escalation)} a year,` : `of ${money(lease.payment)}`;
   return `${kind}: ${count} ${amount} in ${lease.timing} from ${shortDate(lease.from)}, at ${formatPercent(lease.rate)}`;
+}
+
+/** The caption broken at spaces into lines that fit across the drawing, as many as it needs. */
+function captionWrap(s: Schedule, maxWidth: number): string[] {
+  const { width, pad, narrow } = geometry(maxWidth);
+  return wrapLines(caption(s), width - 2 * pad, captionSize(narrow));
 }
 
 /** A lease year's label: the calendar year when lease years are calendar years, otherwise its number. */
@@ -399,11 +419,15 @@ function makeDraggable(
     const book = state.book;
     const lease = leasesOf(book).find((l) => l.id === state.leaseId && fitsLease(l));
     if (!lease) return <g />;
-    const g = geometry(maxWidth);
+    const g = geometry(maxWidth, state.captionLines);
     const { width, narrow } = g;
     const { axis } = state;
     const date = bookDate(book, at);
     const s = leaseSchedule(lease, { ...opts, ...(date !== undefined && { asOf: date }) });
+    // Always CAPTION_LINES lines, the unused ones empty; a caption that grows during a drag runs on in its last line.
+    const wrapped = captionWrap(s, maxWidth);
+    const room = Math.min(CAPTION_LINES, Math.max(1, state.captionLines));
+    const captionText = Array.from({ length: CAPTION_LINES }, (_, k) => (k < room - 1 ? (wrapped[k] ?? "") : k === room - 1 ? wrapped.slice(k).join(" ") : ""));
     const other = leaseSchedule(lease, { ...opts, as: otherType(s.type) });
     const c = s.classification;
     const finance = s.type === "finance" && !s.shortTerm;
@@ -511,12 +535,17 @@ function makeDraggable(
           <rect width={width} height={44} fill="none" />
           {frames ? <TitleBlock name={lease.name} width={width} theme={theme} /> : titleBlock({ name: lease.name, width, theme })}
         </g>
-        <text id="lease-caption" transform={translate(width / 2, 54)} textAnchor="middle" fontSize={narrow ? 10.5 : 12} fill={theme.muted}>
-          {caption(s)}
-        </text>
+        {/* Wrapped to the drawing's width, so it isn't cut off on a phone. */}
+        <g id="lease-caption" transform={translate(width / 2, 54)}>
+          {captionText.map((line, k) => (
+            <text transform={translate(0, k * captionLeading(narrow))} textAnchor="middle" fontSize={captionSize(narrow)} fill={theme.muted}>
+              {line}
+            </text>
+          ))}
+        </g>
         {portions && (
           // The id sits on a group: Dragology lifts an element with an id to the top level, and a lifted <tspan> isn't drawn.
-          <g id="lease-portions" transform={translate(width / 2, 72)}>
+          <g id="lease-portions" transform={translate(width / 2, g.portionsY)}>
             <title>{`At ${shortDate(portions.asOf)}: lease liability ${money(portions.balance)}, of which ${money(portions.current)} is repaid within 12 months (current portion) and ${money(portions.longTerm)} after (long-term portion)`}</title>
             <text textAnchor="middle" fontSize={narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
               {narrow
@@ -846,7 +875,10 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   // The scales follow the lease as it was when the drawing settled, so they hold still while a handle moves.
   const leaseKey = lease ? JSON.stringify({ ...lease, source: undefined }) : "";
   const axis = useMemo(() => (lease ? axisFor(lease, opts) : { periods: 4, top: 100, payTop: 100, expTop: 100 }), [leaseKey, opts]);
-  const g = geometry(maxWidth);
+  const date = bookDate(book, at);
+  const schedule = lease && leaseSchedule(lease, { ...opts, ...(date !== undefined && { asOf: date }) });
+  const captionLines = schedule ? captionWrap(schedule, maxWidth).length : 1;
+  const g = geometry(maxWidth, captionLines);
 
   const setType = (t: LeaseType) => {
     if (!lease) return;
@@ -890,14 +922,14 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
     () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, onRender),
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts],
   );
-  const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis } : undefined), [book, lease, grain, axis]);
+  const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis, captionLines } : undefined), [book, lease, grain, axis, captionLines]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
   const onDropState = useLatest((s: LState) => {
     if (s.book !== book) onBookChange?.(s.book);
   });
   const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
-  if (!lease || !state) {
+  if (!lease || !schedule || !state) {
     return (
       <div role="note" style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0" }}>
         No leases in this book. Add a lease line to draw a lease schedule.
@@ -905,8 +937,6 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
     );
   }
 
-  const date = bookDate(book, at);
-  const schedule = leaseSchedule(lease, { ...opts, ...(date !== undefined && { asOf: date }) });
   const rowCount = grain === "year" ? leaseYears(schedule).length : schedule.rows.length;
   const height = heightFor(g, rowCount);
   const label = `Lease schedule, ${lease.name}`;

@@ -167,6 +167,47 @@ test.describe("lease schedule", () => {
   });
 });
 
+const copperline = readFileSync(new URL("../../../examples/copperline-fabrication-2027.entrypad", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+/** The caption's box and its drawing's, in page pixels. */
+const captionBoxes = (page: Page) =>
+  page.locator("#lease #lease-caption").evaluate((el) => {
+    const box = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    };
+    const lines = [...el.querySelectorAll("text")].filter((t) => t.textContent);
+    // A wrapped caption reads as one sentence, its lines joined at the spaces they were broken at.
+    const text = lines.length ? lines.map((t) => t.textContent).join(" ") : el.textContent;
+    return { text, lines: (lines.length ? lines : [el]).map(box), svg: box((el as SVGElement).ownerSVGElement!) };
+  });
+
+test.describe("lease schedule caption", () => {
+  for (const width of [320, 390, 1280]) {
+    test(`stays inside the drawing at ${width} px wide, for each of Copperline's leases`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/editor/?example=blank");
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.evaluate((t) => window.__editor.setText(t), copperline);
+      for (const name of ["Workshop on Foundry Road", "Flatbed truck"]) {
+        await page.locator("#lease select").selectOption({ label: name });
+        await expect(page.locator("#lease")).toContainText(`${name}: lease schedule`);
+        const { text, lines, svg } = await captionBoxes(page);
+        expect(text, name).toMatch(/lease: \d+ monthly payments .* at \d/);
+        for (const line of lines) {
+          expect(line.left, `${name}: ${text}`).toBeGreaterThanOrEqual(svg.left);
+          expect(line.right, `${name}: ${text}`).toBeLessThanOrEqual(svg.right);
+        }
+        // The lines read top to bottom, a line apart from each other and from the portions line under them.
+        // (A line's box is taller than its letters, so neighbouring boxes can share a pixel or two.)
+        for (let i = 1; i < lines.length; i++) expect(lines[i]!.top - lines[i - 1]!.top, name).toBeGreaterThanOrEqual(12);
+        const portions = await page.locator("#lease #lease-portions").boundingBox();
+        if (portions) expect(portions.y - lines[lines.length - 1]!.top, name).toBeGreaterThanOrEqual(12);
+      }
+    });
+  }
+});
+
 test.describe("lease schedule by touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
