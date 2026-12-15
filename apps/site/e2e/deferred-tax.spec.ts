@@ -174,6 +174,46 @@ test.describe("deferred tax", () => {
   });
 });
 
+const copperlineFile = readFileSync(new URL("../../../examples/copperline-fabrication-2027.entrypad", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+/** The labels under the charts' years that run into their neighbours on the same line, as pairs of their texts. */
+const overlappingLabels = (page: Page) =>
+  page.locator("#deferred-tax svg").first().evaluate((svg) => {
+    const labels = [...svg.querySelectorAll('[id^="tax-"][id*="-year-"] text')]
+      .filter((t) => t.textContent)
+      .map((t) => ({ text: t.textContent!, box: t.getBoundingClientRect() }));
+    const out: string[] = [];
+    for (const [i, a] of labels.entries()) {
+      for (const b of labels.slice(i + 1)) {
+        // A year and the figure under it share a little of their line boxes; only labels on one line can collide.
+        if (Math.abs(a.box.top - b.box.top) > 3) continue;
+        // At least two pixels apart.
+        if (a.box.right + 2 > b.box.left && b.box.right + 2 > a.box.left) out.push(`${a.text} | ${b.text}`);
+      }
+    }
+    return { count: labels.length, overlaps: out };
+  });
+
+test.describe("deferred tax on a narrow screen", () => {
+  for (const width of [320, 390, 450]) {
+    test(`no two labels under the charts' years overlap at ${width} px wide, and each year's current tax is still given`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/editor/?example=blank");
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.evaluate((t) => window.__editor.setText(t), copperlineFile);
+      await page.locator("#deferred-tax svg").first().waitFor();
+      const { count, overlaps } = await overlappingLabels(page);
+      expect(count).toBeGreaterThan(8);
+      expect(overlaps).toEqual([]);
+      // Every year's current tax, whether or not its label is drawn, is in the screen reader table.
+      const rows = await page.locator("#deferred-tax table").first().locator("tbody tr").evaluateAll((trs) => trs.map((r) => [r.children[0]!.textContent, r.children[6]!.textContent]));
+      expect(rows.map(([year]) => year)).toEqual(["2027", "2028", "2029", "2030", "2031", "2032", "2033", "2034"]);
+      expect(rows[0]![1]).toBe("31,132.97");
+      for (const [, tax] of rows) expect(tax).toMatch(/^[\d,]+\.\d\d$/);
+    });
+  }
+});
+
 test.describe("deferred tax by touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 

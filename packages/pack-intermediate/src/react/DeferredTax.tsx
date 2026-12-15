@@ -28,6 +28,7 @@ import { deferredTax, effectiveRate, formatRatio } from "../tax/deferred.js";
 import type { DeferredTaxResult, DeferredTaxYear } from "../tax/deferred.js";
 import type { DeferredTaxInputs } from "../tax/read.js";
 import { taxSettings } from "../tax/settings.js";
+import { textWidth } from "./text.js";
 
 export interface DeferredTaxProps extends InteractionProps, StaticProps {
   /** The `deferred-tax` block to draw, as the parser reads it. */
@@ -402,19 +403,49 @@ function makeDraggable(
           ))}
       </g>
     );
-    const yearLabels = (prefix: string, y: number, extra?: (i: number) => string) =>
-      ys.map((yr, i) => (
+    /**
+     * A figure under each year's label, such as its current tax. Named in
+     * each label ("Tax 31,133") when every one fits its year's room; else
+     * named once at the left of the row and given bare; and when even bare
+     * figures would run into each other, given every few years, as the
+     * years themselves are. Every figure is also in the screen reader table.
+     */
+    const figureRow = (figure: (i: number) => string, name = "") => {
+      const room = (every: number) => every * slot - 3;
+      const widest = (texts: string[]) => Math.max(0, ...texts.map((t) => textWidth(t, 10.5)));
+      const bare = ys.map((_, i) => figure(i));
+      const named = name ? bare.map((t) => `${name} ${t}`) : bare;
+      if (widest(named) <= room(labelEvery)) return { name: "", texts: named, every: labelEvery };
+      let every = labelEvery;
+      while (widest(bare) > room(every) && every < n) every += labelEvery;
+      return { name, texts: bare, every };
+    };
+    const yearLabels = (prefix: string, y: number, extra?: { figure: (i: number) => string; name?: string }) => {
+      const row = extra && figureRow(extra.figure, extra.name);
+      const labels = ys.map((yr, i) => (
         <g id={`${prefix}-${i}`} transform={translate(xYear(i), y)}>
           <text textAnchor="middle" fontSize={11} fill={theme.muted}>
             {i % labelEvery ? "" : String(yr.year)}
           </text>
-          {extra && (
+          {row && (
             <text transform={translate(0, 14)} textAnchor="middle" fontSize={10.5} fill={theme.ink} style={FIGURES}>
-              {i % labelEvery ? "" : extra(i)}
+              {i % row.every ? "" : row.texts[i]}
             </text>
           )}
         </g>
       ));
+      if (!row) return labels;
+      // The row's name, right-aligned clear of the first figure.
+      const nameRight = Math.min(g.plotLeft - 8, xYear(0) - textWidth(row.texts[0] ?? "", 10.5) / 2 - 6);
+      return [
+        ...labels,
+        <g id={`${prefix}-name`} transform={translate(nameRight, y + 14)}>
+          <text textAnchor="end" fontSize={10.5} fill={theme.muted}>
+            {row.name}
+          </text>
+        </g>,
+      ];
+    };
     const axisLines = (prefix: string, s: Section, values: number[], y: (v: number) => number, label: (v: number) => string) =>
       values.map((v, i) => (
         <g id={`${prefix}-${i}`} transform={translate(0, y(v))}>
@@ -633,7 +664,7 @@ function makeDraggable(
         ])}
         <g id="tax-bridge-grid">
           {axisLines("tax-bridge-y", g.bridge, [axis.bridgeTop, 0, -axis.bridgeBottom], yBridge, (v) => formatCents(v, 0))}
-          {yearLabels("tax-bridge-year", g.bridge.top + g.bridge.h + 16, (i) => `Tax ${formatCents(ys[i]!.current, 0)}`)}
+          {yearLabels("tax-bridge-year", g.bridge.top + g.bridge.h + 16, { figure: (i) => formatCents(ys[i]!.current, 0), name: "Tax" })}
         </g>
         {ys.flatMap((y, i) => {
           const x0 = xYear(i) - 2 * bw;
@@ -778,7 +809,7 @@ function makeDraggable(
         ])}
         <g id="tax-exp-grid">
           {axisLines("tax-exp-y", g.exp, [axis.expTop, 0, -axis.expBottom], yExp, (v) => formatCents(v, 0))}
-          {yearLabels("tax-exp-year", g.exp.top + g.exp.h + 16, (i) => formatRatio(effectiveRate(ys[i]!)))}
+          {yearLabels("tax-exp-year", g.exp.top + g.exp.h + 16, { figure: (i) => formatRatio(effectiveRate(ys[i]!)) })}
         </g>
         {ys.map((y, i) => {
           const current = span(yExp, 0, y.current);
