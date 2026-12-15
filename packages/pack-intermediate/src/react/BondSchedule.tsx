@@ -7,6 +7,7 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  fixedLines,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
@@ -15,6 +16,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  textWidth,
   translate,
   useDragReporter,
   useFindings,
@@ -22,6 +24,7 @@ import {
   useLatest,
   viewBook,
   VisualShell,
+  wrapLines,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -56,6 +59,8 @@ interface BState {
   bondId: string;
   method: BondMethod;
   axis: Axis;
+  /** How many lines each line under the title takes, held for the length of a drag like the scales, so nothing under them moves. */
+  head: readonly number[];
 }
 
 export type BondHandle = "yield" | "price" | "coupon" | "term" | "retire";
@@ -241,15 +246,23 @@ interface Geometry {
   colW: number;
 }
 
-function geometry(maxWidth: number): Geometry {
+/** The type size of the lines under the title, and the distance between the lines of one that wraps. */
+const captionSize = (narrow: boolean) => (narrow ? 11 : 12);
+const captionLeading = (narrow: boolean) => (narrow ? 14 : 16);
+/** The most lines each of them is drawn on; a longer one runs on in its last line. */
+const HEAD_LINES = 2;
+
+function geometry(maxWidth: number, head: readonly number[] = []): Geometry {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const narrow = width < 520;
   const pad = narrow ? 16 : 24;
+  // Each wrapped line under the title moves the charts and the table down.
+  const below = head.reduce((sum, lines) => sum + Math.min(HEAD_LINES, Math.max(1, lines)) - 1, 0) * captionLeading(narrow);
   const right = width - pad - 8;
   const count = narrow ? 4 : 5;
   const colW = narrow ? Math.floor((width - 2 * pad - 64) / 4) : 100;
   const cols = Array.from({ length: count }, (_, i) => right - (count - 1 - i) * colW);
-  const plotTop = 150;
+  const plotTop = 150 + below;
   const plotH = narrow ? 140 : 170;
   const base = plotTop + plotH;
   const trackY = base + 50;
@@ -316,6 +329,26 @@ export function bondCaptions(s: Schedule): { caption: string; price: string; rat
   const price = `Issued at ${money(s.price)}, ${percentOf(BigInt(s.price), BigInt(bond.face))} of face${bond.yield !== undefined ? ` to yield ${formatPercent(bond.yield)}` : ""}: ${versus}${costs}`;
   const rate = `Effective rate ${formatDecimal(mul(annualRate(s), fraction(100)), 2)}% a year; total interest cost ${money(s.totalInterest)}`;
   return { caption, price, rate };
+}
+
+/** Where the bonds stand at the book's date, when it falls after issue and within the chart. */
+function standing(bond: Bond, s: Schedule, date: string | undefined, months: number) {
+  const now = date ? monthsTo(bond, date) : undefined;
+  const showNow = date !== undefined && now !== undefined && date > s.issueDate && now <= months;
+  return { now, showNow, position: showNow && date! < s.maturity ? bondAt(s, date!) : undefined };
+}
+
+/** The lines under the title: what the bonds are, what they were issued at, their effective rate and, part way through, where they stand. */
+function headTexts(s: Schedule, position: ReturnType<typeof bondAt> | undefined): string[] {
+  const { caption, price, rate } = bondCaptions(s);
+  const at = position ? `At ${shortDate(position.date)}: carrying amount ${money(position.carrying)}, coupon interest accrued ${money(position.couponToDate)}` : "";
+  return [caption, price, rate, at];
+}
+
+/** How many lines each of them needs to fit across the drawing, at most HEAD_LINES. */
+function headCounts(texts: readonly string[], maxWidth: number): number[] {
+  const { width, pad, narrow } = geometry(maxWidth);
+  return texts.map((t) => Math.min(HEAD_LINES, wrapLines(t, width - 2 * pad, captionSize(narrow)).length));
 }
 
 /**
@@ -399,7 +432,7 @@ function makeDraggable(
     const bond = bondsOf(book).find((b) => b.id === state.bondId);
     const s = bond && bondSchedule(bond, { method: state.method, dayCount });
     if (!bond || !s) return <g />;
-    const g = geometry(maxWidth);
+    const g = geometry(maxWidth, state.head);
     const { width } = g;
     const { axis } = state;
     const date = bookDate(book, at);
@@ -433,9 +466,7 @@ function makeDraggable(
     const labelEvery = Math.ceil(46 / ((every / axis.months) * plotW));
     const yTicks = [axis.lo, bond.face, axis.hi];
 
-    const now = date ? monthsTo(bond, date) : undefined;
-    const showNow = date !== undefined && now !== undefined && date > s.issueDate && now <= axis.months;
-    const position = showNow && date! < s.maturity ? bondAt(s, date!) : undefined;
+    const { now, showNow, position } = standing(bond, s, date, axis.months);
 
     const z = (id: string) => (draggedId === id ? "/1" : 5);
     const handleAttrs = (handle: BondHandle, label: string, value: number, min: number, max: number, text: string, retirement?: number | "new") => ({
@@ -457,7 +488,21 @@ function makeDraggable(
       }),
     });
     const hint = (what: string, keys: string) => (can("term") ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
-    const captions = bondCaptions(s);
+    // The bars' key on one line: in full where it fits, otherwise naming the two methods alone, as on a phone.
+    const fullKey = 215 + textWidth("Effective interest", 11) <= g.plotRight - g.plotLeft;
+    const key = fullKey
+      ? { straightLine: "Interest, straight-line", effective: "Effective interest", effectiveAt: 202 }
+      : { straightLine: "Straight-line", effective: "Effective", effectiveAt: 79 + Math.ceil(textWidth("Interest expense", 11)) + 12 };
+    // The lines under the title, one under another; a line that wraps pushes the rest down.
+    const head = headTexts(s, position).map((text, k, all) => {
+      const before = state.head.slice(0, k).reduce((sum, lines) => sum + Math.min(HEAD_LINES, Math.max(1, lines)) - 1, 0);
+      return {
+        id: ["bond-caption", "bond-price", "bond-rate", "bond-position"][k]!,
+        y: [56, 76, 94, 112][k]! + before * captionLeading(g.narrow),
+        muted: k === 0 || k === all.length - 1,
+        lines: fixedLines(text, width - 2 * g.pad, captionSize(g.narrow), state.head[k] ?? 1, HEAD_LINES),
+      };
+    });
 
     // Coupon against interest expense, a bar pair per period on the same time axis.
     const effective = state.method === "straight-line" ? bondSchedule(bond, { method: "effective-interest", dayCount }) : undefined;
@@ -494,18 +539,16 @@ function makeDraggable(
           <rect width={width} height={44} fill="none" />
           {frames ? <TitleBlock name={bond.name} width={width} theme={theme} /> : titleBlock({ name: bond.name, width, theme })}
         </g>
-        <text id="bond-caption" transform={translate(width / 2, 56)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.muted} style={FIGURES}>
-          {captions.caption}
-        </text>
-        <text id="bond-price" transform={translate(width / 2, 76)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
-          {captions.price}
-        </text>
-        <text id="bond-rate" transform={translate(width / 2, 94)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
-          {captions.rate}
-        </text>
-        <text id="bond-position" transform={translate(width / 2, 112)} textAnchor="middle" fontSize={g.narrow ? 11 : 12} fill={theme.muted} style={FIGURES}>
-          {position ? `At ${shortDate(position.date)}: carrying amount ${money(position.carrying)}, coupon interest accrued ${money(position.couponToDate)}` : ""}
-        </text>
+        {/* Each wrapped to the drawing's width, so none is cut off on a phone; always HEAD_LINES lines, the unused ones empty. */}
+        {head.map((h) => (
+          <g id={h.id} transform={translate(width / 2, h.y)}>
+            {h.lines.map((text, k) => (
+              <text transform={translate(0, k * captionLeading(g.narrow))} textAnchor="middle" fontSize={captionSize(g.narrow)} fill={h.muted ? theme.muted : theme.ink} style={FIGURES}>
+                {text}
+              </text>
+            ))}
+          </g>
+        ))}
         {flagged.length > 0 && (
           <path
             id="dx-bond"
@@ -675,13 +718,13 @@ function makeDraggable(
           </text>
           <rect transform={translate(g.plotLeft + 66, g.barsTop - 17)} width={9} height={9} fill={theme.accent} opacity={0.85} />
           <text transform={translate(g.plotLeft + 79, g.barsTop - 8)} fontSize={11} fill={theme.muted}>
-            {state.method === "straight-line" ? "Interest, straight-line" : "Interest expense"}
+            {state.method === "straight-line" ? key.straightLine : "Interest expense"}
           </text>
           {/* Always drawn, and hidden by opacity, so the group has the same parts in either method for Dragology to blend. */}
           <g opacity={state.method === "straight-line" ? 1 : 0}>
-            <rect transform={translate(g.plotLeft + 202, g.barsTop - 17)} width={9} height={9} fill="none" stroke={theme.ink} strokeWidth={1} strokeDasharray="2 2" />
-            <text transform={translate(g.plotLeft + 215, g.barsTop - 8)} fontSize={11} fill={theme.muted}>
-              Effective interest
+            <rect transform={translate(g.plotLeft + key.effectiveAt, g.barsTop - 17)} width={9} height={9} fill="none" stroke={theme.ink} strokeWidth={1} strokeDasharray="2 2" />
+            <text transform={translate(g.plotLeft + key.effectiveAt + 13, g.barsTop - 8)} fontSize={11} fill={theme.muted}>
+              {key.effective}
             </text>
           </g>
         </g>
@@ -844,7 +887,12 @@ export function BondSchedule(props: BondScheduleProps) {
 
   const schedule = useMemo(() => (bond ? bondSchedule(bond, { method, dayCount }) : undefined), [bond, method, dayCount]);
   const axis = useMemo(() => (bond ? axisFor(bond, schedule, method) : { months: 24, lo: 0, hi: 100, barTop: 100 }), [bond, schedule, method]);
-  const g = geometry(maxWidth);
+  // The lines the text under the title takes as the drawing settles, kept in its state like the scales.
+  const asOf = bookDate(book, at);
+  const headLines = bond && schedule ? headCounts(headTexts(schedule, standing(bond, schedule, asOf, axis.months).position), maxWidth) : [];
+  const headKey = headLines.join(",");
+  const head = useMemo(() => headLines, [headKey]);
+  const g = geometry(maxWidth, head);
 
   const handlers = {
     ...(editable && {
@@ -877,7 +925,7 @@ export function BondSchedule(props: BondScheduleProps) {
     () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings, onRender),
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings],
   );
-  const state = useMemo<BState | undefined>(() => (bond ? { book, bondId: bond.id, method, axis } : undefined), [book, bond, method, axis]);
+  const state = useMemo<BState | undefined>(() => (bond ? { book, bondId: bond.id, method, axis, head } : undefined), [book, bond, method, axis, head]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
   const onDropState = useLatest((s: BState) => {
     if (s.book !== book) onBookChange?.(s.book);

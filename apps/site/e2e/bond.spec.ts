@@ -206,3 +206,51 @@ test.describe("bond schedule by touch", () => {
     });
   }
 });
+
+const copperline = readFileSync(new URL("../../../examples/copperline-fabrication-2027.entrypad", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+/** The lines under the bond's title and in its bars' key: their texts, their tops, and any that run outside the drawing. */
+const headLines = (page: Page) =>
+  page
+    .locator("#bond svg")
+    .first()
+    .evaluate((svg) => {
+      const s = svg.getBoundingClientRect();
+      const lines = (id: string) => {
+        const el = svg.querySelector(`#${id}`)!;
+        return (el.tagName === "text" ? [el] : [...el.querySelectorAll("text")]).filter((t) => t.textContent);
+      };
+      const head = ["bond-caption", "bond-price", "bond-rate", "bond-position"].map((id) => ({ id, lines: lines(id) }));
+      const outside = [...head.flatMap((h) => h.lines), ...lines("bond-bars-axis")].flatMap((t) => {
+        const r = t.getBoundingClientRect();
+        return r.left < s.left - 0.5 || r.right > s.right + 0.5 ? [`${Math.round(r.left - s.left)} to ${Math.round(r.right - s.left)} of ${Math.round(s.width)}: ${t.textContent}`] : [];
+      });
+      return {
+        texts: Object.fromEntries(head.map((h) => [h.id, h.lines.map((t) => t.textContent).join(" ")])),
+        tops: head.flatMap((h) => h.lines.map((t) => t.getBoundingClientRect().top)),
+        outside,
+      };
+    });
+
+test.describe("bond schedule on a narrow screen", () => {
+  for (const width of [320, 390, 1280]) {
+    test(`the lines under the title and the bars' key stay inside the drawing at ${width} px wide, under both methods`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/editor/?example=blank");
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.evaluate((t) => window.__editor.setText(t), copperline);
+      await page.locator("#bond svg").first().waitFor();
+      for (const method of ["effective-interest", "straight-line"]) {
+        await page.locator(`#bond [data-entrypad-method="${method}"]`).click();
+        await expect(page.locator("#bond-bars-axis")).toContainText(method === "straight-line" ? /straight-line/i : /Interest expense/);
+        const { texts, tops, outside } = await headLines(page);
+        expect(texts["bond-caption"]).toBe("200,000.00 face at 6%: 10 semiannual coupons of 6,000.00 from Jul 1, 2027");
+        expect(texts["bond-price"]).toMatch(/^Issued at [\d,]+\.\d\d, [\d.]+% of face to yield 7%: a discount of [\d,]+\.\d\d$/);
+        expect(texts["bond-position"]).toMatch(/^At Dec 31, 2027: carrying amount [\d,]+\.\d\d, coupon interest accrued 6,000\.00$/);
+        // One line under another, a line apart.
+        for (let i = 1; i < tops.length; i++) expect(tops[i]! - tops[i - 1]!, `line ${i}`).toBeGreaterThanOrEqual(12);
+        expect(outside, method).toEqual([]);
+      }
+    });
+  }
+});
