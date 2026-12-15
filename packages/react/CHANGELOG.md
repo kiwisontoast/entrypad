@@ -24,7 +24,7 @@ Needs `@entrypad/core` 0.2. Its changes to the statements show in these visuals:
 - `onMethodChange` on `CashFlow`, and `onAssetChange` and `onGrainChange` on `Schedule`, so a page can keep track of what their on-screen switches show (to export it, say).
 - `cashItemId` takes an optional section, for an entry split between sections.
 - Pack visuals: the `PackVisual`, `PackFile`, `PackSubject` and `PackVisualProps` types, and `shownPackVisuals`, which let hosts draw a pack's visuals by `show` name.
-- `@entrypad/react/pack-kit`, the building blocks Entrypad's visuals are made from, for packs' visuals: `VisualShell`, `useDragReporter`, `useRedrawKey`, `useLatest`, `useFocusKeeper`, `useFindings`, `mirroredAria`, `outOfTabOrder`, `hitArea`, `closestWith`, `resolveTheme`, `squiggle`, `amountStep`, `money`, `spokenMoney`, `viewBook`, `DRAG_HANDLE`, `KEEP_CLICKS` and `SR_ONLY`, with the Dragology parts a visual draws with. They may change in any 0.x release.
+- `@entrypad/react/pack-kit`, the building blocks Entrypad's visuals are made from, for packs' visuals: `VisualShell`, `useDragReporter`, `useRedrawKey`, `useLatest`, `useFocusKeeper`, `useFindings`, `mirroredAria`, `outOfTabOrder`, `hitArea`, `closestWith`, `resolveTheme`, `squiggle`, `amountStep`, `money`, `spokenMoney`, `viewBook`, `DRAG_HANDLE`, `KEEP_CLICKS` and `SR_ONLY`, with the Dragology parts a visual draws with. `textWidth` and `wrapLines` measure and wrap text to fit a drawing's width, and `fixedLines` keeps it on a set number of lines. They may change in any 0.x release.
 
 ## 0.1.0
 

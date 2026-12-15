@@ -6,6 +6,7 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  fixedLines,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
@@ -1147,12 +1148,16 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         const what = grid.measure === "per-share" ? "Value per share" : "Equity value";
         const across = grid.axis === "growth" ? "terminal growth" : "exit multiple";
         const showCol = (c: number) => (grid.axis === "growth" ? formatPercent(c) : formatMultiple(c));
+        // On two lines when it is wider than the drawing, as on a phone; the second sits above the grid's column heads.
+        const hint = fixedLines(stale ? "Recalculated when you let go" : `WACC down the side, ${across} across${o.editable ? ". Click a cell to use it." : ""}`, g.right - g.left, 11.5, 2);
         return [
           <g id="dcf-grid-head">
             {heading(g.left, gr.y, `Sensitivity: ${what.toLowerCase()}`, theme)}
-            <text transform={translate(g.left, gr.y + 33)} fontSize={11.5} fill={theme.muted}>
-              {stale ? "Recalculated when you let go" : `WACC down the side, ${across} across${o.editable ? ". Click a cell to use it." : ""}`}
-            </text>
+            {hint.map((line, k) => (
+              <text transform={translate(g.left, gr.y + 33 + k * 14)} fontSize={11.5} fill={theme.muted}>
+                {line}
+              </text>
+            ))}
             {grid.columns.map((c, k) => (
               <text transform={translate(gx + (k + 0.5) * gr.cell, gr.top + 17)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.muted} style={TABULAR}>
                 {showCol(c)}

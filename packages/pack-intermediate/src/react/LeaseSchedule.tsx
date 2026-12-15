@@ -7,6 +7,7 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  fixedLines,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
@@ -22,6 +23,7 @@ import {
   useLatest,
   viewBook,
   VisualShell,
+  wrapLines,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +38,6 @@ import { commencementFigures, fitsLease, leaseSchedule, leaseYears, MONTHS_PER_P
 import type { LeaseSchedule as Schedule } from "../lease/schedule.js";
 import { leaseSettings } from "../lease/settings.js";
 import type { LeaseSettings } from "../lease/settings.js";
-import { wrapLines } from "./text.js";
 
 export type LeaseGrain = "year" | "period";
 
@@ -425,9 +426,7 @@ function makeDraggable(
     const date = bookDate(book, at);
     const s = leaseSchedule(lease, { ...opts, ...(date !== undefined && { asOf: date }) });
     // Always CAPTION_LINES lines, the unused ones empty; a caption that grows during a drag runs on in its last line.
-    const wrapped = captionWrap(s, maxWidth);
-    const room = Math.min(CAPTION_LINES, Math.max(1, state.captionLines));
-    const captionText = Array.from({ length: CAPTION_LINES }, (_, k) => (k < room - 1 ? (wrapped[k] ?? "") : k === room - 1 ? wrapped.slice(k).join(" ") : ""));
+    const captionText = fixedLines(caption(s), width - 2 * g.pad, captionSize(narrow), state.captionLines, CAPTION_LINES);
     const other = leaseSchedule(lease, { ...opts, as: otherType(s.type) });
     const c = s.classification;
     const finance = s.type === "finance" && !s.shortTerm;

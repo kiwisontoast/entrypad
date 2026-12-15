@@ -449,3 +449,29 @@ test.describe("discounted cash flow performance", () => {
     });
   }
 });
+
+/** The lines of the sensitivity grid's heading that run outside the drawing, and the heading's text. */
+const gridHeadOutside = (page: Page) =>
+  page.locator("#dcf-grid-head").evaluate((head) => {
+    const svg = (head as SVGElement).ownerSVGElement!.getBoundingClientRect();
+    const lines = [...head.querySelectorAll("text")].filter((t) => t.textContent);
+    return {
+      text: lines.map((t) => t.textContent).join(" "),
+      outside: lines.flatMap((t) => {
+        const r = t.getBoundingClientRect();
+        return r.left < svg.left - 0.5 || r.right > svg.right + 0.5 ? [`${Math.round(r.left - svg.left)} to ${Math.round(r.right - svg.left)} of ${Math.round(svg.width)}: ${t.textContent}`] : [];
+      }),
+    };
+  });
+
+test.describe("discounted cash flow on a narrow screen", () => {
+  for (const width of [320, 390, 1280]) {
+    test(`the sensitivity grid's heading stays inside the drawing at ${width} px wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openDcf(page);
+      const { text, outside } = await gridHeadOutside(page);
+      expect(text).toContain("WACC down the side, terminal growth across. Click a cell to use it.");
+      expect(outside).toEqual([]);
+    });
+  }
+});

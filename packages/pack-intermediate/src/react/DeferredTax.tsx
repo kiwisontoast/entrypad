@@ -14,6 +14,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  textWidth,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -28,7 +29,6 @@ import { deferredTax, effectiveRate, formatRatio } from "../tax/deferred.js";
 import type { DeferredTaxResult, DeferredTaxYear } from "../tax/deferred.js";
 import type { DeferredTaxInputs } from "../tax/read.js";
 import { taxSettings } from "../tax/settings.js";
-import { textWidth } from "./text.js";
 
 export interface DeferredTaxProps extends InteractionProps, StaticProps {
   /** The `deferred-tax` block to draw, as the parser reads it. */

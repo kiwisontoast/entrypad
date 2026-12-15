@@ -29,5 +29,6 @@ export {
   VisualShell,
 } from "./visual.js";
 export { SR_ONLY } from "./statementParts.js";
+export { fixedLines, textWidth, wrapLines } from "./text.js";
 export { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 export type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
