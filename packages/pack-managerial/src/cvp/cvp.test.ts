@@ -281,7 +281,7 @@ describe("cost-volume-profit figures", () => {
       const s = f.level!.statement;
       expect(s.sales - s.variableCosts, text).toBe(s.margin);
       expect(s.margin - s.fixedCosts, text).toBe(s.income);
-      // Within `cents` of the exact figure. With several products the total column adds the footed product columns (rule 4), so it can be a cent off per product.
+      // Within `cents` of the exact figure. With several products the total column adds the footed product columns, so it can be a cent off per product.
       const near = (shown: number, exact: Fraction, cents = 1) => {
         const d = sub(fraction(shown), exact);
         return compare(mul(d, d), fraction(cents * cents)) <= 0;

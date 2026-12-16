@@ -19,10 +19,10 @@
  *   difference between its own two postings.
  * - The column between the actual and the standard column is the actual
  *   cost less the first variance as shown, so the columns subtract to the
- *   variances as printed (rule 5: a figure that feeds another is carried as
- *   rounded).
+ *   variances as printed, since a figure that feeds another is carried as
+ *   rounded.
  * - Overhead is a grid of the four variances by element. The three-way and
- *   two-way variances are sums of the four-way figures as shown (rule 4),
+ *   two-way variances are sums of the four-way figures as shown,
  *   so every analysis gives the same under- or overapplied overhead and the
  *   same columns.
  *
@@ -446,7 +446,7 @@ function fixedOverheadVariances(inputs: StandardCostInputs, f: FixedOverheadStan
   };
 }
 
-/** Adds variances as shown into a combined one (rule 4): the exact values add, and so do the shown cents. */
+/** Adds variances as shown into a combined one: the exact values add, and so do the shown cents. */
 function combined(kind: VarianceKind, parts: readonly (Variance | undefined)[]): Variance | undefined {
   const present = parts.filter((p): p is Variance => p !== undefined);
   if (!present.length) return undefined;

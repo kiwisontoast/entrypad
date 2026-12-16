@@ -241,7 +241,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which changes only with the settings (Phase 0 rule 2). */
+/** The heading, which changes only with the settings: a memoised static part, so Dragology doesn't walk it on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps & { refOut?: (el: Element | null) => void }) {
   return <g ref={props.refOut}>{titleBlock(props)}</g>;
 });
@@ -277,7 +277,7 @@ function cardKey({ figures, width, narrow }: CardProps): string {
   return [...lines, figures.card.cents, figures.standardCostOfOutput ?? "", wholeDollars(figures), width, narrow].join(";");
 }
 
-/** The standard cost card, which no drag changes (Phase 0 rule 2). */
+/** The standard cost card, which no drag changes: a memoised static part, so Dragology doesn't walk it on every frame. */
 const CardBlock = memo(
   function CardBlock(props: CardProps & { refOut?: (el: Element | null) => void }) {
     return <g ref={props.refOut}>{cardBlock(props)}</g>;

@@ -252,7 +252,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the block's name or products do (Phase 0 rule 2). */
+/** The heading, which only changes when the block's name or products do: a memoised static part, so Dragology doesn't walk it on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });

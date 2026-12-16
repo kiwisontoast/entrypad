@@ -193,7 +193,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which never changes during a drag (Phase 0 rule 2). */
+/** The heading, which never changes during a drag: a memoised static part, so Dragology doesn't walk it on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
@@ -278,7 +278,7 @@ function makeDraggable(
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per element (rule 6); the changing value text is mirrored from a data attribute.
+        // A fixed name per element, since Dragology mustn't see an attribute change between two strings; the changing value text is mirrored from a data attribute.
         "aria-label": label,
         "aria-valuenow": value,
         "aria-valuemin": min,
@@ -429,7 +429,7 @@ function makeDraggable(
             <g id={id} transform={translate(plotLeft(cc) + (k + 0.5) * cashSlot, 0)} data-entrypad-cell={`cash.ending@${k}`}>
               <title>{`${label}: ending cash ${money(c)}${notes ? `; ${notes}` : ""}`}</title>
               <rect transform={translate(-cashBarW / 2, top)} width={cashBarW} height={h} fill={theme.accent} fillOpacity={0.85} />
-              {/* Below the minimum: the same bar in the warning colour on top, shown by opacity, since a colour can't blend into another (rule 6). */}
+              {/* Below the minimum: the same bar in the warning colour on top, shown by opacity, since Dragology can't blend one colour string into another. */}
               <rect transform={translate(-cashBarW / 2, top)} width={cashBarW} height={h} fill={theme.warning} fillOpacity={minimum !== undefined && c < minimum ? 0.9 : 0} />
               <text transform={translate(0, cc.y + cc.h + 16)} textAnchor="middle" fontSize={11} fill={theme.muted}>
                 {k % labelEvery ? "" : label}
@@ -491,7 +491,7 @@ function makeDraggable(
           })}
 
         <g id="mb-tables">
-          {/* Sized for its whole area (Phase 0 rule 2). */}
+          {/* An invisible rect over the whole area: Dragology doesn't walk the memoised tables, so this keeps the group its full size for drop targets. */}
           <rect transform={translate(0, g.tablesTop)} width={width} height={L.height - g.tablesTop} fill="none" />
           {frames ? <Tables {...tables} /> : tablesDrawing(tables)}
         </g>
@@ -514,7 +514,7 @@ interface TablesProps {
 /**
  * The schedules, the unit cost and the statements: about a thousand
  * figures for a monthly budget with every schedule open. Drawn as a
- * memoised component (Phase 0 rule 2), Dragology neither walks nor blends
+ * memoised static part, Dragology neither walks nor blends
  * them, so a drag redraws only the figures that change.
  */
 const Tables = memo(function Tables(props: TablesProps) {

@@ -338,8 +338,8 @@ function levelOf(mix: Mix, inputs: CvpInputs): CvpLevel {
       products: [col],
     };
   }
-  // Several products (rule 4): each product's column is footed to its own
-  // contribution margin rounded once; the total column adds the columns.
+  // Several products: each product's column is footed to its own
+  // contribution margin rounded once, and the total column adds the columns.
   const products = exact.map((e) => column(e, roundTo(e.margin, "cent")));
   const total = (key: keyof CvpStatementColumn) => products.reduce((t, c) => t + c[key], 0);
   const margin = total("margin");
