@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { defaultSettings, getSetting, isValidSetting, registerPack, settingSpecs, unregisterPack } from "@entrypad/core";
+import { defaultChart, defaultSettings, diagnose, getSetting, isValidSetting, parse, registerPack, settingSpecs, unregisterPack } from "@entrypad/core";
 import { financePack } from "@entrypad/pack-finance";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fraction, roundHalfUp } from "./exact.js";
@@ -30,6 +30,68 @@ describe("the managerial pack in the settings registry", () => {
       for (const t of [s.label, s.description, ...("choices" in s ? s.choices.map((c) => c.label) : [])]) expect(t).not.toMatch(DASHES);
     }
     for (const c of managerialPack.checks ?? []) expect(c.label).not.toMatch(DASHES);
+  });
+});
+
+describe("the accounts the managerial pack adds", () => {
+  beforeAll(() => registerPack(managerialPack));
+  afterAll(() => unregisterPack(managerialPack.id));
+
+  const added = () => defaultChart().filter((a) => managerialPack.accounts?.includes(a));
+
+  it("adds the four manufacturing accounts and the eight variance accounts to the default chart", () => {
+    expect(added().map((a) => a.name)).toEqual([
+      "Raw Materials",
+      "Work in Process",
+      "Finished Goods",
+      "Manufacturing Overhead",
+      "Materials Price Variance",
+      "Materials Quantity Variance",
+      "Labor Rate Variance",
+      "Labor Efficiency Variance",
+      "Variable Overhead Spending Variance",
+      "Variable Overhead Efficiency Variance",
+      "Fixed Overhead Budget Variance",
+      "Fixed Overhead Volume Variance",
+    ]);
+  });
+
+  it("lets Manufacturing Overhead and the variances fall on either side, and only those", () => {
+    expect(added().filter((a) => a.eitherSide).map((a) => a.id)).toEqual([
+      "manufacturing-overhead",
+      "materials-price-variance",
+      "materials-quantity-variance",
+      "labor-rate-variance",
+      "labor-efficiency-variance",
+      "variable-overhead-spending-variance",
+      "variable-overhead-efficiency-variance",
+      "fixed-overhead-budget-variance",
+      "fixed-overhead-volume-variance",
+    ]);
+  });
+
+  it("reads a book that applies overhead and credits a favorable variance with no findings", () => {
+    const text = [
+      'book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31',
+      "",
+      "Mar 1  Buy nylon at standard, below the standard price",
+      "  Raw Materials  160,000",
+      "      Materials Price Variance  1,250",
+      "      Accounts Payable  158,750",
+      "",
+      "Mar 13  Apply overhead",
+      "  WIP  7,200",
+      "      Factory Overhead  7,200",
+    ].join("\n");
+    const { book } = parse(text, defaultSettings(), { today: new Date(2027, 2, 31) });
+    expect(book.entries.flatMap((e) => e.lines.map((l) => l.account))).toEqual([
+      "raw-materials",
+      "materials-price-variance",
+      "accounts-payable",
+      "work-in-process",
+      "manufacturing-overhead",
+    ]);
+    expect(diagnose(book)).toEqual([]);
   });
 });
 
