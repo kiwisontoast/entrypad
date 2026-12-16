@@ -50,9 +50,11 @@ export function readViewport(): ViewportFigures | undefined {
 }
 
 /**
- * Follows the on-screen keyboard. Sets `--keyboard-inset` (the strip the
- * keyboard covers) and `--visual-height` (the height left above it) on the
- * root element, and returns the inset so components can react to it.
+ * Follows the on-screen keyboard. Sets three properties on the root
+ * element: `--keyboard-inset` (the strip the keyboard covers),
+ * `--visual-top` and `--visual-height` (where the visible part of the
+ * layout viewport starts, and how tall it is), all held while the page is
+ * pinch-zoomed. Returns the inset so components can react to it.
  */
 export function useKeyboardInset(): number {
   const [inset, setInset] = useState(0);
@@ -63,9 +65,14 @@ export function useKeyboardInset(): number {
     const update = () => {
       const figures = readViewport();
       if (!figures) return;
+      const zoomed = figures.scale > 1.01;
       last = keyboardInset(figures, last);
+      if (!zoomed) {
+        const top = last ? Math.max(0, Math.round(figures.offsetTop)) : 0;
+        root.style.setProperty("--visual-top", `${top}px`);
+        root.style.setProperty("--visual-height", `${Math.round(figures.innerHeight - last - top)}px`);
+      }
       root.style.setProperty("--keyboard-inset", `${last}px`);
-      root.style.setProperty("--visual-height", `${Math.round(figures.innerHeight - last)}px`);
       setInset(last);
     };
     update();
@@ -78,6 +85,7 @@ export function useKeyboardInset(): number {
       window.removeEventListener("resize", update);
       root.style.removeProperty("--keyboard-inset");
       root.style.removeProperty("--visual-height");
+      root.style.removeProperty("--visual-top");
     };
   }, []);
   return inset;

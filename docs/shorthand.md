@@ -466,6 +466,17 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `spreadsheet.groupRows` | `auto` | Pasted rows are grouped into entries by the Ref column, then by blank rows, then by a change in date or memo. `blank-rows` and `date-and-memo` use only that rule. |
 | `spreadsheet.amountSigns` | `negative-credit` | In a single Amount column with no Dr/Cr column, negative amounts are credits, or debits (`negative-debit`). |
 
+### Editor settings for phones and tablets
+
+These settings belong to the editor on your own device, not to a book, so a `set` line can't change them. They are in the editor's settings.
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| `touch.layout` | `auto` | The editor's layout for phones and tablets. `auto` uses it when the main pointer is a finger; `touch` always uses it; `desktop` never does. |
+| `touch.startTab` | `entries` | The tab a phone opens on: `entries`, `visuals` or `text`. |
+| `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
+| `touch.lineNumbers` | `off` | Line numbers beside the text in the touch layout. |
+
 ## Grammar
 
 The grammar below is consistent with the rules above. Each production describes a single line; how lines group into entries is described under [Entries](#entries). Keywords, month names, `dr`/`cr` and tags are case-insensitive.

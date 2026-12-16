@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirr
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
-import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
 import { monthOfEntry, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
@@ -32,7 +32,13 @@ import { shorthandLanguage } from "./language.js";
 import { SECOND_OVEN } from "../samples.js";
 import { isExampleId, startMetrics, track } from "../metrics.js";
 import type { ExampleId, VisualName } from "../metrics.js";
+import { EntriesList } from "./entriesList.js";
+import { useKeyboardInset } from "./keyboardInset.js";
+import { shownTab, TouchBar, useMoreMenu, useTouchLayout } from "./layout.js";
+import type { Tab } from "./layout.js";
+import { layoutText, layoutTextExtensions } from "./touchText.js";
 import "./editor.css";
+import "./touch.css";
 
 startMetrics();
 
@@ -321,14 +327,21 @@ function App() {
   // The visuals draw from these, which stay the same objects while what they draw is unchanged.
   const visual = forVisuals(analysis);
 
+  // Phones and tablets get the touch layouts (layout.tsx, touch.css); the desktop is unchanged.
+  const touch = useTouchLayout(settings.touch.layout);
+  const touchRef = useRef(touch);
+  touchRef.current = touch;
+  const [tab, setTab] = useState<Tab>(settings.touch.startTab);
+  const keyboard = useKeyboardInset();
+  const more = useMoreMenu(touch !== undefined);
+
   useEffect(() => {
     const view = new EditorView({
       parent: editorEl.current!,
       state: EditorState.create({
         doc: text,
         extensions: [
-          lineNumbers(),
-          highlightActiveLineGutter(),
+          layoutText.of(layoutTextExtensions(touchRef.current !== undefined, settingsRef.current)),
           history(),
           drawSelection(),
           highlightActiveLine(),
@@ -388,6 +401,25 @@ function App() {
   useEffect(() => {
     if (viewRef.current) forceLinting(viewRef.current);
   }, [settings]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: layoutText.reconfigure(layoutTextExtensions(touch !== undefined, settings)) });
+  }, [touch, settings]);
+
+  // The text stays mounted while its tab is hidden; it measures itself again when shown.
+  const shown = touch ? shownTab(touch, tab) : undefined;
+  useEffect(() => {
+    if (shown === "text") viewRef.current?.requestMeasure();
+  }, [shown]);
+
+  /** Shows an entry: on touch layouts, the Text tab with the cursor on its first line. */
+  const openEntry = (entryId: string) => {
+    const view = viewRef.current;
+    const entry = book.entries.find((e) => e.id === entryId);
+    if (!view || !entry?.source) return;
+    setTab("text");
+    view.dispatch({ selection: { anchor: entry.source.from }, effects: EditorView.scrollIntoView(entry.source.from, { y: "start" }) });
+  };
 
   useEffect(() => {
     const el = visualsEl.current;
@@ -623,8 +655,11 @@ function App() {
   // A visual that failed to draw tries again when anything it draws from changes.
   const redraw = [analysis, shownAt, width, settings];
 
+  const statusText = errors || warnings ? `${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "No problems";
+
   return (
     <HighlightProvider>
+      <div className="app" data-layout={touch ?? "desktop"} data-tab={shown} data-keyboard={keyboard > 0 ? "up" : undefined}>
       {/* In a landmark of its own, so nothing on the page sits outside one. */}
       <aside aria-label="Development notice">
         <p className="dev-note" role="note">
@@ -652,7 +687,15 @@ function App() {
       )}
       <header>
         <h1>{book.name ?? "Untitled book"}</h1>
-        <div className="controls">
+        {touch && (
+          <div className="touch-head">
+            <span id="status" role="status" className={errors ? "has-errors" : ""}>
+              {statusText}
+            </span>
+            {more.button}
+          </div>
+        )}
+        <div className="controls" id="controls" data-open={more.open || undefined}>
           <span
             className="example-picker"
             onKeyDown={(e) => {
@@ -746,9 +789,11 @@ function App() {
               →
             </button>
           </span>
-          <span id="status" role="status" className={errors ? "has-errors" : ""}>
-            {errors || warnings ? `${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "No problems"}
-          </span>
+          {!touch && (
+            <span id="status" role="status" className={errors ? "has-errors" : ""}>
+              {statusText}
+            </span>
+          )}
           <details id="settings">
             <summary>Settings</summary>
             <p className="note">A set line in the book overrides these for that book.</p>
@@ -756,9 +801,15 @@ function App() {
           </details>
         </div>
       </header>
+      {more.backdrop}
       <main className="workspace">
-        <div className="editor" ref={editorEl} />
-        <div className="visuals" ref={visualsEl}>
+        {touch && (
+          <section className="entries-pane" id="pane-entries" role="tabpanel" aria-labelledby="tab-entries">
+            <EntriesList book={book} onOpen={openEntry} />
+          </section>
+        )}
+        <div className="editor" ref={editorEl} {...(touch && { id: "pane-text", role: "tabpanel", "aria-labelledby": "tab-text" })} />
+        <div className="visuals" ref={visualsEl} {...(touch && { id: "pane-visuals", ...(touch === "phone" && { role: "tabpanel", "aria-labelledby": "tab-visuals" }) })}>
           <section id="equation" ref={equationEl} aria-label="Accounting equation">
             <Guarded part="equation" text={text} resetKeys={redraw}>
               <Equation book={eq.book} {...(eq.at !== undefined && { at: eq.at })} showDiagnostics={eq.display.showDiagnostics} maxWidth={eq.width} />
@@ -947,6 +998,8 @@ function App() {
           ))}
         </div>
       </main>
+      {touch && <TouchBar layout={touch} tab={tab} onTab={setTab} view={viewRef.current} />}
+      </div>
       {importRequest && viewRef.current && (
         <ImportDialog
           request={importRequest}

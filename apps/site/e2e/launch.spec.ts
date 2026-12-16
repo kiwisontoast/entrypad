@@ -15,7 +15,8 @@ const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/", "/docs/components/", "/docs
 
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/editor/");
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
 }
 
@@ -45,8 +46,7 @@ for (const size of [
         await page.goto(path);
         await page.waitForLoadState("networkidle");
         expect(errors).toEqual([]);
-        // The editor is for desktop screens until touch editing ships; it may scroll sideways on a phone.
-        if (path !== "/editor/") expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(size.viewport.width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(size.viewport.width);
       }
     });
 
@@ -69,6 +69,8 @@ for (const size of [
       const editor = await context.newPage();
       await editor.setViewportSize({ width: 1280, height: 1000 });
       await openEditor(editor);
+      // On a touch screen the share buttons are in the More menu.
+      if (await editor.locator("#more").isVisible()) await editor.locator("#more").click();
       await editor.locator("#copy-embed").click();
       await expect(editor.locator("#share-status")).toContainText("copied");
       const link = await copiedText(editor);

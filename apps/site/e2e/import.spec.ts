@@ -60,7 +60,8 @@ const JOURNAL = [
 
 async function openBlank(page: Page): Promise<void> {
   await page.goto("/editor/?example=blank");
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
 }
 
@@ -266,6 +267,7 @@ test.describe("importing on a phone", () => {
 
   test("the column dialog fits the screen", async ({ page }) => {
     await openBlank(page);
+    await page.locator("#tab-text").click();
     await paste(page, UNCLEAR_TSV);
     const box = (await dialog(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

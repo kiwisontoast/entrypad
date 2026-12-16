@@ -1,0 +1,345 @@
+/*
+ * The editor's layouts for phones and tablets (decision 107). Everything
+ * here is scoped to `.app[data-layout]` other than "desktop", so the desktop
+ * editor looks exactly as it did. The app fills the visible part of the
+ * screen above any on-screen keyboard (see keyboardInset.ts); the header
+ * has a fixed height so nothing below it moves when the fonts arrive.
+ */
+
+.app:not([data-layout="desktop"]) {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--visual-top, 0px);
+  height: var(--visual-height, 100dvh);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+/* Every control outside the visuals is at least 44 by 44 pixels, and form text is 16px so iOS doesn't zoom. */
+.app:not([data-layout="desktop"]) :is(button, select, input, summary) {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.app:not([data-layout="desktop"]) button {
+  min-width: 44px;
+}
+
+/* The notice stays on every page, at a fixed height so the header below it never moves. */
+.app:not([data-layout="desktop"]) .dev-note {
+  height: 40px;
+  padding: 4px 12px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.app[data-layout="phone"] .dev-note {
+  height: 56px;
+}
+
+/* A note about the page (a link that couldn't be read, a failure) floats over the top, outside the grid. */
+.app:not([data-layout="desktop"]) > .page-note {
+  position: fixed;
+  top: var(--visual-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 25;
+}
+
+.app:not([data-layout="desktop"]) header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px 0 12px;
+}
+
+.app:not([data-layout="desktop"]) h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.touch-head {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+.touch-head #status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+}
+
+/* The header's controls become the More menu: a sheet from the bottom of the screen. */
+.app:not([data-layout="desktop"]) .controls {
+  display: none;
+}
+
+.app:not([data-layout="desktop"]) .controls[data-open] {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--keyboard-inset, 0px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  max-height: calc(var(--visual-height, 100dvh) - 48px);
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+  background: #fff;
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+}
+
+.app:not([data-layout="desktop"]) .controls[data-open] label {
+  display: grid;
+  gap: 4px;
+}
+
+.app:not([data-layout="desktop"]) .controls[data-open] .share {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.app:not([data-layout="desktop"]) .controls[data-open] #share-status:empty {
+  display: none;
+}
+
+.app:not([data-layout="desktop"]) .controls[data-open] #share-status {
+  grid-column: 1 / -1;
+}
+
+.app:not([data-layout="desktop"]) #settings[open] {
+  max-width: none;
+}
+
+.more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgb(31 35 40 / 0.2);
+}
+
+/* The panes: one at a time on a phone, the left one beside the visuals elsewhere. */
+.app:not([data-layout="desktop"]) .workspace {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: auto;
+  min-height: 0;
+}
+
+.app:not([data-layout="desktop"]) :is(.entries-pane, .editor, .visuals) {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  border: 0;
+  visibility: hidden;
+}
+
+.app:not([data-layout="desktop"]) :is(.entries-pane, .visuals) {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.app:not([data-layout="desktop"]) .editor {
+  overflow: hidden;
+}
+
+.app[data-tab="entries"] .entries-pane,
+.app[data-tab="text"] .editor,
+.app[data-layout="phone"][data-tab="visuals"] .visuals,
+.app:is([data-layout="tablet"], [data-layout="landscape"]) .visuals {
+  visibility: visible;
+}
+
+.app:is([data-layout="tablet"], [data-layout="landscape"]) .workspace {
+  grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+}
+
+.app:is([data-layout="tablet"], [data-layout="landscape"]) .visuals {
+  grid-area: 1 / 2;
+  border-left: 1px solid var(--border);
+}
+
+@media (orientation: landscape) {
+  .app[data-layout="tablet"] .workspace {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  }
+}
+
+.app[data-layout="landscape"] .workspace {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* A phone on its side: with the keyboard up, the pane being typed in takes the whole width. */
+.app[data-layout="landscape"][data-keyboard] .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app[data-layout="landscape"][data-keyboard] :is(.visuals, aside, header) {
+  display: none;
+}
+
+/* The bar at the bottom: the tabs, then the actions. */
+.touch-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+.touch-tabs,
+.touch-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.touch-tab {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.touch-tab[aria-selected="true"] {
+  border-color: var(--border);
+  background: var(--canvas);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.touch-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* On a phone the key bar takes over while the keyboard is up. */
+.app[data-layout="phone"][data-keyboard] .touch-bar {
+  display: none;
+}
+
+/* A phone on its side: the bar becomes a rail down the left. */
+.app[data-layout="landscape"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.app[data-layout="landscape"] > :is(aside, header, .workspace) {
+  grid-column: 2;
+}
+
+.app[data-layout="landscape"] .touch-bar {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px calc(6px + env(safe-area-inset-left, 0px)) 8px 6px;
+  border-top: 0;
+  border-right: 1px solid var(--border);
+}
+
+.app[data-layout="landscape"] :is(.touch-tabs, .touch-actions) {
+  flex-direction: column;
+}
+
+/* The entries list. */
+.entries-pane {
+  background: #fff;
+}
+
+.entries-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.entry-row {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.entry-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.entry-date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-memo {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entry-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-tags {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.entries-empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app:not([data-layout="desktop"]) .controls[data-open] {
+    animation: sheet-in 160ms ease-out;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* The settings panel's checkboxes, which carry inline sizes for the desktop. Their labels are tappable too. */
+.app:not([data-layout="desktop"]) .entrypad-settings input[type="checkbox"] {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px;
+}

@@ -152,6 +152,17 @@ export interface EntrypadSettings {
     /** Keep a copy of the text in the browser tab, so a reload or a failure in the page doesn't lose it. */
     keepTextInTab: boolean;
   };
+  /** The editor on phones and tablets. */
+  touch: {
+    /** Use the touch layouts when the main pointer is a finger, always, or never. */
+    layout: "auto" | "touch" | "desktop";
+    /** The tab a phone opens on. */
+    startTab: "entries" | "visuals" | "text";
+    /** Size of the shorthand text on touch layouts, in CSS pixels; under 16, iOS zooms in on it. */
+    textSize: number;
+    /** Line numbers beside the shorthand on touch layouts. */
+    lineNumbers: boolean;
+  };
 }
 
 /** Settings that change how a book is read travel with the file; the rest are personal. */
@@ -238,6 +249,7 @@ function coreDefaults(): EntrypadSettings {
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
     sharing: { linkWarningLength: 8000, sizeLimit: 2 },
     editor: { keepTextInTab: true },
+    touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false },
   };
 }
 
@@ -771,6 +783,52 @@ export const settingsSpec: readonly SettingSpec[] = [
     label: "Keep the text if the page reloads",
     description:
       "The editor keeps a copy of the book's text in this browser tab, so reloading the page, or a failure in Entrypad, doesn't lose it. The copy never leaves your browser and is cleared when the tab closes.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "touch.layout",
+    group: "Touch",
+    label: "Layout for phones and tablets",
+    description:
+      "Automatic uses the touch layout when you're using a finger rather than a mouse, so an iPad with a trackpad can still choose the desktop one.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "auto", label: "Automatic" },
+      { value: "touch", label: "Always the touch layout" },
+      { value: "desktop", label: "Always the desktop layout" },
+    ],
+  },
+  {
+    key: "touch.startTab",
+    group: "Touch",
+    label: "Phone opens on",
+    description: "The tab the editor shows first on a phone.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "entries", label: "Entries" },
+      { value: "visuals", label: "Visuals" },
+      { value: "text", label: "Text" },
+    ],
+  },
+  {
+    key: "touch.textSize",
+    group: "Touch",
+    label: "Text size",
+    description: "Size of the shorthand text in the touch layout, in pixels. Below 16, iPhones zoom in whenever you tap the text.",
+    scope: "app",
+    type: "number",
+    min: 16,
+    max: 22,
+    step: 1,
+  },
+  {
+    key: "touch.lineNumbers",
+    group: "Touch",
+    label: "Line numbers",
+    description: "Show line numbers beside the text in the touch layout. They take up width a phone can't spare.",
     scope: "app",
     ...onOff,
   },

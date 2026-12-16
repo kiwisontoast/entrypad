@@ -7,7 +7,8 @@ import { allowClipboard, copiedText } from "./helpers.js";
 
 async function openEditor(page: Page, url = "/editor/"): Promise<void> {
   await page.goto(url);
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
 }
 
@@ -15,6 +16,8 @@ const text = (page: Page) => page.evaluate(() => window.__editor.text());
 
 /** Clicks a copy button and returns what it put on the clipboard. */
 async function copied(page: Page, button: string): Promise<string> {
+  // On a touch screen the share buttons are in the More menu.
+  if (await page.locator("#more").isVisible()) await page.locator("#more").click();
   await page.locator(button).click();
   await expect(page.locator("#share-status")).toContainText("copied");
   return copiedText(page);
