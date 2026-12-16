@@ -1,0 +1,27 @@
+# Standard costs and variances for the managerial pack, with the default settings.
+
+# Every variance, materials price at purchase on a different quantity from the quantity used, and four-way overhead on labor hours.
+standard-cost "Summit Trail Packs, May 2027" output 9,500
+  materials "Nylon" 2.5 yards at 6.40
+  labor "Sewing" 1.2 hours at 22
+  variable-overhead 5 per labor-hour
+  fixed-overhead 60,000 over 12,000 labor-hours
+  actual materials "Nylon" bought 25,000 for 158,750 used 24,100
+  actual labor "Sewing" 11,600 hours for 257,520
+  actual variable-overhead 59,740
+  actual fixed-overhead 61,200
+show variances
+
+# Overhead on machine hours, half-hour quantities, and a half-cent variance (variable overhead efficiency, 40.625) footed to its element's total.
+standard-cost "Lakeview Pottery, mugs" output 5,830
+  materials "Clay" 1.75 lb at 0.84
+  labor "Throwing" 0.4 hours at 18.50
+  machine 0.25 hours
+  variable-overhead 3.25 per machine-hour
+  fixed-overhead 18,000 over 1,500 machine-hours
+  actual materials "Clay" bought 11,000 for 8,800 used 10,350
+  actual labor "Throwing" 2,390 hours for 43,515
+  actual machine 1,470 hours
+  actual variable-overhead 4,869.30
+  actual fixed-overhead 17,640
+show variances

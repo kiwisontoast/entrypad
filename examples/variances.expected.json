@@ -1,0 +1,767 @@
+{
+  "cases": [
+    {
+      "name": "Summit Trail Packs, May 2027",
+      "file": "variances.entrypad",
+      "settings": {},
+      "card": {
+        "lines": [
+          {
+            "name": "Nylon",
+            "perUnit": "16.00"
+          },
+          {
+            "name": "Sewing",
+            "perUnit": "26.40"
+          },
+          {
+            "name": "Variable overhead",
+            "perUnit": "6.00"
+          },
+          {
+            "name": "Fixed overhead",
+            "perUnit": "6.00"
+          }
+        ],
+        "perUnit": "54.40",
+        "output": "516,800.00"
+      },
+      "materials": [
+        {
+          "name": "Nylon",
+          "allowed": "23,750",
+          "atPurchase": {
+            "price": {
+              "amount": "-1,250.00",
+              "shown": "1,250.00 F"
+            },
+            "quantity": {
+              "amount": "2,240.00",
+              "shown": "2,240.00 U"
+            },
+            "columns": {
+              "purchase": [
+                "158,750.00",
+                "160,000.00"
+              ],
+              "usage": [
+                "154,240.00",
+                "152,000.00"
+              ]
+            }
+          },
+          "atUse": {
+            "price": {
+              "amount": "-1,205.00",
+              "shown": "1,205.00 F"
+            },
+            "quantity": {
+              "amount": "2,240.00",
+              "shown": "2,240.00 U"
+            },
+            "total": {
+              "amount": "1,035.00",
+              "shown": "1,035.00 U"
+            },
+            "columns": [
+              "153,035.00",
+              "154,240.00",
+              "152,000.00"
+            ]
+          }
+        }
+      ],
+      "labor": [
+        {
+          "name": "Sewing",
+          "allowed": "11,400",
+          "rate": {
+            "amount": "2,320.00",
+            "shown": "2,320.00 U"
+          },
+          "efficiency": {
+            "amount": "4,400.00",
+            "shown": "4,400.00 U"
+          },
+          "total": {
+            "amount": "6,720.00",
+            "shown": "6,720.00 U"
+          },
+          "columns": [
+            "257,520.00",
+            "255,200.00",
+            "250,800.00"
+          ]
+        }
+      ],
+      "overhead": {
+        "allowedBase": {
+          "variable": "11,400",
+          "fixed": "11,400"
+        },
+        "fourWay": {
+          "variableSpending": {
+            "amount": "1,740.00",
+            "shown": "1,740.00 U"
+          },
+          "variableEfficiency": {
+            "amount": "1,000.00",
+            "shown": "1,000.00 U"
+          },
+          "fixedBudget": {
+            "amount": "1,200.00",
+            "shown": "1,200.00 U"
+          },
+          "fixedVolume": {
+            "amount": "3,000.00",
+            "shown": "3,000.00 U"
+          }
+        },
+        "threeWay": {
+          "spending": {
+            "amount": "2,940.00",
+            "shown": "2,940.00 U"
+          },
+          "efficiency": {
+            "amount": "1,000.00",
+            "shown": "1,000.00 U"
+          },
+          "volume": {
+            "amount": "3,000.00",
+            "shown": "3,000.00 U"
+          }
+        },
+        "twoWay": {
+          "controllable": {
+            "amount": "3,940.00",
+            "shown": "3,940.00 U"
+          },
+          "volume": {
+            "amount": "3,000.00",
+            "shown": "3,000.00 U"
+          }
+        },
+        "columns": {
+          "actual": "120,940.00",
+          "flexibleActual": "118,000.00",
+          "flexibleAllowed": "117,000.00",
+          "applied": "114,000.00"
+        },
+        "total": "6,940.00"
+      },
+      "net": {
+        "atPurchase": {
+          "amount": "14,650.00",
+          "shown": "14,650.00 U"
+        },
+        "atUse": {
+          "amount": "14,695.00",
+          "shown": "14,695.00 U"
+        }
+      },
+      "entries": [
+        {
+          "memo": "Buy Nylon at standard price",
+          "lines": [
+            {
+              "account": "Raw Materials",
+              "debit": "160,000.00"
+            },
+            {
+              "account": "Materials Price Variance",
+              "credit": "1,250.00"
+            },
+            {
+              "account": "Accounts Payable",
+              "credit": "158,750.00"
+            }
+          ]
+        },
+        {
+          "memo": "Issue Nylon to production",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "152,000.00"
+            },
+            {
+              "account": "Materials Quantity Variance",
+              "debit": "2,240.00"
+            },
+            {
+              "account": "Raw Materials",
+              "credit": "154,240.00"
+            }
+          ]
+        },
+        {
+          "memo": "Record Sewing labor",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "250,800.00"
+            },
+            {
+              "account": "Labor Rate Variance",
+              "debit": "2,320.00"
+            },
+            {
+              "account": "Labor Efficiency Variance",
+              "debit": "4,400.00"
+            },
+            {
+              "account": "Wages Payable",
+              "credit": "257,520.00"
+            }
+          ]
+        },
+        {
+          "memo": "Apply overhead at standard",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "114,000.00"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "credit": "114,000.00"
+            }
+          ]
+        },
+        {
+          "memo": "Close overhead to its variances",
+          "lines": [
+            {
+              "account": "Variable Overhead Spending Variance",
+              "debit": "1,740.00"
+            },
+            {
+              "account": "Variable Overhead Efficiency Variance",
+              "debit": "1,000.00"
+            },
+            {
+              "account": "Fixed Overhead Budget Variance",
+              "debit": "1,200.00"
+            },
+            {
+              "account": "Fixed Overhead Volume Variance",
+              "debit": "3,000.00"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "credit": "6,940.00"
+            }
+          ]
+        }
+      ],
+      "note": "Every variance, materials price at purchase on a different quantity from the quantity used, and four-way overhead on labor hours."
+    },
+    {
+      "name": "Lakeview Pottery, mugs",
+      "file": "variances.entrypad",
+      "settings": {},
+      "card": {
+        "lines": [
+          {
+            "name": "Clay",
+            "perUnit": "1.47"
+          },
+          {
+            "name": "Throwing",
+            "perUnit": "7.40"
+          },
+          {
+            "name": "Variable overhead",
+            "perUnit": "0.81"
+          },
+          {
+            "name": "Fixed overhead",
+            "perUnit": "3.00"
+          }
+        ],
+        "perUnit": "12.68",
+        "output": "73,938.98"
+      },
+      "materials": [
+        {
+          "name": "Clay",
+          "allowed": "10,202.5",
+          "atPurchase": {
+            "price": {
+              "amount": "-440.00",
+              "shown": "440.00 F"
+            },
+            "quantity": {
+              "amount": "123.90",
+              "shown": "123.90 U"
+            },
+            "columns": {
+              "purchase": [
+                "8,800.00",
+                "9,240.00"
+              ],
+              "usage": [
+                "8,694.00",
+                "8,570.10"
+              ]
+            }
+          },
+          "atUse": {
+            "price": {
+              "amount": "-414.00",
+              "shown": "414.00 F"
+            },
+            "quantity": {
+              "amount": "123.90",
+              "shown": "123.90 U"
+            },
+            "total": {
+              "amount": "-290.10",
+              "shown": "290.10 F"
+            },
+            "columns": [
+              "8,280.00",
+              "8,694.00",
+              "8,570.10"
+            ]
+          }
+        }
+      ],
+      "labor": [
+        {
+          "name": "Throwing",
+          "allowed": "2,332",
+          "rate": {
+            "amount": "-700.00",
+            "shown": "700.00 F"
+          },
+          "efficiency": {
+            "amount": "1,073.00",
+            "shown": "1,073.00 U"
+          },
+          "total": {
+            "amount": "373.00",
+            "shown": "373.00 U"
+          },
+          "columns": [
+            "43,515.00",
+            "44,215.00",
+            "43,142.00"
+          ]
+        }
+      ],
+      "overhead": {
+        "allowedBase": {
+          "variable": "1,457.5",
+          "fixed": "1,457.5"
+        },
+        "fourWay": {
+          "variableSpending": {
+            "amount": "91.80",
+            "shown": "91.80 U"
+          },
+          "variableEfficiency": {
+            "amount": "40.63",
+            "shown": "40.63 U"
+          },
+          "fixedBudget": {
+            "amount": "-360.00",
+            "shown": "360.00 F"
+          },
+          "fixedVolume": {
+            "amount": "510.00",
+            "shown": "510.00 U"
+          }
+        },
+        "threeWay": {
+          "spending": {
+            "amount": "-268.20",
+            "shown": "268.20 F"
+          },
+          "efficiency": {
+            "amount": "40.63",
+            "shown": "40.63 U"
+          },
+          "volume": {
+            "amount": "510.00",
+            "shown": "510.00 U"
+          }
+        },
+        "twoWay": {
+          "controllable": {
+            "amount": "-227.57",
+            "shown": "227.57 F"
+          },
+          "volume": {
+            "amount": "510.00",
+            "shown": "510.00 U"
+          }
+        },
+        "columns": {
+          "actual": "22,509.30",
+          "flexibleActual": "22,777.50",
+          "flexibleAllowed": "22,736.87",
+          "applied": "22,226.87"
+        },
+        "total": "282.43"
+      },
+      "net": {
+        "atPurchase": {
+          "amount": "339.33",
+          "shown": "339.33 U"
+        },
+        "atUse": {
+          "amount": "365.33",
+          "shown": "365.33 U"
+        }
+      },
+      "entries": [
+        {
+          "memo": "Buy Clay at standard price",
+          "lines": [
+            {
+              "account": "Raw Materials",
+              "debit": "9,240.00"
+            },
+            {
+              "account": "Materials Price Variance",
+              "credit": "440.00"
+            },
+            {
+              "account": "Accounts Payable",
+              "credit": "8,800.00"
+            }
+          ]
+        },
+        {
+          "memo": "Issue Clay to production",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "8,570.10"
+            },
+            {
+              "account": "Materials Quantity Variance",
+              "debit": "123.90"
+            },
+            {
+              "account": "Raw Materials",
+              "credit": "8,694.00"
+            }
+          ]
+        },
+        {
+          "memo": "Record Throwing labor",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "43,142.00"
+            },
+            {
+              "account": "Labor Efficiency Variance",
+              "debit": "1,073.00"
+            },
+            {
+              "account": "Labor Rate Variance",
+              "credit": "700.00"
+            },
+            {
+              "account": "Wages Payable",
+              "credit": "43,515.00"
+            }
+          ]
+        },
+        {
+          "memo": "Apply overhead at standard",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "22,226.87"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "credit": "22,226.87"
+            }
+          ]
+        },
+        {
+          "memo": "Close overhead to its variances",
+          "lines": [
+            {
+              "account": "Variable Overhead Spending Variance",
+              "debit": "91.80"
+            },
+            {
+              "account": "Variable Overhead Efficiency Variance",
+              "debit": "40.63"
+            },
+            {
+              "account": "Fixed Overhead Volume Variance",
+              "debit": "510.00"
+            },
+            {
+              "account": "Fixed Overhead Budget Variance",
+              "credit": "360.00"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "credit": "282.43"
+            }
+          ]
+        }
+      ],
+      "note": "Overhead on machine hours, half-hour quantities, and a half-cent variance (variable overhead efficiency, 40.625) footed to its element's total."
+    },
+    {
+      "name": "Ashbrook Kettles",
+      "file": "variances-signed.entrypad",
+      "settings": {
+        "variance.materialsPrice": "use",
+        "variance.style": "signed"
+      },
+      "card": {
+        "lines": [
+          {
+            "name": "Steel",
+            "perUnit": "10.00"
+          },
+          {
+            "name": "Assembly",
+            "perUnit": "15.00"
+          },
+          {
+            "name": "Variable overhead",
+            "perUnit": "3.00"
+          },
+          {
+            "name": "Fixed overhead",
+            "perUnit": "6.00"
+          }
+        ],
+        "perUnit": "34.00",
+        "output": "142,800.00"
+      },
+      "materials": [
+        {
+          "name": "Steel",
+          "allowed": "16,800",
+          "atPurchase": {
+            "price": {
+              "amount": "1,800.00",
+              "shown": "(1,800.00)"
+            },
+            "quantity": {
+              "amount": "0.00",
+              "shown": "0.00"
+            },
+            "columns": {
+              "purchase": [
+                "46,800.00",
+                "45,000.00"
+              ],
+              "usage": [
+                "42,000.00",
+                "42,000.00"
+              ]
+            }
+          },
+          "atUse": {
+            "price": {
+              "amount": "1,680.00",
+              "shown": "(1,680.00)"
+            },
+            "quantity": {
+              "amount": "0.00",
+              "shown": "0.00"
+            },
+            "total": {
+              "amount": "1,680.00",
+              "shown": "(1,680.00)"
+            },
+            "columns": [
+              "43,680.00",
+              "42,000.00",
+              "42,000.00"
+            ]
+          }
+        }
+      ],
+      "labor": [
+        {
+          "name": "Assembly",
+          "allowed": "2,100",
+          "rate": {
+            "amount": "0.00",
+            "shown": "0.00"
+          },
+          "efficiency": {
+            "amount": "-1,500.00",
+            "shown": "1,500.00"
+          },
+          "total": {
+            "amount": "-1,500.00",
+            "shown": "1,500.00"
+          },
+          "columns": [
+            "61,500.00",
+            "61,500.00",
+            "63,000.00"
+          ]
+        }
+      ],
+      "overhead": {
+        "allowedBase": {
+          "variable": "2,100",
+          "fixed": "2,100"
+        },
+        "fourWay": {
+          "variableSpending": {
+            "amount": "410.00",
+            "shown": "(410.00)"
+          },
+          "variableEfficiency": {
+            "amount": "-300.00",
+            "shown": "300.00"
+          },
+          "fixedBudget": {
+            "amount": "500.00",
+            "shown": "(500.00)"
+          },
+          "fixedVolume": {
+            "amount": "-1,200.00",
+            "shown": "1,200.00"
+          }
+        },
+        "threeWay": {
+          "spending": {
+            "amount": "910.00",
+            "shown": "(910.00)"
+          },
+          "efficiency": {
+            "amount": "-300.00",
+            "shown": "300.00"
+          },
+          "volume": {
+            "amount": "-1,200.00",
+            "shown": "1,200.00"
+          }
+        },
+        "twoWay": {
+          "controllable": {
+            "amount": "610.00",
+            "shown": "(610.00)"
+          },
+          "volume": {
+            "amount": "-1,200.00",
+            "shown": "1,200.00"
+          }
+        },
+        "columns": {
+          "actual": "37,210.00",
+          "flexibleActual": "36,300.00",
+          "flexibleAllowed": "36,600.00",
+          "applied": "37,800.00"
+        },
+        "total": "-590.00"
+      },
+      "net": {
+        "atPurchase": {
+          "amount": "-290.00",
+          "shown": "290.00"
+        },
+        "atUse": {
+          "amount": "-410.00",
+          "shown": "410.00"
+        }
+      },
+      "entries": [
+        {
+          "memo": "Buy Steel at actual cost",
+          "lines": [
+            {
+              "account": "Raw Materials",
+              "debit": "46,800.00"
+            },
+            {
+              "account": "Accounts Payable",
+              "credit": "46,800.00"
+            }
+          ]
+        },
+        {
+          "memo": "Issue Steel to production",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "42,000.00"
+            },
+            {
+              "account": "Materials Price Variance",
+              "debit": "1,680.00"
+            },
+            {
+              "account": "Raw Materials",
+              "credit": "43,680.00"
+            }
+          ]
+        },
+        {
+          "memo": "Record Assembly labor",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "63,000.00"
+            },
+            {
+              "account": "Labor Efficiency Variance",
+              "credit": "1,500.00"
+            },
+            {
+              "account": "Wages Payable",
+              "credit": "61,500.00"
+            }
+          ]
+        },
+        {
+          "memo": "Apply overhead at standard",
+          "lines": [
+            {
+              "account": "Work in Process",
+              "debit": "37,800.00"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "credit": "37,800.00"
+            }
+          ]
+        },
+        {
+          "memo": "Close overhead to its variances",
+          "lines": [
+            {
+              "account": "Variable Overhead Spending Variance",
+              "debit": "410.00"
+            },
+            {
+              "account": "Fixed Overhead Budget Variance",
+              "debit": "500.00"
+            },
+            {
+              "account": "Manufacturing Overhead",
+              "debit": "590.00"
+            },
+            {
+              "account": "Variable Overhead Efficiency Variance",
+              "credit": "300.00"
+            },
+            {
+              "account": "Fixed Overhead Volume Variance",
+              "credit": "1,200.00"
+            }
+          ]
+        }
+      ],
+      "note": "The materials price variance at use and signed variances: two variances of zero, favorable labor efficiency and fixed overhead volume (output above the denominator)."
+    }
+  ]
+}

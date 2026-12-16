@@ -22,6 +22,7 @@ import { writeJobSamples } from "./jobs.ts";
 import { projectSamples } from "./projects.ts";
 import { leaseSamples } from "./leases.ts";
 import { copperlineSample } from "./copperline.ts";
+import { writeVarianceSamples } from "./variances.ts";
 
 type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 type Normal = "debit" | "credit";
@@ -1052,4 +1053,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(`Wrote ${s.slug}: ${s.expected.budgets.length} budgets`);
   }
   writeJobSamples(dir);
+  writeVarianceSamples(dir);
 }

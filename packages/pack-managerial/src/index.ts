@@ -60,3 +60,40 @@ export { jobSettings } from "./job/settings.js";
 export type { Disposal, JobSettings, ProrateBasis } from "./job/settings.js";
 export { isComplete, isJob, isOverheadRate, jobSetOf } from "./job/show.js";
 export type { JobSet } from "./job/show.js";
+
+// Standard costs and variances.
+export { flaggable, isStandardCost, varianceRules } from "./variance/checks.js";
+export { amountText, decimalText, quantityText, standardCostChanges, unitAmountText } from "./variance/edit.js";
+export { standardCostEntries, standardCostShorthand } from "./variance/entries.js";
+export { actualFor, standardCostReader } from "./variance/read.js";
+export type {
+  ActualAmount,
+  FixedOverheadStandard,
+  LaborActual,
+  LaborStandard,
+  MachineStandard,
+  MaterialActual,
+  MaterialPurchase,
+  MaterialStandard,
+  OverheadBase as StandardOverheadBase,
+  StandardCostInputs,
+  VariableOverheadStandard,
+} from "./variance/read.js";
+export { varianceSettings } from "./variance/settings.js";
+export type { MaterialsPriceBasis, OverheadAnalysis, VarianceSettings, VarianceStyle } from "./variance/settings.js";
+export { standardCostForShow } from "./variance/show.js";
+export { exceedsShare, fixedRate, formatVariance, standardCostCard, VARIANCE_LABELS, variances, wholeDollars } from "./variance/variances.js";
+export type {
+  CardLine,
+  ElementTotal,
+  FixedOverheadVariances,
+  LaborVariances,
+  MaterialVariances,
+  MissingActual,
+  OverheadVariances,
+  StandardCostCard,
+  Variance,
+  VarianceFigures,
+  VarianceKind,
+  VariableOverheadVariances,
+} from "./variance/variances.js";

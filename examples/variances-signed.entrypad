@@ -1,0 +1,15 @@
+# Standard costs and variances with the materials price variance at use and signed variances.
+set variance.materialsPrice use
+set variance.style signed
+
+# The materials price variance at use and signed variances: two variances of zero, favorable labor efficiency and fixed overhead volume (output above the denominator).
+standard-cost "Ashbrook Kettles" output 4,200
+  materials "Steel" 4 kg at 2.50
+  labor "Assembly" 0.5 hours at 30
+  variable-overhead 6 per labor-hour
+  fixed-overhead 24,000 over 2,000 labor-hours
+  actual materials "Steel" bought 18,000 for 46,800 used 16,800
+  actual labor "Assembly" 2,050 hours for 61,500
+  actual variable-overhead 12,710
+  actual fixed-overhead 24,500
+show variances

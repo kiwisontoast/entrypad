@@ -523,6 +523,161 @@ Only the changed line or value is written back to the text. Screen readers get t
 
 ## Standard costs and variances
 
+A `standard-cost` block holds a standard cost card: what one unit of output should take in materials, labor and overhead, and at what prices. When the block also gives the period's actual output and what was actually bought, used, worked and spent, Entrypad works out every variance from standard.
+
+```entrypad
+standard-cost "Summit Trail Packs, May 2027" output 9,500
+  materials "Nylon" 2.5 yards at 6.40
+  labor "Sewing" 1.2 hours at 22
+  variable-overhead 5 per labor-hour
+  fixed-overhead 60,000 over 12,000 labor-hours
+  actual materials "Nylon" bought 25,000 for 158,750 used 24,100
+  actual labor "Sewing" 11,600 hours for 257,520
+  actual variable-overhead 59,740
+  actual fixed-overhead 61,200
+show variances
+```
+
+| Line | Meaning |
+| --- | --- |
+| `standard-cost "<Name>" output <units>` | Starts the block. `output` is the period's actual output. Without it the block is a standard cost card alone, and can have no actual lines. |
+| `materials "<Name>" <quantity> <unit> at <price>` | The standard quantity of a material per unit of output, the unit it is measured in (one word, such as `yards`, `lb` or `kg`) and its standard price per unit. One line per material. |
+| `labor "<Name>" <hours> hours at <rate>` | Standard hours per unit of output and the standard rate per hour. One line per kind of labor. |
+| `machine <hours> hours` | Standard machine hours per unit of output, for overhead charged on machine hours. |
+| `variable-overhead <rate> per labor-hour` | The standard variable overhead rate, per labor hour (every labor line's hours together), `per machine-hour` or `per unit` of output. |
+| `fixed-overhead <amount> over <activity> labor-hours` | Budgeted fixed overhead for the period and the denominator activity it is spread over, in `labor-hours`, `machine-hours` or `units`. The fixed overhead rate is the one over the other. |
+| `actual materials "<Name>" bought <quantity> for <amount> used <quantity>` | What was bought in the period and what it cost (or its price, `bought 25,000 at 6.35`), and how much was used. When nothing was bought, give the price of what was used instead: `used 24,100 at 6.35`. |
+| `actual labor "<Name>" <hours> hours for <amount>` | Hours worked and what they cost, or the rate paid (`11,600 hours at 22.20`). |
+| `actual machine <hours> hours` | Machine hours used. |
+| `actual variable-overhead <amount>`, `actual fixed-overhead <amount>` | The overhead actually incurred. |
+
+Names are in double quotes, and each actual line is matched to its standard by name, without regard to case. Quantities, hours and prices per unit can have up to four decimal places (a standard price of `0.8425` a pound, say), and a price can start with `$`. Amounts are written as in a book. Each line is written once, apart from `materials` and `labor` and their actual lines, which are written once for each name. Lines can come in any order. The block needs at least one `materials` or `labor` line, and an overhead rate on labor or machine hours needs the lines that give those hours.
+
+Like the finance pack's blocks, the keyword starts a block only when a name in double quotes follows it, so a debit such as `Standard-Cost Adjustment 50` written at the first column is still a posting.
+
+### The standard cost card
+
+Each line of the card is a cost per unit of output: a material's quantity times its price, a labor line's hours times its rate, and each overhead rate times the base for one unit (for overhead on labor hours, the hours of every labor line added together). The fixed overhead rate is the budgeted amount over the denominator activity, kept exact. Summit Trail Packs' card is 16.00 for nylon, 26.40 for sewing, 6.00 for variable overhead and 6.00 for fixed overhead: 54.40 a pack. The standard cost of the 9,500 packs made is 516,800, the output times the exact cost per unit, rounded once.
+
+### The variances
+
+Every variance is worked out as cost less standard, so a positive figure raises cost and is unfavourable. With output Q, each material has a standard quantity allowed, SQ (Q times its standard quantity per unit), and a standard price SP; each labor line has standard hours allowed, SH, and a standard rate SR. AQ, AP, AH and AR are the actual quantities, prices, hours and rates. An actual price written as a total (`for 158,750`) is the total over the quantity, kept exact.
+
+| Variance | Worked out as | Summit Trail Packs |
+| --- | --- | --- |
+| Materials price, at purchase | AQ bought × (AP - SP) | 158,750 - 25,000 × 6.40 = 1,250 F |
+| Materials quantity | (AQ used - SQ) × SP | (24,100 - 23,750) × 6.40 = 2,240 U |
+| Labor rate | AH × (AR - SR) | 257,520 - 11,600 × 22 = 2,320 U |
+| Labor efficiency | (AH - SH) × SR | (11,600 - 11,400) × 22 = 4,400 U |
+| Variable overhead spending | actual variable overhead - actual base × rate | 59,740 - 11,600 × 5 = 1,740 U |
+| Variable overhead efficiency | (actual base - standard base allowed) × rate | (11,600 - 11,400) × 5 = 1,000 U |
+| Fixed overhead budget | actual fixed overhead - budgeted fixed overhead | 61,200 - 60,000 = 1,200 U |
+| Fixed overhead volume | budgeted fixed overhead - standard base allowed × fixed rate | 60,000 - 11,400 × 5 = 3,000 U |
+
+The overhead base is labor hours, machine hours or units, as the overhead line says. With variable overhead charged per unit there is no efficiency variance, since the actual and allowed base are both the output.
+
+A variance that raises operating income (a cost below standard) is favourable. Each is shown as a positive amount marked `F` or `U`, and a variance of zero has no letter. With `set variance.style signed` each is shown instead by its effect on operating income: favourable positive, unfavourable negative and in parentheses.
+
+### The materials price variance at purchase or at use
+
+By default the materials price variance is on the quantity bought, so it is isolated in the period of purchase. A material with nothing bought in the period has no price variance then: it arose when the material was bought. The quantity variance is on the quantity used. Since the two are on different quantities, they don't add up to one total.
+
+With `set variance.materialsPrice use`, the price variance is on the quantity used, AQ used × (AP - SP), and the two materials variances add up to the actual cost of the materials used less their standard cost. Summit's nylon price variance is then 24,100 × (6.35 - 6.40) = 1,205 F, and the eight variances add up to 14,695 U: the actual cost of 531,495 (153,035 + 257,520 + 59,740 + 61,200) less the standard cost of 516,800. The price of what was used is the price written after `used`, if there is one, and otherwise the price of what was bought.
+
+This block uses both alternatives:
+
+```entrypad
+set variance.materialsPrice use
+set variance.style signed
+
+standard-cost "Ashbrook Kettles" output 4,200
+  materials "Steel" 4 kg at 2.50
+  labor "Assembly" 0.5 hours at 30
+  variable-overhead 6 per labor-hour
+  fixed-overhead 24,000 over 2,000 labor-hours
+  actual materials "Steel" bought 18,000 for 46,800 used 16,800
+  actual labor "Assembly" 2,050 hours for 61,500
+  actual variable-overhead 12,710
+  actual fixed-overhead 24,500
+show variances
+```
+
+Each variance is shown by its effect on operating income. The steel price variance is (1,680), on the 16,800 kg used at 2.60 (at purchase it would be (1,800), on the 18,000 kg bought). The quantity variance and the labor rate variance are 0. Labor efficiency is 1,500, variable overhead spending (410), variable overhead efficiency 300, fixed overhead budget (500), and fixed overhead volume 1,200, since output was above the denominator activity. Together they come to 410, the standard cost of 142,800 (4,200 kettles at 34.00) less the actual cost of 142,390.
+
+### Overhead: four-way, three-way and two-way
+
+Overhead is analysed four ways by default: variable overhead spending and efficiency, and fixed overhead budget and volume. With `set variance.overheadAnalysis three`, the spending variance is variable overhead spending plus the fixed overhead budget variance; efficiency and volume stay as they are. With `two`, the controllable variance is actual overhead less the flexible budget at the standard base allowed (the variable spending, variable efficiency and fixed budget variances together), beside the volume variance.
+
+For Summit Trail Packs, three-way gives spending 2,940 U, efficiency 1,000 U and volume 3,000 U; two-way gives controllable 3,940 U and volume 3,000 U. In every analysis, overhead is underapplied by 6,940: 120,940 actual less 114,000 applied (11,400 standard hours at 10.00 an hour).
+
+The visual sets overhead out in four columns: actual overhead (120,940), the flexible budget at the actual base (118,000), the flexible budget at the standard base allowed (117,000), and overhead applied (114,000), with the variances between them.
+
+### Rounding
+
+Each variance is worked out exactly and rounded once, to the cent, half up. Each cost element's total variance (a labor line's actual pay less its standard cost, say) is rounded once, and its two variances are footed to it by largest remainder. With the price variance at purchase the two materials variances don't make one total, so each is rounded on its own. The column figures in the visual start from the actual cost, and each column to its right is the one before less the variance between them as shown, so the columns and variances agree to the cent.
+
+For overhead, the variable and fixed overhead totals are each rounded once with their parts footed to them. A three-way or two-way variance is the sum of the four-way variances it combines, as shown, so every analysis gives the same under- or overapplied overhead and the same columns. In this block, variable overhead efficiency is 12.5 machine hours at 3.25, which is 40.625:
+
+```entrypad
+standard-cost "Lakeview Pottery, mugs" output 5,830
+  materials "Clay" 1.75 lb at 0.84
+  labor "Throwing" 0.4 hours at 18.50
+  machine 0.25 hours
+  variable-overhead 3.25 per machine-hour
+  fixed-overhead 18,000 over 1,500 machine-hours
+  actual materials "Clay" bought 11,000 for 8,800 used 10,350
+  actual labor "Throwing" 2,390 hours for 43,515
+  actual machine 1,470 hours
+  actual variable-overhead 4,869.30
+  actual fixed-overhead 17,640
+show variances
+```
+
+Variable overhead's total variance is 4,869.30 less 1,457.5 standard machine hours at 3.25, or 132.425, which rounds to 132.43. Spending is exactly 91.80 U (4,869.30 less 1,470 hours at 3.25), so efficiency is shown as 40.63 U and the two add up. The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U. The card is 1.47, 7.40, 0.81 and 3.00, or 12.68 a mug: the total is 12.6825 rounded once, and the lines are footed to it. The standard cost of 5,830 mugs is 73,938.98.
+
+### Standard cost entries
+
+The visual can show the journal entries a standard cost system records for the period, and copy them as shorthand to paste into a book. They are worked out from the variances and are not checked against the book. Each variance goes to its own account, a debit when unfavourable and a credit when favourable. With the price variance at purchase, materials are carried at standard cost. With the price variance at use, they are carried at actual cost until they are used.
+
+For Summit Trail Packs:
+
+```entrypad
+-      Buy Nylon at standard price
+  Raw Materials                 160,000
+      Materials Price Variance             1,250
+      Accounts Payable                   158,750
+
+-      Issue Nylon to production
+  Work in Process              152,000
+  Materials Quantity Variance    2,240
+      Raw Materials                     154,240
+
+-      Record Sewing labor
+  Work in Process            250,800
+  Labor Rate Variance          2,320
+  Labor Efficiency Variance    4,400
+      Wages Payable                   257,520
+
+-      Apply overhead at standard
+  Work in Process             114,000
+      Manufacturing Overhead           114,000
+
+-      Close overhead to its variances
+  Variable Overhead Spending Variance    1,740
+  Variable Overhead Efficiency Variance  1,000
+  Fixed Overhead Budget Variance         1,200
+  Fixed Overhead Volume Variance         3,000
+      Manufacturing Overhead                    6,940
+```
+
+The last entry closes Manufacturing Overhead to the four overhead variance accounts, whichever analysis the visual shows, so that once the book has debited the actual overhead to Manufacturing Overhead its balance is zero. The entries are dated `-`, since the block has no date. The pack adds the variance accounts to the chart, and each can have a balance on either side, so a favourable variance's credit draws no findings.
+
+### Checks and the visual
+
+A `variance-large` hint flags a variance larger than `variance.flagShare` (10%) of the standard cost allowed for its cost element: SQ × SP for a material, SH × SR for labor, the standard base allowed times the rate for variable overhead, and overhead applied for fixed overhead. A three-way or two-way variance is measured against all overhead applied. A `variance-missing-actual` hint flags a standard line with no actual line in a block that has an output, since its variances can't be worked out. Overhead is analysed only when every overhead line has its actual figures, including the hours its rate is charged on.
+
+`show variances` draws the `VarianceAnalysis` visual for the block above it, or for the block its option names, as in `show variances: Lakeview Pottery, mugs`. For each material and labor line it draws the price and quantity diagram: the standard cost (SP by SQ) inside the actual one (AP by AQ), with the price and quantity variances as the strips between them, and the column layout underneath. Drag the corner of the actual rectangle, or focus it and use the arrow keys, to change the actual quantity (Left and Right, by `variance.quantityStep`) and the actual price or rate (Up and Down, by `variance.priceStep`); Shift moves ten steps. A drag rewrites only the values it changes in the block's text. Below the lines come overhead in columns, the standard cost card and the standard cost entries.
+
 ## Settings
 
 These settings can be written in a file with `set`, like the core settings in the [shorthand reference](shorthand.md).
@@ -548,6 +703,12 @@ These settings can be written in a file with `set`, like the core settings in th
 | `job.materialShare` | `5%` | While overhead is closed to cost of goods sold, a hint suggests prorating when the amount is more than this share of the overhead applied: `1%`, `2%`, `5%` or `10%`. |
 | `job.rateStep` | `0.25` | How far an overhead rate per hour moves, in dollars, for each arrow key press or drag step: `0.01`, `0.05`, `0.10`, `0.25`, `0.50` or `1.00`. |
 | `job.percentStep` | `5%` | How far an overhead rate on labor cost moves for each arrow key press or drag step: `1%`, `5%` or `10%`. |
+| `variance.materialsPrice` | `purchase` | Work out the materials price variance on the quantity bought (`purchase`) or on the quantity used (`use`) |
+| `variance.style` | `letters` | Show variances as amounts marked F or U (`letters`), or signed by their effect on operating income (`signed`) |
+| `variance.overheadAnalysis` | `four` | Analyse overhead `four`, `three` or `two` ways |
+| `variance.flagShare` | `10%` | A variance larger than this share of its element's standard cost gets a hint: `2%`, `5%`, `10%` or `20%` |
+| `variance.priceStep` | `0.01` | How far an actual price or rate moves per Up or Down key press, in dollars, and the steps a drag snaps to: `0.01`, `0.05`, `0.10` or `0.25` |
+| `variance.quantityStep` | `10` | How far an actual quantity or number of hours moves per Left or Right key press, and the steps a drag snaps to: `1`, `10`, `100` or `1,000` |
 
 ## Checks
 
@@ -570,5 +731,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `job-misapplied-share` | hint | Under- or overapplied overhead is more than `job.materialShare` of the overhead applied while it is closed to cost of goods sold, so prorating may state inventory more fairly. |
 | `job-no-rate` | error | A file has jobs but no `overhead-rate` block, or more than one `overhead-rate` block. |
 | `job-no-hours` | hint | A labor line has no hours while the rate is per labor hour, so it applies no overhead. |
+| `variance-large` | hint | A variance larger than `variance.flagShare` of the standard cost allowed for its cost element |
+| `variance-missing-actual` | hint | A standard line with no actual line, so its variances aren't shown |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.
