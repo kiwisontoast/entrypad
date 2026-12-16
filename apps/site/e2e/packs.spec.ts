@@ -484,3 +484,27 @@ test("the components reference documents the finance and intermediate visuals", 
   await expect(page.locator("main, body").first()).toContainText("Exporting a visual");
   await expect(page.locator("body")).not.toContainText("not-on-site");
 });
+
+test.describe("managerial visuals in the editor between keystrokes", () => {
+  test.use({ viewport: { width: 1440, height: 1100 } });
+
+  test("a line typed above every managerial block redraws none of the five visuals", async ({ page }) => {
+    const read = (name: string) => readFileSync(new URL(name, examples), "utf8").replace(/\r\n/g, "\n");
+    await openEditor(page, [read("cedar-and-pine-cabinetry.entrypad"), read("cvp.entrypad"), read("budgets.entrypad"), read("variances.entrypad")].join("\n"));
+    const names = ["cvp", "budget", "flexible-budget", "job-costs", "variances"];
+    for (const name of names) await expect(page.locator(`#${name} svg`).first()).toBeVisible();
+    const renders = () => page.evaluate(() => window.__editor.renders());
+    // Long enough for a visual to have redrawn, had it been going to.
+    const settle = () => page.waitForTimeout(700);
+    await settle();
+    const start = await renders();
+    for (const name of names) expect(start[name], name).toBeGreaterThan(0);
+    // Typed as a reader would, at the start of the text.
+    await page.evaluate(() => window.__editor.select(0, 0));
+    await page.keyboard.type("; A note above everything\n");
+    await expect.poll(() => editorText(page)).toMatch(/^; A note above everything\n/);
+    await settle();
+    const after = await renders();
+    for (const name of names) expect(after[name], name).toBe(start[name]);
+  });
+});

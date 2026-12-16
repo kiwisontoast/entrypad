@@ -7,7 +7,8 @@ import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
 import { managerialPack } from "@entrypad/pack-managerial";
 import { managerialVisuals } from "@entrypad/pack-managerial/react";
 import { describe, expect, it } from "vitest";
-import { analyse } from "./analyse.js";
+import { readFileSync } from "node:fs";
+import { analyse, forVisuals } from "./analyse.js";
 import { PACK_VISUALS, packSections } from "./packSections.js";
 
 /**
@@ -87,3 +88,21 @@ show lease
     expect(packSections(analysis)).toEqual(["npv", "cvp", "lease"]);
   });
 });
+
+describe("managerial blocks between keystrokes", () => {
+  const read = (name: string) => readFileSync(new URL(`../../../../examples/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+  it.each(["cvp.entrypad", "cvp-sales-mix.entrypad", "budgets.entrypad", "cedar-and-pine-cabinetry.entrypad", "brightwater-signs.entrypad", "variances.entrypad"])(
+    "keep %s's blocks the same objects after a line typed above them, with the text's own positions",
+    (name) => {
+      const text = read(name);
+      const first = forVisuals(analyse(text, defaultSettings()));
+      expect(first.models.filter((m) => m.pack === "managerial").length).toBeGreaterThan(0);
+      const moved = analyse(`; A note above everything\n${text}`, defaultSettings());
+      const next = forVisuals(moved);
+      expect(next.models).toBe(first.models);
+      expect(next.models).toEqual(moved.models);
+    },
+  );
+});
+
