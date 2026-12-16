@@ -4,7 +4,7 @@ Drag a transaction onto the books and watch the T-accounts, the accounting equat
 
 Entrypad is an open-source toolkit for accountants. It turns plain-text journal entries into live accounting visuals for presentations and reports. You write the books the way you would write a general journal, and Entrypad draws linked diagrams you can drag to change.
 
-> **Status:** version 0.1, in active development. It works today, and its features and the shorthand format may still change before 1.0.
+> **Status:** version 0.2, in active development. It works today, and its features and the shorthand format may still change before 1.0.
 
 Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, open the editor, or step through a month of a sample business.
 
@@ -64,7 +64,7 @@ show equation
 
 1. Core: the parser, the ledger model, T-accounts, the accounting equation, and an editor that flags mistakes as you type. Done.
 2. First release, 0.1: the full set of statements, schedules, export, embedding, and this website with live demos. Done.
-3. Corporate finance: discounted cash flow valuations with a sensitivity grid, NPV, IRR and payback for single projects, and loan schedules, each with a visual you can drag. Released as `@entrypad/pack-finance`.
+3. Corporate finance: discounted cash flow valuations with a sensitivity grid, NPV, IRR and payback for single projects, and loan schedules, each with a visual you can drag. A valuation can take its base year from the book in the same file, with revenue from the income statement and working capital from the balance sheet. Released as `@entrypad/pack-finance`.
 4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition, each with a schedule the books are checked against and a visual you can drag. Released as `@entrypad/pack-intermediate`.
 5. Managerial accounting: cost-volume-profit, budgets, job costing and variances. Next.
 6. Editing on phones and tablets.
@@ -96,7 +96,7 @@ To try them on a phone, run `pnpm --filter @entrypad/site dev:phone` and open th
 
 `examples/` holds sample books for invented businesses: a month each of a bakery, a bike shop and a consulting firm, and the bakery's full year (`sunrise-bakery-2026.entrypad`). Each has an `.expected.json` with its balances, trial balance, accounting equation, financial statements, cash flow statement and depreciation schedules. `projects.entrypad` holds single projects for the finance pack, with their NPV, IRR and payback in `projects.expected.json`, and `dcf.ts` works out the figures for the pack's DCF models. `examples/generate.ts`, `projects.ts` and `dcf.ts` work everything out with plain arithmetic and none of Entrypad's code, and the tests check Entrypad against them. Run `pnpm examples` to regenerate the books and projects.
 
-The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `apps/site` is the website.
+The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `packages/pack-finance` and `packages/pack-intermediate` hold the two packs. `apps/site` is the website and `apps/obsidian` the Obsidian plugin.
 
 ## Credits
 
