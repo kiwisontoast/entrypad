@@ -4,6 +4,8 @@ import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import { managerialPack } from "@entrypad/pack-managerial";
+import { managerialVisuals } from "@entrypad/pack-managerial/react";
 
 /**
  * The packs the plugin registers before any block is drawn: each pack with
@@ -11,7 +13,8 @@ import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
  * `@entrypad/markdown`, so a `show` line can draw them (`show dcf`,
  * `show npv`, `show loan` for the corporate finance pack; `show lease`,
  * `show bond`, `show deferred-tax`, `show contract` for the intermediate
- * accounting pack).
+ * accounting pack; `show cvp`, `show budget`, `show flexible-budget`,
+ * `show job-costs` and `show variances` for the managerial pack).
  *
  * Registration is global to the plugin's bundle, which Obsidian loads
  * afresh each time the plugin is turned on, so nothing needs undoing on
@@ -22,4 +25,6 @@ export function registerPacks(): void {
   registerBlockVisuals(financeVisuals);
   registerPack(intermediatePack);
   registerBlockVisuals(intermediateVisuals);
+  registerPack(managerialPack);
+  registerBlockVisuals(managerialVisuals);
 }

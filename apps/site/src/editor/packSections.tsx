@@ -1,6 +1,7 @@
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import { managerialVisuals } from "@entrypad/pack-managerial/react";
 import type { InteractionProps, PackFile, PackVisual } from "@entrypad/react";
 import { useRef, useState } from "react";
 import { forVisuals } from "./analyse.js";
@@ -10,11 +11,11 @@ import { isVisualName, track } from "../metrics.js";
 
 /**
  * The packs' visuals in the editor, by the names `show` lines use. Adding a
- * pack visual to `financeVisuals` or `intermediateVisuals` (or another
- * pack's map here) is all it takes for the editor, the embed player and its
- * links to draw it.
+ * pack visual to `financeVisuals`, `intermediateVisuals` or
+ * `managerialVisuals` (or another pack's map here) is all it takes for the
+ * editor, the embed player and its links to draw it.
  */
-export const PACK_VISUALS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals };
+export const PACK_VISUALS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals, ...managerialVisuals };
 
 /**
  * What a file gives the pack visuals: its book, its model blocks and the

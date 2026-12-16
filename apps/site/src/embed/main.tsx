@@ -15,11 +15,14 @@ import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import { managerialPack } from "@entrypad/pack-managerial";
+import { managerialVisuals } from "@entrypad/pack-managerial/react";
 import type { PackVisual } from "@entrypad/react";
 
-// Books with models, projects, loans, leases, bonds, deferred tax or contracts read without errors.
+// Books with models, projects, loans, leases, bonds, deferred tax or contracts, or the managerial pack's blocks, read without errors.
 registerPack(financePack);
 registerPack(intermediatePack);
+registerPack(managerialPack);
 
 /**
  * The embed player: one visual, full-bleed, in present mode. No squiggles
@@ -29,7 +32,7 @@ registerPack(intermediatePack);
  *
  * URL: /embed/?visual=t-accounts#v2:<check>.<book> (see share.ts). `visual` is t-accounts,
  * equation, entry-cards, trial-balance, statement-flow, cash-flow, schedule
- * or a pack visual's show name (npv, lease); without it, the book's first show
+ * or a pack visual's show name (npv, lease, cvp); without it, the book's first show
  * line that names one of them, else t-accounts. `at=n` starts after n
  * entries. A pack visual draws what the file's first show line for it
  * picks.
@@ -37,7 +40,7 @@ registerPack(intermediatePack);
 
 type CoreVisual = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
 const CORE: readonly CoreVisual[] = ["t-accounts", "equation", "entry-cards", "trial-balance", "statement-flow", "cash-flow", "schedule"];
-const PACKS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals };
+const PACKS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals, ...managerialVisuals };
 type VisualName = CoreVisual | (string & {});
 /** Each core visual's name, for the page's heading and title; a pack visual gives its own label. */
 const TITLES: Record<CoreVisual, string> = {

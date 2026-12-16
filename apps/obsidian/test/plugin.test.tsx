@@ -99,6 +99,34 @@ show lease
     expect(el.textContent).toContain("2,886.75");
   });
 
+  it("reads the managerial pack's blocks and draws its visuals by show name", async () => {
+    const blocks = `cvp "Ridgeline Snowshoes"
+  price 120
+  variable-cost 78
+  fixed-costs 210,000
+  sales 7,000 units
+show cvp
+
+standard-cost "Summit Trail Packs, May 2027" output 9,500
+  materials "Nylon" 2.5 yards at 6.40
+  labor "Sewing" 1.2 hours at 22
+  variable-overhead 5 per labor-hour
+  fixed-overhead 60,000 over 12,000 labor-hours
+  actual materials "Nylon" bought 25,000 for 158,750 used 24,100
+  actual labor "Sewing" 11,600 hours for 257,520
+  actual variable-overhead 59,740
+  actual fixed-overhead 61,200
+show variances
+`;
+    const { el } = await render(await loadPlugin(), blocks);
+    expect(visualsIn(el)).toEqual(["cvp", "variances"]);
+    expect(el.querySelectorAll("svg").length).toBeGreaterThanOrEqual(2);
+    expect(el.querySelector(".entrypad-errors")).toBeNull();
+    // The goldens' break-even sales (examples/cvp.ts) and labor efficiency variance (examples/variances.ts).
+    expect(el.textContent).toContain("600,000.00");
+    expect(el.textContent).toContain("4,400 U");
+  });
+
   it("uses the palette colours that styles.css maps to Obsidian's theme", async () => {
     const { el } = await render(await loadPlugin(), opening);
     const fills = new Set(Array.from(el.querySelectorAll("[fill]")).map((n) => n.getAttribute("fill")));

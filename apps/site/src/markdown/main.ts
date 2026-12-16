@@ -5,6 +5,8 @@ import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import { managerialPack } from "@entrypad/pack-managerial";
+import { managerialVisuals } from "@entrypad/pack-managerial/react";
 import MarkdownIt from "markdown-it";
 import "../typography.js";
 import "./markdown.css";
@@ -15,13 +17,15 @@ import "./markdown.css";
  * `?static` skips the client script, to see what readers without
  * JavaScript get. `?finance` shows a page with the finance pack's visuals
  * instead, registered for both the rendering and the client script, as a
- * docs site would.
+ * docs site would, and `?managerial` one with the managerial pack's.
  */
 
 registerPack(financePack);
 registerBlockVisuals(financeVisuals);
 registerPack(intermediatePack);
 registerBlockVisuals(intermediateVisuals);
+registerPack(managerialPack);
+registerBlockVisuals(managerialVisuals);
 
 const params = new URLSearchParams(location.search);
 
@@ -73,8 +77,25 @@ show npv
 The NPV is positive, just: the IRR is a little above the rate.
 `;
 
+const managerialPage = `# Where does Ridgeline break even?
+
+Snowshoes sell for 120 and cost 78 a pair to make and sell, so each pair
+sold adds 42 toward fixed costs of 210,000 a year:
+
+\`\`\`entrypad
+cvp "Ridgeline Snowshoes"
+  price 120
+  variable-cost 78
+  fixed-costs 210,000
+  sales 7,000 units
+show cvp
+\`\`\`
+
+At 7,000 pairs the business is 2,000 pairs above break-even.
+`;
+
 const md = new MarkdownIt().use(markdownItEntrypad, { width: 680 });
-document.getElementById("doc")!.innerHTML = md.render(params.has("finance") ? financePage : page);
+document.getElementById("doc")!.innerHTML = md.render(params.has("finance") ? financePage : params.has("managerial") ? managerialPage : page);
 
 declare global {
   interface Window {

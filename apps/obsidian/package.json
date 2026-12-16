@@ -15,6 +15,7 @@
     "@entrypad/markdown": "workspace:*",
     "@entrypad/pack-finance": "workspace:*",
     "@entrypad/pack-intermediate": "workspace:*",
+    "@entrypad/pack-managerial": "workspace:*",
     "@entrypad/react": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
