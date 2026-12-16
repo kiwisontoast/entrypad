@@ -38,6 +38,7 @@ test.describe("shorthand reference", () => {
   for (const pack of [
     { path: "/docs/finance/", title: "The corporate finance pack", first: "Discounted cash flow models", code: "registerPack(financePack);", converted: "neighboring" },
     { path: "/docs/intermediate/", title: "The intermediate accounting pack", first: "Accounts", code: "registerPack(intermediatePack);", converted: "amortization" },
+    { path: "/docs/managerial/", title: "The managerial accounting pack", first: "Cost-volume-profit", code: "registerPack(managerialPack);", converted: "favorable" },
   ]) {
     test(`the reference at ${pack.path} renders in American English, its links working on the site`, async ({ page }) => {
       await page.goto(pack.path);
@@ -53,7 +54,7 @@ test.describe("shorthand reference", () => {
       expect(britishLeft(prose)).toEqual([]);
       expect(prose).toContain(pack.converted);
       // Dates read month first.
-      expect(prose).toMatch(/December 31, 2017|January 1, 2027/);
+      expect(prose).toMatch(/December 31, 2017|January 1, 2027|December 31, 2027/);
       const broken = await page.evaluate(() =>
         [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")!.slice(1)).filter((id) => !document.getElementById(id)),
       );
@@ -66,10 +67,10 @@ test.describe("shorthand reference", () => {
   }
 
   test("every reference page links to the others", async ({ page }) => {
-    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"]) {
+    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"]) {
       await page.goto(path);
       const nav = page.locator('nav[aria-label="Site"]');
-      for (const [href, name] of [["/docs/", "Shorthand"], ["/docs/components/", "Components"], ["/docs/finance/", "Finance"], ["/docs/intermediate/", "Intermediate"]]) {
+      for (const [href, name] of [["/docs/", "Shorthand"], ["/docs/components/", "Components"], ["/docs/finance/", "Finance"], ["/docs/intermediate/", "Intermediate"], ["/docs/managerial/", "Managerial"]]) {
         await expect(nav.locator(`a[href="${href}"]`), `${path} ${name}`).toHaveText(name!);
       }
     }
@@ -79,7 +80,7 @@ test.describe("shorthand reference", () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test("fits the screen; wide tables and code scroll inside themselves", async ({ page }) => {
-      for (const path of ["/docs/", "/docs/finance/", "/docs/intermediate/"]) {
+      for (const path of ["/docs/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"]) {
         await page.goto(path);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
       }

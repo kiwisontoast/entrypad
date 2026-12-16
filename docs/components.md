@@ -306,7 +306,6 @@ A `contract` block as the five steps side by side (stacked on a phone): the cont
 
 - Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles. A click on a handle shows buttons that step it: minus and plus, left and right arrows for a date, and both pairs for a bill.
 
-<!-- not-on-site -->
 ## Managerial visuals
 
 The managerial pack, `@entrypad/pack-managerial`, has a visual for each of its blocks, in `@entrypad/pack-managerial/react`. Register the pack with core before reading any text. Each visual takes the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and draws only the findings about its own block. Leave out `onChange` and a visual is read-only.
@@ -327,11 +326,10 @@ The managerial pack, `@entrypad/pack-managerial`, has a visual for each of its b
 | `JobCostFlow` | `book` and `models`, the whole file as `parse` reads it; `onChange(next)`, called with the edited rate and jobs, which `jobChanges(text, jobSetOf(models), next, book, settings)` writes back; `settings`. |
 | `VarianceAnalysis` | `model`, the `standard-cost` block; `onChange(inputs)`, written back by `standardCostChanges`; `settings`; `controls`, the button that lists the standard cost entries (on by default; exports leave it out). |
 
-A click on a handle shows buttons that step it as the arrow keys do, and a click on a job card opens its cost sheet and shows arrows that move it a stage. What each one draws, and what its handles and keys change, is in the managerial pack's reference, `docs/managerial.md`.
+A click on a handle shows buttons that step it as the arrow keys do, and a click on a job card opens its cost sheet and shows arrows that move it a stage. What each one draws, and what its handles and keys change, is in the [managerial pack's reference](managerial.md).
 
 `managerialVisuals` maps the five show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above), and the editor, the embed player, `@entrypad/markdown` and the Obsidian plugin draw them that way. `job-costs` has one subject, the whole file, since it draws the rate and every job together. A move or a new rate changes one block, so it comes back through `onModelChange` as that block (a job, or the rate) with its new inputs, and `modelChanges` reads the book's period from the text to date a new `finished` or `sold` line. In Markdown, call `registerBlockVisuals(managerialVisuals)` alongside `registerPack(managerialPack)`, both where the page is rendered and in the browser bundle.
 
-<!-- /not-on-site -->
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.

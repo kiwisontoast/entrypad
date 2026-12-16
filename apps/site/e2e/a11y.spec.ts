@@ -405,7 +405,7 @@ test.describe("screen readers", () => {
   });
 
   test("everything on the public pages sits inside a landmark", async ({ page }) => {
-    for (const path of ["/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/editor/"]) {
+    for (const path of ["/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/", "/editor/"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const r = await new AxeBuilder({ page }).withRules(["region"]).analyze();

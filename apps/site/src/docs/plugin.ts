@@ -20,6 +20,7 @@ const SITE_PAGES: Record<string, string> = {
   "components.md": "/docs/components/",
   "finance.md": "/docs/finance/",
   "intermediate.md": "/docs/intermediate/",
+  "managerial.md": "/docs/managerial/",
 };
 
 /** A link between the documents, as the site has it: `shorthand.md#settings` is `/docs/#settings`. Any other link is kept. */

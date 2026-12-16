@@ -23,6 +23,7 @@ export default defineConfig({
       components: resolve(root, "../../docs/components.md"),
       finance: resolve(root, "../../docs/finance.md"),
       intermediate: resolve(root, "../../docs/intermediate.md"),
+      managerial: resolve(root, "../../docs/managerial.md"),
     }),
   ],
   resolve: {
@@ -43,6 +44,7 @@ export default defineConfig({
         components: resolve(root, "docs/components/index.html"),
         finance: resolve(root, "docs/finance/index.html"),
         intermediate: resolve(root, "docs/intermediate/index.html"),
+        managerial: resolve(root, "docs/managerial/index.html"),
         // Development pages, for the team only.
         ...(internal && {
           spike: resolve(root, "spike/index.html"),

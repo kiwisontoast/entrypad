@@ -126,7 +126,7 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
   return async () => [...logged, ...(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations))];
 }
 
-const PAGES = ["/", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"];
+const PAGES = ["/", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"];
 
 test.describe("security headers", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
@@ -201,7 +201,7 @@ test.describe("security headers", () => {
       await page.waitForTimeout(50);
     }
     for (const id of ["finance-gallery", "intermediate-gallery"]) await expect(page.locator(`#${id} svg`).first()).toBeVisible();
-    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"]) {
+    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"]) {
       await page.goto(`${local}${path}`);
       await expect(page.locator("h1").first()).toBeVisible();
       await page.waitForLoadState("networkidle");

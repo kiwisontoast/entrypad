@@ -476,14 +476,19 @@ test.describe("intermediate visuals in the editor and the embed player", () => {
   });
 });
 
-test("the components reference documents the finance and intermediate visuals", async ({ page }) => {
+test("the components reference documents the finance, intermediate and managerial visuals", async ({ page }) => {
   await page.goto("/docs/components/");
   await expect(page.locator("h1")).toHaveText("Entrypad components");
   await expect(page.locator(".contents")).toContainText("Finance visuals");
   await expect(page.locator(".contents")).toContainText("Intermediate visuals");
+  await expect(page.locator(".contents")).toContainText("Managerial visuals");
   for (const name of ["ProjectCashFlows", "Dcf", "LoanSchedule", "LeaseSchedule", "BondSchedule", "DeferredTax", "ContractRevenue"]) {
     await expect(page.locator(`h3#${name.toLowerCase()}`), name).toHaveText(name);
   }
+  // The managerial visuals are in a table, with a link to the pack's reference for what each draws.
+  const managerial = page.locator("table").filter({ hasText: "CvpChart" }).first();
+  for (const name of ["CvpChart", "MasterBudget", "FlexibleBudget", "JobCostFlow", "VarianceAnalysis"]) await expect(managerial, name).toContainText(name);
+  await expect(page.locator('.reference a[href="/docs/managerial/"]')).toHaveText("managerial pack's reference");
   await expect(page.locator("main, body").first()).toContainText("Exporting a visual");
   await expect(page.locator("body")).not.toContainText("not-on-site");
 });

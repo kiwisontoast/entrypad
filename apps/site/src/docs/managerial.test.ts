@@ -4,10 +4,9 @@ import { britishLeft, toAmerican } from "./american.js";
 import { offSite, prose, renderReference } from "./plugin.js";
 
 /**
- * The managerial pack's reference is written in British English and isn't on
- * the site until the owner agrees to a /docs/managerial/ page. These check
- * that the page's American English would build from it as it stands, as the
- * reference pages plugin builds the others.
+ * The managerial pack's reference is written in British English, and the
+ * site's /docs/managerial/ page is built from it in American English. These
+ * check the conversion as the reference pages plugin makes it.
  */
 const doc = readFileSync(new URL("../../../../docs/managerial.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const american = toAmerican(offSite(doc));

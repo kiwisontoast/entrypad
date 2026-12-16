@@ -8,6 +8,7 @@ describe("links between the reference pages", () => {
     expect(siteLink("components.md")).toBe("/docs/components/");
     expect(siteLink("./finance.md#loans")).toBe("/docs/finance/#loans");
     expect(siteLink("intermediate.md")).toBe("/docs/intermediate/");
+    expect(siteLink("managerial.md#job-costing")).toBe("/docs/managerial/#job-costing");
   });
 
   it("leave every other link as written", () => {
