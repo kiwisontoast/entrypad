@@ -14,6 +14,7 @@ import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import advisory from "../../../../examples/northfield-advisory.entrypad?raw";
+import copperline from "../../../../examples/copperline-fabrication-2027.entrypad?raw";
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import "../typography.js";
@@ -28,6 +29,7 @@ import { bookUrl, decodeBook, shareableText } from "../share.js";
 import { linkTooLarge, tooLarge } from "../limits.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
+import { SECOND_OVEN } from "../samples.js";
 import "./editor.css";
 
 /**
@@ -41,6 +43,8 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
   "bakery-2026": { label: "Sunrise Bakery (2026)", text: bakeryYear },
   bikes: { label: "Spoke & Chain Bikes (March)", text: bikes },
   advisory: { label: "Northfield Advisory (April)", text: advisory },
+  "copperline-2027": { label: "Copperline Fabrication (2027)", text: copperline },
+  "second-oven": { label: "Second oven (NPV)", text: SECOND_OVEN },
   blank: { label: "Blank book", text: 'book "My company" period 2026-01-01..2026-01-31\n\n' },
 };
 
