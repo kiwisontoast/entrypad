@@ -19,7 +19,7 @@ import type { BudgetSettings } from "./settings.js";
 
 /** A line of a flexible budget, in contribution format. */
 export interface FlexibleRow {
-  /** `revenue`, `variable.<i>`, `variableTotal`, `contributionMargin`, `fixed.<i>`, `fixedTotal` or `operatingIncome`, where i is the cost's place in the block. */
+  /** In the levels: `revenue`, `variable.<i>`, `variableTotal`, `contributionMargin`, `fixed.<i>`, `fixedTotal` or `operatingIncome`, where i is the cost's place in the block. In the report, see `report.rows`. */
   id: string;
   label: string;
   /** Revenue and the income lines rise with income; costs lower it. */
@@ -48,6 +48,8 @@ export interface FlexibleBudget {
   levels: FlexibleColumn[];
   /** With planned and actual lines. */
   report?: {
+    /** `revenue`, `cost.<i>` for each cost as written (a mixed cost whole), `totalCosts` and `operatingIncome`. */
+    rows: FlexibleRow[];
     planning: FlexibleColumn;
     flexible: FlexibleColumn;
     actual: FlexibleColumn;
@@ -88,15 +90,16 @@ export function flexibleBudget(inputs: FlexibleInputs, settings: BudgetSettings,
     const n = fraction(units);
     const revenue = mul(n, inputs.price);
     const costs = variable.map(({ c }) => mul(n, c.perUnit!));
-    const contribution = sum([revenue, ...costs.map(neg)]);
-    const income = sum([contribution, neg(cents(fixedTotal))]);
-    const cm = roundTo(contribution, unit);
+    // As the cost-volume-profit statement does: operating income is rounded once, and since fixed costs are
+    // shown as written, the contribution margin is income plus fixed costs. Revenue and the variable costs are
+    // footed to that margin, so a fixed cost never moves to make a column add up.
+    const income = sum([revenue, ...costs.map(neg), neg(cents(fixedTotal))]);
     const oi = roundTo(income, unit);
+    const cm = oi + fixedTotal;
     const top = footTo([revenue, ...costs.map(neg)], unit, cm);
-    const bottom = fixedAmounts.length ? footTo(fixedAmounts.map((f) => neg(cents(f))), unit, oi - cm) : { parts: [] };
     const figures: Record<string, number> = { revenue: top.parts[0]!, contributionMargin: cm, operatingIncome: oi };
     variable.forEach(({ i }, k) => (figures[`variable.${i}`] = -top.parts[k + 1]! || 0));
-    fixed.forEach(({ i }, k) => (figures[`fixed.${i}`] = -bottom.parts[k]! || 0));
+    fixed.forEach(({ i }, k) => (figures[`fixed.${i}`] = fixedAmounts[k]!));
     figures.variableTotal = variable.reduce((a, { i }) => a + figures[`variable.${i}`]!, 0);
     figures.fixedTotal = fixed.reduce((a, { i }) => a + figures[`fixed.${i}`]!, 0);
     return { units, figures };
@@ -104,17 +107,30 @@ export function flexibleBudget(inputs: FlexibleInputs, settings: BudgetSettings,
 
   let report: FlexibleBudget["report"];
   if (inputs.planned !== undefined && inputs.actual) {
-    const planning = at(inputs.planned);
-    const flexible = at(inputs.actual.units);
+    // The report lists each cost on one row, as written, with its whole formula: a cost with a per-unit and
+    // a fixed part has one actual amount, so it can only be compared whole. Its figures are the footed
+    // column's, its variable part plus its fixed part, so the report adds up as the levels do.
+    const reportRows: FlexibleRow[] = [
+      { id: "revenue", label: "Revenue", kind: "revenue" },
+      ...inputs.costs.map((c, i): FlexibleRow => ({ id: `cost.${i}`, label: c.name, kind: "cost" })),
+      { id: "totalCosts", label: "Total costs", kind: "cost", total: true },
+      { id: "operatingIncome", label: "Operating income", kind: "income", total: true },
+    ];
+    const whole = (column: FlexibleColumn): FlexibleColumn => {
+      const f = column.figures;
+      const figures: Record<string, number> = { revenue: f.revenue!, operatingIncome: f.operatingIncome! };
+      inputs.costs.forEach((_, i) => (figures[`cost.${i}`] = (f[`variable.${i}`] ?? 0) + (f[`fixed.${i}`] ?? 0)));
+      figures.totalCosts = inputs.costs.reduce((a, _, i) => a + figures[`cost.${i}`]!, 0);
+      return { units: column.units, figures };
+    };
+    const planning = whole(at(inputs.planned));
+    const flexible = whole(at(inputs.actual.units));
     const figures: Record<string, number | undefined> = {};
     figures.revenue = inputs.actual.revenue !== undefined ? money(inputs.actual.revenue) : undefined;
-    variable.forEach(({ i, c }) => (figures[`variable.${i}`] = c.actual !== undefined ? money(c.actual) : undefined));
-    fixed.forEach(({ i, c }) => (figures[`fixed.${i}`] = c.actual !== undefined ? money(c.actual) : undefined));
-    const added = (ids: string[]) => (ids.every((id) => figures[id] !== undefined) ? ids.reduce((a, id) => a + figures[id]!, 0) : undefined);
-    figures.variableTotal = added(variable.map(({ i }) => `variable.${i}`));
-    figures.fixedTotal = added(fixed.map(({ i }) => `fixed.${i}`));
-    figures.contributionMargin = figures.revenue !== undefined && figures.variableTotal !== undefined ? figures.revenue - figures.variableTotal : undefined;
-    figures.operatingIncome = figures.contributionMargin !== undefined && figures.fixedTotal !== undefined ? figures.contributionMargin - figures.fixedTotal : undefined;
+    inputs.costs.forEach((c, i) => (figures[`cost.${i}`] = c.actual !== undefined ? money(c.actual) : undefined));
+    const ids = inputs.costs.map((_, i) => `cost.${i}`);
+    figures.totalCosts = ids.every((id) => figures[id] !== undefined) ? ids.reduce((a, id) => a + figures[id]!, 0) : undefined;
+    figures.operatingIncome = figures.revenue !== undefined && figures.totalCosts !== undefined ? figures.revenue - figures.totalCosts : undefined;
     const actual: FlexibleColumn = { units: inputs.actual.units, figures };
     /** A variance from `from` to `to` on a row, labelled by its effect on operating income. */
     const variance = (row: FlexibleRow, from: number, to: number): ShownVariance => {
@@ -123,12 +139,12 @@ export function flexibleBudget(inputs: FlexibleInputs, settings: BudgetSettings,
     };
     const activity: Record<string, ShownVariance> = {};
     const spending: Record<string, ShownVariance | undefined> = {};
-    for (const row of rows) {
+    for (const row of reportRows) {
       activity[row.id] = variance(row, planning.figures[row.id]!, flexible.figures[row.id]!);
       const a = actual.figures[row.id];
       spending[row.id] = a === undefined ? undefined : variance(row, flexible.figures[row.id]!, a);
     }
-    report = { planning, flexible, actual, activity, spending };
+    report = { rows: reportRows, planning, flexible, actual, activity, spending };
   }
 
   const variablePerUnit = sum(variable.map(({ c }) => c.perUnit!));

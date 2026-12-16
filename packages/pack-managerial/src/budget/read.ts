@@ -456,7 +456,12 @@ function readBudget(block: PackBlock, context: ReadContext) {
           shape();
           break;
         }
-        const bp = percent(line, o.lead[0]!, undefined, "An interest rate");
+        let bp = percent(line, o.lead[0]!, undefined, "An interest rate");
+        // A period's interest must be less than what is borrowed, or no borrowing can ever cover it.
+        if (bp !== undefined && bp >= 10_000 * m) {
+          bad(line, o.lead[0]!, `A line of credit's rate must be below ${m * 100}% a year in a budget by ${p}, so that a ${p}'s interest is less than what is borrowed`);
+          bp = undefined;
+        }
         const multipleToken = o.opts.get("multiple")?.values[0];
         const multiple = multipleToken ? amount(line, multipleToken) : undefined;
         if (multipleToken && multiple === 0) bad(line, multipleToken, "The multiple must be more than zero");

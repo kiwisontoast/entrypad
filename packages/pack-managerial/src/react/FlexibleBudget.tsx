@@ -8,7 +8,7 @@ import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { withActualUnits } from "../budget/edit.js";
 import { flexibleBudget, operatingIncomeAt } from "../budget/flexible.js";
-import type { FlexibleBudget as Flexible, FlexibleColumn, ShownVariance } from "../budget/flexible.js";
+import type { FlexibleBudget as Flexible, FlexibleColumn, FlexibleRow, ShownVariance } from "../budget/flexible.js";
 import type { FlexibleInputs } from "../budget/flexible-read.js";
 import { budgetSettings } from "../budget/settings.js";
 import type { BudgetSettings } from "../budget/settings.js";
@@ -50,6 +50,8 @@ interface Table {
   title: string;
   /** Column headings, a line each for wide and narrow layouts. */
   heads: { wide: string[]; narrow: string[] }[];
+  /** The levels split a mixed cost between variable and fixed costs; the report keeps each cost on one row. */
+  rows: FlexibleRow[];
   cells: (rowId: string) => string[];
 }
 
@@ -59,11 +61,12 @@ function geometry(maxWidth: number, budget: Flexible) {
   const pad = narrow ? 16 : 24;
   const rowH = narrow ? 31 : 20;
   const headH = narrow ? 54 : 46;
-  const tables = (budget.levels.length ? 1 : 0) + (budget.report ? 1 : 0);
-  const tableH = headH + budget.rows.length * rowH + 16;
-  const chartTop = 84 + tables * tableH + 34;
+  const heights = [...(budget.levels.length ? [budget.rows.length] : []), ...(budget.report ? [budget.report.rows.length] : [])].map((rows) => headH + rows * rowH + 16);
+  /** Where each table starts: the levels, then the report. */
+  const tableTops = heights.map((_, i) => 84 + heights.slice(0, i).reduce((a, b) => a + b, 0));
+  const chartTop = 84 + heights.reduce((a, b) => a + b, 0) + 34;
   const chartH = narrow ? 130 : 160;
-  return { width, narrow, pad, rowH, headH, tableH, chartTop, chartH, height: chartTop + chartH + 70 + pad };
+  return { width, narrow, pad, rowH, headH, tableTops, chartTop, chartH, height: chartTop + chartH + 70 + pad };
 }
 
 interface TitleProps {
@@ -103,6 +106,7 @@ function tablesOf(budget: Flexible): Table[] {
       id: "levels",
       title: "Flexible budget at each level of activity",
       heads: budget.levels.map((c) => ({ wide: ["Activity", units(c.units)], narrow: ["Activity", units(c.units)] })),
+      rows: budget.rows,
       cells: (row) => budget.levels.map((c) => money(c.figures[row])),
     });
   }
@@ -119,6 +123,7 @@ function tablesOf(budget: Flexible): Table[] {
         { wide: ["Revenue and", "spending variances"], narrow: ["Revenue and", "spending", "variances"] },
         { wide: ["Actual results", units(r.actual.units)], narrow: ["Actual", "results", units(r.actual.units)] },
       ],
+      rows: r.rows,
       cells: (row) => [column(r.planning)(row), shownVariance(r.activity[row], budget.decimals), column(r.flexible)(row), shownVariance(r.spending[row], budget.decimals), column(r.actual)(row)],
     });
   }
@@ -197,7 +202,7 @@ function makeDraggable(maxWidth: number, name: string, settings: BudgetSettings,
         )}
 
         {tables.map((t, ti) => {
-          const top0 = 84 + ti * g.tableH;
+          const top0 = g.tableTops[ti]!;
           return (
             <g id={`fb-${t.id}-head`} transform={translate(0, top0)}>
               <text transform={translate(g.pad + 8, 0)} fontSize={12} fontWeight={600} fill={theme.ink}>
@@ -218,8 +223,8 @@ function makeDraggable(maxWidth: number, name: string, settings: BudgetSettings,
           );
         })}
         {tables.flatMap((t, ti) =>
-          budget.rows.map((row, i) => {
-            const y = 84 + ti * g.tableH + g.headH + i * g.rowH;
+          t.rows.map((row, i) => {
+            const y = g.tableTops[ti]! + g.headH + i * g.rowH;
             const cells = t.cells(row.id);
             const valueY = g.narrow ? 25 : 13;
             return (
@@ -397,7 +402,7 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {budget.rows.map((row) => (
+                  {t.rows.map((row) => (
                     <tr key={row.id}>
                       <th scope="row">{row.label}</th>
                       {t.cells(row.id).map((v, i) => (

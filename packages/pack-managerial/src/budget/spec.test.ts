@@ -130,7 +130,7 @@ describe("docs/managerial.md: budgets", () => {
     const model = r.models.find((m): m is Model<FlexibleInputs> => m.kind === "flexible-budget")!;
     const f = flexibleBudget(model.data, budgetSettings(r.resolved), model.name);
     const money = (c: number | undefined) => formatMoney(c!, 0);
-    const idOf = (label: string) => f.rows.find((row) => row.label === label)?.id;
+    const idOf = (label: string) => f.report!.rows.find((row) => row.label === label)?.id;
 
     it("reads cleanly", () => {
       expect(r.diagnostics).toEqual([]);

@@ -148,3 +148,13 @@ describe("the master budget: the plan's case 3, interest paid with each repaymen
     );
   });
 });
+
+describe("the auditor's findings", () => {
+  it("collects each period's sales to the dollar, the last instalment taking what is left (M3)", () => {
+    const { budget: b } = work(['budget "Even" 2027 by quarter', "  sales 1,001 1,000 1,000 1,000", "  price 1", "  collections 50% 50%"].join("\n"));
+    expect(row(b, "collections.from.0")).toEqual(["501", "500", "0", "0", "1,001"]);
+    expect(row(b, "collections.from.3")).toEqual(["0", "0", "0", "500", "500"]);
+    expect(row(b, "collections.total")).toEqual(["501", "1,000", "1,000", "1,000", "3,501"]);
+    expect(b.statements.figures.receivables).toBe(50_000);
+  });
+});

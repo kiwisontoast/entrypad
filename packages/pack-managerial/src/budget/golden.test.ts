@@ -84,7 +84,8 @@ describe.each(golden.flexible.map((g) => [g.name, g] as [string, ExpectedFlexibl
     if (!g.report) return expect(f.report).toBeUndefined();
     const rep = f.report!;
     const variance = (v: { amount: number; label: string } | undefined) => (v ? `${formatMoney(v.amount, f.decimals)}${v.label ? ` ${v.label}` : ""}` : "");
-    for (const row of f.rows) {
+    expect(rep.rows.map((row) => row.id)).toEqual(Object.keys(g.report));
+    for (const row of rep.rows) {
       expect(
         [money(rep.planning.figures[row.id]), variance(rep.activity[row.id]), money(rep.flexible.figures[row.id]), variance(rep.spending[row.id]), money(rep.actual.figures[row.id])],
         row.id,

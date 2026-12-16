@@ -484,11 +484,28 @@ export function workBudget(c: BudgetCase): ExpectedBudget {
   };
 
   // Collections and payments, each period's amount spread by the rate list, footed down each period.
-  const spreadOut = (amountsByPeriod: bigint[], opening: bigint, rates: string[]) =>
-    footColumns(
-      [K.map((k) => (k === 0 ? q(opening) : Z)), ...K.map((j) => K.map((k) => (k >= j && k - j < rates.length ? times(q(amountsByPeriod[j]!), pct(rates[k - j]!)) : Z)))],
-      U,
-    );
+  // Each period's sales (or purchases) are collected (or paid) to the dollar: the share due in the year is
+  // rounded once, every instalment but the last is rounded on its own, and the last is what remains. A
+  // period's collections are whatever its instalments add up to.
+  const spreadOut = (amountsByPeriod: bigint[], opening: bigint, rates: string[]) => {
+    const rows: bigint[][] = [K.map((k) => (k === 0 ? opening : 0n))];
+    for (const j of K) {
+      const lastDue = Math.min(m - 1, j + rates.length - 1);
+      const dueShare = total(rates.slice(0, lastDue - j + 1).map(pct));
+      const dueInYear = r(times(q(amountsByPeriod[j]!), dueShare));
+      let soFar = 0n;
+      rows.push(
+        K.map((k) => {
+          if (k < j || k > lastDue) return 0n;
+          const cell = k === lastDue ? dueInYear - soFar : r(times(q(amountsByPeriod[j]!), pct(rates[k - j]!)));
+          soFar += cell;
+          return cell;
+        }),
+      );
+    }
+    const columns = K.map((k) => rows.reduce((a, row) => a + row[k]!, 0n));
+    return { cells: rows, columns, years: rows.map((row) => row.reduce((a, b) => a + b, 0n)) };
+  };
   const arOpen = amount(spec.opening.receivables);
   const apOpen = amount(spec.opening.payables);
   const coll = spreadOut(revenue, arOpen, spec.collections ?? ["100%"]);
@@ -810,7 +827,7 @@ export interface ExpectedFlexible {
   name: string;
   /** Row ids in order, each with its figures at every level. */
   levels: Record<string, string[]>;
-  /** With a performance report: each row's planning, activity variance, flexible, spending variance and actual figures. */
+  /** With a performance report, by its own rows (each cost whole): planning, activity variance, flexible, spending variance and actual figures. */
   report?: Record<string, [string, string, string, string, string]>;
 }
 
@@ -827,14 +844,14 @@ export function workFlexible(f: FlexibleSpec, decimals: 0 | 2 = 0): ExpectedFlex
     const n = q(units);
     const revenue = times(n, centsOf(f.price));
     const costs = variable.map(({ c }) => times(n, centsOf(c.perUnit!)));
-    const cmExact = minus(revenue, total(costs));
-    const cm = r(cmExact);
-    const oi = r(minus(cmExact, q(fixedSum)));
+    // Operating income is rounded once; fixed costs are shown as written, so the contribution margin is
+    // income plus fixed costs, and revenue and the variable costs are footed to it.
+    const oi = r(minus(minus(revenue, total(costs)), q(fixedSum)));
+    const cm = oi + fixedSum;
     const top = foot([revenue, ...costs.map((x) => minus(Z, x))], U, cm);
-    const bottom = foot(fixedAmounts.map((a) => q(-a)), U, oi - cm);
     const out: Record<string, bigint> = { revenue: top.parts[0]!, contributionMargin: cm, operatingIncome: oi };
     variable.forEach(({ i }, k) => (out[`variable.${i}`] = -top.parts[k + 1]!));
-    fixed.forEach(({ i }, k) => (out[`fixed.${i}`] = -bottom.parts[k]!));
+    fixed.forEach(({ i }, k) => (out[`fixed.${i}`] = fixedAmounts[k]!));
     out.variableTotal = variable.reduce((a, { i }) => a + out[`variable.${i}`]!, 0n);
     out.fixedTotal = fixed.reduce((a, { i }) => a + out[`fixed.${i}`]!, 0n);
     if (out.revenue! - out.variableTotal! !== cm || cm - out.fixedTotal! !== oi) throw new Error(`${f.name}: a column doesn't foot`);
@@ -845,16 +862,22 @@ export function workFlexible(f: FlexibleSpec, decimals: 0 | 2 = 0): ExpectedFlex
   for (const id of ids) levels[id] = columns.map((c) => money(c[id]!, decimals));
   if (f.planned === undefined || !f.actual) return { name: f.name, levels };
 
-  const planning = column(f.planned);
-  const flexible = column(f.actual.units);
+  // The report keeps each cost on one row, as written: its variable part plus its fixed part, from the footed column.
+  const reportIds = ["revenue", ...f.costs.map((_, i) => `cost.${i}`), "totalCosts", "operatingIncome"];
+  const asReport = (col: Record<string, bigint>) => {
+    const out: Record<string, bigint> = { revenue: col.revenue!, operatingIncome: col.operatingIncome! };
+    f.costs.forEach((_, i) => (out[`cost.${i}`] = (col[`variable.${i}`] ?? 0n) + (col[`fixed.${i}`] ?? 0n)));
+    out.totalCosts = f.costs.reduce((a, _, i) => a + out[`cost.${i}`]!, 0n);
+    if (out.revenue! - out.totalCosts! !== out.operatingIncome) throw new Error(`${f.name}: a report column doesn't foot`);
+    return out;
+  };
+  const planning = asReport(column(f.planned));
+  const flexible = asReport(column(f.actual.units));
   const actual: Record<string, bigint> = { revenue: r(centsOf(f.actual.revenue!)) };
-  variable.forEach(({ c, i }) => (actual[`variable.${i}`] = r(centsOf(c.actual!))));
-  fixed.forEach(({ c, i }) => (actual[`fixed.${i}`] = r(centsOf(c.actual!))));
-  actual.variableTotal = variable.reduce((a, { i }) => a + actual[`variable.${i}`]!, 0n);
-  actual.fixedTotal = fixed.reduce((a, { i }) => a + actual[`fixed.${i}`]!, 0n);
-  actual.contributionMargin = actual.revenue! - actual.variableTotal!;
-  actual.operatingIncome = actual.contributionMargin - actual.fixedTotal!;
-  const isCost = (id: string) => id.startsWith("variable") || id.startsWith("fixed");
+  f.costs.forEach((c, i) => (actual[`cost.${i}`] = r(centsOf(c.actual!))));
+  actual.totalCosts = f.costs.reduce((a, _, i) => a + actual[`cost.${i}`]!, 0n);
+  actual.operatingIncome = actual.revenue! - actual.totalCosts;
+  const isCost = (id: string) => id.startsWith("cost") || id === "totalCosts";
   /** A variance from one figure to another, labelled F when it raises operating income. */
   const variance = (id: string, from: bigint, to: bigint) => {
     const d = to - from;
@@ -863,7 +886,7 @@ export function workFlexible(f: FlexibleSpec, decimals: 0 | 2 = 0): ExpectedFlex
     return `${money(d < 0n ? -d : d, decimals)} ${raises ? "F" : "U"}`;
   };
   const report: Record<string, [string, string, string, string, string]> = {};
-  for (const id of ids) {
+  for (const id of reportIds) {
     report[id] = [
       money(planning[id]!, decimals),
       variance(id, planning[id]!, flexible[id]!),

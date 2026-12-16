@@ -44,11 +44,6 @@ describe("reading a flexible budget", () => {
     ["too many levels", block("levels 1 2 3 4 5 6 7", "revenue 5 per unit"), ["unreadable-line", "A flexible budget shows at most 6 activity levels", "7"]],
     ["a planned line with no actual line", block("levels 100", "revenue 5 per unit", "planned 100"), ["unreadable-line", "A performance report needs both a planned line and an actual line, such as planned 10,000 and actual 10,400 revenue 724,880", "planned 100"]],
     ["an actual for a cost it doesn't have", block("levels 100", "revenue 5 per unit", 'actual "Rent" 50'), ["unreadable-line", "\"Rent\" isn't one of this flexible budget's costs. An actual line names a cost line, such as actual \"Direct materials\" 189,000.", '"Rent"']],
-    [
-      "an actual for a mixed cost",
-      block("revenue 5 per unit", 'cost "Power" 0.10 per unit fixed 100', "planned 100", "actual 110", 'actual "Power" 112'),
-      ["unreadable-line", "\"Power\" has a per-unit part and a fixed part, so its actual can't be set against either. Write it as two cost lines, one per unit and one fixed, each with its own actual.", 'actual "Power" 112'],
-    ],
     ["a cost with neither part", block("levels 1", "revenue 5 per unit", 'cost "Power"'), ["unreadable-line", 'Write it as: cost "Direct materials" 18 per unit, cost "Rent" fixed 6,000, or cost "Utilities" 0.10 per unit fixed 1,200', 'cost "Power"']],
   ];
   for (const [what, text, expected] of errors) {
@@ -92,10 +87,46 @@ describe("working a flexible budget out", () => {
 
   it("leaves a report's actual totals blank when a cost has no actual", () => {
     const f = work(block("revenue 10 per unit", 'cost "A" 2 per unit', 'cost "B" 1 per unit', "planned 100", "actual 120 revenue 1,150", 'actual "A" 250'));
-    expect(f.report!.actual.figures).toMatchObject({ revenue: 115_000, "variable.0": 25_000, "variable.1": undefined, variableTotal: undefined, contributionMargin: undefined, operatingIncome: undefined });
-    expect(f.report!.spending["variable.1"]).toBeUndefined();
-    expect(f.report!.spending["variable.0"]).toEqual({ amount: 1_000, label: "U" });
+    expect(f.report!.actual.figures).toMatchObject({ revenue: 115_000, "cost.0": 25_000, "cost.1": undefined, totalCosts: undefined, operatingIncome: undefined });
+    expect(f.report!.spending["cost.1"]).toBeUndefined();
+    expect(f.report!.spending["cost.0"]).toEqual({ amount: 1_000, label: "U" });
     expect(f.report!.activity.revenue).toEqual({ amount: 20_000, label: "F" });
+  });
+});
+
+describe("the auditor's findings", () => {
+  const work = (text: string) => {
+    const r = read(text);
+    expect(r.diagnostics).toEqual([]);
+    const model = r.models[0] as Model<FlexibleInputs>;
+    return flexibleBudget(model.data, budgetSettings(r.resolved), model.name);
+  };
+
+  it("never moves a written fixed cost to make a column foot (C1)", () => {
+    const f = work(block("levels 9,000 9,001", "revenue 70 per unit", 'cost "Materials" 37.50 per unit', 'cost "Rent" fixed 300,000', 'cost "Lease" fixed 80'));
+    for (const c of f.levels) {
+      expect([c.figures["fixed.1"], c.figures["fixed.2"]]).toEqual([30_000_000, 8_000]);
+      expect(c.figures.revenue! - c.figures.variableTotal!).toBe(c.figures.contributionMargin);
+      expect(c.figures.contributionMargin! - c.figures.fixedTotal!).toBe(c.figures.operatingIncome);
+    }
+    // At 9,001 units operating income is exactly (7,547.50), rounded once to (7,548); the margin is that plus the fixed costs.
+    expect(f.levels[1]!.figures).toMatchObject({ revenue: 63_007_000, "variable.0": 33_753_800, contributionMargin: 29_253_200, operatingIncome: -754_800 });
+  });
+
+  it("keeps a mixed cost on one row of the performance report, so it can take an actual (M5)", () => {
+    const f = work(block("levels 100", "revenue 5 per unit", 'cost "Power" 0.10 per unit fixed 100', "planned 100", "actual 110 revenue 560", 'actual "Power" 112'));
+    // The levels still split it between the variable and the fixed costs.
+    expect(f.rows.map((r) => r.id)).toContain("fixed.0");
+    const rep = f.report!;
+    expect(rep.rows.map((r) => [r.id, r.label])).toEqual([
+      ["revenue", "Revenue"],
+      ["cost.0", "Power"],
+      ["totalCosts", "Total costs"],
+      ["operatingIncome", "Operating income"],
+    ]);
+    expect([rep.planning.figures["cost.0"], rep.flexible.figures["cost.0"], rep.actual.figures["cost.0"]]).toEqual([11_000, 11_100, 11_200]);
+    expect(rep.spending["cost.0"]).toEqual({ amount: 100, label: "U" });
+    expect(rep.actual.figures.operatingIncome).toBe(56_000 - 11_200);
   });
 });
 

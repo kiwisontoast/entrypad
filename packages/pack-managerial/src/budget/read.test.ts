@@ -155,6 +155,39 @@ describe("reading a budget's lines", () => {
   }
 });
 
+describe("the auditor's findings", () => {
+  it("refuses a line of credit rate a period can't carry (C2)", () => {
+    for (const rate of ["400%", "500%"]) {
+      expect(problems(budget(`borrow ${rate} multiple 1,000`))).toEqual([
+        ["invalid-amount", "A line of credit's rate must be below 400% a year in a budget by quarter, so that a quarter's interest is less than what is borrowed", rate],
+      ]);
+    }
+    expect(problems(['budget "Test" 2027 by month', "  sales 1", "  price 1", "  borrow 1200% multiple 1,000"].join("\n"))[0]!.slice(0, 2)).toEqual([
+      "invalid-amount",
+      "A line of credit's rate must be below 1200% a year in a budget by month, so that a month's interest is less than what is borrowed",
+    ]);
+    expect(problems(budget("borrow 399.99% multiple 1,000"))).toEqual([]);
+  });
+
+  it("warns that cash ends below zero when a borrow line has no minimum to draw it (M2)", () => {
+    expect(findings(budget("capex 0 200,000 0", "borrow 12% multiple 1,000"))).toEqual([
+      [
+        "budget-below-minimum",
+        "warning",
+        "Cash ends Q2 at (197,800), Q3 at (196,400) and Q4 at (194,800), below zero. Add a minimum-cash line, such as minimum-cash 15,000, so the line of credit is drawn to keep it.",
+        'budget "Test" 2027 by quarter',
+      ],
+    ]);
+  });
+
+  it("finds the largest repayment in multiples without counting down one multiple at a time (L3)", () => {
+    // A $400 million balance repaid in $1 multiples from $300 million of room: counting down would take nearly nine million steps.
+    const credit = lineOfCredit({ rate: 1200, multiple: 100, periods: 4, minimum: 0, convention: "with-repayment", repayInMultiples: true, unit: "dollar", opening: 40_000_000_000 });
+    // 29,126,213,600 cents costs 873,786,408 of interest, 873,786,400 to the dollar: 30,000,000,000 in all, exactly the room; a dollar more doesn't fit.
+    expect(credit.step(0, 30_000_000_000)).toEqual({ borrowing: 0, repayment: 29_126_213_600, interest: 873_786_400 });
+  });
+});
+
 describe("the line of credit", () => {
   const terms = (over: Partial<CreditTerms> = {}): CreditTerms => ({
     rate: 1200,

@@ -73,14 +73,18 @@ export const budgetRules: readonly Rule<ModelSubject>[] = [
     return out;
   }),
   budgetRule("budget-below-minimum", "warning", (model, budget) => {
-    if (model.data.borrow) return [];
+    // A line of credit keeps cash at the minimum only when there is a minimum to keep.
+    if (model.data.borrow && model.data.minimumCash !== undefined) return [];
     const b = budget();
     const minimum = b.minimumCash ?? 0;
     const short = b.endingCash.map((c, k) => [c, k] as const).filter(([c]) => c < minimum);
     if (!short.length) return [];
     const where = joined(short.map(([c, k]) => `${b.periods[k]} at ${formatMoney(c, b.decimals)}`));
     if (b.minimumCash === undefined) {
-      return [{ message: `Cash ends ${where}, below zero. Add minimum-cash and borrow lines to plan a line of credit.`, target: { source: model.data.sources.header! } }];
+      const advice = model.data.borrow
+        ? "Add a minimum-cash line, such as minimum-cash 15,000, so the line of credit is drawn to keep it."
+        : "Add minimum-cash and borrow lines to plan a line of credit.";
+      return [{ message: `Cash ends ${where}, below zero. ${advice}`, target: { source: model.data.sources.header! } }];
     }
     return [
       {

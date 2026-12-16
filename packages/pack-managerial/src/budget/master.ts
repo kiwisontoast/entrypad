@@ -98,6 +98,14 @@ export interface MasterBudget {
   links: Record<string, string[]>;
 }
 
+/** Collections or payments: the opening balance's row, then a row for each period's sales or purchases, by period. */
+interface SpreadGrid {
+  cells: number[][];
+  columnTotals: number[];
+  rowTotals: number[];
+  total: number;
+}
+
 const range = (n: number) => Array.from({ length: n }, (_, k) => k);
 const ceil = (x: Fraction): Fraction => fraction(x.num >= 0n ? (x.num + x.den - 1n) / x.den : -(-x.num / x.den));
 const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
@@ -322,21 +330,33 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
   const variableUnitCost = costOf(materialsPerUnit, laborPerUnit, overhead ? mul(overhead.rate, basePerUnit) : ZERO);
 
   // 8 and 9. Collections and payments: a period's amount collected or paid over the following periods by the rate list.
-  const spread = (amounts: readonly number[], opening: number, rates: readonly number[]) =>
-    footGrid(
-      [
-        K.map((k) => (k === 0 ? cents(opening) : ZERO)),
-        ...K.map((j) => K.map((k) => (k >= j && k - j < rates.length ? mul(cents(amounts[j]!), rate(rates[k - j]!)) : ZERO))),
-      ],
-      unit,
-    );
+  // Each period's amount is collected to the unit: its instalments in the year are rounded on their own, and the
+  // last of them takes what is left of the year's share rounded once. A period's collections are the sum of its cells.
+  const spread = (amounts: readonly number[], opening: number, rates: readonly number[]): SpreadGrid => {
+    const cells: number[][] = [K.map((k) => (k === 0 ? opening : 0))];
+    for (const j of K) {
+      const row = K.map(() => 0);
+      const due = K.filter((k) => k >= j && k - j < rates.length);
+      const parts = due.map((k) => mul(cents(amounts[j]!), rate(rates[k - j]!)));
+      const whole = round(sum(parts));
+      let given = 0;
+      due.forEach((k, i) => {
+        row[k] = i < due.length - 1 ? round(parts[i]!) : whole - given;
+        given += row[k]!;
+      });
+      cells.push(row);
+    }
+    const columnTotals = K.map((k) => total(cells.map((r) => r[k]!)));
+    const rowTotals = cells.map(total);
+    return { cells, columnTotals, rowTotals, total: total(columnTotals) };
+  };
   const openingReceivables = money(inputs.opening.receivables);
   const openingPayables = money(inputs.opening.payables);
   const collectionsGrid = spread(revenue, openingReceivables, inputs.collections ?? [10_000]);
   const paymentsGrid = spread(purchases, openingPayables, inputs.purchasesPaid ?? [10_000]);
   const collections = collectionsGrid.columnTotals;
   const payments = paymentsGrid.columnTotals;
-  const spreadLines = (prefix: string, grid: ReturnType<typeof footGrid>, openingLabel: string, from: (j: number) => string): BudgetLine[] => [
+  const spreadLines = (prefix: string, grid: SpreadGrid, openingLabel: string, from: (j: number) => string): BudgetLine[] => [
     { id: `${prefix}.opening`, label: openingLabel, kind: "money", values: grid.cells[0]!, year: grid.rowTotals[0]! },
     ...K.map((j): BudgetLine => ({ id: `${prefix}.from.${j}`, label: from(j), kind: "money", values: grid.cells[j + 1]!, year: grid.rowTotals[j + 1]! })),
     { id: `${prefix}.total`, label: prefix === "collections" ? "Total collections" : "Total payments", kind: "money", values: grid.columnTotals, year: grid.total, total: true },

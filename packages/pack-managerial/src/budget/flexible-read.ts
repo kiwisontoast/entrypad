@@ -176,8 +176,6 @@ function readFlexible(block: PackBlock, context: ReadContext) {
       fail(a.nameAt, `"${a.name}" isn't one of this flexible budget's costs. An actual line names a cost line, such as actual "${costs[0]?.name ?? "Direct materials"}" 189,000.`);
     } else if (cost.actual !== undefined) {
       fail(a.source, `"${cost.name}" already has an actual amount above`);
-    } else if (cost.perUnit && cost.fixed !== undefined) {
-      fail(a.source, `"${cost.name}" has a per-unit part and a fixed part, so its actual can't be set against either. Write it as two cost lines, one per unit and one fixed, each with its own actual.`);
     } else cost.actual = a.amount;
   }
   if (!seen.has("revenue")) fail(lineRange(header), "A flexible budget needs a revenue line, such as revenue 70 per unit");

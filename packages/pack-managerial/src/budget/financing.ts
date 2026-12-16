@@ -65,6 +65,8 @@ function ceilMultiple(amount: Fraction, step: number): number {
 export function lineOfCredit(terms: CreditTerms) {
   const tranches: Tranche[] = terms.opening ? [{ period: 0, principal: terms.opening }] : [];
   const perPeriod = div(rate(terms.rate), fraction(terms.periods));
+  // The reader refuses such a rate; without this guard the borrowing search could never finish.
+  if (terms.rate >= 10_000 * terms.periods) throw new RangeError(`A line of credit can't charge 100% a period or more: ${terms.rate} basis points a year`);
   const round = (x: Fraction) => roundTo(x, terms.unit);
   const size = terms.unit === "cent" ? 1 : 100;
   const balance = () => tranches.reduce((a, t) => a + t.principal, 0);
@@ -130,23 +132,18 @@ export function lineOfCredit(terms: CreditTerms) {
     const cost = (amount: number) => amount + round(repaymentInterest(amount, k));
     let repayment = 0;
     if (cost(owed) <= room) repayment = owed;
-    else if (terms.repayInMultiples) {
-      for (let r = Math.floor(Math.min(owed, room) / terms.multiple) * terms.multiple; r > 0; r -= terms.multiple) {
-        if (cost(r) <= room) {
-          repayment = r;
-          break;
-        }
-      }
-    } else {
-      // The largest whole number of units whose principal and interest fit: cost only rises with the amount.
+    else {
+      // The largest number of steps (multiples, or units of money) whose principal and interest fit.
+      // Cost only rises with the amount, so a binary search finds it in a few dozen tries.
+      const step = terms.repayInMultiples ? terms.multiple : size;
       let lo = 0;
-      let hi = Math.floor(Math.min(owed, room) / size);
+      let hi = Math.floor(Math.min(owed, room) / step);
       while (lo < hi) {
         const mid = Math.ceil((lo + hi) / 2);
-        if (cost(mid * size) <= room) lo = mid;
+        if (cost(mid * step) <= room) lo = mid;
         else hi = mid - 1;
       }
-      repayment = lo * size;
+      repayment = lo * step;
     }
     const interest = repayment ? round(repaymentInterest(repayment, k)) : 0;
     repay(repayment);

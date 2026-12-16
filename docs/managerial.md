@@ -145,7 +145,7 @@ The budget line gives a name in double quotes, the year, and `by quarter` (Q1 to
 | `purchases-paid 50% 50%` | The same for purchases of materials. |
 | `opening cash 20,000 receivables 30,000 payables 6,000 equipment 150,000` | The balance sheet at the start of the year. `loan` and `tax-payable` can be given too, and anything left out is 0. `equipment` is property and equipment, net. |
 | `minimum-cash 15,000` | The cash balance to keep at the end of every period. |
-| `borrow 12% multiple 1,000` | A line of credit at an annual rate, drawn in multiples of the amount given. Without `multiple`, it is drawn in any amount. |
+| `borrow 12% multiple 1,000` | A line of credit at an annual rate, drawn in multiples of the amount given. Without `multiple`, it is drawn in any amount. A period's interest must be less than what it borrows, so the rate must be below 400% a year by quarter and 1200% by month. |
 | `capex 0 70,000 0 0`, `dividends 0 0 0 10,000`, `tax-payments 0 0 0 40,000` | Cash paid each period for equipment, for dividends and for income tax. |
 | `tax 25%` | The income tax rate on the year's income before taxes. |
 
@@ -164,7 +164,7 @@ The schedules follow one another, each starting from the figures of those before
 7. Each period's sales are collected, and its purchases paid, over that period and those after it by the rates given. Opening receivables are collected and opening payables paid in the first period. What the rates leave over at the end of the year stays in receivables or payables.
 8. In the cash budget, opening cash plus collections, less what is paid out (materials, labor, overhead and selling costs paid in cash, equipment, dividends and income tax), gives the period's excess or deficiency of cash. Financing comes next, and then the ending cash, which opens the next period.
 
-Money is shown in whole dollars, which `budget.decimals 2` changes to cents; amounts per unit are always shown to the cent. Every figure is worked out exactly and rounded once, half up. Where a period's figure is made up of several lines (two materials, variable and fixed overhead, collections from several periods' sales), the period's total is rounded once and the lines are made to add up to it, the dollar going to the line whose rounding went furthest the other way. The year column is the sum of the periods as shown. Each schedule then starts from the figures of those before it as they are shown, so every schedule adds up as printed and the balance sheet balances to the dollar. A spreadsheet that carries unrounded figures from one schedule to the next can end a dollar or two away.
+Money is shown in whole dollars, which `budget.decimals 2` changes to cents; amounts per unit are always shown to the cent. Every figure is worked out exactly and rounded once, half up. Where a period's figure is made up of several lines (two materials, or variable and fixed overhead), the period's total is rounded once and the lines are made to add up to it, the dollar going to the line whose rounding went furthest the other way. Collections and payments are rounded by the sale or purchase instead: each instalment is rounded on its own, and the last one in the year takes whatever is left of the share due in the year, so a period's sales are collected to the dollar (1,001 of sales collected half and half comes in as 501 and 500), and a period's collections are the sum of its instalments. The year column is the sum of the periods as shown. Each schedule then starts from the figures of those before it as they are shown, so every schedule adds up as printed and the balance sheet balances to the dollar. A spreadsheet that carries unrounded figures from one schedule to the next can end a dollar or two away.
 
 #### Borrowing and repaying
 
@@ -218,7 +218,7 @@ Five checks look at what the figures mean:
 - `budget-collections-total` (warning): the `collections` rates don't add up to 100%. Whatever is never collected stays in receivables.
 - `budget-payments-total` (warning): the same for `purchases-paid`.
 - `budget-negative-production` (warning): a period's production, or a material's purchases, come out negative, because opening inventory is more than the period needs.
-- `budget-below-minimum` (warning): with no borrow line, a period ends below `minimum-cash`, or below zero when there is no minimum.
+- `budget-below-minimum` (warning): a period ends below `minimum-cash` when there is no borrow line to cover it, or below zero when there is no minimum. A borrow line without `minimum-cash` is never drawn, so it doesn't silence the warning.
 - `budget-loan-outstanding` (hint): the line of credit isn't repaid by the end of the year.
 
 This budget collects only 95% of its sales, so a warning says so:
@@ -271,7 +271,7 @@ show flexible-budget
 | `actual 10,400 revenue 724,880` | The actual activity, and the actual revenue. |
 | `actual "Direct materials" 189,000` | A cost's actual amount, naming a cost line. |
 
-A flexible budget needs `levels`, or `planned` and `actual` lines, or both. At each level the budget is in contribution format: revenue, the variable costs, the contribution margin, the fixed costs and operating income. A cost with both parts is split between the two: its amount per unit among the variable costs and its fixed amount among the fixed costs. Each column is worked out exactly; the contribution margin and operating income are each rounded once, and the lines are made to add up to them as the master budget's are.
+A flexible budget needs `levels`, or `planned` and `actual` lines, or both. At each level the budget is in contribution format: revenue, the variable costs, the contribution margin, the fixed costs and operating income. A cost with both parts is split between the two: its amount per unit among the variable costs and its fixed amount among the fixed costs. Each column is worked out exactly. Operating income is rounded once, and since fixed costs are shown as written, the contribution margin is operating income plus the fixed costs; revenue and the variable costs are made to add up to it as the master budget's lines are. A fixed cost never moves to make a column add up.
 
 | Hilltop assembly | 9,000 units | 10,000 units | 11,000 units |
 | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ A flexible budget needs `levels`, or `planned` and `actual` lines, or both. At e
 | Fixed costs | 100,000 | 100,000 | 100,000 |
 | Operating income | 197,000 | 230,000 | 263,000 |
 
-With `planned` and `actual` lines the visual adds a performance report. The planning budget is the budget at the planned activity, the flexible budget is the budget at the actual activity, and beside them are the actual results. Activity variances are the flexible budget less the planning budget: what the change in activity alone should have done. Revenue and spending variances are the actual results less the flexible budget: how well revenue and costs were managed at the activity reached. Each variance is shown as an amount with F (favorable) when it raises operating income or U (unfavorable) when it lowers it, so a cost above its flexible budget is unfavorable and revenue above it favorable. A cost with no `actual` line shows no variance. A cost with both a per-unit and a fixed part can't take an actual amount, since there would be no telling which part it belongs to; write it as two cost lines instead.
+With `planned` and `actual` lines the visual adds a performance report. The planning budget is the budget at the planned activity, the flexible budget is the budget at the actual activity, and beside them are the actual results. Activity variances are the flexible budget less the planning budget: what the change in activity alone should have done. Revenue and spending variances are the actual results less the flexible budget: how well revenue and costs were managed at the activity reached. Each variance is shown as an amount with F (favorable) when it raises operating income or U (unfavorable) when it lowers it, so a cost above its flexible budget is unfavorable and revenue above it favorable. The report lists each cost on one row, as written, with its whole formula: a cost with both a per-unit and a fixed part has one actual amount, so it is compared whole, and only the levels split it. A cost with no `actual` line shows no variance, and then the report's total costs and operating income have no actual figure either.
 
 At 10,400 units Hilltop's flexible budget earns 243,200, against an actual 238,580:
 
@@ -294,6 +294,7 @@ At 10,400 units Hilltop's flexible budget earns 243,200, against an actual 238,5
 | Selling, variable | 25,000 | 1,000 U | 26,000 | 600 F | 25,400 |
 | Fixed overhead | 60,000 | 0 | 60,000 | 1,000 U | 61,000 |
 | Fixed selling and administrative | 40,000 | 0 | 40,000 | 500 F | 39,500 |
+| Total costs | 470,000 | 14,800 U | 484,800 | 1,500 U | 486,300 |
 | Operating income | 230,000 | 13,200 F | 243,200 | 4,620 U | 238,580 |
 
 The activity variance on operating income is the 400 extra units at a contribution margin of 33 a unit: 13,200 F.
