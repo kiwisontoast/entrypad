@@ -54,18 +54,18 @@
         "margin": "85.75"
       },
       "breakEven": {
-        "units": "16,981",
+        "units": "16,984",
         "sales": "324,734.69",
         "composite": "2,123",
         "products": [
           {
             "name": "Pillar",
-            "units": "8,490",
+            "units": "8,492",
             "sales": "152,816.32"
           },
           {
             "name": "Jar",
-            "units": "6,368",
+            "units": "6,369",
             "sales": "152,816.33"
           },
           {
@@ -108,7 +108,7 @@
         ]
       },
       "marginOfSafety": {
-        "units": "3,819",
+        "units": "3,816",
         "dollars": "73,065.31",
         "percent": "18.37%"
       },

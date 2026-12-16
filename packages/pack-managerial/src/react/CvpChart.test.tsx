@@ -37,7 +37,7 @@ describe("CvpChart, drawn statically", () => {
 
   it("draws a mix bar and a product table for several products, with the footed break-even sales", () => {
     const html = renderToStaticMarkup(<CvpChart model={block(FERNWOOD)} staticRender />);
-    for (const text of ["Sales mix, in units", "152,816.32", "152,816.33", "19,102.04", "324,734.69", "16,981", "Composite unit (8 units)", "85.75", "56.05%"]) {
+    for (const text of ["Sales mix, in units", "152,816.32", "152,816.33", "19,102.04", "324,734.69", "16,984", "Composite unit (8 units)", "85.75", "56.05%"]) {
       expect(html).toContain(text);
     }
     for (const id of ["cvp-mix-0", "cvp-mix-2", "cvp-product-0", "cvp-product-2"]) expect(html).toContain(`id="${id}"`);
@@ -63,5 +63,15 @@ describe("CvpChart, drawn statically", () => {
   it("fits a phone's width", () => {
     const html = renderToStaticMarkup(<CvpChart model={block(FERNWOOD)} maxWidth={360} staticRender />);
     expect(html).toMatch(/<svg width="360"/);
+  });
+});
+
+describe("CvpChart with figures too large to show", () => {
+  it("draws, saying which figures are too large, rather than throwing", () => {
+    const huge = block('cvp "Huge"\n  price 10\n  variable-cost 9.9999\n  fixed-costs 999,999,999\n  sales 10 units\n');
+    let html = "";
+    expect(() => (html = renderToStaticMarkup(<CvpChart model={huge} showDiagnostics staticRender />))).not.toThrow();
+    expect(html).toContain(">Too large<");
+    expect(html).toContain('id="cvp-dx"');
   });
 });

@@ -113,6 +113,29 @@ export interface CvpFigures {
   leverage?: Fraction;
   /** How many units the chart spans: the capacity, or a round number past break-even and sales. */
   chartUnits: number;
+  /**
+   * The parts left out because a figure in them is too large to work out to
+   * the cent (beyond 2^53 - 1 cents): break-even, the target, or the
+   * statement at the sales level. Empty when everything fits.
+   */
+  tooLarge: CvpPart[];
+}
+
+/** A part of a block's figures that can be too large to show. */
+export type CvpPart = "break-even" | "target" | "statement";
+
+/**
+ * Runs a calculation whose rounded figures might not fit in a safe integer
+ * of cents, as `roundHalfUp` and the footing check. Undefined when one
+ * doesn't, so a block with absurd figures is reported, never thrown out of.
+ */
+function fits<T>(work: () => T): T | undefined {
+  try {
+    return work();
+  } catch (e) {
+    if (e instanceof RangeError) return undefined;
+    throw e;
+  }
 }
 
 const HUNDRED = fraction(100);
@@ -222,11 +245,15 @@ function pointFor(mix: Mix, cost: Fraction, rounding: UnitRounding): CvpPoint {
   }
   if (mix.basis === "units") {
     const c = mix.composite!;
-    // Composite units K = cost / C; product i sells w_i K units.
+    // Composite units K = cost / C. They are rounded as units are, and each
+    // product's units are its weight times the composite units as shown, so
+    // the units shown keep the mix and (rounded up) cover the cost even when
+    // a product of the mix sells below its variable cost.
     const k = div(cost, c.margin);
     const exactSales = mul(k, c.price);
     const sales = roundTo(exactSales, "cent");
-    const productUnits = mix.products.map((p) => shownUnits(mul(mul(p.share, c.units), k), rounding));
+    const composite = shownUnits(k, rounding);
+    const productUnits = mix.products.map((p) => mul(mul(p.share, c.units), composite));
     const productSales = footTo(
       mix.products.map((p) => mul(mul(mul(p.share, c.units), p.price), k)),
       "cent",
@@ -238,7 +265,7 @@ function pointFor(mix: Mix, cost: Fraction, rounding: UnitRounding): CvpPoint {
       sales,
       exactSales,
       products: productUnits.map((units, i) => ({ units, sales: productSales[i]! })),
-      composite: shownUnits(k, rounding),
+      composite,
     };
   }
   // Sales basis: S = cost / weighted CMR; product i has s_i S of it, at its own price.
@@ -336,28 +363,35 @@ export function cvpFigures(inputs: CvpInputs, settings?: EntrypadSettings | CvpS
   const fixed = toFraction(inputs.fixedCosts);
   const breaksEven = compare(mix.perUnit.margin, ZERO) > 0;
 
-  const out: CvpFigures = { ...mix, breaksEven, fixedCosts: inputs.fixedCosts, chartUnits: 0 };
+  const out: CvpFigures = { ...mix, breaksEven, fixedCosts: inputs.fixedCosts, chartUnits: 0, tooLarge: [] };
+  /** A part's figures, or none (noted in `tooLarge`) when one is too large to show. */
+  const part = <T>(name: CvpPart, work: () => T): T | undefined => {
+    const done = fits(work);
+    if (done === undefined) out.tooLarge.push(name);
+    return done;
+  };
   if (breaksEven) {
-    out.breakEven = pointFor(mix, fixed, rounding);
+    out.breakEven = part("break-even", () => pointFor(mix, fixed, rounding));
     if (inputs.target) {
       const afterTax = inputs.target.afterTax;
       // T = A / (1 - t) for an after-tax target (decision 126).
       const beforeTax = afterTax ? div(toFraction(inputs.target.cents), sub(ONE, rate(inputs.tax ?? 0))) : toFraction(inputs.target.cents);
-      out.target = { ...pointFor(mix, add(fixed, beforeTax), rounding), beforeTax, beforeTaxShown: roundTo(beforeTax, "cent"), afterTax };
+      out.target = part("target", () => ({ ...pointFor(mix, add(fixed, beforeTax), rounding), beforeTax, beforeTaxShown: roundTo(beforeTax, "cent"), afterTax }));
     }
   }
   if (inputs.sales) {
-    const level = levelOf(mix, inputs);
+    const level = part("statement", () => levelOf(mix, inputs));
     out.level = level;
-    if (out.breakEven) {
+    if (level && out.breakEven) {
       const over = sub(level.exactSales, out.breakEven.exactSales);
       out.marginOfSafety = {
         units: sub(level.units, out.breakEven.units),
-        dollars: roundTo(over, "cent"),
+        // Sales as shown less break-even sales as shown, so the three figures foot on the page as the units do.
+        dollars: level.statement.sales - out.breakEven.sales,
         ratio: div(over, level.exactSales),
       };
     }
-    if (compare(level.exactIncome, ZERO) > 0) out.leverage = div(level.exactMargin, level.exactIncome);
+    if (level && compare(level.exactIncome, ZERO) > 0) out.leverage = div(level.exactMargin, level.exactIncome);
   }
   out.chartUnits = chartUnitsOf(inputs, out);
   return out;

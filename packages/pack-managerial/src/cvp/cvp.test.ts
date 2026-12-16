@@ -412,3 +412,66 @@ describe("the cvp settings", () => {
     expect(formatRatio(f.leverage!, 4)).toBe("5.4444");
   });
 });
+
+describe("findings from the independent review of the cvp block", () => {
+  it("C3: reports figures too large to show as cvp-too-large, and never throws", () => {
+    const text = 'cvp "Huge"\n  price 10\n  variable-cost 9.9999\n  fixed-costs 999,999,999\n  sales 10 units\n';
+    const r = read(text);
+    expect(r.diagnostics).toEqual([]);
+    expect(() => diagnoseModels(r.models, r.book, r.resolved)).not.toThrow();
+    expect(() => cvpFigures(blocks(r)[0]!.data, r.resolved)).not.toThrow();
+    const found = findings(r);
+    expect(found.map(([code, severity]) => [code, severity])).toEqual([["cvp-too-large", "error"]]);
+    const d = diagnoseModels(r.models, r.book, r.resolved)[0]!;
+    expect(text.slice(d.target.source!.from, d.target.source!.to)).toBe('cvp "Huge"');
+  });
+
+  it("C3: still reports what can be worked out beside what is too large", () => {
+    // Break-even sales are past 2^53 cents; the statement at ten units is not.
+    const { f } = { f: cvpFigures(blocks(read('cvp "Huge"\n  price 10\n  variable-cost 9.9999\n  fixed-costs 999,999,999\n  sales 10 units\n'))[0]!.data) };
+    expect(f.breakEven).toBeUndefined();
+    expect(f.tooLarge).toEqual(["break-even"]);
+    expect(f.level!.statement.sales).toBe(10_000);
+  });
+
+  it("L1: foots the margin of safety in dollars as printed, sales shown less break-even sales shown", () => {
+    const { f } = one('cvp "Foot"\n  price 3\n  variable-cost 1\n  fixed-costs 1,000.01\n  sales 2,000\n');
+    expect([f.level!.statement.sales, f.breakEven!.sales]).toEqual([200_000, 150_002]);
+    expect(f.marginOfSafety!.dollars).toBe(49_998);
+  });
+
+  it("L2: shows units-mix break-even units that break even, as composite units rounded up times each weight", () => {
+    const { f } = one('cvp "Mixed"\n  product "X" price 10 variable-cost 110 mix 1\n  product "Y" price 60.50 variable-cost 10 mix 2\n  fixed-costs 1,000.40\n');
+    expect(f.breakEven!.products.map((p) => formatQuantity(p.units))).toEqual(["1,001", "2,002"]);
+    expect(formatQuantity(f.breakEven!.units)).toBe("3,003");
+    const margin = f.products.reduce((t, p, i) => t + approx(mul(p.margin, f.breakEven!.products[i]!.units)), 0);
+    expect(margin).toBeGreaterThanOrEqual(100_040);
+  });
+
+  it("L2: the units shown reach break-even and the target for any units mix", () => {
+    let seed = 11;
+    const next = (n: number) => ((seed = (seed * 48_271) % 2_147_483_647), seed % n);
+    for (let i = 0; i < 200; i++) {
+      const products = Array.from({ length: 2 + next(3) }, (_, j) => {
+        const price = 100 + next(20_000);
+        return `  product "P${j}" price ${price / 100} variable-cost ${next(price + 3_000) / 100} mix ${1 + next(6)}`;
+      });
+      const text = `cvp "Random mix"\n${products.join("\n")}\n  fixed-costs ${(1 + next(9_999_999)) / 100}\n  target-profit ${next(500_000) / 100}\n`;
+      const r = read(text);
+      expect(r.diagnostics, text).toEqual([]);
+      const f = cvpFigures(blocks(r)[0]!.data, r.resolved);
+      if (!f.breaksEven) continue;
+      const covered = (units: Fraction[]) => f.products.reduce((t, p, k) => t.concat([mul(p.margin, units[k]!)]), [] as Fraction[]);
+      const total = (parts: Fraction[]) => parts.reduce((a, b) => fraction(a.num * b.den + b.num * a.den, a.den * b.den), fraction(0));
+      const fixed = fraction(blocks(r)[0]!.data.fixedCosts);
+      expect(compare(total(covered(f.breakEven!.products.map((p) => p.units))), fixed), text).toBeGreaterThanOrEqual(0);
+      expect(compare(total(covered(f.target!.products.map((p) => p.units))), fraction(blocks(r)[0]!.data.fixedCosts + blocks(r)[0]!.data.target!.cents)), text).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("L5: rounds a rewritten mix percentage rather than cutting it off", () => {
+    expect(writeMix(fraction(2, 3), "60%")).toBe("66.67%");
+    expect(writeMix(fraction(1, 3), "40%")).toBe("33.33%");
+    expect(writeMix(fraction(5, 9), "50%")).toBe("55.56%");
+  });
+});

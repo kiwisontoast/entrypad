@@ -111,18 +111,21 @@ describe("the goldens against the plan's hand-worked figures (section 10)", () =
     expect(c.findings).toEqual([]);
   });
 
+  // The plan worked each product's units as its own share rounded up (8,490, 6,368 and 2,123, 16,981 in all,
+  // and a margin of safety of 3,819 units). The review found that can fall short of break-even when a product
+  // of the mix sells at a loss, so units are now the composite units rounded up times each weight (decision 351).
   it("Fernwood Candles: a units mix whose break-even sales foot with a tie", () => {
     const c = byName("Fernwood Candles");
     expect([c.composite, c.marginRatio, c.breakEven.composite]).toEqual([{ price: "153.00", margin: "85.75" }, "56.05%", "2,123"]);
     expect(c.breakEven.products).toEqual([
-      { name: "Pillar", units: "8,490", sales: "152,816.32" },
-      { name: "Jar", units: "6,368", sales: "152,816.33" },
+      { name: "Pillar", units: "8,492", sales: "152,816.32" },
+      { name: "Jar", units: "6,369", sales: "152,816.33" },
       { name: "Tealight set", units: "2,123", sales: "19,102.04" },
     ]);
-    expect([c.breakEven.units, c.breakEven.sales]).toEqual(["16,981", "324,734.69"]);
+    expect([c.breakEven.units, c.breakEven.sales]).toEqual(["16,984", "324,734.69"]);
     expect(c.level!.products.map((p) => p.units)).toEqual(["10,400", "7,800", "2,600"]);
     expect([c.level!.sales, c.level!.margin, c.level!.income]).toEqual(["397,800.00", "222,950.00", "40,950.00"]);
-    expect(c.marginOfSafety).toEqual({ units: "3,819", dollars: "73,065.31", percent: "18.37%" });
+    expect(c.marginOfSafety).toEqual({ units: "3,816", dollars: "73,065.31", percent: "18.37%" });
     expect(c.leverage).toBe("5.44");
   });
 

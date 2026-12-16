@@ -12,7 +12,26 @@ const dollars = (cents: number) => formatMoney(cents, cents % 100 === 0 ? 0 : 2)
 const perUnit = (cents: { num: bigint; den: bigint }) => formatUnitAmount(cents, unitPlaces(cents));
 const figuresOf = (model: Model<CvpInputs>, settings: Parameters<typeof cvpFigures>[1]) => cvpFigures(model.data, settings);
 
+/** The parts too large to show, as a finding names them. */
+const PART_NAMES = { "break-even": "Break-even", target: "the target", statement: "the statement at the sales level" } as const;
+
 export const cvpRules: readonly Rule<ModelSubject>[] = [
+  {
+    code: "cvp-too-large",
+    severity: "error",
+    check: ({ model }, { settings }) => {
+      if (!isCvp(model)) return [];
+      const parts = figuresOf(model, settings).tooLarge.map((p) => PART_NAMES[p]);
+      if (!parts.length) return [];
+      const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+      return [
+        {
+          message: `${list[0]!.toUpperCase()}${list.slice(1)} ${parts.length === 1 ? "is" : "are"} too large to work out to the cent (beyond $90,071,992,547,409.91), so ${parts.length === 1 ? "it isn't" : "they aren't"} shown. Check the prices, variable costs, fixed costs and sales.`,
+          target: { source: model.data.sources.header },
+        },
+      ];
+    },
+  },
   {
     code: "cvp-no-break-even",
     severity: "error",

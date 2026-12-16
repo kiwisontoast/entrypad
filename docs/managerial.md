@@ -50,7 +50,7 @@ For Ridgeline the block reports:
 - **Break-even**: fixed costs over the contribution margin, 5,000 units, and over the ratio, $600,000 of sales. Units are shown as the first whole unit at or past the exact figure, since a partial unit can't be sold; `cvp.unitRounding` shows the nearest whole unit or two decimal places instead. Sales dollars are the exact figure rounded once to the cent.
 - **Target profit**: the same with the target added to fixed costs. An after-tax target is first divided by one less the tax rate, so 45,000 after a 25% tax is 60,000 before it. That needs 270,000 / 42 = 6,428.57 units, shown as 6,429 (the first whole unit to reach the target), and sales of $771,428.57. The tax rate is used for nothing else: every other figure is before tax.
 - **The statement at the sales level**, in the contribution format: for 7,000 units, sales 840,000, variable costs 546,000, contribution margin 294,000, fixed costs 210,000 and operating income 84,000. Operating income is rounded once and the lines above it are footed to it, so the statement adds up as shown.
-- **Margin of safety**, how far sales sit above break-even: in units, sales units less break-even units as shown (2,000); in dollars, sales less the exact break-even sales, rounded once ($240,000); and as a share of sales (28.57%). Below break-even all three are negative.
+- **Margin of safety**, how far sales sit above break-even: in units, sales units less break-even units as shown (2,000); in dollars, sales as shown less break-even sales as shown ($240,000), so the figures foot on the page; and as a share of sales, from the exact figures (28.57%). Below break-even all three are negative.
 - **Operating leverage**: contribution margin over operating income at the sales level, 294,000 / 84,000 = 3.50, shown to `cvp.ratioDecimals` places. It isn't shown when operating income is zero or negative.
 
 Without a `sales` line the block reports the break-even point and the target only.
@@ -69,7 +69,7 @@ cvp "Fernwood Candles"
 show cvp
 ```
 
-Fernwood's composite unit is four pillars, three jars and one tealight set. It sells for 153.00 and contributes 85.75, a weighted contribution margin ratio of 56.05%. Break-even is 182,000 / 85.75 = 2,122.45 composite units, shown as 2,123, and each product's break-even units are its weight times the exact figure, each rounded up on its own: 8,490 pillars, 6,368 jars and 2,123 tealight sets, 16,981 units in all. Break-even sales are fixed costs over the weighted ratio, rounded once to $324,734.69, and the products' shares are footed to that figure by largest remainder. Here the three shares round to $324,734.70, a cent too many; pillars and jars both rounded up by the same amount, so the cent comes off the product listed first. Pillars show $152,816.32, jars $152,816.33 and tealight sets $19,102.04.
+Fernwood's composite unit is four pillars, three jars and one tealight set. It sells for 153.00 and contributes 85.75, a weighted contribution margin ratio of 56.05%. Break-even is 182,000 / 85.75 = 2,122.45 composite units. Since the business sells whole composite units, that is shown as 2,123, and each product's break-even units are its weight times 2,123: 8,492 pillars, 6,369 jars and 2,123 tealight sets, 16,984 units in all. Rounding the composite rather than each product keeps the mix, and the units shown always cover fixed costs, even when one product of the mix sells below its variable cost. Break-even sales are fixed costs over the weighted ratio, rounded once to $324,734.69, and the products' shares are footed to that figure by largest remainder. Here the three shares round to $324,734.70, a cent too many; pillars and jars both rounded up by the same amount, so the cent comes off the product listed first. Pillars show $152,816.32, jars $152,816.33 and tealight sets $19,102.04.
 
 A sales level in units is split by the mix: 20,800 units are 2,600 composite units, so 10,400 pillars, 7,800 jars and 2,600 tealight sets. One in dollars is divided by the composite unit's price. The statement has a column for each product, footed to that product's contribution margin rounded once, and a total column that adds the product columns up. The weights needn't add up to anything in particular, since they are used in proportion.
 
@@ -94,6 +94,7 @@ Each product's contribution margin ratio is weighted by its share of sales: 60% 
 - `cvp-negative-margin` (warning): one of several products sells at or below its variable cost. With one product, the error above covers it.
 - `cvp-below-break-even` (hint): the sales level is below break-even, so there is an operating loss.
 - `cvp-over-capacity` (warning): break-even, target or sales units are above `capacity`. One finding on the capacity line names each of them.
+- `cvp-too-large` (error): a figure is too large to work out to the cent, beyond $90,071,992,547,409.91, such as the break-even sales of a product whose contribution margin is a hundredth of a cent. The figures that are too large aren't shown; the rest still are.
 
 ### The chart
 
@@ -133,5 +134,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | `cvp-negative-margin` | warning | One of several products sells at or below its variable cost. |
 | `cvp-below-break-even` | hint | A cvp block's sales level is below break-even. |
 | `cvp-over-capacity` | warning | Break-even, target or sales units are above the block's capacity. |
+| `cvp-too-large` | error | A cvp block's figure is too large to work out to the cent. |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

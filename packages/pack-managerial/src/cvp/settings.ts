@@ -115,6 +115,7 @@ export const cvpChecks: readonly PackCheck[] = [
   { code: "cvp-negative-margin", severity: "warning", label: "A product's price is at or below its variable cost" },
   { code: "cvp-below-break-even", severity: "hint", label: "The sales level is below break-even" },
   { code: "cvp-over-capacity", severity: "warning", label: "Break-even, target or sales units are above capacity" },
+  { code: "cvp-too-large", severity: "error", label: "A figure is too large to work out to the cent" },
 ];
 
 export interface CvpSettings {

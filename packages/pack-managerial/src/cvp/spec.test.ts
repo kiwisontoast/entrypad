@@ -52,8 +52,8 @@ describe("docs/managerial.md, cost-volume-profit section", () => {
       const c = f.composite!;
       expect([formatUnitAmount(c.price), formatUnitAmount(c.margin), formatPercentOf(f.marginRatio)]).toEqual(["153.00", "85.75", "56.05%"]);
       expect([formatQuantity(div(fraction(18_200_000), c.margin)), formatQuantity(f.breakEven!.composite!)]).toEqual(["2,122.45", "2,123"]);
-      expect(f.breakEven!.products.map((p) => formatQuantity(p.units))).toEqual(["8,490", "6,368", "2,123"]);
-      expect(formatQuantity(f.breakEven!.units)).toBe("16,981");
+      expect(f.breakEven!.products.map((p) => formatQuantity(p.units))).toEqual(["8,492", "6,369", "2,123"]);
+      expect(formatQuantity(f.breakEven!.units)).toBe("16,984");
       expect(cents2(f.breakEven!.sales)).toBe("324,734.69");
       expect(f.breakEven!.products.map((p) => cents2(p.sales))).toEqual(["152,816.32", "152,816.33", "19,102.04"]);
       expect(f.level!.productUnits.map(formatQuantity)).toEqual(["10,400", "7,800", "2,600"]);

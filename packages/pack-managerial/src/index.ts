@@ -17,7 +17,7 @@ export const managerialPack: Pack = joinParts("managerial", [cvpPart, budgetPart
 
 // Cost-volume-profit.
 export { approx, cvpFigures, formatUnits, roundNumberAbove, shownUnits, unitPlaces } from "./cvp/cvp.js";
-export type { CvpFigures, CvpLevel, CvpPoint, CvpProductFigures, CvpStatementColumn } from "./cvp/cvp.js";
+export type { CvpFigures, CvpLevel, CvpPart, CvpPoint, CvpProductFigures, CvpStatementColumn } from "./cvp/cvp.js";
 export { cvpChanges, writeMix, writeUnitAmount } from "./cvp/edit.js";
 export { cvpReader, mixBasisOf } from "./cvp/read.js";
 export type { CvpInputs, CvpProduct, CvpSales, MixBasis } from "./cvp/read.js";

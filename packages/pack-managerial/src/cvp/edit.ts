@@ -1,6 +1,6 @@
 import { formatAmount } from "@entrypad/core";
 import type { Model, SourceRange, TextChange } from "@entrypad/core";
-import { compare, formatPercent, fraction, mul } from "../exact.js";
+import { compare, formatPercent, fraction, mul, roundHalfUp } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import type { CvpInputs, CvpSales } from "./read.js";
 
@@ -33,7 +33,8 @@ export function writeUnitAmount(cents: Fraction, was: string): string {
 
 /** A mix weight written as the one it replaces: a percentage, whole units, or a plain weight. */
 export function writeMix(weight: Fraction, was: string): string {
-  if (was.endsWith("%")) return formatPercent(Number((weight.num * 10_000n) / weight.den));
+  // To the nearest basis point, half up, as a percentage is written.
+  if (was.endsWith("%")) return formatPercent(roundHalfUp(mul(weight, fraction(10_000))));
   return decimal(weight, 0);
 }
 

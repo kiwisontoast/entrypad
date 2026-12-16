@@ -10,7 +10,7 @@ import { add, compare, fraction, mul, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { formatPercentOf, formatQuantity, formatRatio, formatUnitAmount } from "../quantity.js";
 import { approx, cvpFigures, unitPlaces } from "../cvp/cvp.js";
-import type { CvpFigures } from "../cvp/cvp.js";
+import type { CvpFigures, CvpPart } from "../cvp/cvp.js";
 import type { CvpInputs } from "../cvp/read.js";
 import { cvpSettings } from "../cvp/settings.js";
 import type { CvpChartKind, CvpSettings } from "../cvp/settings.js";
@@ -194,6 +194,10 @@ function panelRows(inputs: CvpInputs, f: CvpFigures, opts: CvpSettings): PanelRo
     row("fixed-costs", "Fixed costs", money(s.fixedCosts, decimals));
     row("income", "Operating income", money(s.income, decimals), "", "total");
     row("gap-1", "", "", "", "gap");
+  } else if (f.tooLarge.includes("statement")) {
+    row("statement", "Contribution format statement", "", "", "head");
+    row("statement-too-large", "At the sales level", "Too large");
+    row("gap-1", "", "", "", "gap");
   } else if (single) {
     const p = f.products[0]!;
     row("per-unit", "Per unit", "", "", "head");
@@ -212,21 +216,24 @@ function panelRows(inputs: CvpInputs, f: CvpFigures, opts: CvpSettings): PanelRo
   row("figures", "Break-even and margin of safety", "", "", "head");
   row("ratio", f.basis === "single" ? "Contribution margin ratio" : "Weighted contribution margin ratio", formatPercentOf(f.marginRatio));
   const be = f.breakEven;
-  row("break-even-units", "Break-even units", be ? formatQuantity(be.units) : "None");
-  row("break-even-sales", "Break-even sales", be ? dollars(be.sales) : "None");
+  // What a missing figure says: too large to show, or none at all (no break-even).
+  const missing = (part: CvpPart) => (f.tooLarge.includes(part) ? "Too large" : "None");
+  row("break-even-units", "Break-even units", be ? formatQuantity(be.units) : missing("break-even"));
+  row("break-even-sales", "Break-even sales", be ? dollars(be.sales) : missing("break-even"));
   if (inputs.target) {
     const t = f.target;
     const amount = inputs.target.cents;
     row("target", inputs.target.afterTax ? "Target profit after tax" : "Target profit", money(amount, amount % 100 ? 2 : 0));
-    if (inputs.target.afterTax) row("target-before-tax", "Before tax", t ? money(t.beforeTaxShown, t.beforeTaxShown % 100 ? 2 : 0) : "None", "", "sub");
-    row("target-units", "Units", t ? formatQuantity(t.units) : "None", "", "sub");
-    row("target-sales", "Sales", t ? dollars(t.sales) : "None", "", "sub");
+    if (inputs.target.afterTax) row("target-before-tax", "Before tax", t ? money(t.beforeTaxShown, t.beforeTaxShown % 100 ? 2 : 0) : missing("target"), "", "sub");
+    row("target-units", "Units", t ? formatQuantity(t.units) : missing("target"), "", "sub");
+    row("target-sales", "Sales", t ? dollars(t.sales) : missing("target"), "", "sub");
   }
   if (level) {
     const m = f.marginOfSafety;
-    row("safety", "Margin of safety", m ? formatPercentOf(m.ratio) : "None");
-    row("safety-units", "In units", m ? signedUnits(m.units) : "None", "", "sub");
-    row("safety-dollars", "In sales dollars", m ? dollars(m.dollars) : "None", "", "sub");
+    const none = missing("break-even");
+    row("safety", "Margin of safety", m ? formatPercentOf(m.ratio) : none);
+    row("safety-units", "In units", m ? signedUnits(m.units) : none, "", "sub");
+    row("safety-dollars", "In sales dollars", m ? dollars(m.dollars) : none, "", "sub");
     row("leverage", "Operating leverage", f.leverage ? formatRatio(f.leverage, opts.ratioDecimals) : "N/A");
   }
   return rows;

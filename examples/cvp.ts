@@ -269,9 +269,13 @@ function expectedFor(c: CvpCase): ExpectedCvp {
   const inCents = ([n, d]: Ratio): Ratio => [n, d * 100n];
   const sumRatios = (rs: Ratio[]): Ratio => rs.reduce<Ratio>(([a, b], [c2, d]) => [a * d + c2 * b, b * d], [0n, 1n]);
 
-  function point(num: bigint, den: bigint): ExpectedPoint & { unitsShown: bigint[]; exactSales: Ratio } {
+  function point(num: bigint, den: bigint): ExpectedPoint & { unitsShown: bigint[]; exactSales: Ratio; salesCents: bigint } {
     const r = cover(num, den);
-    const unitsShown = r.units.map(([n, d]) => roundUp(n, d));
+    // A units mix sells whole composite units: the first whole number of them that covers the cost, times each weight.
+    // Otherwise each product's units are rounded up on their own.
+    const unitsShown = r.composite
+      ? w.map((wi) => (roundUp(r.composite![0], r.composite![1]) * wi) / wDen)
+      : r.units.map(([n, d]) => roundUp(n, d));
     const exactSales = inCents(sumRatios(r.sales));
     const sales = roundHalf(exactSales[0], exactSales[1]);
     const footed = foot(r.sales.map(inCents), sales);
@@ -282,6 +286,7 @@ function expectedFor(c: CvpCase): ExpectedCvp {
       products: basis === "single" ? [] : products.map((x, i) => ({ name: x.name, units: quantity(unitsShown[i]!, 1n), sales: dollars(footed[i]!) })),
       unitsShown,
       exactSales,
+      salesCents: sales,
     };
   }
 
@@ -378,7 +383,8 @@ function expectedFor(c: CvpCase): ExpectedCvp {
     const beUnits = be.unitsShown.reduce((a, b) => a + b, 0n);
     marginOfSafety = {
       units: quantity(allUnits[0] - beUnits * allUnits[1], allUnits[1]),
-      dollars: dollars(roundHalf(overNum, overDen)),
+      // As printed: sales shown less break-even sales shown.
+      dollars: dollars(total("sales") - be.salesCents),
       percent: percent(overNum * sd, overDen * sn),
     };
     if (exactIncome[0] > 0n) leverage = fixed(exactMargin[0] * exactIncome[1], exactMargin[1] * exactIncome[0], 2);
