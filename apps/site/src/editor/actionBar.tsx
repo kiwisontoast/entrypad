@@ -5,7 +5,7 @@ import { accountChanges, applyChanges, entryChanges, formatAmount, lineSideChang
 import type { EntrypadSettings } from "@entrypad/core";
 import { reclassify, useHighlight } from "@entrypad/react";
 import type { TapTarget } from "@entrypad/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AccountPicker } from "./accountPicker.js";
 import type { Analysis } from "./analyse.js";
 import { shortDate } from "./entriesList.js";
@@ -15,7 +15,7 @@ import type { FormRequest } from "./entryForm.js";
 
 /**
  * The action bar (decision 105): what a tap on a posting or an entry card
- * line offers, so every drag has a single-pointer alternative without
+ * line offers, and on the desktop what a click on a card line offers, so every drag has a single-pointer alternative without
  * dragging (WCAG 2.5.7). "Flip side" is the card's drag across columns,
  * "Move to account" the T-account's drag onto another account, and
  * "Change amount" the drag up or down; "Edit entry" opens the form.
@@ -23,6 +23,7 @@ import type { FormRequest } from "./entryForm.js";
  * Every action is a text change through core, dispatched into CodeMirror.
  * Entry ids are positional, so the editor closes the bar on any change to
  * the text, and each action checks the text it was opened on is still there.
+ * Escape, Close or a click anywhere outside it puts it away.
  */
 
 interface Props {
@@ -32,9 +33,11 @@ interface Props {
   view: EditorView;
   onClose: () => void;
   onEdit: (request: FormRequest) => void;
+  /** On the desktop it floats over the bottom of the window rather than the bottom of the panes. */
+  floating?: boolean;
 }
 
-export function ActionBar({ target, analysis, settings, view, onClose, onEdit }: Props) {
+export function ActionBar({ target, analysis, settings, view, onClose, onEdit, floating = false }: Props) {
   const { book, resolved } = analysis;
   const store = useHighlight();
   const [moving, setMoving] = useState(false);
@@ -49,6 +52,28 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit }:
     // Only when the target changes; the store changes on every highlight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.entry, target.line]);
+
+  // A click on another line reaches the visual's onSelect, which moves the bar there, and stops
+  // there, so it never gets this far. A click on anything else closes the bar; a scroll isn't a click.
+  const bar = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (moving) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close.current();
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target instanceof Node) || bar.current?.contains(e.target)) return;
+      close.current();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onClick);
+    };
+  }, [moving]);
 
   if (!entry) return null;
   const name = (id: string) => book.chart.find((a) => a.id === id)?.name ?? id;
@@ -87,7 +112,7 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit }:
   const what = line ? `${name(line.account)}, ${line.side === "dr" ? "debit" : "credit"} ${line.blank && !line.inferred ? "blank" : formatAmount(line.amount)}` : undefined;
 
   return (
-    <div className="action-bar" role="toolbar" aria-label="Selected line">
+    <div ref={bar} className={floating ? "action-bar floating" : "action-bar"} role="toolbar" aria-label="Selected line">
       <p className="action-what" role="status">
         <span>{where}</span>
         {what && <span className="action-line">{what}</span>}

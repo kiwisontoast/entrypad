@@ -4,10 +4,9 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * WCAG 2.2 SC 2.5.7 (Dragging Movements): everything a drag does can be
  * done with single pointer clicks, without dragging and without the
- * keyboard. Each test here uses only mouse clicks. The one exception is
- * flipping an entry card line: on a desktop a click no longer does it
- * (owner, 13 December), so it's left to the keyboard and, on touch
- * screens, the tap action bar.
+ * keyboard. Each test here uses only mouse clicks. A single click never
+ * flips an entry card line (owner, 13 December): in the editor it shows
+ * the action bar, whose Flip side does it, so it takes two deliberate clicks.
  */
 
 async function openVisuals(page: Page): Promise<void> {
@@ -138,5 +137,65 @@ test.describe("single-pointer alternatives to every drag", () => {
     await expect(stepper(page, "#schedule")).toBeVisible();
     await click(handle);
     await expect(stepper(page, "#schedule")).toHaveCount(0);
+  });
+});
+
+test.describe("single-pointer alternatives in the desktop editor", () => {
+  test.use({ viewport: { width: 1280, height: 1000 } });
+
+  async function openEditor(page: Page): Promise<void> {
+    await page.goto("/editor/");
+    await page.locator(".cm-content").waitFor();
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await page.locator("#cl-e1-0").waitFor();
+  }
+
+  const editorLine = (page: Page, entry: string, index: number) =>
+    page.evaluate(([e, i]) => window.__editor.book().entries.find((x) => x.id === e)?.lines[i], [entry, index] as const);
+  const bar = (page: Page) => page.locator(".action-bar");
+
+  test("a click on a card line shows the action bar without flipping it, and Flip side in the bar flips it", async ({ page }) => {
+    await openEditor(page);
+    const before = (await editorLine(page, "e1", 0))!.side;
+    await click(page.locator("#cl-e1-0"));
+    await expect(bar(page)).toBeVisible();
+    await page.waitForTimeout(300);
+    expect((await editorLine(page, "e1", 0))!.side).toBe(before);
+    await page.locator("#action-flip").click();
+    await expect.poll(() => editorLine(page, "e1", 0).then((l) => l?.side)).toBe(before === "dr" ? "cr" : "dr");
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("the bar's Edit entry opens the form on that entry, and its Move to account moves the line", async ({ page }) => {
+    await openEditor(page);
+    await click(page.locator("#cl-e4-0"));
+    await expect(bar(page)).toContainText("Supplies, debit 2,350");
+    await page.locator("#action-edit").click();
+    await expect(page.locator("#entry-form-title")).toHaveText("Edit entry");
+    await expect(bar(page)).toHaveCount(0);
+    await page.locator("#entry-cancel").click();
+    await click(page.locator("#cl-e4-0"));
+    await page.locator("#action-move").click();
+    await page.locator("#picker-search").fill("equip");
+    await page.locator('.picker-list [data-account="equipment"]').click();
+    await expect.poll(() => editorLine(page, "e4", 0).then((l) => l?.account)).toBe("equipment");
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("Escape or a click elsewhere puts the bar away, and Enter on a focused line still flips it", async ({ page }) => {
+    await openEditor(page);
+    await click(page.locator("#cl-e1-0"));
+    await expect(bar(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bar(page)).toHaveCount(0);
+    await click(page.locator("#cl-e1-0"));
+    await expect(bar(page)).toBeVisible();
+    await page.locator("h1").click();
+    await expect(bar(page)).toHaveCount(0);
+    const before = (await editorLine(page, "e1", 0))!.side;
+    await page.locator("#cl-e1-0").focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => editorLine(page, "e1", 0).then((l) => l?.side)).toBe(before === "dr" ? "cr" : "dr");
+    await expect(bar(page)).toHaveCount(0);
   });
 });

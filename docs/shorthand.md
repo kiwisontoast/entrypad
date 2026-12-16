@@ -478,6 +478,10 @@ The Text tab is the shorthand itself. While the on-screen keyboard is up, a row 
 
 Tap the problem count in the header for a list of every problem in the book. Undo and Redo undo typing, drags, fixes and form saves alike, because each of them changes the same text.
 
+### The entry form and the action bar on the desktop
+
+The desktop editor has the same entry form: New entry or Alt+N opens it for a new entry, and Alt+E opens it for the entry the cursor is in. A click on an entry card line brings up the same bar as a tap on a phone (Edit entry, Flip side, Move to account and Change amount), so it takes a second click to flip the line. Escape, the bar's Close button or a click anywhere else puts the bar away. With the keyboard, Enter or Space on a focused card line flips it.
+
 ### Editor settings for phones and tablets
 
 These settings belong to the editor on your own device, not to a book, so a `set` line can't change them. They are in the editor's settings.

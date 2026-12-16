@@ -677,8 +677,9 @@ function App() {
   };
   const display = settings.display;
   // One function for the life of the page, so a redraw of the editor doesn't hand every visual a new prop (see useLagging).
+  // A click on a card line on the desktop always shows the bar; touch.tapAction is for touch layouts.
   tapRef.current = (target: TapTarget) =>
-    settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target);
+    touch && settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target);
   const interaction = {
     staticPartsAsComponents: display.staticPartsAsComponents,
     singlePointerDrags: display.singlePointerDrags,
@@ -953,6 +954,9 @@ function App() {
                 diagnostics={ec.findings}
                 maxWidth={ec.width}
                 {...interaction}
+                // On the desktop a click on a card line shows the action bar too, so flipping takes two
+                // deliberate clicks and a stray one changes nothing (owner, 13 December; WCAG 2.5.7).
+                {...(!touch && { onSelect: onTap })}
                 animateChanges={ecAnimate}
               />
               <ExportMenu
@@ -1087,9 +1091,10 @@ function App() {
             </Guarded>
           ))}
         </div>
-        {touch && tapped && viewRef.current && (
+        {tapped && viewRef.current && (
           <ActionBar
             target={tapped}
+            floating={!touch}
             analysis={analysis}
             settings={settings}
             view={viewRef.current}
