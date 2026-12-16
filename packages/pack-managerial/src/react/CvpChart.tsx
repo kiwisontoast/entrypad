@@ -1,11 +1,25 @@
 import { defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { add, compare, fraction, mul, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { formatPercentOf, formatQuantity, formatRatio, formatUnitAmount } from "../quantity.js";
@@ -61,19 +75,6 @@ type Handle = "price" | "variable-cost" | "fixed" | "sales" | `mix-${number}`;
 const MAX_W = 820;
 const ROW_H = 18;
 const FIGURES: CSSProperties = { fontVariantNumeric: "tabular-nums" };
-
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 
 /** The smallest of 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten that is at least `n`. For gridlines only. */
 function niceStep(n: number): number {
@@ -251,7 +252,7 @@ interface TitleProps {
 
 /** The heading, which only changes when the block's name or products do (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
@@ -479,8 +480,8 @@ function makeDraggable(
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
         "data-entrypad-handle": handle,
-        // Dragology blends every attribute but data ones, and the value text changes between strings, so it rides here (useAriaMirror).
-        "data-entrypad-aria-valuetext": text,
+        // Dragology blends every attribute but data ones, and the value text changes between strings, so the shell copies it across.
+        ...mirroredAria("valuetext", text),
         tabIndex: 0,
         role: "slider",
         // A fixed name per handle (never two different strings); the value is in aria-valuenow and the value text.
@@ -879,32 +880,6 @@ function productSummary(i: number, inputs: CvpInputs, f: CvpFigures): string {
   return parts.join("; ");
 }
 
-/**
- * Puts each handle's value text in `aria-valuetext`. Dragology blends every
- * attribute between two renders and throws on two different strings, except
- * `data-` ones, so the drawing carries it as `data-entrypad-aria-valuetext`
- * and this copies it across: after each render, and whenever the drawing's
- * elements or that attribute change (Dragology replaces elements as it
- * animates). The same attribute as the shared mirror on `hotfix-a11y`, so
- * this folds into it once that lands.
- */
-function useAriaMirror(root: RefObject<HTMLElement | null>, drawn: boolean) {
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const copy = () => {
-      for (const handle of el.querySelectorAll("[data-entrypad-aria-valuetext]")) {
-        const text = handle.getAttribute("data-entrypad-aria-valuetext")!;
-        if (handle.getAttribute("aria-valuetext") !== text) handle.setAttribute("aria-valuetext", text);
-      }
-    };
-    copy();
-    const observer = new MutationObserver(copy);
-    observer.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-entrypad-aria-valuetext"] });
-    return () => observer.disconnect();
-  }, [root, drawn]);
-}
-
 /** Every figure the chart shows, as tables for screen readers. */
 function ScreenReaderTables({ name, inputs, f, opts }: { name: string; inputs: CvpInputs; f: CvpFigures; opts: CvpSettings }) {
   const rows = panelRows(inputs, f, opts).filter((r) => r.kind !== "gap" && r.kind !== "head" && r.kind !== "caption");
@@ -980,7 +955,6 @@ export function CvpChart(props: CvpChartProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<string | null>(null);
   // Keyed by content: a host that parses its text again hands over new objects with the same meaning, which mustn't redraw everything.
   const optsKey = JSON.stringify(cvpSettings(settings));
   const opts = useMemo<CvpSettings>(() => JSON.parse(optsKey), [optsKey]);
@@ -999,21 +973,7 @@ export function CvpChart(props: CvpChartProps) {
   const key = meaning(inputs);
   const figures = useMemo(() => cvpFigures(inputs, opts), [key, opts]); // eslint-disable-line react-hooks/exhaustive-deps
   const axis = useMemo(() => axisFor(inputs, figures), [figures]); // eslint-disable-line react-hooks/exhaustive-deps
-  useAriaMirror(wrapper, !props.staticRender);
-
-  useEffect(() => {
-    const selector = focusNext.current;
-    if (!selector) return;
-    focusNext.current = null;
-    let tries = 0;
-    // Dragology may replace the element more than once while it animates the change, so keep trying for about a second.
-    const attempt = () => {
-      const el = wrapper.current?.querySelector<SVGElement>(selector);
-      if (el && document.activeElement !== el) el.focus();
-      if (document.activeElement !== el && ++tries < 60) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  });
+  const keepFocus = useFocusKeeper(wrapper);
 
   // The state Dragology last dropped. When the host writes the change into
   // its text and hands back a block that means the same, this very object
@@ -1045,8 +1005,8 @@ export function CvpChart(props: CvpChartProps) {
         ? rangeEnd(state, handle, e.key === "Home" ? "home" : "end", opts, figures)
         : stepped(state, handle, (up ? 1 : -1) * (e.shiftKey ? 10 : 1), opts, figures, false);
       if (!next) return;
-      focusNext.current = `[data-entrypad-handle="${handle}"]`;
       onChange?.(next);
+      keepFocus(`[data-entrypad-handle="${handle}"]`);
     },
   };
 

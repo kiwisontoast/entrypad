@@ -1,6 +1,20 @@
 import { defaultSettings, diagnoseModels } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
@@ -15,7 +29,7 @@ import { budgetSettings } from "../budget/settings.js";
 import type { BudgetSettings } from "../budget/settings.js";
 import type { StatementLine } from "../budget/statements.js";
 import { formatMoney, formatUnitAmount } from "../quantity.js";
-import { mirroredAria, niceCeil, outOfTabOrder, SR_ONLY, useAriaMirror, useFocusKeeper } from "./a11y.js";
+import { niceCeil } from "./scale.js";
 
 export interface MasterBudgetProps extends InteractionProps, StaticProps {
   /** The `budget` block to draw, as the parser reads it. */
@@ -179,7 +193,7 @@ interface TitleProps {
 
 /** The heading, which never changes during a drag (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
-  return titleBlock(props);
+  return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
@@ -692,7 +706,6 @@ export function MasterBudget(props: MasterBudgetProps) {
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
   const keepFocus = useFocusKeeper(wrapper);
-  useAriaMirror(wrapper, !props.staticRender);
   const [expanded, setExpanded] = useState<readonly string[]>(props.expanded ?? ["cash"]);
   const [period, setPeriod] = useState(0);
 

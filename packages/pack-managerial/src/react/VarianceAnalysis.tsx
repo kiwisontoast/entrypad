@@ -1,11 +1,25 @@
 import { defaultChart, defaultSettings, diagnoseModels, formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, RefObject } from "react";
+import { memo, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { add, compare, div, fraction, mul, roundHalfUp, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { formatQuantity, formatUnitAmount } from "../quantity.js";
@@ -390,10 +404,6 @@ function makeDraggable(
     .filter(Boolean)
     .join("; ");
   const { F: fColor, U: uColor } = shades(theme);
-  const outOfTabOrder = (el: Element | null) => {
-    const container = el?.parentElement;
-    if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
-  };
 
   return ({ state, d, draggedId }) => {
     const { inputs, axes } = state;
@@ -469,11 +479,11 @@ function makeDraggable(
             ...KEEP_CLICKS,
             "data-entrypad-handle": handle,
             // Dragology blends every attribute but data ones, so the changing value text rides here and the shell copies it across.
-            "data-entrypad-aria-valuetext": valueText,
+            ...mirroredAria("valuetext", valueText),
             tabIndex: 0,
             role: "slider",
             // The name carries the line's name, which differs between blocks, so it is mirrored too.
-            "data-entrypad-aria-label": `${stdName}: actual ${isMaterial ? "quantity used and price" : "hours and rate"}`,
+            ...mirroredAria("label", `${stdName}: actual ${isMaterial ? "quantity used and price" : "hours and rate"}`),
             "aria-valuenow": float(AQ),
             "aria-valuemin": 0,
             "aria-valuemax": axis.quantity,
@@ -751,76 +761,6 @@ function makeDraggable(
 
 const DEFAULTS = defaultSettings();
 
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
-
-/**
- * Copies each `data-entrypad-aria-valuetext` and `data-entrypad-aria-label`
- * to the element's real `aria-valuetext` and `aria-label`. Dragology blends
- * every attribute between two renders and throws on two different strings,
- * but never touches `data-` attributes, so the drawing carries the text
- * there (as hotfix-a11y's shared mirror does, which this follows until it
- * lands).
- */
-const MIRRORED = ["valuetext", "label"] as const;
-
-function useAriaMirror(container: RefObject<Element | null>, active: boolean) {
-  useEffect(() => {
-    const root = container.current;
-    if (!root || !active) return;
-    const sync = () => {
-      for (const name of MIRRORED) {
-        for (const el of root.querySelectorAll(`[data-entrypad-aria-${name}]`)) {
-          const value = el.getAttribute(`data-entrypad-aria-${name}`)!;
-          if (el.getAttribute(`aria-${name}`) !== value) el.setAttribute(`aria-${name}`, value);
-        }
-      }
-    };
-    sync();
-    // Dragology replaces elements while it animates, so new ones are caught as they arrive.
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: MIRRORED.map((n) => `data-entrypad-aria-${n}`) });
-    return () => observer.disconnect();
-  }, [container, active]);
-}
-
-/**
- * Puts the focus on an element once a change has drawn, and keeps it there
- * for a second while the change animates, since Dragology may replace the
- * element mid-animation. A deliberate move elsewhere is left alone.
- */
-function useFocusKeeper(container: RefObject<Element | null>): (selector: string) => void {
-  const frame = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  return useCallback(
-    (selector: string) => {
-      cancelAnimationFrame(frame.current);
-      const until = performance.now() + 1000;
-      let placed = false;
-      const tick = () => {
-        const el = container.current?.querySelector<HTMLElement | SVGElement>(selector);
-        const active = document.activeElement;
-        const lost = active === null || active === document.body || !active.isConnected;
-        if (el && el !== active && (!placed || lost)) el.focus();
-        if (el && document.activeElement === el) placed = true;
-        if (performance.now() < until) frame.current = requestAnimationFrame(tick);
-      };
-      frame.current = requestAnimationFrame(tick);
-    },
-    [container],
-  );
-}
-
 /** The variances as a table for screen readers. */
 function ScreenReaderTable({ name, figures }: { name: string; figures: VarianceFigures }) {
   const decimals: 0 | 2 = wholeDollars(figures) ? 0 : 2;
@@ -996,7 +936,6 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   const keepFocus = useFocusKeeper(wrapper);
   const [showEntries, setShowEntries] = useState(false);
-  useAriaMirror(wrapper, !props.staticRender);
 
   const findings = useMemo(() => {
     if (!showDiagnostics) return [];

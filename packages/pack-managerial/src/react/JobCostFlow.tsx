@@ -1,11 +1,25 @@
 import { defaultSettings, diagnoseModels, formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { closestWith, DRAG_HANDLE, KEEP_CLICKS, resolveTheme, squiggle, staticSvg, useDragReporter, useHighlight, VisualShell } from "@entrypad/react";
+import {
+  closestWith,
+  DRAG_HANDLE,
+  KEEP_CLICKS,
+  mirroredAria,
+  outOfTabOrder,
+  resolveTheme,
+  SR_ONLY,
+  squiggle,
+  staticSvg,
+  useDragReporter,
+  useFocusKeeper,
+  useHighlight,
+  VisualShell,
+} from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { balanceAt, controlBalance } from "../job/book.js";
 import { controlTotals, jobAt, jobCosts } from "../job/costs.js";
 import type { JobCosts, JobStatus } from "../job/costs.js";
@@ -253,12 +267,6 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** Keeps a memoised part out of the Tab order (see the Dragology workarounds): its portal container would otherwise be a Tab stop. */
-function outOfTabOrder(el: Element | null): void {
-  const container = el?.parentElement;
-  if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
-}
-
 /** The heading, which changes only with the book and the rate (Phase 0 rule 2). */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
@@ -445,8 +453,8 @@ function makeDraggable(
             ...KEEP_CLICKS,
             tabIndex: 0,
             role: "button",
-            "data-entrypad-aria-label": `${shown.join(" ")}, in ${STAGE_ACCOUNT[stage]}`,
-            "data-entrypad-aria-expanded": open ? "true" : "false",
+            ...mirroredAria("label", `${shown.join(" ")}, in ${STAGE_ACCOUNT[stage]}`),
+            ...mirroredAria("expanded", open ? "true" : "false"),
             "aria-describedby": HINT_ID,
             dragologyOnDrag: () => d.closest(targets()).whenFar(state).withFloating(),
           })}
@@ -584,7 +592,7 @@ function makeDraggable(
             "aria-label": "Overhead rate",
             "aria-valuenow": rateNumber(costs.rate),
             "aria-valuemin": 0,
-            "data-entrypad-aria-valuetext": formatRate(costs.rate),
+            ...mirroredAria("valuetext", formatRate(costs.rate)),
             dragologyOnDrag: () => dragRate(d, state, settings, perCent, costs),
           })}
         >
@@ -618,19 +626,6 @@ function makeDraggable(
 }
 
 const DEFAULTS = defaultSettings();
-
-/** Visually hidden, still read by screen readers. */
-const SR_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 
 /** A figure as a screen reader should say it: "negative 680.00" rather than "(680.00)". */
 const spoken = (cents: number) => (cents < 0 ? `negative ${formatCents(-cents, 2)}` : formatCents(cents, 2));
@@ -735,59 +730,6 @@ function JobTables({ costs, book }: { costs: JobCosts; book: Book }) {
   );
 }
 
-/**
- * ARIA states that change with the state go in `data-entrypad-aria-*`, which
- * Dragology never blends (it throws on two different strings), and are
- * copied to the real attributes here, as new elements arrive. The same as
- * the shared shell does on the a11y branch; this copy can go once that lands.
- */
-function useAriaMirror(container: RefObject<Element | null>): void {
-  useEffect(() => {
-    const root = container.current;
-    if (!root) return;
-    const names = ["label", "expanded", "valuetext"];
-    const sync = () => {
-      for (const name of names) {
-        for (const el of root.querySelectorAll(`[data-entrypad-aria-${name}]`)) {
-          const value = el.getAttribute(`data-entrypad-aria-${name}`)!;
-          if (el.getAttribute(`aria-${name}`) !== value) el.setAttribute(`aria-${name}`, value);
-        }
-      }
-    };
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: names.map((n) => `data-entrypad-aria-${n}`) });
-    return () => observer.disconnect();
-  }, [container]);
-}
-
-/**
- * Puts the focus back on an element after a change has drawn, for about a
- * second, if Dragology replaced it while animating and the focus fell to
- * the page. A deliberate move elsewhere is left alone.
- */
-function useFocusKeeper(container: RefObject<Element | null>): (selector: string) => void {
-  const frame = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  return useCallback(
-    (selector: string) => {
-      cancelAnimationFrame(frame.current);
-      const until = performance.now() + 1000;
-      let placed = false;
-      const tick = () => {
-        const el = container.current?.querySelector<HTMLElement | SVGElement>(selector);
-        const active = document.activeElement;
-        const lost = active === null || active === document.body || !active.isConnected;
-        if (el && el !== active && (!placed || lost)) el.focus();
-        if (el && document.activeElement === el) placed = true;
-        if (performance.now() < until) frame.current = requestAnimationFrame(tick);
-      };
-      frame.current = requestAnimationFrame(tick);
-    },
-    [container],
-  );
-}
-
 /** What a dropped state is, for telling whether the props that come back after a drop say the same. */
 function signature(state: JState): string {
   return JSON.stringify([
@@ -820,7 +762,6 @@ export function JobCostFlow(props: JobCostFlowProps) {
   const report = useDragReporter(store, onDragStatus);
   const editable = onChange !== undefined && !props.staticRender;
   const wrapper = useRef<HTMLDivElement>(null);
-  useAriaMirror(wrapper);
   const focus = useFocusKeeper(wrapper);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [announce, setAnnounce] = useState("");
