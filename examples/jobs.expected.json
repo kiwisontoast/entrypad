@@ -879,6 +879,276 @@
       ],
       "findings": [],
       "note": "Machine-hour rate of $33.333... (250,000 over 7,500 hours), so each job's overhead rounds; overapplied overhead prorated on the overhead applied in each ending balance."
+    },
+    {
+      "slug": "cedar-and-pine-month-end",
+      "business": "Cedar & Pine Cabinetry",
+      "period": {
+        "start": "2027-03-01",
+        "end": "2027-03-31"
+      },
+      "rate": "$30.00 per labor hour",
+      "jobs": [
+        {
+          "number": "J-301",
+          "materials": "10,500.00",
+          "labor": "6,000.00",
+          "overhead": "7,200.00",
+          "cost": "23,700.00",
+          "status": "sold"
+        },
+        {
+          "number": "J-302",
+          "materials": "5,200.00",
+          "labor": "4,400.00",
+          "overhead": "5,280.00",
+          "cost": "14,880.00",
+          "status": "finished"
+        },
+        {
+          "number": "J-303",
+          "materials": "3,100.00",
+          "labor": "1,500.00",
+          "overhead": "1,800.00",
+          "cost": "6,400.00",
+          "status": "in process"
+        }
+      ],
+      "atEnd": {
+        "workInProcess": "6,400.00",
+        "finishedGoods": "14,880.00",
+        "costOfGoodsSold": "23,700.00",
+        "applied": "14,280.00"
+      },
+      "actual": "15,000.00",
+      "underapplied": "720.00",
+      "toCostOfGoodsSold": {
+        "costOfGoodsSold": "24,420.00"
+      },
+      "prorated": {
+        "appliedOverhead": {
+          "shares": {
+            "workInProcess": "90.76",
+            "finishedGoods": "266.22",
+            "costOfGoodsSold": "363.02"
+          },
+          "after": {
+            "workInProcess": "6,490.76",
+            "finishedGoods": "15,146.22",
+            "costOfGoodsSold": "24,063.02"
+          }
+        },
+        "endingBalances": {
+          "shares": {
+            "workInProcess": "102.44",
+            "finishedGoods": "238.19",
+            "costOfGoodsSold": "379.37"
+          },
+          "after": {
+            "workInProcess": "6,502.44",
+            "finishedGoods": "15,118.19",
+            "costOfGoodsSold": "24,079.37"
+          }
+        }
+      },
+      "entries": [
+        {
+          "date": "2027-03-03",
+          "kind": "materials",
+          "debits": [
+            [
+              "Work in Process",
+              "8,000.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Raw Materials",
+              "8,000.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-10",
+          "kind": "materials",
+          "debits": [
+            [
+              "Work in Process",
+              "7,700.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Raw Materials",
+              "7,700.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-13",
+          "kind": "labor",
+          "debits": [
+            [
+              "Work in Process",
+              "6,000.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Wages Payable",
+              "6,000.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-13",
+          "kind": "overhead",
+          "debits": [
+            [
+              "Work in Process",
+              "7,200.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Manufacturing Overhead",
+              "7,200.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-20",
+          "kind": "finished",
+          "debits": [
+            [
+              "Finished Goods",
+              "23,700.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Work in Process",
+              "23,700.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-24",
+          "kind": "materials",
+          "debits": [
+            [
+              "Work in Process",
+              "3,100.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Raw Materials",
+              "3,100.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-25",
+          "kind": "sold",
+          "debits": [
+            [
+              "Cost of Goods Sold",
+              "23,700.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Finished Goods",
+              "23,700.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-25",
+          "kind": "sale",
+          "debits": [
+            [
+              "Accounts Receivable",
+              "40,000.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Sales Revenue",
+              "40,000.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-27",
+          "kind": "labor",
+          "debits": [
+            [
+              "Work in Process",
+              "5,900.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Wages Payable",
+              "5,900.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-27",
+          "kind": "overhead",
+          "debits": [
+            [
+              "Work in Process",
+              "7,080.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Manufacturing Overhead",
+              "7,080.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-28",
+          "kind": "finished",
+          "debits": [
+            [
+              "Finished Goods",
+              "14,880.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Work in Process",
+              "14,880.00"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-31",
+          "kind": "disposal",
+          "debits": [
+            [
+              "Cost of Goods Sold",
+              "720.00"
+            ]
+          ],
+          "credits": [
+            [
+              "Manufacturing Overhead",
+              "720.00"
+            ]
+          ]
+        }
+      ],
+      "findings": [
+        "job-misapplied-share"
+      ],
+      "note": "The Cedar & Pine Cabinetry month with its job costs posted as month-end summaries, one entry per kind on March 31; the jobs and every figure are the same."
     }
   ]
 }

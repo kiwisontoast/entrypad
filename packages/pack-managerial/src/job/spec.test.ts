@@ -112,6 +112,12 @@ describe("docs/managerial.md: job costing", () => {
     expect(section).toContain("Cedar & Pine's $720.00 is 5.04% of $14,280.00.");
   });
 
+  it("names a month-end book that agrees at the end, and so draws no mismatch", () => {
+    expect(section).toContain("as `examples/cedar-and-pine-month-end.entrypad` does: when the end of the period agrees, nothing is reported");
+    const r = parse(example("cedar-and-pine-month-end"));
+    expect(diagnoseModels(r.models, r.book, r.resolved).map((d) => d.code)).toEqual(["job-misapplied-share"]);
+  });
+
   it("sums a date's jobs into one entry per kind, as the text says", () => {
     const c = costsOf(parse(example("cedar-and-pine-cabinetry")), resolveSettings().settings);
     const on27 = jobEntries(c).filter((e) => e.date === "2027-03-27");

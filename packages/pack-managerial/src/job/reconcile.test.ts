@@ -69,6 +69,19 @@ describe("the job shop samples, which follow their job cost sheets", () => {
 });
 
 describe("no false alarms on a book that follows its jobs", () => {
+  it("when the book posts the month's job costs in summary entries on its last day", () => {
+    const monthEnd = example("cedar-and-pine-month-end");
+    expect(diagnose(parse(monthEnd).book)).toEqual([]);
+    expect(codesOf(monthEnd)).toEqual(["job-misapplied-share"]);
+  });
+
+  it("when the book posts some days' costs as they happen and catches up on the rest at the month end", () => {
+    // The 27 March labor and overhead are posted with the month-end entries instead.
+    let text = swap(cedar, "Mar 27 Direct labor on J-302, J-303", "Mar 31 Direct labor on J-302, J-303");
+    text = swap(text, "Mar 27 Apply overhead to J-302, J-303", "Mar 31 Apply overhead to J-302, J-303");
+    expect(codesOf(text)).toEqual(["job-misapplied-share"]);
+  });
+
   it("whatever order the day's entries come in", () => {
     const moved = swap(
       cedar,
@@ -129,7 +142,7 @@ describe("no false alarms on a book that follows its jobs", () => {
 });
 
 describe("a book that doesn't follow its jobs", () => {
-  it("is flagged on the first date each check fails, with both figures and the jobs, and a fix for the entry that is missing", () => {
+  it("is flagged on the date the difference begins, with both figures and the jobs, and a fix for the entry that is missing", () => {
     const text = dropEntry(cedar, "Mar 27 Apply overhead to J-302, J-303");
     const r = parse(text);
     const ds = found(r);
@@ -156,6 +169,18 @@ describe("a book that doesn't follow its jobs", () => {
     expect(afterFix(r, applied!).map((d) => d.code)).toEqual(["job-misapplied-share"]);
     // While the applied overhead doesn't reconcile, the balance it leaves isn't flagged as well.
     expect(ds.some((d) => d.code === "job-overhead-open")).toBe(false);
+  });
+
+  it("is traced back from the period end through a book that posts at the month end, to where the difference stops changing", () => {
+    const text = dropEntry(example("cedar-and-pine-month-end"), "Mar 31 Overhead applied in March");
+    const ds = found(parse(text));
+    expect(ds.map((d) => d.code).sort()).toEqual(["job-applied-mismatch", "job-misapplied-share", "job-wip-mismatch"]);
+    // The jobs have applied all of their overhead by 27 March, and the book none of it, all month.
+    expect(of(ds, "job-applied-mismatch").message).toBe(
+      "The book has applied $0.00 of overhead by March 27, 2027 (credits to Manufacturing Overhead), but the jobs have applied $14,280.00 (J-301, J-302 and J-303)",
+    );
+    // Work in Process differs by the missing $14,280.00 only from the last day, when the month's other summaries are in.
+    expect(of(ds, "job-wip-mismatch").message).toBe("Work in Process in the book is -$7,880.00 after March 31, 2027, but the jobs in process (J-303) come to $6,400.00");
   });
 
   it("offers each control account's entries when a day's entries are all missing", () => {

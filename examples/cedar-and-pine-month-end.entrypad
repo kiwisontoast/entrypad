@@ -1,0 +1,79 @@
+# Cedar & Pine Cabinetry, March 2027
+# The Cedar & Pine Cabinetry month with its job costs posted as month-end summaries, one entry per kind on March 31; the jobs and every figure are the same.
+book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31
+
+open Cash 60,000
+open Equipment 120,000
+open Common Stock 180,000
+
+Mar 1  Materials purchased on account
+  Raw Materials           20,000
+      Accounts Payable                  20,000
+
+Mar 1  Factory rent for March   [operating]
+  Manufacturing Overhead         3,400
+      Cash                                     3,400
+
+Mar 15 Indirect materials: glue, fasteners and sandpaper
+  Manufacturing Overhead         1,200
+      Raw Materials                            1,200
+
+Mar 27 Indirect labor: supervision and cleanup
+  Manufacturing Overhead         3,800
+      Wages Payable                            3,800
+
+Mar 31 Factory utilities for March
+  Manufacturing Overhead         2,100
+      Utilities Payable                        2,100
+
+Mar 31 Depreciation of shop equipment
+  Manufacturing Overhead                      4,500
+      Accumulated Depreciation, Equipment                   4,500
+
+Mar 31 Materials requisitioned in March: J-301, J-302, J-303
+  Work in Process        18,800
+      Raw Materials                    18,800
+
+Mar 31 Direct labor in March: J-301, J-302, J-303
+  Work in Process        11,900
+      Wages Payable                    11,900
+
+Mar 31 Overhead applied in March: J-301, J-302, J-303
+  Work in Process               14,280
+      Manufacturing Overhead                  14,280
+
+Mar 31 Jobs finished in March: J-301, J-302
+  Finished Goods         38,580
+      Work in Process                  38,580
+
+Mar 31 Cost of jobs sold in March: J-301
+  Cost of Goods Sold        23,700
+      Finished Goods                      23,700
+
+Mar 31 Jobs sold on account in March: J-301
+  Accounts Receivable        40,000
+      Sales Revenue                        40,000
+
+Mar 31 Underapplied overhead closed to cost of goods sold   [adjusting]
+  Cost of Goods Sold               720
+      Manufacturing Overhead                     720
+
+overhead-rate "Plant, 2027" estimated 480,000 over 16,000 labor-hours
+
+job "J-301" "Kitchen, Alder Street"
+  Mar 3   materials 8,000
+  Mar 10  materials 2,500
+  Mar 13  labor 6,000 hours 240
+  Mar 20  finished
+  Mar 25  sold for 40,000
+
+job "J-302" "Vanities, Ridge Road"
+  Mar 10  materials 5,200
+  Mar 27  labor 4,400 hours 176
+  Mar 28  finished
+
+job "J-303" "Library shelving"
+  Mar 24  materials 3,100
+  Mar 27  labor 1,500 hours 60
+
+show job-costs

@@ -72,9 +72,16 @@ interface Case {
   jobs: Job[];
   /** Codes of the findings the case's book is expected to draw with its settings. */
   findings: string[];
+  /**
+   * How the book records the jobs' costs: an entry per kind on each day
+   * (the default), or one summary entry per kind on the month's last day,
+   * as many companies post them.
+   */
+  posting?: "daily" | "month-end";
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 const CASES: Case[] = [
@@ -246,6 +253,14 @@ const CASES: Case[] = [
     findings: [],
   },
 ];
+
+// The Cedar & Pine month again, posted the way many companies post job costs: once a month, in summary entries.
+CASES.push({
+  ...CASES[0]!,
+  slug: "cedar-and-pine-month-end",
+  note: "The Cedar & Pine Cabinetry month with its job costs posted as month-end summaries, one entry per kind on March 31; the jobs and every figure are the same.",
+  posting: "month-end",
+});
 
 /** "8,000" or "1,566.67" to cents. */
 function cents(dollars: string): bigint {
@@ -488,12 +503,20 @@ function expectedFor(k: Case): { text: string; expected: ExpectedJobCase } {
 function shorthand(k: Case, implied: ExpectedEntry[]): string {
   const dayOf = (date: string) => Number(date.slice(8, 10));
   const label = (day: number) => `${MONTHS[k.month - 1]} ${day}`;
+  const monthEnd = k.posting === "month-end";
   const memo = (e: ExpectedEntry): { memo: string; tags?: string } => {
+    // Month-end summaries cover every job with that kind of cost in the month.
     const on = (kind: string) =>
       k.jobs
-        .filter((j) => j.lines.some((l) => l.day === dayOf(e.date) && (l.kind === kind || (kind === "overhead" && overheadOn(k, l)) || (kind === "sale" && l.kind === "sold" && l.amount))))
+        .filter((j) =>
+          j.lines.some((l) => (monthEnd || l.day === dayOf(e.date)) && (l.kind === kind || (kind === "overhead" && overheadOn(k, l)) || (kind === "sale" && l.kind === "sold" && l.amount))),
+        )
         .map((j) => j.number)
         .join(", ");
+    if (monthEnd && e.kind !== "disposal") {
+      const what: Record<string, string> = { materials: "Materials requisitioned", labor: "Direct labor", overhead: "Overhead applied", finished: "Jobs finished", sold: "Cost of jobs sold", sale: "Jobs sold on account" };
+      return { memo: `${what[e.kind]} in ${MONTH_NAMES[k.month - 1]}: ${on(e.kind)}` };
+    }
     if (e.kind === "materials") return { memo: `Requisition materials for ${on("materials")}` };
     if (e.kind === "labor") return { memo: `Direct labor on ${on("labor")}` };
     if (e.kind === "overhead") return { memo: `Apply overhead to ${on("overhead")}` };
@@ -503,12 +526,25 @@ function shorthand(k: Case, implied: ExpectedEntry[]): string {
     const over = e.debits.some(([a]) => a === "Manufacturing Overhead");
     return { memo: `${over ? "Overapplied" : "Underapplied"} overhead ${k.disposal === "cogs" ? "closed to cost of goods sold" : "prorated"}`, tags: "adjusting" };
   };
+  // A month-end book posts each kind once, on the last day, for the month's total.
+  const last = DAYS[k.month - 1]!;
+  const posted: ExpectedEntry[] = monthEnd
+    ? [
+        ...KIND_ORDER.filter((kind) => kind !== "disposal").flatMap((kind) => {
+          const of = implied.filter((e) => e.kind === kind);
+          if (!of.length) return [];
+          const total = of.reduce((t, e) => t + cents(e.debits[0]![1]), 0n);
+          return [{ date: iso(k, last), kind, debits: [[of[0]!.debits[0]![0], dollars(total)]], credits: [[of[0]!.credits[0]![0], dollars(total)]] } as ExpectedEntry];
+        }),
+        ...implied.filter((e) => e.kind === "disposal"),
+      ]
+    : implied;
   const all = [
     ...k.others.map((o, i) => ({ day: o.day, order: i, memo: o.memo, tags: o.tags, dr: o.dr, cr: o.cr })),
-    ...implied.map((e, i) => ({ day: dayOf(e.date), order: 100 + i, ...memo(e), dr: e.debits.map(([a, d]) => [a, written(cents(d))] as [string, string]), cr: e.credits.map(([a, d]) => [a, written(cents(d))] as [string, string]) })),
+    ...posted.map((e, i) => ({ day: dayOf(e.date), order: 100 + i, ...memo(e), dr: e.debits.map(([a, d]) => [a, written(cents(d))] as [string, string]), cr: e.credits.map(([a, d]) => [a, written(cents(d))] as [string, string]) })),
   ].sort((a, b) => a.day - b.day || a.order - b.order);
 
-  const out: string[] = [`# ${k.business}, ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][k.month - 1]} ${k.year}`, `# ${k.note}`];
+  const out: string[] = [`# ${k.business}, ${MONTH_NAMES[k.month - 1]} ${k.year}`, `# ${k.note}`];
   const end = DAYS[k.month - 1]!;
   out.push(`book "${k.business}" period ${iso(k, 1)}..${iso(k, end)}`, ...k.settings, "");
   for (const [account, amount] of k.open) out.push(`open ${account} ${amount}`);
@@ -549,7 +585,7 @@ export interface JobSample {
   text: string;
 }
 
-/** The three job shops: each one's shorthand, and every case's expected figures for `jobs.expected.json`. */
+/** The job shops (Cedar & Pine twice, posted daily and at the month end): each one's shorthand, and every case's expected figures for `jobs.expected.json`. */
 export function jobSamples(): { files: JobSample[]; expected: { cases: ExpectedJobCase[] } } {
   const worked = CASES.map(expectedFor);
   return { files: worked.map((w, i) => ({ slug: CASES[i]!.slug, text: w.text })), expected: { cases: worked.map((w) => w.expected) } };

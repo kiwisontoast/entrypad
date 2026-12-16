@@ -4,16 +4,18 @@
  * overhead left at the end of the period.
  *
  * They run once per file, on its overhead-rate block, so they see the book
- * and every job. For each date with a job line, and the book's last day,
- * the book's balance after that day's entries is compared with the jobs'
- * control totals: Work in Process, Finished Goods, and the overhead applied
- * to date. Opening Work in Process is compared before the first date. Only
- * the first date where each check fails is reported, so one missing entry
- * gives one squiggle. A fix adds that date's implied entries for the
- * account when the book has none posting to it that day (for applied
- * overhead, none crediting it): proposed decision 287. Nothing is compared
- * while a job or the rate has a line that can't be read, or when the book
- * has no entries (proposed decision 283).
+ * and every job. Work in Process, Finished Goods and the overhead applied
+ * are reconciled as a subsidiary ledger is, at the period end (proposed
+ * decision 330, which supersedes the plan's rule of reporting the first
+ * date that differs): a book that posts its job costs in month-end summaries
+ * agrees there and draws nothing. When the end differs, the finding sits on
+ * the checkpoint (the opening, a date with a job line, or the last day)
+ * from which the difference stays what it is at the end, so one missing
+ * entry gives one squiggle, on the date it was missed. A fix adds that
+ * date's implied entries for the account when the book has none posting to
+ * it that day (for applied overhead, none crediting it): proposed decision
+ * 287. Nothing is compared while a job or the rate has a line that can't be
+ * read, or when the book has no entries (proposed decision 283).
  */
 import { formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, EntrypadSettings, Model, ModelSubject, Rule, RuleFinding, SourceRange } from "@entrypad/core";
@@ -22,7 +24,7 @@ import { formatPercentOf } from "../quantity.js";
 import { balanceAt, bookApplied, controlBalance, postsOn } from "./book.js";
 import { controlTotals, jobCosts } from "./costs.js";
 import type { JobCosts } from "./costs.js";
-import { longDate } from "./date.js";
+import { addDays, longDate } from "./date.js";
 import { disposalEntry, jobEntries, jobList } from "./entries.js";
 import type { JobEntryKind } from "./entries.js";
 import type { JobAccountKey } from "./rate.js";
@@ -66,6 +68,32 @@ function targetOn(costs: JobCosts, book: Book, date: string, account: string, ra
     if (index >= 0) return { entry: entry.id, line: index, account, ...(source && { source }) };
   }
   return { source: rateSource };
+}
+
+/** One checkpoint of a check: the book's figure, the jobs', and the jobs that make up theirs. The opening has no date. */
+interface Point {
+  date: string | undefined;
+  inBook: number;
+  jobs: number;
+  numbers: readonly string[];
+}
+
+/**
+ * Where a control account and its jobs part company (proposed decision
+ * 330). They are reconciled at the period end: when the book agrees with
+ * the jobs there, nothing is reported, however the book spread its entries
+ * over the period. When it doesn't, the finding goes on the earliest
+ * checkpoint from which the difference is the end's difference at every
+ * later checkpoint: where the entry that makes the difference was missed.
+ */
+function locate(points: readonly Point[]): Point | undefined {
+  const end = points[points.length - 1];
+  if (!end) return undefined;
+  const diff = end.inBook - end.jobs;
+  if (diff === 0) return undefined;
+  let k = points.length - 1;
+  while (k > 0 && points[k - 1]!.inBook - points[k - 1]!.jobs === diff) k--;
+  return points[k];
 }
 
 const findings = new WeakMap<readonly Model[], WeakMap<Book, WeakMap<EntrypadSettings, Record<Code, RuleFinding[]>>>>();
@@ -113,64 +141,94 @@ function reconcile({ model, book, models }: ModelSubject, settings: EntrypadSett
     return [{ label: `Add the job entries for ${longDate(date)}`, apply: (b: Book) => appended(b, entries) }];
   };
 
-  // Opening Work in Process, before the first date.
-  const openings = costs.sheets.filter((s) => s.opening.materials + s.opening.labor + s.opening.overhead !== 0);
+  // Each check's checkpoints: the opening (before the first date), each date with a job line, and the last day.
   const first = costs.start ?? costs.dates[0];
-  if (first) {
-    const bookOpening = controlBalance(book, accounts["work-in-process"], accounts, first, true);
-    const jobsOpening = openings.reduce((t, s) => t + s.opening.materials + s.opening.labor + s.opening.overhead, 0);
-    if (bookOpening !== jobsOpening) {
-      const line = openings[0]?.inputs.lines[0];
-      const jobs = openings.length ? `the jobs brought forward (${jobList(openings.map((s) => s.number))}) come to ${usd(jobsOpening)}` : "no job brings any cost forward";
-      out["job-wip-mismatch"].push({
-        message: `${nameOf("work-in-process")} in the book opens at ${usd(bookOpening)}, but ${jobs}`,
-        target: line ? { source: line.sources.line } : targetOn(costs, book, costs.dates[0] ?? "", accounts["work-in-process"], header),
-      });
+  const points = (opening: Omit<Point, "date"> | undefined, at: (date: string) => Omit<Point, "date">): Point[] => [
+    ...(opening ? [{ ...opening, date: undefined }] : []),
+    ...costs.dates.map((date) => ({ ...at(date), date })),
+  ];
+  const opening = (account: string, stage: "workInProcess" | "finishedGoods"): Omit<Point, "date"> | undefined => {
+    if (!first) return undefined;
+    const totals = controlTotals(costs.sheets, addDays(first, -1));
+    const jobs = stage === "workInProcess" ? totals.inProcess : totals.finished;
+    return { inBook: controlBalance(book, account, accounts, first, true), jobs: totals[stage], numbers: jobs };
+  };
+  const openingTarget = (numbers: readonly string[], account: string): Diagnostic["target"] => {
+    const sheets = costs.sheets.filter((s) => numbers.includes(s.number));
+    const line = (sheets.length ? sheets : costs.sheets).flatMap((s) => s.inputs.lines.filter((l) => l.kind === "opening"))[0];
+    return line ? { source: line.sources.line } : targetOn(costs, book, costs.dates[0] ?? "", account, header);
+  };
+
+  // Work in Process.
+  {
+    const account = accounts["work-in-process"];
+    const found = locate(
+      points(opening(account, "workInProcess"), (date) => {
+        const totals = controlTotals(costs.sheets, date);
+        return { inBook: controlBalance(book, account, accounts, date), jobs: totals.workInProcess, numbers: totals.inProcess };
+      }),
+    );
+    if (found) {
+      const name = nameOf("work-in-process");
+      if (found.date === undefined) {
+        const jobs = found.numbers.length ? `the jobs brought forward (${jobList(found.numbers)}) come to ${usd(found.jobs)}` : "no job brings any cost forward";
+        out["job-wip-mismatch"].push({ message: `${name} in the book opens at ${usd(found.inBook)}, but ${jobs}`, target: openingTarget(found.numbers, account) });
+      } else {
+        const jobs = found.numbers.length ? `the jobs in process (${jobList(found.numbers)}) come to ${usd(found.jobs)}` : "no job is in process";
+        const fixes = fixFor("job-wip-mismatch", found.date, account);
+        out["job-wip-mismatch"].push({
+          message: `${name} in the book is ${usd(found.inBook)} after ${longDate(found.date)}, but ${jobs}`,
+          target: targetOn(costs, book, found.date, account, header),
+          ...(fixes && { fixes }),
+        });
+      }
     }
   }
 
-  for (const date of costs.dates) {
-    const totals = controlTotals(costs.sheets, date);
-    const when = longDate(date);
-    if (!out["job-wip-mismatch"].length) {
-      const account = accounts["work-in-process"];
-      const inBook = controlBalance(book, account, accounts, date);
-      if (inBook !== totals.workInProcess) {
-        const jobs = totals.inProcess.length ? `the jobs in process (${jobList(totals.inProcess)}) come to ${usd(totals.workInProcess)}` : "no job is in process";
-        const fixes = fixFor("job-wip-mismatch", date, account);
-        out["job-wip-mismatch"].push({
-          message: `${nameOf("work-in-process")} in the book is ${usd(inBook)} after ${when}, but ${jobs}`,
-          target: targetOn(costs, book, date, account, header),
-          ...(fixes && { fixes }),
-        });
-      }
-    }
-    if (!out["job-finished-goods-mismatch"].length) {
-      const account = accounts["finished-goods"];
-      const inBook = controlBalance(book, account, accounts, date);
-      if (inBook !== totals.finishedGoods) {
-        const jobs = totals.finished.length ? `the finished jobs not yet sold (${jobList(totals.finished)}) come to ${usd(totals.finishedGoods)}` : "no finished job is waiting to be sold";
-        const fixes = fixFor("job-finished-goods-mismatch", date, account);
+  // Finished Goods.
+  {
+    const account = accounts["finished-goods"];
+    const found = locate(
+      points(opening(account, "finishedGoods"), (date) => {
+        const totals = controlTotals(costs.sheets, date);
+        return { inBook: controlBalance(book, account, accounts, date), jobs: totals.finishedGoods, numbers: totals.finished };
+      }),
+    );
+    if (found) {
+      const name = nameOf("finished-goods");
+      if (found.date === undefined) {
+        const jobs = found.numbers.length ? `the finished jobs brought forward (${jobList(found.numbers)}) come to ${usd(found.jobs)}` : "no finished job is brought forward";
+        out["job-finished-goods-mismatch"].push({ message: `${name} in the book opens at ${usd(found.inBook)}, but ${jobs}`, target: openingTarget(found.numbers, account) });
+      } else {
+        const jobs = found.numbers.length ? `the finished jobs not yet sold (${jobList(found.numbers)}) come to ${usd(found.jobs)}` : "no finished job is waiting to be sold";
+        const fixes = fixFor("job-finished-goods-mismatch", found.date, account);
         out["job-finished-goods-mismatch"].push({
-          message: `${nameOf("finished-goods")} in the book is ${usd(inBook)} after ${when}, but ${jobs}`,
-          target: targetOn(costs, book, date, account, header),
+          message: `${name} in the book is ${usd(found.inBook)} after ${longDate(found.date)}, but ${jobs}`,
+          target: targetOn(costs, book, found.date, account, header),
           ...(fixes && { fixes }),
         });
       }
     }
-    if (!out["job-applied-mismatch"].length) {
-      const account = accounts.overhead;
-      const inBook = bookApplied(book, accounts, date);
-      if (inBook !== totals.applied) {
-        const applying = costs.sheets.filter((s) => s.applied.some((a) => a.date <= date)).map((s) => s.number);
-        const jobs = applying.length ? `the jobs have applied ${usd(totals.applied)} (${jobList(applying)})` : "the jobs have applied none";
-        const fixes = fixFor("job-applied-mismatch", date, account);
-        out["job-applied-mismatch"].push({
-          message: `The book has applied ${usd(inBook)} of overhead by ${when} (credits to ${nameOf("overhead")}), but ${jobs}`,
-          target: targetOn(costs, book, date, account, header),
-          ...(fixes && { fixes }),
-        });
-      }
+  }
+
+  // Applied overhead, which both sides count from the period's start.
+  {
+    const account = accounts.overhead;
+    const found = locate(
+      points(undefined, (date) => ({
+        inBook: bookApplied(book, accounts, date),
+        jobs: controlTotals(costs.sheets, date).applied,
+        numbers: costs.sheets.filter((s) => s.applied.some((a) => a.date <= date)).map((s) => s.number),
+      })),
+    );
+    if (found?.date !== undefined) {
+      const jobs = found.numbers.length ? `the jobs have applied ${usd(found.jobs)} (${jobList(found.numbers)})` : "the jobs have applied none";
+      const fixes = fixFor("job-applied-mismatch", found.date, account);
+      out["job-applied-mismatch"].push({
+        message: `The book has applied ${usd(found.inBook)} of overhead by ${longDate(found.date)} (credits to ${nameOf("overhead")}), but ${jobs}`,
+        target: targetOn(costs, book, found.date, account, header),
+        ...(fixes && { fixes }),
+      });
     }
   }
 

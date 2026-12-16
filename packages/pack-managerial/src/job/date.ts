@@ -80,3 +80,9 @@ const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "O
 export const longDate = (iso: string) => `${LONG[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
 /** An ISO date as a visual labels it: Mar 27. */
 export const shortDate = (iso: string) => `${SHORT[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
+
+/** An ISO date moved by a number of days, on UTC dates so no time zone moves it. */
+export function addDays(iso: string, days: number): string {
+  const t = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) + days * 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}

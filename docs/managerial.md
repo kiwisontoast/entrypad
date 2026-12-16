@@ -467,17 +467,17 @@ The disposal entry follows on the last day. Cedar & Pine's 27 March has one labo
 
 ### Checking the book against the jobs
 
-The book's Work in Process, Finished Goods and Manufacturing Overhead are control accounts, and the job cost sheets must agree with them, as a subsidiary ledger does. For each date with a job line, and for the book's last day, the book's balances after that day's entries are compared with the jobs' control totals:
+The book's Work in Process, Finished Goods and Manufacturing Overhead are control accounts, and the job cost sheets are reconciled with them as a subsidiary ledger is: at the opening and at the end of the period. The book's balances are compared with the jobs' control totals:
 
 | Check | The book | The jobs |
 | --- | --- | --- |
 | `job-wip-mismatch` | Work in Process | The cost of the jobs in process |
 | `job-finished-goods-mismatch` | Finished Goods | The cost of the finished jobs not yet sold |
-| `job-applied-mismatch` | Credits to Manufacturing Overhead in the period up to that date | The overhead applied on job lines up to that date |
+| `job-applied-mismatch` | Credits to Manufacturing Overhead in the period | The overhead applied on job lines in the period |
 
-Opening Work in Process, from the `open` lines and any entries before the period, is compared with the cost the jobs bring forward on their `opening` lines. The book is read by date, not by an entry's place in the file, and the disposal entry is left out of every comparison, since the jobs don't carry it. The disposal entry is the one that posts to Manufacturing Overhead and otherwise only to Work in Process, Finished Goods or Cost of Goods Sold, and is tagged `[adjusting]` or posts to Finished Goods or Cost of Goods Sold. It doesn't matter whether the book records a day's costs in one entry, in one entry per job, or in one entry per kind.
+The opening balances, from the `open` lines and any entries before the period, are compared with the cost the jobs bring forward on their `opening` lines. The book is read by date, not by an entry's place in the file, and the disposal entry is left out of every comparison, since the jobs don't carry it. The disposal entry is the one that posts to Manufacturing Overhead and otherwise only to Work in Process, Finished Goods or Cost of Goods Sold, and is tagged `[adjusting]` or posts to Finished Goods or Cost of Goods Sold. It doesn't matter whether the book records a day's costs in one entry, in one entry per job, or in one entry per kind, nor whether it posts them as they happen or in summary entries at the end of the month, as `examples/cedar-and-pine-month-end.entrypad` does: when the end of the period agrees, nothing is reported.
 
-Only the first date each check fails on is reported, with both figures and the jobs that make up the jobs' side, so one missing entry gives one squiggle rather than one on every later date. The squiggle sits on the job lines of that date. If the book has no entry that day posting to the account (for applied overhead, none crediting it), the fix "Add the job entries for March 27, 2027" adds that date's implied entries for the account. Without the Cedar & Pine book's overhead entry of 27 March:
+When the end doesn't agree, the difference is traced back through the dates with job lines. The finding sits on the earliest of them from which the difference stays what it is at the end, which is where the entry that makes it was missed; it can be the opening, when the book opens with a different balance. It gives both figures on that date and the jobs that make up the jobs' side, so one missing entry gives one squiggle. The squiggle sits on the job lines of that date. If the book has no entry that day posting to the account (for applied overhead, none crediting it), the fix "Add the job entries for March 27, 2027" adds that date's implied entries for the account. Without the Cedar & Pine book's overhead entry of 27 March:
 
 > Work in Process in the book is $14,200.00 after March 27, 2027, but the jobs in process (J-302 and J-303) come to $21,280.00
 
