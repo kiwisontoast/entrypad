@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import lz from "lz-string";
 import { Finger } from "./finger.js";
-import { center } from "./helpers.js";
+import { center, waitForSettled } from "./helpers.js";
 
 /**
  * The managerial pack's visuals outside the visuals page: drawn by `show`
@@ -148,6 +148,42 @@ test.describe("managerial visuals in the editor", () => {
     const names = await page.locator(".export summary").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent));
     expect(new Set(names).size).toBe(names.length);
     expect(await repeatedIds(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a file with a block from each of the finance, intermediate and managerial packs draws all three, sharing no element ids", async ({ page }) => {
+    const text = `book "Harbor Marine" period 2026-01-01..2026-12-31
+lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
+
+project "Second oven" rate 9%
+  2026  -48,000
+  2027   14,000
+  2028   16,000
+  2029   18,000
+  2030   12,000
+show npv
+
+cvp "Ridgeline Snowshoes"
+  price 120
+  variable-cost 78
+  fixed-costs 210,000
+  sales 7,000 units
+show cvp
+show lease
+`;
+    const errors = await openEditor(page, text);
+    for (const [name, label] of [["npv", "Net present value"], ["cvp", "Cost-volume-profit"], ["lease", "Lease schedule"]]) {
+      await expect(page.locator(`#${name} svg`).first()).toBeVisible();
+      await expect(page.getByRole("region", { name: label, exact: true })).toHaveCount(1);
+    }
+    await expect(page.locator("#cvp-value-break-even-units")).toHaveText(cvpGolden("Ridgeline Snowshoes").breakEven.units);
+    expect(await repeatedIds(page)).toEqual([]);
+    // A key press in one pack's visual rewrites only its own block.
+    const price = page.locator('#cvp [data-entrypad-handle="price"]');
+    await waitForSettled(price);
+    await price.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => changedLines(page, text)).toEqual(["  price 120.05"]);
     expect(errors).toEqual([]);
   });
 
