@@ -316,7 +316,7 @@ function cardBlock({ figures, width, pad, narrow, theme }: CardProps): Svgx {
       </text>
       <line x1={pad + 4} x2={width - pad - 4} y1={30} y2={30} stroke={theme.ink} strokeWidth={0.75} />
       {rows.map((r, i) => (
-        <g transform={translate(0, 46 + i * 18)}>
+        <g key={i} transform={translate(0, 46 + i * 18)}>
           <text transform={translate(pad + 8, 0)} fontSize={12} fill={theme.ink}>
             {narrow ? `${r.name}: ${r.detail}` : r.name}
           </text>

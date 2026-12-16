@@ -552,7 +552,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
   const owes = (l: StatementLine) => l.id !== "interestPayable" || l.cents !== 0 || interest === "with-repayment";
   const balanceRows: (StatementLine | string)[] = ["Assets", ...st.balanceSheet.assets, "Liabilities", ...st.balanceSheet.liabilities.filter(owes), ...st.balanceSheet.equity];
   const statementRow = (line: StatementLine, x: number, y: number, w: number) => (
-    <g id={`mb-st-${line.id.replace(/\./g, "-")}`} transform={translate(x, y)}>
+    <g key={line.id} id={`mb-st-${line.id.replace(/\./g, "-")}`} transform={translate(x, y)}>
       <line x1={w - 110} x2={w} y1={-13} y2={-13} stroke={theme.ink} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
       <text transform={translate(line.total ? 4 : line.id.startsWith("cogs.") ? 24 : 14, 0)} fontSize={12} fontWeight={line.total ? 600 : 400} fill={theme.ink}>
         {line.label}
@@ -570,6 +570,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
         const hidden = schedule.lines.length - lines.length;
         return (
           <g
+            key={schedule.id}
             id={`mb-head-${schedule.id.replace(/\./g, "-")}`}
             transform={translate(0, top)}
             data-entrypad-toggle={schedule.id}
@@ -585,7 +586,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
             {Array.from({ length: cols }, (_, c) => {
               const p = columnOf(c);
               return (
-                <text transform={translate(g.colRight(c), g.narrow ? g.headH / 2 + 2 : g.headH / 2 + 2)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
+                <text key={c} transform={translate(g.colRight(c), g.narrow ? g.headH / 2 + 2 : g.headH / 2 + 2)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
                   {g.narrow && p === -2 ? "" : p === -1 ? "Year" : (periods[p] ?? "")}
                 </text>
               );
@@ -599,7 +600,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
           const y = top + g.headH + i * g.rowH;
           const valueY = g.narrow ? 26 : 13;
           return (
-            <g id={`mb-row-${line.id.replace(/\./g, "-")}`} transform={translate(0, y)}>
+            <g key={line.id} id={`mb-row-${line.id.replace(/\./g, "-")}`} transform={translate(0, y)}>
               <line x1={g.colRight(0) - 60} x2={g.colRight(g.narrow ? 1 : m)} y1={valueY - (g.narrow ? 10 : 12)} y2={valueY - (g.narrow ? 10 : 12)} stroke={theme.border} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
               <text transform={translate(g.labelX + (line.total ? 0 : 8), g.narrow ? 11 : 13)} fontSize={g.narrow ? 11.5 : g.font} fontWeight={line.total ? 600 : 400} fill={g.narrow ? theme.muted : theme.ink}>
                 {line.label}
@@ -609,6 +610,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
                 const text = p === -2 ? "" : p === -1 ? shown[m]! : shown[p]!;
                 return (
                   <text
+                    key={c}
                     transform={translate(g.colRight(c), valueY)}
                     textAnchor="end"
                     fontSize={g.font}
@@ -659,7 +661,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
       </g>
       {balanceRows.map((row, i) =>
         typeof row === "string" ? (
-          <g id={`mb-bs-group-${i}`} transform={translate(balanceX, balanceTop + 18 + i * lineH)}>
+          <g key={`group-${i}`} id={`mb-bs-group-${i}`} transform={translate(balanceX, balanceTop + 18 + i * lineH)}>
             <text fontSize={12} fontWeight={600} fill={theme.muted}>
               {row}
             </text>
