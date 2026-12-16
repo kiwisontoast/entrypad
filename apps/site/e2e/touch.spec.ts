@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
 import { assertOnScreen, center, grabPoint, journal, openSpike, waitForSettled } from "./helpers.js";
@@ -507,6 +508,27 @@ test.describe("touch in the editor, pack visuals on a phone", () => {
       }
     });
   }
+
+  test("the intermediate and managerial visuals' handles take touch.handleSize 44 too", async ({ page }) => {
+    const read = (name: string) => readFileSync(new URL(`../../../examples/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    await page.addInitScript(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ touch: { handleSize: 44 } })));
+    await page.goto("/editor/?example=blank");
+    await page.locator(".cm-content").waitFor({ state: "attached" });
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await page.locator("#tab-visuals").tap();
+    for (const [file, section, handles] of [
+      ["leases.entrypad", "#lease", ["payment", "rate", "term"]],
+      ["cvp.entrypad", "#cvp", ["price", "fixed", "sales"]],
+    ] as const) {
+      await page.evaluate((t) => window.__editor.setText(t), read(file));
+      for (const name of handles) {
+        const handle = page.locator(`${section} [data-entrypad-handle="${name}"]`).first();
+        await handle.waitFor();
+        const box = (await handle.boundingBox())!;
+        expect(box.height, `${file} ${name}`).toBeGreaterThanOrEqual(44 - 0.5);
+      }
+    }
+  });
 
   test("a tap on a loan handle shows its stepper, not the action bar, and Increase rewrites only the loan line", async ({ page }) => {
     test.setTimeout(240_000);
