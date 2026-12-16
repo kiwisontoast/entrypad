@@ -478,6 +478,9 @@ These settings belong to the editor on your own device, not to a book, so a `set
 | `touch.lineNumbers` | `off` | Line numbers beside the text in the touch layout. |
 | `touch.keyBar` | `on` | A row of keys above the on-screen keyboard while the text has focus: Dr, Cr, Indent, Outdent, New entry, Undo and Done, with the finding under the cursor and its fixes. |
 | `touch.textEditor` | `codemirror` | The text editor in the touch layout. `plain` is a simple text box, with the findings listed under it, for a device where the full editor misbehaves. |
+| `touch.tapAction` | `select` | What a tap on a posting or an entry card line does: `select` shows a bar with Edit entry, Flip side, Move to account and Change amount; `edit` opens the entry form. |
+| `touch.dragging` | `on` | Drag with a finger. When off, a finger on a visual scrolls the page, and taps still make every change. |
+| `touch.handleSize` | `32` | The touch area of each drag handle, 24, 32 or 44 pixels. Postings, card lines and statement figures are spaced that far apart, so each area is its whole row. |
 | `entryForm.afterSave` | `close` | After saving an entry, close the form, or start another (`new-entry`) dated like the last one. |
 | `entryForm.datePicker` | `native` | The date field: the device's date picker, or a `text` field read as the shorthand reads dates. |
 | `entryForm.newEntryDate` | `last-entry` | The date a new entry starts with: the last entry's, `today`, or the first day of the period (`period-start`). |

@@ -27,6 +27,7 @@ import {
   useRedrawKey,
   useFindings,
   useFocusKeeper,
+  MIN_TARGET,
   VisualShell,
 } from "./visual.js";
 import type { Box, InteractionProps, StaticProps, VisualProps } from "./visual.js";
@@ -165,6 +166,8 @@ interface Options {
   /** How many adjustments are shown, or null for all of them. */
   step: number | null;
   geometry: Geometry;
+  /** With touch-sized targets, each entry's row is at least this high, and never under 24 (WCAG 2.5.8). */
+  targetSize?: number | undefined;
 }
 
 const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total < 0 ? "used in" : "provided by"} ${section} activities`;
@@ -232,7 +235,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
     const right = row.amount === undefined ? g.outerRight : (row.column === "outer" ? g.outerRight : g.innerRight) - g.amountWidth + 10;
     const max = Math.max(8, Math.floor((right - row.labelX) / (row.style === "heading" || row.style === "grand" ? CH + 0.5 : CH)));
     const label = row.lines ?? wrap(row.text, max);
-    const h = Math.max(1, label.length) * ROW_H;
+    const h = Math.max(Math.max(1, label.length) * ROW_H, row.entryId !== undefined && o.targetSize ? Math.max(MIN_TARGET, o.targetSize) : 0);
     const { text, title, lines: _lines, ...rest } = row;
     const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${spokenMoney(row.amount, book)}`) };
     rows.push(r);
@@ -649,8 +652,8 @@ export function CashFlow(props: CashFlowProps) {
 
   const g = geometry(maxWidth);
   const shownStep = method === "indirect" ? step : null;
-  const options = { method, at, settings, step: shownStep };
-  const built = useMemo(() => layout(book, { ...options, geometry: g }), [book, method, at, settings, shownStep, g.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = { method, at, settings, step: shownStep, targetSize: props.targetSize };
+  const built = useMemo(() => layout(book, { ...options, geometry: g }), [book, method, at, settings, shownStep, g.width, props.targetSize]); // eslint-disable-line react-hooks/exhaustive-deps
   const steps = built.steps;
 
   const placedSection = (entryId: string) => built.rows.find((r) => r.entryId === entryId);
@@ -734,7 +737,7 @@ export function CashFlow(props: CashFlowProps) {
 
   const draggable = useMemo(
     () => makeDraggable(options, g, findings, theme, staticPartsAsComponents, editable),
-    [method, at, settings, shownStep, g.width, findings, theme, staticPartsAsComponents, editable], // eslint-disable-line react-hooks/exhaustive-deps
+    [method, at, settings, shownStep, g.width, props.targetSize, findings, theme, staticPartsAsComponents, editable], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const state = useMemo<CState>(() => ({ book, highlight: store.value, picking }), [book, store.value, picking]);
 
@@ -764,6 +767,7 @@ export function CashFlow(props: CashFlowProps) {
       theme={theme}
       singlePointerDrags={singlePointerDrags}
       touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
       onAbort={() => report("idle")}
       handlers={handlers}
       {...(editable && { announce: announcement })}

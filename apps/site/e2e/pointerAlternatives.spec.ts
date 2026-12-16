@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+/**
+ * WCAG 2.2 SC 2.5.7 (Dragging Movements): everything a drag does can be
+ * done with single pointer clicks, without dragging and without the
+ * keyboard. Each test here uses only mouse clicks.
+ */
+
+async function openVisuals(page: Page): Promise<void> {
+  await page.goto("/visuals/");
+  await page.locator("#t-accounts svg").waitFor();
+  await page.waitForFunction(() => window.__visuals !== undefined);
+}
+
+const line = (page: Page, entry: string, index: number) =>
+  page.evaluate(([e, i]) => window.__visuals.book().entries.find((x) => x.id === e)?.lines[i], [entry, index] as const);
+
+/** Scrolls an element to the middle of the screen, then clicks it. */
+async function click(locator: Locator): Promise<void> {
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await locator.click();
+}
+
+const stepper = (page: Page, section: string) => page.locator(`${section} [data-entrypad-stepper]`);
+
+test.describe("single-pointer alternatives to every drag", () => {
+  test.use({ viewport: { width: 1280, height: 1000 } });
+
+  test("a click flips an entry card line to the other side", async ({ page }) => {
+    await openVisuals(page);
+    expect((await line(page, "e1", 1))!.side).toBe("cr");
+    await click(page.locator("#cl-e1-1"));
+    await expect.poll(() => line(page, "e1", 1).then((l) => l?.side)).toBe("dr");
+  });
+
+  test("a T-account amount changes by clicks: the posting, then Increase or Decrease", async ({ page }) => {
+    await openVisuals(page);
+    const before = (await line(page, "e2", 0))!.amount;
+    await click(page.locator("#p-e2-0"));
+    await expect(stepper(page, "#t-accounts")).toBeVisible();
+    await stepper(page, "#t-accounts").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => line(page, "e2", 0).then((l) => l?.amount)).toBeGreaterThan(before);
+    // The other side of a two-line entry follows, so it stays balanced.
+    expect((await line(page, "e2", 1))!.amount).toBe((await line(page, "e2", 0))!.amount);
+    await stepper(page, "#t-accounts").getByRole("button", { name: "Decrease" }).click();
+    await expect.poll(() => line(page, "e2", 0).then((l) => l?.amount)).toBe(before);
+  });
+
+  test("a T-account posting moves to another account by clicks", async ({ page }) => {
+    await openVisuals(page);
+    await click(page.locator("#p-e2-0"));
+    await click(page.locator("#t-prepaid-insurance"));
+    await expect.poll(() => line(page, "e2", 0).then((l) => l?.account)).toBe("prepaid-insurance");
+    await expect(stepper(page, "#t-accounts")).toHaveCount(0);
+  });
+
+  test("a statement figure changes by clicks", async ({ page }) => {
+    await openVisuals(page);
+    const rent = page.locator('[data-entrypad-scrub="rent-expense"]');
+    const before = await rent.textContent();
+    await click(rent);
+    await stepper(page, "#statement-flow").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => page.locator('[data-entrypad-scrub="rent-expense"]').textContent()).not.toBe(before);
+  });
+
+  test("the depreciation schedule's handles change by clicks", async ({ page }) => {
+    await openVisuals(page);
+    const cost = () => page.evaluate(() => window.__visuals.book().assets![0]!.cost);
+    const before = await cost();
+    await click(page.locator('#schedule [data-entrypad-handle="cost"]'));
+    await stepper(page, "#schedule").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(cost).toBeGreaterThan(before);
+    const life = () => page.evaluate(() => window.__visuals.book().assets![0]!.life);
+    const lifeBefore = await life();
+    await click(page.locator('#schedule [data-entrypad-handle="life"]'));
+    await stepper(page, "#schedule").getByRole("button", { name: "Decrease" }).click();
+    await expect.poll(life).toBeLessThan(lifeBefore!);
+  });
+
+  test("the project's rate handle changes by clicks", async ({ page }) => {
+    await openVisuals(page);
+    const rate = () => page.evaluate(() => /rate ([\d.]+)%/.exec(window.__visuals.projectText())![1]);
+    const before = await rate();
+    await click(page.locator('#project [data-entrypad-handle="rate"]'));
+    await stepper(page, "#project").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(rate).not.toBe(before);
+  });
+
+  test("the stepper goes away with Escape, a second click, or a click elsewhere", async ({ page }) => {
+    await openVisuals(page);
+    const handle = page.locator('#schedule [data-entrypad-handle="cost"]');
+    await click(handle);
+    await expect(stepper(page, "#schedule")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(stepper(page, "#schedule")).toHaveCount(0);
+    await click(handle);
+    await expect(stepper(page, "#schedule")).toBeVisible();
+    await click(handle);
+    await expect(stepper(page, "#schedule")).toHaveCount(0);
+  });
+});

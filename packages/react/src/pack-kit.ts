@@ -20,6 +20,7 @@ export {
   resolveTheme,
   spokenMoney,
   squiggle,
+  STEPS,
   useDragReporter,
   useFindings,
   useFocusKeeper,

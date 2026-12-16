@@ -152,6 +152,7 @@ export interface EntrypadSettings {
     /** Keep a copy of the text in the browser tab, so a reload or a failure in the page doesn't lose it. */
     keepTextInTab: boolean;
   };
+
   /** The editor on phones and tablets. */
   touch: {
     /** Use the touch layouts when the main pointer is a finger, always, or never. */
@@ -166,6 +167,12 @@ export interface EntrypadSettings {
     keyBar: boolean;
     /** The text editor on touch layouts: CodeMirror, or a plain text box if CodeMirror misbehaves on a device. */
     textEditor: "codemirror" | "plain";
+    /** What a tap on a posting or entry card line does on touch layouts: show the action bar, or open the entry form. */
+    tapAction: "select" | "edit";
+    /** Drag with a finger. When off, a finger on a visual scrolls; taps still work. */
+    dragging: boolean;
+    /** The touch area of each drag handle on touch layouts, in CSS pixels; rows are at least 24 apart. */
+    handleSize: 24 | 32 | 44;
   };
 
   /** The editor's form for adding and changing entries. */
@@ -275,7 +282,8 @@ function coreDefaults(): EntrypadSettings {
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
     sharing: { linkWarningLength: 8000, sizeLimit: 2 },
     editor: { keepTextInTab: true },
-    touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false, keyBar: true, textEditor: "codemirror" },
+
+    touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false, keyBar: true, textEditor: "codemirror", tapAction: "select", dragging: true, handleSize: 32 },
 
     entryForm: {
       afterSave: "close",
@@ -888,6 +896,39 @@ export const settingsSpec: readonly SettingSpec[] = [
     choices: [
       { value: "codemirror", label: "The full editor" },
       { value: "plain", label: "A plain text box" },
+    ],
+  },
+  {
+    key: "touch.tapAction",
+    group: "Touch",
+    label: "Tapping a posting or entry line",
+    description: "The bar offers Edit entry, Flip side, Move to account and Change amount, the same changes the drags make.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "select", label: "Shows a bar of actions" },
+      { value: "edit", label: "Opens the entry form" },
+    ],
+  },
+  {
+    key: "touch.dragging",
+    group: "Touch",
+    label: "Drag with a finger",
+    description: "Turn this off if you keep starting drags by accident. A finger on a visual then scrolls, and taps still make every change.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "touch.handleSize",
+    group: "Touch",
+    label: "Touch area of drag handles",
+    description: "How much room around each thing you can drag catches a finger. Postings, card lines and statement figures are spaced this far apart, so each one's area is its whole row.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: 24, label: "24 pixels" },
+      { value: 32, label: "32 pixels" },
+      { value: 44, label: "44 pixels" },
     ],
   },
   {

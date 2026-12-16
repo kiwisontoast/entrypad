@@ -25,6 +25,7 @@ import {
   useFindings,
   useFocusKeeper,
   viewBook,
+  STEPS,
   VisualShell,
 } from "./visual.js";
 import type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
@@ -302,6 +303,7 @@ function makeDraggable(
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
@@ -315,7 +317,7 @@ function makeDraggable(
         dragologyOnDrag: () => dragHandle(d, state, asset, handle, g),
       }),
     });
-    const hint = (what: string, keys: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
+    const hint = (what: string, keys: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change the ${what}.` : "");
 
     // The table.
     const tableTop = base + 58;
@@ -675,6 +677,8 @@ export function Schedule(props: ScheduleProps) {
       theme={theme}
       singlePointerDrags={singlePointerDrags}
       touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      stepSize={props.targetSize}
       onAbort={() => report("idle")}
       handlers={handlers}
       screenReader={<ScheduleTable book={book} asset={asset} grain={grain} settings={settings} />}

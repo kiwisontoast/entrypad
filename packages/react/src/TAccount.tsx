@@ -26,6 +26,8 @@ import {
   resolveTheme,
   squiggle,
   staticSvg,
+  STEPS,
+  touchRow,
   useDragReporter,
   useLatest,
   useRedrawKey,
@@ -56,22 +58,31 @@ const PAD = 16;
 const GAP = 16;
 const T_W_MAX = 184;
 const T_W_MIN = 150;
-// Tall enough that a full column's last amount clears the rule above the balance.
-const T_H = 140;
 const ROW_TOP = 50;
 const ROW_H = 17;
 const MAX_ROWS = 4;
+/** Below the last row: enough that a full column's last amount clears the rule above the balance. */
+const T_FOOT = 22;
 /** The smallest a target may be in either direction (WCAG 2.5.8). */
 const TARGET = 24;
 
 interface Layout {
   cols: number;
   tW: number;
+  /** A T-account's height: 140 on the desktop, taller with touch-sized rows. */
+  tH: number;
+  /** Spacing of the posting rows. */
+  rowH: number;
+  /** True when each posting's touch area is its whole row (`targetSize`); otherwise the desktop's. */
+  touchRows: boolean;
   width: number;
   height: number;
 }
 
-function computeLayout(count: number, maxWidth: number): Layout {
+function computeLayout(count: number, maxWidth: number, targetSize?: number): Layout {
+  // Touch-sized rows are `targetSize` apart, so each posting's area is its whole row and none overlap.
+  const rowH = touchRow(ROW_H, targetSize);
+  const T_H = ROW_TOP + MAX_ROWS * rowH + T_FOOT;
   const fitCols = Math.max(1, Math.min(6, Math.floor((maxWidth - 2 * PAD + GAP) / (T_W_MIN + GAP))));
   const cols = Math.max(1, Math.min(fitCols, count));
   // On narrow screens, shrink the T-accounts rather than overflow.
@@ -79,12 +90,13 @@ function computeLayout(count: number, maxWidth: number): Layout {
   const tW = Math.max(T_W_MIN, Math.min(T_W_MAX, fit));
   const width = 2 * PAD + cols * (tW + GAP) - GAP;
   const rows = Math.max(1, Math.ceil(count / cols));
-  return { cols, tW, width, height: 2 * PAD + rows * (T_H + GAP) - GAP };
+  return { cols, tW, tH: T_H, rowH, touchRows: targetSize !== undefined, width, height: 2 * PAD + rows * (T_H + GAP) - GAP };
 }
 
 interface FrameProps {
   name: string;
   width: number;
+  height: number;
   normal: Account["normal"];
   lit: boolean;
   theme: Theme;
@@ -99,7 +111,7 @@ const TFrame = memo(function TFrame(props: FrameProps) {
   return <g ref={outOfTabOrder}>{tFrame(props)}</g>;
 });
 
-function tFrame({ name, width, normal, lit, theme }: FrameProps): Svgx {
+function tFrame({ name, width, height: T_H, normal, lit, theme }: FrameProps): Svgx {
   const balRight = normal === "debit" ? width / 2 - 10 : width - 12;
   const balLeft = normal === "debit" ? 12 : width / 2 + 10;
   const maxChars = Math.floor((width - 16) / 7);
@@ -142,11 +154,11 @@ export function reclassify(book: Book, entryId: string, lineIndex: number, accou
 function tPosition(layout: Layout, index: number) {
   return {
     x: PAD + (index % layout.cols) * (layout.tW + GAP),
-    y: PAD + Math.floor(index / layout.cols) * (T_H + GAP),
+    y: PAD + Math.floor(index / layout.cols) * (layout.tH + GAP),
   };
 }
 
-const tBox = (layout: Layout, index: number) => ({ ...tPosition(layout, index), width: layout.tW, height: T_H });
+const tBox = (layout: Layout, index: number) => ({ ...tPosition(layout, index), width: layout.tW, height: layout.tH });
 
 /**
  * Dragging a posting. While the pointer stays inside the posting's own
@@ -196,6 +208,7 @@ function makeDraggable(
   prefix: string,
 ): Draggable<TState> {
   const T_W = layout.tW;
+  const T_H = layout.tH;
   const abnormal = new Map(findings.filter((f) => f.code === "abnormal-balance" && f.target.account).map((f) => [f.target.account!, f]));
 
   return ({ state, d, draggedId }) => {
@@ -217,12 +230,13 @@ function makeDraggable(
       return (
         <g
           id={id}
-          transform={translate(colRight, ROW_TOP + slot * ROW_H)}
+          transform={translate(colRight, ROW_TOP + slot * layout.rowH)}
           dragologyZIndex={z(id)}
           {...entryAttrs(r.entryId, r.lineIndex)}
           {...(editable && {
             ...DRAG_HANDLE,
             ...KEEP_CLICKS,
+            ...STEPS,
             "data-entrypad-posting": key,
             tabIndex: 0,
             // A spin button: the arrow keys step the amount, and Enter picks it up to move.
@@ -244,18 +258,36 @@ function makeDraggable(
           ) : (
             <title>{`${account.name}, ${side} ${spokenMoney(r.amount, view)}${r.memo ? `, ${r.memo}` : ""}`}</title>
           )}
-          {editable && <desc>Press the up or down arrow to change the amount, or Enter, then another account, to move it.</desc>}
-          {/* An invisible target at least 24 tall. It reaches down under the next amount, which covers it there. */}
-          {editable && hitArea(-72, -13, 78, TARGET)}
-          <rect
-            x={-72}
-            y={-13}
-            width={78}
-            height={17}
-            rx={3}
-            fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
-            stroke={picked ? theme.accent : "none"}
-          />
+          {editable && <desc>Press the up or down arrow to change the amount, or Enter, then another account, to move it. A click shows minus and plus buttons for the amount.</desc>}
+          {layout.touchRows ? (
+            // Touch-sized rows: the touch area is the whole row, as wide as the column, so neighbours touch but never overlap.
+            <>
+              {editable && hitArea((r.side === "dr" ? 6 : T_W / 2 + 4) - colRight, -4 - layout.rowH / 2, T_W / 2 - 10, layout.rowH)}
+              <rect
+                x={(r.side === "dr" ? 6 : T_W / 2 + 4) - colRight}
+                y={-13}
+                width={T_W / 2 - 10}
+                height={17}
+                rx={3}
+                fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
+                stroke={picked ? theme.accent : "none"}
+              />
+            </>
+          ) : (
+            <>
+              {/* An invisible target at least 24 tall. It reaches down under the next amount, which covers it there. */}
+              {editable && hitArea(-72, -13, 78, TARGET)}
+              <rect
+                x={-72}
+                y={-13}
+                width={78}
+                height={17}
+                rx={3}
+                fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
+                stroke={picked ? theme.accent : "none"}
+              />
+            </>
+          )}
           <text textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
             {amount}
           </text>
@@ -295,7 +327,11 @@ function makeDraggable(
           <title>{target ? `Move to ${account.name}` : `${account.name} T-account, balance ${spokenMoney(row.balance, view)}`}</title>
           {/* Dragology can't see inside components, so this invisible box gives the drop target its full size. */}
           <rect width={T_W} height={T_H} fill="none" />
-          {frames ? <TFrame name={account.name} width={T_W} normal={account.normal} lit={lit} theme={theme} /> : tFrame({ name: account.name, width: T_W, normal: account.normal, lit, theme })}
+          {frames ? (
+            <TFrame name={account.name} width={T_W} height={T_H} normal={account.normal} lit={lit} theme={theme} />
+          ) : (
+            tFrame({ name: account.name, width: T_W, height: T_H, normal: account.normal, lit, theme })
+          )}
           <text
             transform={translate(balRight, T_H - 13)}
             textAnchor="end"
@@ -434,7 +470,7 @@ export function TAccount(props: TAccountProps) {
   const container = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(container);
 
-  const layout = computeLayout(accounts.length, maxWidth);
+  const layout = computeLayout(accounts.length, maxWidth, props.targetSize);
   const editable = onBookChange !== undefined && !props.staticRender;
   const nameOf = (accountId: string) => book.chart.find((a) => a.id === accountId)?.name ?? accountId;
   const postingSelector = (key: string) => `[data-entrypad-posting="${key}"]`;
@@ -522,7 +558,7 @@ export function TAccount(props: TAccountProps) {
     () => makeDraggable(accounts, layout, at, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.(), idPrefix),
     // Layout is plain numbers; rebuild only when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [accounts, layout.cols, layout.tW, layout.width, layout.height, at, findings, theme, staticPartsAsComponents, editable, idPrefix],
+    [accounts, layout.cols, layout.tW, layout.tH, layout.rowH, layout.touchRows, layout.width, layout.height, at, findings, theme, staticPartsAsComponents, editable, idPrefix],
   );
   const state = useMemo<TState>(() => ({ book, highlight: store.value, moving }), [book, store.value, moving]);
 
@@ -541,6 +577,9 @@ export function TAccount(props: TAccountProps) {
       theme={theme}
       singlePointerDrags={singlePointerDrags}
       touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      onSelect={props.onSelect}
+      stepSize={props.targetSize}
       onAbort={() => report("idle")}
       handlers={handlers}
       containerRef={container}

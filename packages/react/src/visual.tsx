@@ -2,7 +2,7 @@ import { diagnose, formatCents, footTree } from "@entrypad/core";
 import type { Account, Book, Diagnostic, FootNode } from "@entrypad/core";
 import { renderStateReadOnly } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx } from "dragology";
-import { Children, createElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Children, createElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes, ReactElement, ReactNode, RefObject } from "react";
 import type { Highlight, HighlightStore } from "./highlight.js";
 import { usePointerGuard } from "./pointerGuard.js";
@@ -85,11 +85,44 @@ export interface InteractionProps {
    * animation and drawing it would take several frames.
    */
   animateChanges?: boolean;
+  /**
+   * Finger drags (`touch.dragging`). When off, a finger on something that
+   * could be dragged scrolls the page instead; taps and the mouse still
+   * work. On by default.
+   */
+  fingerDrags?: boolean;
+  /**
+   * Called when a line, posting or amount is tapped or clicked, in place of
+   * the visual's own click behaviour (such as picking a posting up to move
+   * it), so a host page can offer the same changes as the drags by tap
+   * (WCAG 2.5.7). Keys work as before.
+   */
+  onSelect?: (target: TapTarget) => void;
+  /**
+   * The size, in CSS pixels, of the area that catches a finger on each line
+   * that can be dragged (`touch.handleSize`): rows of postings and card
+   * lines are spaced this far apart, at least 24 (WCAG 2.5.8), so each
+   * area is the full row and neighbours never overlap. Without it, visuals
+   * keep their desktop spacing.
+   */
+  targetSize?: number;
   /** Instrumentation: called whenever a drag starts or ends. */
   onDragStatus?: (status: "idle" | "dragging") => void;
   /** Instrumentation: called each time the visual draws a state, including the previews drawn mid-drag. */
   onRenderState?: () => void;
 }
+
+/** What was tapped: an entry, and the line within it when there is one. */
+export interface TapTarget {
+  entry: string;
+  line?: number;
+}
+
+/** The smallest spacing of rows with drag handles: WCAG 2.5.8's 24 pixels. */
+export const MIN_TARGET = 24;
+
+/** The spacing of touch-sized rows: the target size asked for, and never under 24 or the desktop spacing. */
+export const touchRow = (desktop: number, targetSize: number | undefined) => (targetSize ? Math.max(desktop, MIN_TARGET, targetSize) : desktop);
 
 /** The book as it stood after the first `at` entries. */
 export function viewBook(book: Book, at?: number): Book {
@@ -478,8 +511,59 @@ interface ShellProps {
   screenReader?: ReactNode;
   /** A status message for screen readers, such as a changed balance. Give it (even empty) to have the region at all. */
   announce?: string;
+  /** See `InteractionProps.fingerDrags`. */
+  fingerDrags?: boolean | undefined;
+  /** See `InteractionProps.onSelect`. */
+  onSelect?: ((target: TapTarget) => void) | undefined;
+  /** Size of the stepper's buttons, in pixels: `targetSize` where one is given. */
+  stepSize?: number | undefined;
   children: (epoch: number) => ReactNode;
 }
+
+/** How far a pointer may move between pressing and releasing for the release to count as a tap. */
+const TAP_SLOP = 10;
+
+/**
+ * Marks a handle whose value steps up and down with the arrow keys (an
+ * amount, a slider). Clicking or tapping it shows a small stepper with
+ * Decrease and Increase buttons, which press those keys for it: the
+ * single-pointer alternative to dragging it (WCAG 2.5.7). The handle needs
+ * an `id`, so the stepper can find it again after a redraw.
+ */
+export const STEPS = { "data-entrypad-steps": "" };
+
+/** Where the stepper sits, under the handle it steps, in the container's coordinates. */
+interface StepperAt {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** The stepper's look: two small buttons in the visual's own colours. */
+const stepperStyle = (theme: Theme, size: number) => ({
+  box: {
+    position: "absolute" as const,
+    display: "flex",
+    gap: 4,
+    padding: 3,
+    border: `1px solid ${theme.border}`,
+    borderRadius: 8,
+    background: theme.surface,
+    boxShadow: "0 2px 8px rgb(31 35 40 / 0.15)",
+    zIndex: 2,
+  },
+  button: {
+    width: size,
+    height: size,
+    padding: 0,
+    border: `1px solid ${theme.border}`,
+    borderRadius: 6,
+    background: theme.surface,
+    color: theme.ink,
+    font: `600 18px/1 ${theme.font}`,
+    cursor: "pointer",
+  },
+});
 
 /**
  * The wrapper every draggable visual renders inside. It applies what every
@@ -489,12 +573,84 @@ interface ShellProps {
  * and nothing inside could inherit it. It also copies the ARIA states
  * Dragology can't blend from their data attributes (see mirroredAria).
  */
-export function VisualShell({ label, theme, singlePointerDrags, touchScroll, onAbort, handlers, containerRef, screenReader, announce, children }: ShellProps) {
+export function VisualShell(props: ShellProps) {
+  const { label, theme, singlePointerDrags, touchScroll, fingerDrags = true, onSelect, stepSize = 32, onAbort, handlers, containerRef, screenReader, announce, children } = props;
   const own = useRef<HTMLDivElement>(null);
   const container = containerRef ?? own;
   const epoch = usePointerGuard(container, onAbort, singlePointerDrags);
-  useTouchScroll(container, touchScroll);
+  useTouchScroll(container, touchScroll, fingerDrags);
   useAriaMirror(container);
+  const select = useRef(onSelect);
+  select.current = onSelect;
+  const [stepper, setStepper] = useState<StepperAt | null>(null);
+
+  /** Puts the stepper under a handle, inside the container's width. */
+  const place = useCallback(
+    (handle: Element): StepperAt | null => {
+      const box = container.current?.getBoundingClientRect();
+      if (!box || !handle.id) return null;
+      const r = handle.getBoundingClientRect();
+      const width = 2 * stepSize + 12;
+      const x = Math.max(0, Math.min(box.width - width, r.left - box.left + r.width / 2 - width / 2));
+      return { id: handle.id, x, y: r.bottom - box.top + 4 };
+    },
+    [container, stepSize],
+  );
+
+  // Both listen in the capture phase on the container, which sits outside
+  // Dragology, so they act before the drawing's own handlers (rule 7).
+  useEffect(() => {
+    const el = container.current;
+    if (!el) return;
+    let down: { x: number; y: number } | undefined;
+    // With finger drags off, a touch on a handle never reaches Dragology, so it can't start a drag.
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (!fingerDrags && e.pointerType === "touch" && closestWith(e.target, "entrypad-drag")) e.stopPropagation();
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-entrypad-stepper]")) return;
+      // The release at the end of a drag is not a tap.
+      if (e.detail !== 0 && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) {
+        e.stopPropagation();
+        return;
+      }
+      // A tap on a line goes to onSelect instead of the visual's own click.
+      const at = closestWith(e.target, "entrypad-entry");
+      if (select.current && at && e.detail !== 0) {
+        e.stopPropagation();
+        const line = at.getAttribute("data-entrypad-line");
+        select.current({ entry: at.getAttribute("data-entrypad-entry")!, ...(line !== null && { line: Number(line) }) });
+        return;
+      }
+      // A tap on a steppable handle shows its stepper, and a second tap hides it; anywhere else hides it.
+      const handle = closestWith(e.target, "entrypad-steps");
+      setStepper((was) => (handle && was?.id !== handle.id ? place(handle) : null));
+    };
+    const opts = { capture: true } as const;
+    el.addEventListener("pointerdown", onDown, opts);
+    el.addEventListener("click", onClick, opts);
+    return () => {
+      el.removeEventListener("pointerdown", onDown, opts);
+      el.removeEventListener("click", onClick, opts);
+    };
+  }, [container, fingerDrags, place]);
+
+  /** Presses an arrow key on the handle, so each visual's own keyboard handling (and its focus keeping) makes the change. */
+  const step = (by: 1 | -1) => {
+    if (!stepper) return;
+    const find = () => container.current?.querySelector(`[id="${CSS.escape(stepper.id)}"]`);
+    const handle = find();
+    if (!handle) return setStepper(null);
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: by > 0 ? "ArrowUp" : "ArrowDown", bubbles: true, cancelable: true }));
+    // The handle may move as its value changes (a slider); follow it once it has redrawn.
+    requestAnimationFrame(() => {
+      const moved = find();
+      setStepper(moved ? place(moved) : null);
+    });
+  };
+  const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+  const st = stepperStyle(theme, stepSize);
   return (
     <div
       ref={container}
@@ -503,9 +659,23 @@ export function VisualShell({ label, theme, singlePointerDrags, touchScroll, onA
       className={touchScroll ? "entrypad-board" : undefined}
       style={{ display: "inline-block", position: "relative", maxWidth: "100%", fontFamily: theme.font }}
       {...handlers}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setStepper(null);
+        handlers?.onKeyDown?.(e);
+      }}
     >
       {touchScroll && <style>{TOUCH_SCROLL_CSS}</style>}
       {children(epoch)}
+      {stepper && (
+        <div data-entrypad-stepper="" role="group" aria-label="Change the value" style={{ ...st.box, left: stepper.x, top: stepper.y }}>
+          <button type="button" tabIndex={-1} aria-label="Decrease" title="Decrease" style={st.button} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => step(-1)}>
+            {"\u2212"}
+          </button>
+          <button type="button" tabIndex={-1} aria-label="Increase" title="Increase" style={st.button} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => step(1)}>
+            +
+          </button>
+        </div>
+      )}
       {/* Hidden from sight on a wrapper: a table ignores a 1px width and would widen the page. */}
       {screenReader !== undefined && <div style={SR_ONLY}>{screenReader}</div>}
       {announce !== undefined && (

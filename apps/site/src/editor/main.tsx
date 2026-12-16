@@ -5,6 +5,7 @@ import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
 import { monthOfEntry, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
+import type { TapTarget } from "@entrypad/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
 import type { PackVisual } from "@entrypad/react";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +33,7 @@ import { shorthandLanguage } from "./language.js";
 import { SECOND_OVEN } from "../samples.js";
 import { isExampleId, startMetrics, track } from "../metrics.js";
 import type { ExampleId, VisualName } from "../metrics.js";
+import { ActionBar } from "./actionBar.js";
 import { EntriesList } from "./entriesList.js";
 import { EntryForm } from "./entryForm.js";
 import type { FormRequest } from "./entryForm.js";
@@ -345,6 +347,8 @@ function App() {
   const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(undefined);
   const [toast, setToast] = useState<ToastMessage | undefined>(undefined);
   const [problems, setProblems] = useState(false);
+  // A posting or card line tapped in a visual, with its action bar (actionBar.tsx).
+  const [tapped, setTapped] = useState<TapTarget | undefined>(undefined);
   // The entries list follows the month of the entry last saved.
   const [savedMonth, setSavedMonth] = useState<string | undefined>(undefined);
   const openForm = (request: FormRequest = {}) => {
@@ -419,6 +423,9 @@ function App() {
   useEffect(() => {
     if (viewRef.current) forceLinting(viewRef.current);
   }, [settings]);
+
+  // Entry ids are positional, so the action bar closes on any change to the text.
+  useEffect(() => setTapped(undefined), [text, touch]);
 
   // When the text's pane shrinks (the on-screen keyboard or the key bar coming up), keep the cursor in view.
   useEffect(() => {
@@ -664,6 +671,12 @@ function App() {
     staticPartsAsComponents: display.staticPartsAsComponents,
     singlePointerDrags: display.singlePointerDrags,
     touchScroll: display.touchScroll,
+    // Touch layouts: finger drags can be turned off, handles get touch-sized areas, and a tap offers the drags' changes.
+    fingerDrags: settings.touch.dragging,
+    ...(touch && {
+      targetSize: settings.touch.handleSize,
+      onSelect: (target: TapTarget) => (settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target)),
+    }),
   };
   // Everything the visuals draw from. Each section draws the latest of these
   // while it is in view; out of view it catches up in the background.
@@ -1062,6 +1075,19 @@ function App() {
             </Guarded>
           ))}
         </div>
+        {touch && tapped && viewRef.current && (
+          <ActionBar
+            target={tapped}
+            analysis={analysis}
+            settings={settings}
+            view={viewRef.current}
+            onClose={() => setTapped(undefined)}
+            onEdit={(request) => {
+              setTapped(undefined);
+              openForm(request);
+            }}
+          />
+        )}
       </main>
       {touch && !plain && settings.touch.keyBar && viewRef.current && <KeyBar view={viewRef.current} book={book} settings={settings} />}
       {touch && (

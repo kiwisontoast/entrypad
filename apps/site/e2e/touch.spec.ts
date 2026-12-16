@@ -345,3 +345,131 @@ test.describe("touch", () => {
       .toBe("rent-expense");
   });
 });
+
+/**
+ * Touch in the editor (decisions 105 and 106): finger drags, the action
+ * bar a tap brings up, finger drags turned off, and touch-sized handles.
+ */
+for (const [name, viewport] of [
+  ["phone", { width: 390, height: 844 }],
+  ["tablet", { width: 820, height: 1180 }],
+] as const) {
+  test.describe(`touch in the editor, ${name}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    const openEditor = async (page: Page, settings?: object) => {
+      if (settings) await page.addInitScript((s) => localStorage.setItem("entrypad.editor.settings", JSON.stringify(s)), settings);
+      await page.goto("/editor/");
+      await page.locator(".cm-content").waitFor({ state: "attached" });
+      await page.waitForFunction(() => window.__editor !== undefined);
+      if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").tap();
+    };
+    const text = (page: Page) => page.evaluate(() => window.__editor.text());
+    /** The text with the Jan 4 supplies entry taken out, to check nothing else changed. */
+    const withoutE4 = (t: string) => t.replace(/Jan 4 {2}Flour, sugar and boxes on account\n(?:[ \t]+[^\n]*\n)*/, "");
+    const account = (page: Page) => page.evaluate(() => window.__editor.book().entries.find((e) => e.id === "e4")!.lines[0]!.account);
+    const tap = async (page: Page, point: Point) => {
+      const finger = await Finger.on(page);
+      await finger.down(point);
+      await finger.up();
+    };
+    const into = (page: Page, selector: string) => page.locator(selector).evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+    test("a finger drag reclassifies a posting, and only that entry's text changes", async ({ page }) => {
+      await openEditor(page);
+      const before = await text(page);
+      await into(page, "#p-e4-0");
+      const finger = await Finger.on(page);
+      const from = await center(page.locator("#p-e4-0"));
+      const to = await center(page.locator("#t-equipment"));
+      await finger.down(from);
+      await finger.glide(from, to);
+      await finger.up();
+      await expect.poll(() => account(page)).toBe("equipment");
+      expect(withoutE4(await text(page))).toBe(withoutE4(before));
+      // The release at the end of a drag isn't a tap.
+      await expect(page.locator(".action-bar")).toHaveCount(0);
+    });
+
+    test("Move to account does the same by taps", async ({ page }) => {
+      await openEditor(page);
+      const before = await text(page);
+      await into(page, "#p-e4-0");
+      await tap(page, await center(page.locator("#p-e4-0")));
+      await expect(page.locator(".action-bar")).toContainText("Supplies, debit 2,350");
+      await page.locator("#action-move").tap();
+      await page.locator("#picker-search").fill("equip");
+      await page.locator('.picker-list [data-account="equipment"]').tap();
+      await expect.poll(() => account(page)).toBe("equipment");
+      expect(withoutE4(await text(page))).toBe(withoutE4(before));
+      await expect(page.locator(".action-bar")).toHaveCount(0);
+    });
+
+    test("Flip side on a card line, through core", async ({ page }) => {
+      await openEditor(page);
+      await into(page, "#cl-e3-1");
+      await tap(page, await center(page.locator("#cl-e3-1")));
+      await page.locator("#action-flip").tap();
+      await expect.poll(() => page.evaluate(() => window.__editor.book().entries.find((e) => e.id === "e3")!.lines[1]!.side)).toBe("dr");
+      // Only the line's indentation changed.
+      expect(await text(page)).toMatch(/Equipment +12,000\n {2}Cash +6,000\n/);
+    });
+
+    test("Change amount and Edit entry open the form on the tapped line", async ({ page }) => {
+      await openEditor(page);
+      await into(page, "#p-e4-0");
+      await tap(page, await center(page.locator("#p-e4-0")));
+      await page.locator("#action-amount").tap();
+      await expect(page.locator(".entry-form")).toBeVisible();
+      await expect(page.locator('[data-line="0"] .line-amount')).toBeFocused();
+      await expect(page.locator('[data-line="0"] .line-amount')).toHaveValue("2,350");
+    });
+
+    test("with touch.tapAction set to edit, a tap goes straight to the form", async ({ page }) => {
+      await openEditor(page, { touch: { tapAction: "edit" } });
+      await into(page, "#p-e4-0");
+      await tap(page, await center(page.locator("#p-e4-0")));
+      await expect(page.locator("#entry-form-title")).toHaveText("Edit entry");
+      await expect(page.locator("#entry-memo")).toHaveValue("Flour, sugar and boxes on account");
+    });
+
+    test("with finger drags off, a finger on a posting scrolls and changes nothing", async ({ page }) => {
+      await openEditor(page, { touch: { dragging: false } });
+      const before = await text(page);
+      await into(page, "#p-e4-0");
+      const pane = page.locator(".visuals");
+      const scrolled = () => pane.evaluate((el) => el.scrollTop);
+      const start = await scrolled();
+      const finger = await Finger.on(page);
+      const from = await center(page.locator("#p-e4-0"));
+      await finger.down(from);
+      await finger.glide(from, { x: from.x, y: from.y - 250 }, 10);
+      await finger.up();
+      await page.waitForTimeout(400);
+      expect(await scrolled()).toBeGreaterThan(start + 100);
+      expect(await text(page)).toBe(before);
+    });
+
+    test("every handle's touch area is at least 24 by 24, and none overlap", async ({ page }) => {
+      await openEditor(page);
+      const boxes = await page.locator(".visuals [data-entrypad-drag]").evaluateAll((els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect();
+          return { id: el.id, left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+        }),
+      );
+      expect(boxes.length).toBeGreaterThan(20);
+      const small = boxes.filter((b) => b.right - b.left < 24 - 0.01 || b.bottom - b.top < 24 - 0.01).map((b) => b.id);
+      expect(small).toEqual([]);
+      const overlaps: string[] = [];
+      boxes.forEach((a, i) =>
+        boxes.slice(i + 1).forEach((c) => {
+          const w = Math.min(a.right, c.right) - Math.max(a.left, c.left);
+          const h = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+          if (w > 0.5 && h > 0.5) overlaps.push(`${a.id} ${c.id}`);
+        }),
+      );
+      expect(overlaps).toEqual([]);
+    });
+  });
+}

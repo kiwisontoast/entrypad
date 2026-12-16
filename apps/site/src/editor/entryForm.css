@@ -615,3 +615,46 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* The action bar for a tapped posting or card line, along the bottom of the panes. */
+.action-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+  box-shadow: 0 -4px 12px rgb(31 35 40 / 0.08);
+}
+
+.action-what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.action-line {
+  color: var(--muted);
+}
+
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.action-buttons button {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 15px;
+}
+
+#action-close {
+  margin-left: auto;
+}

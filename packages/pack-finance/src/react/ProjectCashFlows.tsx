@@ -13,6 +13,7 @@ import {
   renderStateReadOnly,
   resolveTheme,
   squiggle,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -318,11 +319,12 @@ function makeDraggable(
     const statCols = g.narrow ? 2 : 4;
     const statW = (width - 2 * g.pad - 8 - (statCols - 1) * 8) / statCols;
 
-    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change ${what}.` : "");
     const slider = (handle: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
@@ -707,6 +709,8 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
       theme={theme}
       singlePointerDrags={singlePointerDrags}
       touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      stepSize={props.targetSize}
       onAbort={() => report("idle")}
       handlers={handlers}
       screenReader={<ProjectTables name={name} inputs={inputs} paybackDecimals={paybackDecimals} />}

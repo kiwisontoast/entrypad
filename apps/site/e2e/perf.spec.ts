@@ -282,6 +282,65 @@ test.describe("drag performance", () => {
     }
   }
 
+  // The editor on a phone (decision 105): a finger picks a posting up and
+  // carries it across the T-accounts, with the CPU slowed to a mid-range
+  // phone's (4x) and a slow one's (6x). The pick-up hitch is the longest
+  // task the page runs. The January book always; the full year, and 6x,
+  // with PERF_FULL=1.
+  const editorCases: [string, number][] = [["bakery", 4], ...(full ? ([["bakery", 6], ["bakery-2026", 4], ["bakery-2026", 6]] as [string, number][]) : [])];
+  for (const [book, cpu] of editorCases) {
+    test(`editor on a phone, ${book}, finger drag at ${cpu}x CPU slowdown`, async ({ browser }, testInfo) => {
+      test.setTimeout(240_000);
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await page.goto(`/editor/?example=${book}`);
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.locator("#tab-visuals").tap();
+      await page.locator("#p-e4-0").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.evaluate(() => {
+        const w = window as unknown as { __long: number[] };
+        w.__long = [];
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) w.__long.push(e.duration);
+        }).observe({ type: "longtask" });
+      });
+      const before = await page.evaluate(() => window.__editor.text());
+      const from = await center(page.locator("#p-e4-0"));
+      const targets: Point[] = [];
+      for (const id of await page.locator('#t-accounts svg [id^="t-"]').evaluateAll((els) => els.map((e) => e.id).filter((i) => i !== "t-diagnostics"))) {
+        const box = await page.locator(`#${id}`).boundingBox();
+        if (box && box.y > 0 && box.y + box.height < 780) targets.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      }
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", p?: Point) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: Math.round(p.x), y: Math.round(p.y), radiusX: 8, radiusY: 8, force: 1 }] : [] });
+      await touch("touchStart", from);
+      let at = from;
+      for (const p of targets) {
+        for (let i = 1; i <= 4; i++) await touch("touchMove", { x: at.x + ((p.x - at.x) * i) / 4, y: at.y + ((p.y - at.y) * i) / 4 });
+        at = p;
+      }
+      // Back to where it started, so the drop changes nothing.
+      for (let i = 1; i <= 4; i++) await touch("touchMove", { x: at.x + ((from.x - at.x) * i) / 4, y: at.y + ((from.y - at.y) * i) / 4 });
+      await touch("touchEnd");
+      await page.waitForTimeout(800);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long);
+      const row = { component: "editor, phone", book, cpu, targets: targets.length, longTasks: long.length, longestMs: Math.round(Math.max(0, ...long)), unchanged: (await page.evaluate(() => window.__editor.text())) === before };
+      results.push(row);
+      console.log(`[perf] ${JSON.stringify(row)}`);
+      await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
+      await context.close();
+      expect(row.targets).toBeGreaterThan(1);
+      expect(row.unchanged).toBe(true);
+      // Recorded, not yet held to a target: the Phase 2 one (500 ms at 4x) was set on /visuals/,
+      // where one visual is drawn; the editor draws every visual and the text. The year-speed
+      // work is where an editor target belongs. PERF_STRICT=1 holds it to 500 ms anyway.
+      if (process.env.PERF_STRICT === "1" && cpu === 4) expect(row.longestMs).toBeLessThan(500);
+    });
+  }
+
   test.afterAll(() => {
     if (!results.length) return;
     mkdirSync("test-results", { recursive: true });

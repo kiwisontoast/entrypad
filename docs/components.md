@@ -35,7 +35,7 @@ Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where
 
 ### Drag and touch options
 
-The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and `Schedule`) also take these. Each mirrors a display setting, and the defaults suit most pages.
+The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and `Schedule`, and the finance pack's) also take these. Each mirrors a display setting, and the defaults suit most pages.
 
 | Prop | Default | What it does |
 | --- | --- | --- |
@@ -44,20 +44,23 @@ The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and
 | `staticPartsAsComponents` | `true` | Draw the parts that don't move once, which keeps drags smooth on slower devices. |
 | `animateChanges` | `true` | Animate the change when a prop such as `book` changes the drawing. Off, the visual redraws straight away, which costs less. The editor turns it off for visuals scrolled out of view. |
 | `staticRender` | `false` | Draw plain SVG with no drag engine, for rendering on a server. Nothing can be dragged. |
+| `fingerDrags` | `true` | Drag with a finger. When `false`, a finger on something draggable scrolls the page instead; clicks, taps and the mouse still work. |
+| `targetSize` | none | The touch area of each draggable line, in pixels (24, 32 or 44, say). Postings, card lines, statement figures and cash flow lines are spaced that far apart, and never under 24, so each area is its whole row and neighbours never overlap. Without it, the visual keeps its desktop spacing. |
+| `onSelect` | none | `TAccount` and `EntryCards` only. Called with `{ entry, line }` when a posting or line is clicked or tapped, in place of the visual's own click, so a page can offer its own menu of changes, as the editor's touch layout does. Keys work as before. |
 | `onDragStatus` | none | Called with `"dragging"` and `"idle"` as drags start and end. |
 
-Every drag has a keyboard equivalent, described with each visual.
+Every drag has a keyboard equivalent and a way to do it with clicks alone, without dragging, described with each visual. Clicking something that drags up and down (an amount or a handle) shows a small pair of minus and plus buttons under it, which step it as the arrow keys do; Escape, a second click or a click elsewhere puts them away.
 
 ## TAccount
 
 A grid of T-accounts with every posting, a running total and the balance.
 
 - Drag a posted amount onto another T-account to reclassify it. Or click it (or press Enter), then click the account to move it to; Escape puts it back.
-- Drag an amount up or down inside its own T-account to change it, in steps of the largest power of ten within 1% of the amount. The up and down arrow keys do the same; hold Shift for ten steps. When the other side of the entry is a single line, it changes with it, so the entry stays balanced.
+- Drag an amount up or down inside its own T-account to change it, in steps of the largest power of ten within 1% of the amount. The up and down arrow keys do the same, as do the minus and plus buttons a click on the amount shows; hold Shift for ten steps. When the other side of the entry is a single line, it changes with it, so the entry stays balanced.
 
 ## EntryCards
 
-Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or focus it and press Enter.
+Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or click it, or focus it and press Enter.
 
 When the book spans more than one month, the cards show one month at a time, with a month picker above them. The left and right arrow keys, or Page Up and Page Down, move to the previous or next month while a card or the picker has focus. A year of cards drawn at once runs to thousands of elements, which makes every change slow. A book within a single month shows all its cards, with no picker.
 
@@ -79,7 +82,7 @@ Every account with a balance, in a debit or a credit column, with the totals. Ac
 
 ## StatementFlow
 
-The income statement, the statement of retained earnings and the classified balance sheet, side by side on wide screens and stacked on narrow ones. Net income is carried into retained earnings, and ending retained earnings into equity. Drag a revenue or expense figure up or down to change it, or use the arrow keys on it; the change goes to that account's latest posting in view. It takes no `accounts`, since a partial statement would mislead.
+The income statement, the statement of retained earnings and the classified balance sheet, side by side on wide screens and stacked on narrow ones. Net income is carried into retained earnings, and ending retained earnings into equity. Drag a revenue or expense figure up or down to change it, or use the arrow keys on it, or click it for minus and plus buttons; the change goes to that account's latest posting in view. It takes no `accounts`, since a partial statement would mislead.
 
 In a book shown in whole dollars, each column is rounded so its lines add up to its total, as published financial statements are. The difference goes on the line with cents that rounding moved furthest the other way, and no line ends up more than a dollar from its amount; a figure already in whole dollars, such as 25,000 of common stock, keeps its figure. Each statement's final figure, and the figures carried from one statement to another (net income, ending retained earnings and total cash), keep their own rounding, so they agree everywhere. Cash is kept as one figure: with two cash accounts, such as Cash and Petty Cash, their lines are footed to the total the cash flow statement ends with, so no other asset moves to make up the difference. `footColumns={false}` rounds every figure on its own instead; the editor follows the `display.footColumns` setting.
 
@@ -98,7 +101,7 @@ The statement of cash flows: operating, investing and financing activities, with
 
 A depreciation schedule for one of the book's assets (`asset`, its id or name; the first by default): a chart of book value over the asset's life and a table by fiscal year or by month (`grain`). The first and last fiscal years can be part years (see `schedules.fiscalYearStart`).
 
-- Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle. Shift moves cost and salvage value ten steps; life always moves one year, or one month for a life written in months. The change goes back into the asset's line in the text.
+- Drag the handles on the chart to change the asset's cost, salvage value or useful life; the arrow keys do the same on a focused handle, and so do the minus and plus buttons a click on a handle shows. Shift moves cost and salvage value ten steps; life always moves one year, or one month for a life written in months. The change goes back into the asset's line in the text.
 - It takes no `accounts`. When the book has no assets, it says so.
 - `onAssetChange` and `onGrainChange` are called when the menu picks another asset or the switch changes the rows, so a page can export what is on screen.
 - In a whole-dollar book the depreciation column adds up to its total as shown, unless `display.footColumns` is off in `settings`.

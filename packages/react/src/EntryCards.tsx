@@ -19,6 +19,7 @@ import {
   resolveTheme,
   squiggle,
   staticSvg,
+  touchRow,
   useDragReporter,
   useLatest,
   useRedrawKey,
@@ -90,7 +91,7 @@ export const cardId = (entryId: string) => `card-${entryId}`;
 export const cardLineId = (entryId: string, index: number) => `cl-${entryId}-${index}`;
 const zoneId = (entryId: string, side: Line["side"]) => `zone-${entryId}-${side}`;
 
-const cardHeight = (e: Entry) => FIRST_LINE + Math.max(1, e.lines.length) * ROW_H - ROW_H + FOOT + 8;
+const cardHeight = (e: Entry, rowH: number) => FIRST_LINE + Math.max(1, e.lines.length) * rowH - rowH + FOOT + 8;
 
 interface Placed {
   entry: Entry;
@@ -99,7 +100,8 @@ interface Placed {
   h: number;
 }
 
-function place(entries: readonly Entry[], maxWidth: number): { placed: Placed[]; width: number; height: number; cardW: number } {
+/** Lines are `rowH` apart: 20 on the desktop, `targetSize` (at least 24) with touch-sized targets. */
+function place(entries: readonly Entry[], maxWidth: number, rowH = ROW_H): { placed: Placed[]; width: number; height: number; cardW: number; rowH: number } {
   // Narrower cards on a phone, so the visual fits the screen (WCAG 1.4.10).
   const cardW = Math.max(CARD_MIN, Math.min(CARD_W, Math.floor(maxWidth - 2 * PAD)));
   const cols = Math.max(1, Math.min(entries.length || 1, Math.floor((maxWidth - 2 * PAD + GAP) / (cardW + GAP))));
@@ -107,12 +109,12 @@ function place(entries: readonly Entry[], maxWidth: number): { placed: Placed[];
   let y = PAD;
   for (let i = 0; i < entries.length; i += cols) {
     const row = entries.slice(i, i + cols);
-    const h = Math.max(...row.map(cardHeight));
+    const h = Math.max(...row.map((e) => cardHeight(e, rowH)));
     row.forEach((entry, j) => placed.push({ entry, x: PAD + j * (cardW + GAP), y, h }));
     y += h + GAP;
   }
   const width = 2 * PAD + cols * (cardW + GAP) - GAP;
-  return { placed, width, height: Math.max(y - GAP + PAD, 2 * PAD + HEAD_H), cardW };
+  return { placed, width, height: Math.max(y - GAP + PAD, 2 * PAD + HEAD_H), cardW, rowH };
 }
 
 /** A copy of the book with one line moved to the other side. */
@@ -186,7 +188,7 @@ function makeDraggable(
       return (
         <g
           id={id}
-          transform={translate(origin.x, origin.y + FIRST_LINE + index * ROW_H)}
+          transform={translate(origin.x, origin.y + FIRST_LINE + index * layout.rowH)}
           dragologyZIndex={z(id)}
           {...entryAttrs(entry.id, index)}
           {...(editable && {
@@ -202,9 +204,10 @@ function makeDraggable(
           })}
         >
           {/* A <title>, not aria-label: Dragology can't blend two different strings between states. */}
-          <title>{`${name}, ${side}${amount ? ` ${amount}` : ""}${editable ? `. Press Enter to make it a ${other}.` : ""}`}</title>
+          <title>{`${name}, ${side}${amount ? ` ${amount}` : ""}${editable ? `. Click it or press Enter to make it a ${other}.` : ""}`}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next line, which covers it there. */}
-          {editable && hitArea(6, -14, cardW - 12, TARGET)}
+          {/* With touch-sized rows the area is the whole row, so neighbours touch but never overlap. */}
+          {editable && (layout.rowH === ROW_H ? hitArea(6, -14, cardW - 12, TARGET) : hitArea(6, -4 - layout.rowH / 2, cardW - 12, layout.rowH))}
           <rect x={6} y={-14} width={cardW - 12} height={ROW_H - 1} rx={3} fill={focus || draggedId === id ? theme.accentSoft : "transparent"} />
           <text transform={translate(x, 0)} fontSize={12} fill={theme.ink}>
             {name.length > maxChars ? name.slice(0, maxChars - 1) + "…" : name}
@@ -236,7 +239,7 @@ function makeDraggable(
         theme,
       };
       const linesTop = p.y + FIRST_LINE - 16;
-      const linesH = Math.max(1, entry.lines.length) * ROW_H + 4;
+      const linesH = Math.max(1, entry.lines.length) * layout.rowH + 4;
       return (
         <g id={cardId(entry.id)}>
           <g id={`frame-${entry.id}`} transform={translate(p.x, p.y)}>
@@ -269,7 +272,7 @@ function makeDraggable(
       const onLine = f.target.line !== undefined && f.target.line < p.entry.lines.length;
       const line = onLine ? p.entry.lines[f.target.line!] : undefined;
       const x = p.x + (line ? (line.side === "dr" ? DR_X : CR_X) : 14);
-      const y = p.y + (line ? FIRST_LINE + f.target.line! * ROW_H + 4 : 40);
+      const y = p.y + (line ? FIRST_LINE + f.target.line! * layout.rowH + 4 : 40);
       squiggles.push(
         <path
           id={n ? `${base}-${n}` : base}
@@ -441,7 +444,8 @@ export function EntryCards(props: EntryCardsProps) {
     props.onMonthChange?.(key);
   };
 
-  const layout = useMemo(() => place(shown, maxWidth), [shown, maxWidth]);
+  const rowH = touchRow(ROW_H, props.targetSize);
+  const layout = useMemo(() => place(shown, maxWidth, rowH), [shown, maxWidth, rowH]);
   const editable = onBookChange !== undefined && !props.staticRender;
   const draggable = useMemo(
     () => makeDraggable(layout, findings, theme, staticPartsAsComponents, editable),
@@ -456,9 +460,18 @@ export function EntryCards(props: EntryCardsProps) {
     onBookChange?.({ ...next, entries: [...next.entries, ...book.entries.slice(next.entries.length)] });
   };
 
-  // Keys are handled on the container, from the line's data attributes (see entryAttrs).
+  /** Moves the line under an event to the other side. */
+  const flipAt = (target: EventTarget | null) => {
+    const el = closestWith(target, "entrypad-line");
+    if (!el) return false;
+    apply(flipSide(view, el.getAttribute("data-entrypad-entry")!, Number(el.getAttribute("data-entrypad-line"))));
+    return true;
+  };
+  // Clicks and keys are handled on the container, from the line's data attributes (see entryAttrs).
+  // A click is the single-pointer way to do what the drag across columns does (WCAG 2.5.7).
   const handlers = {
     ...highlightHandlers(store),
+    ...(editable && { onClick: (e: { target: EventTarget | null }) => void flipAt(e.target) }),
     onKeyDown: (e: KeyboardEvent) => {
       const by = MONTH_KEYS[e.key];
       if (by && months.length && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -472,10 +485,7 @@ export function EntryCards(props: EntryCardsProps) {
         return;
       }
       if (!editable || (e.key !== "Enter" && e.key !== " ")) return;
-      const el = closestWith(e.target, "entrypad-line");
-      if (!el) return;
-      e.preventDefault();
-      apply(flipSide(view, el.getAttribute("data-entrypad-entry")!, Number(el.getAttribute("data-entrypad-line"))));
+      if (flipAt(e.target)) e.preventDefault();
     },
   };
 
@@ -501,7 +511,16 @@ export function EntryCards(props: EntryCardsProps) {
   }
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell
+      label={label}
+      theme={theme}
+      singlePointerDrags={singlePointerDrags}
+      touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      onSelect={props.onSelect}
+      onAbort={() => report("idle")}
+      handlers={handlers}
+    >
       {(epoch) => (
         <div ref={wrapper}>
           {index !== -1 && <MonthPicker months={months} index={index} theme={theme} onPick={pick} />}

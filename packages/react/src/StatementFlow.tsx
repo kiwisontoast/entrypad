@@ -44,6 +44,8 @@ import {
   staticSvg,
   useDragReporter,
   useFocusKeeper,
+  STEPS,
+  touchRow,
   useLatest,
   useRedrawKey,
   VisualShell,
@@ -392,23 +394,25 @@ interface Card {
   width: number;
   height: number;
   colW: number;
+  /** Spacing of the rows: 18 on the desktop, at least 24 with touch-sized targets (WCAG 2.5.8). */
+  rowH: number;
 }
 
 const outerRight = (c: Card) => c.width - SIDE;
 const innerRight = (c: Card) => outerRight(c) - c.colW - 14;
 const colRight = (c: Card, col: "inner" | "outer" | undefined) => (col === "inner" ? innerRight(c) : outerRight(c));
 
-function makeCard(id: CardId, book: Book, title: string, date: string | undefined, rows: Row[], width: number): Card {
+function makeCard(id: CardId, book: Book, title: string, date: string | undefined, rows: Row[], width: number, rowH: number): Card {
   const lines = headingLines(book, title, date);
   const baselines: number[] = [];
   let y = firstBaseline(lines.length);
   for (const r of rows) {
     y += r.space ?? 0;
     baselines.push(y);
-    y += ROW_H + (r.double ? 3 : 0);
+    y += rowH + (r.double ? 3 : 0);
   }
   const colW = amountColumn(rows.filter((r) => r.shown !== undefined).map((r) => money(r.shown!, book)));
-  return { id, lines, named: !!book.name, rows, baselines, width, height: (baselines.at(-1) ?? y) + 22, colW };
+  return { id, lines, named: !!book.name, rows, baselines, width, height: (baselines.at(-1) ?? y) + 22, colW, rowH };
 }
 
 const PAD = 16;
@@ -460,7 +464,7 @@ function loop(id: string, x: number, y1: number, y2: number, out: number) {
   };
 }
 
-function layoutFlow(book: Book, at: number | undefined, maxWidth: number, foot: boolean): FlowLayout {
+function layoutFlow(book: Book, at: number | undefined, maxWidth: number, foot: boolean, rowH: number): FlowLayout {
   const { start, end } = statementDates(book, at);
   const flowDate = periodLine(start, end);
   const pointDate = end && longDate(end);
@@ -469,9 +473,9 @@ function layoutFlow(book: Book, at: number | undefined, maxWidth: number, foot: 
   const mode = rowW >= MIN_W ? "row" : twoW >= MIN_W ? "two" : "stack";
   const width = mode === "row" ? rowW : mode === "two" ? twoW : Math.max(240, Math.min(440, maxWidth - 2 * PAD - RIGHT));
 
-  const is = makeCard("is", book, "Income Statement", flowDate, incomeRows(book, at, foot), width);
-  const re = makeCard("re", book, "Statement of Retained Earnings", flowDate, retainedRows(book, at, foot), width);
-  const bs = makeCard("bs", book, "Balance Sheet", pointDate, balanceRows(book, at, foot), width);
+  const is = makeCard("is", book, "Income Statement", flowDate, incomeRows(book, at, foot), width, rowH);
+  const re = makeCard("re", book, "Statement of Retained Earnings", flowDate, retainedRows(book, at, foot), width, rowH);
+  const bs = makeCard("bs", book, "Balance Sheet", pointDate, balanceRows(book, at, foot), width, rowH);
   const base = (c: Card, carry: Carry) => c.baselines[c.rows.findIndex((r) => r.carry === carry)]!;
 
   let placed: [Placed, Placed, Placed];
@@ -510,12 +514,12 @@ function layoutFlow(book: Book, at: number | undefined, maxWidth: number, foot: 
 
 /** One layout per book, `at`, width and footing; drags redraw the same state many times. */
 const layoutCache = new WeakMap<Book, Map<string, FlowLayout>>();
-function cachedLayout(book: Book, at: number | undefined, maxWidth: number, foot: boolean): FlowLayout {
+function cachedLayout(book: Book, at: number | undefined, maxWidth: number, foot: boolean, rowH = ROW_H): FlowLayout {
   let byKey = layoutCache.get(book);
   if (!byKey) layoutCache.set(book, (byKey = new Map()));
-  const key = `${at ?? "all"}:${maxWidth}:${foot}`;
+  const key = `${at ?? "all"}:${maxWidth}:${foot}:${rowH}`;
   let layout = byKey.get(key);
-  if (!layout) byKey.set(key, (layout = layoutFlow(book, at, maxWidth, foot)));
+  if (!layout) byKey.set(key, (layout = layoutFlow(book, at, maxWidth, foot, rowH)));
   return layout;
 }
 
@@ -555,7 +559,7 @@ function statementCard({ card, book, lit, live, theme }: CardProps, keyed = fals
     const x = SIDE + r.indent * INDENT;
     const right = colRight(card, r.col);
     const on = (r.accounts ?? (r.account !== undefined ? [r.account] : [])).some((a) => litSet.has(a));
-    if (on) parts.push(<rect key={k(`${r.key}-lit`)} x={6} y={y - 13} width={card.width - 12} height={ROW_H - 1} rx={3} fill={theme.accentSoft} />);
+    if (on) parts.push(<rect key={k(`${r.key}-lit`)} x={6} y={y - 13} width={card.width - 12} height={card.rowH - 1} rx={3} fill={theme.accentSoft} />);
     const max = r.amount === undefined ? card.width - SIDE - x : right - card.colW - 8 - x;
     const label = fitText(r.label, max, 12, r.strong);
     parts.push(
@@ -658,6 +662,7 @@ function makeDraggable(
   at: number | undefined,
   maxWidth: number,
   foot: boolean,
+  rowH: number,
   showDiagnostics: boolean,
   theme: Theme,
   frames: boolean,
@@ -667,7 +672,7 @@ function makeDraggable(
   return ({ state, d, draggedId }) => {
     onRenderState?.();
     const { book } = state;
-    const layout = cachedLayout(book, at, maxWidth, foot);
+    const layout = cachedLayout(book, at, maxWidth, foot, rowH);
     const highlighted = state.highlight && book.entries.findIndex((e) => e.id === state.highlight!.entry);
     const litAccounts =
       highlighted !== null && highlighted >= 0 && (at === undefined || highlighted < at) ? [...new Set(book.entries[highlighted]!.lines.map((l) => l.account))].join("|") : "";
@@ -698,6 +703,7 @@ function makeDraggable(
             {...(editable && {
               ...DRAG_HANDLE,
               ...KEEP_CLICKS,
+              ...STEPS,
               tabIndex: 0,
               // A spin button: the up and down arrows step the figure.
               role: "spinbutton",
@@ -713,9 +719,9 @@ function makeDraggable(
           >
             {/* No fragments: Dragology walks every child, and refuses them. */}
             <title>{editable ? `${name}, income statement` : `${name}, ${spokenMoney(r.shown ?? r.amount, book)}`}</title>
-            {editable && <desc>{`Press the up or down arrow, or drag up or down, to change it. This changes the most recent posting: ${entry?.memo ?? target.entryId}.`}</desc>}
-            {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next figure, which covers it there. */}
-            {hitArea(-card.colW - 4, -13, card.colW + 8, TARGET)}
+            {editable && <desc>{`Press the up or down arrow, drag up or down, or click it for minus and plus buttons, to change it. This changes the most recent posting: ${entry?.memo ?? target.entryId}.`}</desc>}
+            {/* At least 24 tall to point at (WCAG 2.5.8). On the desktop it reaches down under the next figure, which covers it there; touch-sized rows give each figure its whole row. */}
+            {card.rowH === ROW_H ? hitArea(-card.colW - 4, -13, card.colW + 8, TARGET) : hitArea(-card.colW - 4, -4 - card.rowH / 2, card.colW + 8, card.rowH)}
             <rect x={-card.colW - 4} y={-13} width={card.colW + 8} height={ROW_H - 1} rx={3} fill={lit ? theme.accentSoft : "transparent"} />
             <text textAnchor="end" fontSize={12} fill={theme.ink} style={FIGURES}>
               {shown}
@@ -798,7 +804,8 @@ export function StatementFlow(props: StatementFlowProps) {
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const editable = onBookChange !== undefined && !props.staticRender;
-  const layout = cachedLayout(book, at, maxWidth, footColumns);
+  const rowH = touchRow(ROW_H, props.targetSize);
+  const layout = cachedLayout(book, at, maxWidth, footColumns, rowH);
   const container = useRef<HTMLDivElement>(null);
   const focus = useFocusKeeper(container);
 
@@ -830,8 +837,8 @@ export function StatementFlow(props: StatementFlowProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(at, maxWidth, footColumns, showDiagnostics, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
-    [at, maxWidth, footColumns, showDiagnostics, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(at, maxWidth, footColumns, rowH, showDiagnostics, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
+    [at, maxWidth, footColumns, rowH, showDiagnostics, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<FlowState>(() => ({ book, highlight: store.value }), [book, store.value]);
 
@@ -858,6 +865,8 @@ export function StatementFlow(props: StatementFlowProps) {
       theme={theme}
       singlePointerDrags={singlePointerDrags}
       touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      stepSize={props.targetSize}
       onAbort={() => report("idle")}
       handlers={handlers}
       containerRef={container}

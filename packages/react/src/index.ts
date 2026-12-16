@@ -7,7 +7,7 @@ export type { Highlight, HighlightStore } from "./highlight.js";
 export { TAccount, postingId, reclassify, tAccountId } from "./TAccount.js";
 export type { TAccountProps } from "./TAccount.js";
 export { staticSvg } from "./visual.js";
-export type { InteractionProps, StaticProps, VisualProps } from "./visual.js";
+export type { InteractionProps, StaticProps, TapTarget, VisualProps } from "./visual.js";
 export { PostingBoard } from "./PostingBoard.js";
 export type { BoardValue, DraftCard, PostingBoardProps } from "./PostingBoard.js";
 export { StatementFlow, scrubTarget, statementAmountId, withStatementAmount } from "./StatementFlow.js";
