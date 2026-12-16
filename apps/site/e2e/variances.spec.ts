@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, mouseDrag } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/variances.expected.json", import.meta.url), "utf8"));
 const summit = expected.cases[0];
@@ -90,6 +90,27 @@ test.describe("variance analysis", () => {
     // Efficiency is (AH - 11,400) x 22: whole dollars, shown with cents when the new pay has them.
     const efficiency = `Efficiency ${letters((hours - 11_400n) * 2_200n)}`;
     await expect(gap(page, "labor-0", "quantity")).toHaveText(m[2]!.includes(".") ? efficiency.replace(" U", ".00 U") : efficiency);
+    expect(errors).toEqual([]);
+  });
+
+  test("a corner ends where the drag ends, however many pointer events it takes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openVisuals(page);
+    const before = await text(page);
+    for (const [handle, line] of [["labor-0", /actual labor "Sewing" .*/], ["materials-0", /actual materials "Nylon" .*/]] as const) {
+      const seen: string[] = [];
+      for (const steps of [1, 5, 20, 60]) {
+        await page.evaluate((t) => window.__variances.setText(t), before);
+        await steady(corner(page, handle));
+        const from = await center(corner(page, handle));
+        await dragInSteps(page, from, { x: from.x + 40, y: from.y - 30 }, steps);
+        await steady(corner(page, handle));
+        seen.push(line.exec(await text(page))![0]);
+      }
+      expect(new Set(seen).size, seen.join(" / ")).toBe(1);
+      expect(seen[0]).not.toBe(line.exec(before)![0]);
+    }
     expect(errors).toEqual([]);
   });
 

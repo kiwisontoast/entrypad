@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { center, mouseDrag } from "./helpers.js";
+import type { Locator, Page } from "@playwright/test";
+import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/budgets.expected.json", import.meta.url), "utf8"));
 const hilltop = expected.budgets[0];
@@ -21,6 +21,25 @@ const handle = (page: Page, name: string) => page.locator(`#budget [data-entrypa
 const block = (text: string, name: string) => text.slice(text.indexOf(`budget "${name}"`), text.indexOf("show budget", text.indexOf(`budget "${name}"`)));
 const salesOf = (text: string) => /sales ([\d, ]+?) next/.exec(block(text, "Hilltop Trainers 2027"))![1]!.split(" ").map((n) => Number(n.replace(/,/g, "")));
 const units = (n: number) => n.toLocaleString("en-US");
+
+/**
+ * The same drag made in 1, 5, 20 and 60 pointer moves, each from the text as
+ * it was, giving what `read` finds in the text after each: where a drag ends
+ * should decide what it writes, not how many pointer events it took.
+ */
+async function sameDragInSteps(page: Page, grab: () => Locator, by: { x: number; y: number }, read: (text: string) => string): Promise<string[]> {
+  const before = await budgetText(page);
+  const seen: string[] = [];
+  for (const steps of [1, 5, 20, 60]) {
+    await page.evaluate((t) => window.__budgets.setText(t), before);
+    await steady(grab());
+    const from = await center(grab());
+    await dragInSteps(page, from, { x: from.x + by.x, y: from.y + by.y }, steps);
+    await steady(grab());
+    seen.push(read(await budgetText(page)));
+  }
+  return seen;
+}
 
 test.describe("master budget", () => {
   test.use({ viewport: { width: 1280, height: 1100 } });
@@ -82,6 +101,16 @@ test.describe("master budget", () => {
     const from = await center(handle(page, "minimum").locator("rect").nth(1));
     await mouseDrag(page, from, { x: from.x, y: from.y + 20 });
     await expect.poll(async () => Number(/minimum-cash ([\d,]+)/.exec(await budgetText(page))![1]!.replace(/,/g, ""))).toBeLessThan(16_000);
+  });
+
+  test("a quarter's sales and the minimum cash line end where the drag ends, however many pointer events it takes", async ({ page }) => {
+    await openVisuals(page);
+    const sales = await sameDragInSteps(page, () => page.locator("#mb-sales-1 rect").nth(1), { x: 0, y: -30 }, (t) => units(salesOf(t)[1]!));
+    expect(new Set(sales).size, sales.join(", ")).toBe(1);
+    expect(sales[0]).not.toBe("1,200");
+    const minimum = await sameDragInSteps(page, () => handle(page, "minimum").locator("rect").nth(1), { x: 0, y: -20 }, (t) => /minimum-cash ([\d,]+)/.exec(t)![1]!);
+    expect(new Set(minimum).size, minimum.join(", ")).toBe(1);
+    expect(minimum[0]).not.toBe("15,000");
   });
 
   test("opens a schedule to show every line, and lights up the figures a figure comes from and feeds", async ({ page }) => {
@@ -147,5 +176,14 @@ test.describe("flexible budget", () => {
     const from = await center(actual.locator("rect").nth(1));
     await mouseDrag(page, from, { x: from.x + 40, y: from.y });
     await expect.poll(async () => Number(/actual ([\d,]+) revenue/.exec(await budgetText(page))![1]!.replace(/,/g, ""))).toBeGreaterThan(10_410);
+  });
+
+  test("the actual activity ends where the drag ends, however many pointer events it takes", async ({ page }) => {
+    await openVisuals(page);
+    await page.locator("#flexible-budget").evaluate((el) => el.scrollIntoView());
+    const marker = () => page.locator('#flexible-budget [data-entrypad-handle="actual"]').first().locator("rect").nth(1);
+    const actual = await sameDragInSteps(page, marker, { x: 40, y: 0 }, (t) => /actual ([\d,]+) revenue/.exec(t)![1]!);
+    expect(new Set(actual).size, actual.join(", ")).toBe(1);
+    expect(actual[0]).not.toBe("10,400");
   });
 });

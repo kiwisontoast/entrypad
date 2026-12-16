@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, mouseDrag } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/jobs.expected.json", import.meta.url), "utf8")) as {
   cases: { slug: string; jobs: { number: string; cost: string; status: string }[]; atEnd: Record<string, string>; actual: string }[];
@@ -99,6 +99,41 @@ test.describe("job cost flow", () => {
     const wip = await center(head(page, 0));
     await mouseDrag(page, back, { x: wip.x, y: back.y });
     await expect.poll(() => text(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("a card and the rate handle end where the drag ends, however many pointer events it takes", async ({ page }) => {
+    const errors = await openJobs(page);
+    const before = await text(page);
+    const same = async (grab: () => ReturnType<Page["locator"]>, to: (from: { x: number; y: number }) => Promise<{ x: number; y: number }>, read: (t: string) => string) => {
+      const seen: string[] = [];
+      for (const steps of [1, 5, 20, 60]) {
+        await page.evaluate((t) => window.__jobs.setText(t), before);
+        await page.waitForFunction(() => window.__jobs.status() === "idle");
+        await steady(grab());
+        const from = await center(grab());
+        await dragInSteps(page, from, await to(from), steps);
+        await page.waitForFunction(() => window.__jobs.status() === "idle");
+        await steady(grab());
+        seen.push(read(await text(page)));
+      }
+      return seen;
+    };
+    // J-303 from Work in Process to Finished Goods.
+    const j303 = await same(
+      () => card(page, 2),
+      async (from) => ({ x: (await center(head(page, 1))).x, y: from.y }),
+      (t) => t.slice(t.indexOf('job "J-303"')).split("\n\n")[0]!,
+    );
+    expect(new Set(j303).size, j303.join(" / ")).toBe(1);
+    expect(j303[0]).toContain("Mar 31  finished");
+    const rates = await same(
+      () => rate(page),
+      async (from) => ({ x: from.x + 40, y: from.y }),
+      (t) => /overhead-rate .*/.exec(t)![0],
+    );
+    expect(new Set(rates).size, rates.join(" / ")).toBe(1);
+    expect(rates[0]).not.toBe(/overhead-rate .*/.exec(before)![0]);
     expect(errors).toEqual([]);
   });
 
