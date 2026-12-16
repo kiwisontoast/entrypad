@@ -20,8 +20,8 @@
  * recognition for the contracts), and every entry that records a lease, the
  * bond, deferred tax or a contract is written from those schedules, so the
  * pack's checks should find nothing to say. The statements are worked out
- * here with plain sums on integer cents, from each transaction's activity
- * as an accountant would classify it under ASC 230: lease payments on the
+ * here with plain sums on integer cents, from the activity this file gives
+ * each transaction on the statement of cash flows: lease payments on the
  * operating lease and the interest part of the finance lease are operating,
  * the finance lease's principal is financing, and a lease commencement is a
  * noncash activity, disclosed at the lease liability.
