@@ -20,7 +20,7 @@
  * rate in B1.
  */
 
-interface ProjectSpec {
+export interface ProjectSpec {
   name: string;
   /** Basis points. */
   rate: number;
@@ -247,7 +247,8 @@ export interface ExpectedProject {
   note: string;
 }
 
-function expectedFor(p: ProjectSpec): ExpectedProject {
+/** A project's figures, worked out here; exported so a test can check a project after a change. */
+export function expectedFor(p: ProjectSpec): ExpectedProject {
   const cf = series(p);
   const up = BigInt(10_000 + p.rate);
   const down = 10_000n;

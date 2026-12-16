@@ -98,3 +98,12 @@ export function nextFrames(page: Page, n = 2): Promise<void> {
     n,
   );
 }
+
+/** A mouse drag that reaches its end in exactly `steps` pointer moves, to check that only where a drag ends decides what it does. */
+export async function dragInSteps(page: Page, from: Point, to: Point, steps: number): Promise<void> {
+  assertOnScreen(page, from, to);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.up();
+}

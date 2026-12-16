@@ -936,6 +936,15 @@ export interface CopperlineSample {
   expected: CopperlineExpected;
 }
 
+/**
+ * The instruments as the other generators take them, and the deferred tax
+ * case worked from the year's entries, so a test can work out what each
+ * schedule becomes when one of its values changes.
+ */
+export function copperlineInstruments(): { leases: LeaseSpec[]; bond: BondSpec; contracts: ContractSpec[]; taxCase: CaseSpec } {
+  return { leases: [WORKSHOP, TRUCK], bond: BOND, contracts: CONTRACTS.map((c) => c.spec), taxCase: build().taxCase };
+}
+
 export function copperlineSample(): CopperlineSample {
   const built = build();
   return { slug: SLUG, text: writeShorthand(built), expected: expectedFor(built) };
