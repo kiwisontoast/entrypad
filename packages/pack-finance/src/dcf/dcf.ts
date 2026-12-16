@@ -237,7 +237,11 @@ export function lossRule(settings: EntrypadSettings): LossRule {
   return { losses: s.losses, limit: s.lossLimit };
 }
 
-/** The base year from the book's statements (decisions 2, 6 and 14). */
+/**
+ * The base year from the book's statements: revenue from the income
+ * statement, working capital from the balance sheet at the book's end, never
+ * scaled up to a year.
+ */
 export function bookBase(book: Book, year: number, settings: EntrypadSettings = defaultSettings()): DcfBase {
   const is = incomeStatement(book);
   const cf = cashFlow(book, "indirect", undefined, settings);

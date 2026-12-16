@@ -137,8 +137,8 @@ function npvFraction(cf: bigint[], up: bigint, down: bigint): [bigint, bigint] {
 const signAtHalves = (cf: bigint[], h: number) => sign(npvFraction(cf, BigInt(20_000 + h), 20_000n)[0]);
 
 /**
- * Every IRR in basis points from -99.99% to 1,000%, ascending (decision
- * 19), by the exact sign of NPV at every whole basis point.
+ * Every IRR in basis points from -99.99% to 1,000%, ascending, by the
+ * exact sign of NPV at every whole basis point.
  */
 function irrsOf(cf: bigint[]): number[] {
   if (cf.every((c) => c === 0n)) return [];

@@ -132,7 +132,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the loan does (Phase 0 rule 2). */
+/** The heading, which only changes when the loan does: a memoised static part, so Dragology doesn't walk it on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return <g ref={outOfTabOrder}>{titleBlock(props)}</g>;
 });
@@ -254,7 +254,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per handle (rule 6: never two different strings); the value is in aria-valuenow and the <title>.
+        // A fixed name per handle, since Dragology mustn't see an attribute change between two strings; the value is in aria-valuenow and the <title>.
         "aria-label": HANDLE_NAMES[handle],
         "aria-valuenow": value,
         "aria-valuemin": min,
@@ -352,7 +352,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
           ))}
           {ticks.map((m, i) => {
             const label = i % labelEvery ? "" : monthLabel(firstMonth + m);
-            // Keeps the last label inside the card; the anchor stays the same (rule 6).
+            // Keeps the last label inside the card; the anchor stays the same, since Dragology mustn't see an attribute change between two strings.
             const room = width - 14 - xAt(m) - label.length * 3;
             return (
               <g id={`loan-x-${i}`} transform={translate(xAt(m), base)}>

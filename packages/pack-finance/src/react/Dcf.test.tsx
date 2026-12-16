@@ -322,7 +322,7 @@ describe("project with a base year already read", () => {
 /**
  * What "÷ base^exp" divides by, as the pack works it: the base read as
  * basis points, and a half power as the whole power over the square root
- * carried to 30 places (decision 8).
+ * carried to 30 places.
  */
 function divisor(base: string, exp: string): Fraction {
   const [whole, frac = ""] = base.split(".");

@@ -514,7 +514,7 @@ interface TitleProps {
   theme: Theme;
 }
 
-/** The heading, which only changes when the model's name or years do (Phase 0 rule 2). */
+/** The heading, which only changes when the model's name or years do: a memoised static part, so Dragology doesn't walk it on every frame. */
 const TitleBlock = memo(function TitleBlock(props: TitleProps) {
   return titleBlock(props);
 });
@@ -613,8 +613,9 @@ function keyed(node: ReactNode): ReactNode {
 }
 
 /**
- * A part of the drawing that Dragology needn't walk: a memoised component
- * (Phase 0 rule 2), drawn again only when one of `deps` changes. Every
+ * A part of the drawing that Dragology needn't walk: a memoised component,
+ * which Dragology neither walks nor blends, drawn again only when one of
+ * `deps` changes. Every
  * value its drawing reads must be among them. While a value is dragged,
  * Dragology then walks only the handles, the two rate lines, the grid's
  * marker and the squiggles, rather than the whole drawing.
@@ -629,7 +630,7 @@ const Part = memo(
 function makeDraggable(o: DrawOptions): Draggable<DState> {
   const { theme, settings } = o;
   const common = [theme, o.interactive, o.editable, o.base];
-  /** A part, inside a group Dragology lifts into its own layer (rule 1). */
+  /** A part, inside a group with an id, which Dragology lifts into its own top-level layer, so nothing in it inherits from a wrapper. */
   const part = (id: string, deps: readonly unknown[], draw: () => ReactNode): Svgx => (
     <g id={id}>{o.frames ? <Part deps={[...common, ...deps]} draw={draw} /> : draw()}</g>
   );
@@ -1294,7 +1295,7 @@ function taxLabel(year: DcfYear, tax: number, narrow: boolean): string {
  * NOPAT lines are named by their signs (an operating loss, no tax on it, a
  * loss carried forward used).
  * The working capital line is
- * labelled by its sign (decision 27): "Increase in working capital" with the
+ * labelled by its sign: "Increase in working capital" with the
  * figure taken away, or "Decrease in working capital" with it added back as
  * a source of cash. When the projected year and the book's base year moved
  * in opposite directions, each gets its own line, so every figure sits under

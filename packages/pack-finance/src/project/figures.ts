@@ -1,6 +1,6 @@
 /**
  * NPV, IRR, payback and discounted payback for a `project` block, worked
- * out exactly (decisions 5 and 11): cash flows are integer cents, rates
+ * out exactly: cash flows are integer cents, rates
  * basis points, every discount factor an exact fraction of BigInts, and
  * each figure is rounded once at the end. Floating point decides nothing.
  */
@@ -112,8 +112,8 @@ export function irrs(flows: readonly TimedFlow[]): number[] {
 }
 
 /**
- * Payback, interpolated within the year it is reached (decisions 11 and
- * 20): with C the cumulative flow, k is the last time C turns non-negative,
+ * Payback, interpolated within the year it is reached: with C the
+ * cumulative flow, k is the last time C turns non-negative,
  * after which it stays non-negative to the end. Payback is
  * (k - 1) + (-C before k) / (flow at k), as an exact fraction of years. A
  * missing year adds nothing to C. It is 0 when C is never negative, and

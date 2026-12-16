@@ -192,7 +192,8 @@ function useAriaMirror(container: RefObject<Element | null>): void {
 }
 
 /**
- * Dragology draws a component (a memoised static part, Phase 0 rule 2)
+ * Dragology draws a component (a memoised static part, which it neither
+ * walks nor blends)
  * through a React portal into a bare <g> it creates. React listens for focus
  * events on every portal container, and Chrome makes an SVG element with
  * focus listeners focusable, so each static part became an empty Tab stop.
