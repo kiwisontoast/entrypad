@@ -74,7 +74,7 @@ describe("docs/managerial.md: standard costs and variances", () => {
     expect(f.standardCostOfOutput).toBe(14_280_000);
     expect(f.materials[0]!.columns.usedActual! + f.labor[0]!.columns.actual + f.overhead!.columns.actual).toBe(14_239_000);
     expect(section).toContain(
-      "Labor efficiency is 1,500, variable overhead spending (410), variable overhead efficiency 300, fixed overhead budget (500), and fixed overhead volume 1,200",
+      "Labour efficiency is 1,500, variable overhead spending (410), variable overhead efficiency 300, fixed overhead budget (500), and fixed overhead volume 1,200",
     );
     expect(section).toContain("Together they come to 410, the standard cost of 142,800 (4,200 kettles at 34.00) less the actual cost of 142,390");
   });
@@ -97,10 +97,10 @@ describe("docs/managerial.md: standard costs and variances", () => {
     expect(f.card.lines.map((l) => l.cents)).toEqual([147, 740, 81, 300]);
     expect([f.card.cents, f.standardCostOfOutput]).toEqual([1_268, 7_393_898]);
     expect(section).toContain(
-      "The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U",
+      "The other variances are clay price 440.00 F, clay quantity 123.90 U, labour rate 700.00 F, labour efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U",
     );
     expect(section).toContain(
-      "The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labor and 22,226.88 of overhead",
+      "The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labour and 22,226.88 of overhead",
     );
   });
 

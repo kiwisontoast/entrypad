@@ -68,7 +68,7 @@ export function renderReference(markdown: string): { body: string; contents: str
 export const offSite = (markdown: string) => markdown.replace(/<!-- not-on-site -->[\s\S]*?<!-- \/not-on-site -->\r?\n?/g, "");
 
 /** Prose only: what the dialect check should read. */
-const prose = (markdown: string) => markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
+export const prose = (markdown: string) => markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
 
 /**
  * Fills a page's `<!--reference:NAME-->` and `<!--contents-->` markers with

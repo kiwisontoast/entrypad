@@ -13,6 +13,8 @@ It can be registered beside the finance pack. Each area is a block: a keyword li
 
 Every figure is worked out exactly. Quantities and amounts per unit are read as exact decimals, rates are held as whole basis points, and each figure shown is rounded once, half up.
 
+The blocks have five visuals, which `show` lines ask for: `show cvp`, `show budget`, `show flexible-budget`, `show job-costs` and `show variances`. The editor reads the blocks, underlines what the checks below find in them, and draws every visual the file has something for, those the `show` lines name first; a drag in the editor is written back into the text. The embed player draws the one its link or the file's first `show` line names. `@entrypad/markdown`, once the visuals are registered with `registerBlockVisuals(managerialVisuals)` from `@entrypad/pack-managerial/react`, and the Obsidian plugin draw the ones the `show` lines name. A drag in any of those three changes only what the reader sees.
+
 ## Cost-volume-profit
 
 A `cvp` block works out where a product breaks even, how many units reach a target profit, and how far sales sit above break-even:
@@ -138,8 +140,8 @@ The budget line gives a name in double quotes, the year, and `by quarter` (Q1 to
 | `price 80` | The selling price per unit, or a price for each period. |
 | `finished-goods ending 20% of next sales opening 200` | Ending finished goods as a share of the next period's sales, or `ending` followed by the units for each period. `opening` is the units on hand at the start of the year (0 if left out). `cost 7,000` gives the opening units' cost when it differs from the budget's unit cost, and `closing 220` sets the last period's ending units instead of a share of `next`. |
 | `material "Steel" 4 lb per unit at 2.50 ending 10% of next needs opening 440 closing 460` | A direct material: the quantity in each unit made, a word for its unit (which can be left out), its price, its ending inventory as a share of the next period's needs (or `ending` followed by a quantity for each period), the quantity on hand at the start, and the last period's ending quantity, which a share of next needs requires. |
-| `labor 0.5 hours per unit at 24` | Direct labor hours for each unit made, and the rate per hour. |
-| `overhead 6 per labor-hour fixed 15,000 depreciation 4,000` | Variable overhead per direct labor hour (or `per unit` made), fixed overhead for each period, and how much of the fixed overhead is depreciation, which isn't paid in cash. |
+| `labor 0.5 hours per unit at 24` | Direct labour hours for each unit made, and the rate per hour. |
+| `overhead 6 per labor-hour fixed 15,000 depreciation 4,000` | Variable overhead per direct labour hour (or `per unit` made), fixed overhead for each period, and how much of the fixed overhead is depreciation, which isn't paid in cash. |
 | `selling 3 per unit fixed 12,000 depreciation 1,000` | Selling and administrative expenses: a variable part per unit sold (or a share of sales, as in `selling 5% of sales`), a fixed part for each period, and its depreciation. |
 | `collections 60% 40%` | The share of each period's sales collected in that period, the next, and so on. Without it, every sale is collected in the period it is made. |
 | `purchases-paid 50% 50%` | The same for purchases of materials. |
@@ -158,11 +160,11 @@ The schedules follow one another, each starting from the figures of those before
 1. Sales are units sold times the price: 432,000 for Hilltop's year.
 2. Each period produces what it sells, plus its ending finished goods target, less what it starts with. A target given as a share of next period's sales is rounded up to a whole unit (`budget.wholeUnits`). Hilltop's Q1 target is 20% of 1,200, so Q1 makes 1,000 + 240 - 200 = 1,040 units, and the year 5,420.
 3. A material is bought for what production needs, plus its ending target, less its opening inventory, at the material's price. Quantities are never rounded. Hilltop buys 21,700 lb of steel for 54,250.
-4. Direct labor is the hours for the units made, at the rate. Hilltop's 2,710 hours cost 65,040.
-5. Manufacturing overhead is the variable rate on labor hours (or units made) plus the fixed amount, all of it paid in the period except depreciation. Hilltop's overhead is 76,260, of which 60,260 is paid in cash.
+4. Direct labour is the hours for the units made, at the rate. Hilltop's 2,710 hours cost 65,040.
+5. Manufacturing overhead is the variable rate on labour hours (or units made) plus the fixed amount, all of it paid in the period except depreciation. Hilltop's overhead is 76,260, of which 60,260 is paid in cash.
 6. Selling and administrative expenses work the same way, on units sold or on sales. Hilltop's are 64,200.
 7. Each period's sales are collected, and its purchases paid, over that period and those after it by the rates given. Opening receivables are collected and opening payables paid in the first period. What the rates leave over at the end of the year stays in receivables or payables.
-8. In the cash budget, opening cash plus collections, less what is paid out (materials, labor, overhead and selling costs paid in cash, equipment, dividends and income tax), gives the period's excess or deficiency of cash. Financing comes next, and then the ending cash, which opens the next period.
+8. In the cash budget, opening cash plus collections, less what is paid out (materials, labour, overhead and selling costs paid in cash, equipment, dividends and income tax), gives the period's excess or deficiency of cash. Financing comes next, and then the ending cash, which opens the next period.
 
 Money is shown in whole dollars, which `budget.decimals 2` changes to cents; amounts per unit are always shown to the cent. Every figure is worked out exactly and rounded once, half up. Where a period's figure is made up of several lines (two materials, or variable and fixed overhead), the period's total is rounded once and the lines are made to add up to it, the dollar going to the line whose rounding went furthest the other way. Collections and payments are rounded by the sale or purchase instead: each instalment is rounded on its own, and the last one in the year takes whatever is left of the share due in the year, so a period's sales are collected to the dollar (1,001 of sales collected half and half comes in as 501 and 500), and a period's collections are the sum of its instalments. The year column is the sum of the periods as shown. Each schedule then starts from the figures of those before it as they are shown, so every schedule adds up as printed and the balance sheet balances to the dollar. A spreadsheet that carries unrounded figures from one schedule to the next can end a dollar or two away.
 
@@ -192,9 +194,9 @@ An opening `loan` is treated as drawn at the start of the year, and needs a borr
 
 #### The budgeted income statement and balance sheet
 
-Both are for the year. By default units are costed by absorption costing: overhead is applied at a predetermined rate, the year's overhead over the year's direct labor hours (or units made, when overhead is budgeted per unit), so the year's applied overhead is exactly its budgeted overhead. Hilltop's rate is 76,260 / 2,710 = 28.14 an hour, or 14.07 a unit at half an hour each, so a unit costs 10.00 of steel, 12.00 of labor and 14.07 of overhead: 36.07. Each part is shown to the cent and the parts add up to the total.
+Both are for the year. By default units are costed by absorption costing: overhead is applied at a predetermined rate, the year's overhead over the year's direct labour hours (or units made, when overhead is budgeted per unit), so the year's applied overhead is exactly its budgeted overhead. Hilltop's rate is 76,260 / 2,710 = 28.14 an hour, or 14.07 a unit at half an hour each, so a unit costs 10.00 of steel, 12.00 of labour and 14.07 of overhead: 36.07. Each part is shown to the cent and the parts add up to the total.
 
-Cost of goods sold is opening finished goods, plus the cost of goods manufactured (materials used, labor and overhead for the year), less ending finished goods. Finished goods are valued at the unit cost, or at `cost` for the opening units when it is given. For Hilltop that is 7,214 + 195,500 - 7,935 = 194,779, leaving a gross margin of 237,221. After selling and administrative expenses of 64,200, interest of 480 and income tax of 43,135 (25% of 172,541), net income is 129,406.
+Cost of goods sold is opening finished goods, plus the cost of goods manufactured (materials used, labour and overhead for the year), less ending finished goods. Finished goods are valued at the unit cost, or at `cost` for the opening units when it is given. For Hilltop that is 7,214 + 195,500 - 7,935 = 194,779, leaving a gross margin of 237,221. After selling and administrative expenses of 64,200, interest of 480 and income tax of 43,135 (25% of 172,541), net income is 129,406.
 
 Income tax is the rate on the year's income before taxes, and nothing when there is a loss. It is paid only as `tax-payments` says; the rest is income tax payable at the end of the year.
 
@@ -209,7 +211,7 @@ The balance sheet is the year's last ending cash, the receivables and payables t
 | Property and equipment, net | 200,000 | | |
 | Total assets | 371,460 | Total liabilities and stockholders' equity | 371,460 |
 
-`set budget.costing variable` costs units by variable costing instead. Inventory then carries only materials, labor and variable overhead (25.00 a unit for Hilltop), fixed overhead is an expense of the year, and the income statement takes the contribution format: sales, variable cost of goods sold and variable selling expenses give the contribution margin (280,800), and fixed overhead and fixed selling expenses come off it. Hilltop's operating income is 172,800, which is 221 less than under absorption costing: the 20 more units in finished goods at the end of the year than at the start carry 20 x 30,000 / 2,710 = 221.40 of fixed overhead forward under absorption costing. Opening finished goods are valued at the variable unit cost, since a `cost` written for them is an absorption cost.
+`set budget.costing variable` costs units by variable costing instead. Inventory then carries only materials, labour and variable overhead (25.00 a unit for Hilltop), fixed overhead is an expense of the year, and the income statement takes the contribution format: sales, variable cost of goods sold and variable selling expenses give the contribution margin (280,800), and fixed overhead and fixed selling expenses come off it. Hilltop's operating income is 172,800, which is 221 less than under absorption costing: the 20 more units in finished goods at the end of the year than at the start carry 20 x 30,000 / 2,710 = 221.40 of fixed overhead forward under absorption costing. Opening finished goods are valued at the variable unit cost, since a `cost` written for them is an absorption cost.
 
 #### Checks
 
@@ -281,7 +283,7 @@ A flexible budget needs `levels`, or `planned` and `actual` lines, or both. At e
 | Fixed costs | 100,000 | 100,000 | 100,000 |
 | Operating income | 197,000 | 230,000 | 263,000 |
 
-With `planned` and `actual` lines the visual adds a performance report. The planning budget is the budget at the planned activity, the flexible budget is the budget at the actual activity, and beside them are the actual results. Activity variances are the flexible budget less the planning budget: what the change in activity alone should have done. Revenue and spending variances are the actual results less the flexible budget: how well revenue and costs were managed at the activity reached. Each variance is shown as an amount with F (favorable) when it raises operating income or U (unfavorable) when it lowers it, so a cost above its flexible budget is unfavorable and revenue above it favorable. The report lists each cost on one row, as written, with its whole formula: a cost with both a per-unit and a fixed part has one actual amount, so it is compared whole, and only the levels split it. A cost with no `actual` line shows no variance, and then the report's total costs and operating income have no actual figure either.
+With `planned` and `actual` lines the visual adds a performance report. The planning budget is the budget at the planned activity, the flexible budget is the budget at the actual activity, and beside them are the actual results. Activity variances are the flexible budget less the planning budget: what the change in activity alone should have done. Revenue and spending variances are the actual results less the flexible budget: how well revenue and costs were managed at the activity reached. Each variance is shown as an amount with F (favourable) when it raises operating income or U (unfavourable) when it lowers it, so a cost above its flexible budget is unfavourable and revenue above it favourable. The report lists each cost on one row, as written, with its whole formula: a cost with both a per-unit and a fixed part has one actual amount, so it is compared whole, and only the levels split it. A cost with no `actual` line shows no variance, and then the report's total costs and operating income have no actual figure either.
 
 At 10,400 units Hilltop's flexible budget earns 243,200, against an actual 238,580:
 
@@ -303,7 +305,7 @@ The activity variance on operating income is the 400 extra units at a contributi
 
 ## Job costing
 
-Job costing keeps a cost sheet for each job alongside the book. An `overhead-rate` block sets the plant-wide predetermined overhead rate, and each `job` block is one job's cost sheet: the materials requisitioned for it, its direct labor, and the dates it was finished and sold. The pack works out the overhead applied to each job, what each job has cost, and which account it sits in on any date. The book keeps the control accounts, Work in Process, Finished Goods and Manufacturing Overhead, and the job cost sheets are the subsidiary record behind them.
+Job costing keeps a cost sheet for each job alongside the book. An `overhead-rate` block sets the plant-wide predetermined overhead rate, and each `job` block is one job's cost sheet: the materials requisitioned for it, its direct labour, and the dates it was finished and sold. The pack works out the overhead applied to each job, what each job has cost, and which account it sits in on any date. The book keeps the control accounts, Work in Process, Finished Goods and Manufacturing Overhead, and the job cost sheets are the subsidiary record behind them.
 
 ```entrypad
 book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31
@@ -329,9 +331,9 @@ job "J-303" "Library shelving"
 show job-costs
 ```
 
-The rate is $480,000 over 16,000 labor hours, $30.00 an hour, so each job's labor line applies $30.00 for each of its hours:
+The rate is $480,000 over 16,000 labour hours, $30.00 an hour, so each job's `labor` line applies $30.00 for each of its hours:
 
-| Job | Materials | Labor | Applied overhead | Cost | At 31 March |
+| Job | Materials | Labour | Applied overhead | Cost | At 31 March |
 | --- | --- | --- | --- | --- | --- |
 | J-301 | 10,500.00 | 6,000.00 | 7,200.00 | 23,700.00 | Sold |
 | J-302 | 5,200.00 | 4,400.00 | 5,280.00 | 14,880.00 | Finished |
@@ -346,10 +348,10 @@ One `overhead-rate` block per file sets the rate every job uses. Its name is in 
 | Form | Example | The rate |
 | --- | --- | --- |
 | `<amount> per labor-hour` or `per machine-hour` | `overhead-rate "Shop" 33.50 per machine-hour` | An amount per hour, to four decimal places at most, with or without `$` |
-| `<rate> of labor-cost` | `overhead-rate "Signs" 150% of labor-cost` | A share of direct labor cost, to a hundredth of a percent |
+| `<rate> of labor-cost` | `overhead-rate "Signs" 150% of labor-cost` | A share of direct labour cost, to a hundredth of a percent |
 | `estimated <amount> over <quantity> labor-hours`, `machine-hours`, or `over <amount> labor-cost` | `overhead-rate "Plant" estimated 250,000 over 7,500 machine-hours` | Estimated overhead over the estimated base |
 
-An estimated rate is kept as the exact fraction, so $250,000 over 7,500 machine hours is $33.333... an hour, not $33.33, and is shown to the cent per hour ($33.33). A rate on labor cost is shown to a hundredth of a percent.
+An estimated rate is kept as the exact fraction, so $250,000 over 7,500 machine hours is $33.333... an hour, not $33.33, and is shown to the cent per hour ($33.33). A rate on labour cost is shown to a hundredth of a percent.
 
 The implied entries (below) post to the pack's accounts and core's: Raw Materials, Wages Payable, Work in Process, Manufacturing Overhead, Finished Goods, Cost of Goods Sold, Accounts Receivable and Sales Revenue. Lines under the `overhead-rate` line can name others, each once:
 
@@ -370,7 +372,7 @@ A `job` line gives the job's number in double quotes and, optionally, a descript
 | Line | What it records |
 | --- | --- |
 | `<date> materials <amount>` | Direct materials requisitioned for the job. |
-| `<date> labor <amount> [hours <quantity>]` | Direct labor. The hours are needed when the rate is per labor hour: without them the line applies no overhead, and the `job-no-hours` hint says so. |
+| `<date> labor <amount> [hours <quantity>]` | Direct labour. The hours are needed when the rate is per labour hour: without them the line applies no overhead, and the `job-no-hours` hint says so. |
 | `<date> machine-hours <quantity>` | Machine time, for a rate per machine hour. |
 | `<date> finished` | The job is finished and moves to Finished Goods. |
 | `<date> sold [for <amount>]` | The job is sold and its cost moves to Cost of Goods Sold. `for` gives the sale price, which adds the sale to the implied entries. |
@@ -380,7 +382,7 @@ The lines are in date order. A job's costs come before its `finished` line, and 
 
 A line that can't be read is flagged, and while any line of a job or of the rate is flagged, nothing is worked out from them, so no figure is drawn from a guess.
 
-A job brought forward from March, on a rate of 150% of labor cost:
+A job brought forward from March, on a rate of 150% of labour cost:
 
 ```entrypad
 book "Brightwater Signs" period 2027-04-01..2027-04-30
@@ -395,7 +397,7 @@ job "S-11" "Storefront sign, Harbor Bakery"
   Apr 15  sold for 18,000
 ```
 
-S-11 cost $4,000.00 in March, and April adds $600.00 of materials, $2,000.00 of labor and $3,000.00 of overhead (150% of $2,000.00), so it is sold at a cost of $9,600.00. Only the $3,000.00 was applied in April.
+S-11 cost $4,000.00 in March, and April adds $600.00 of materials, $2,000.00 of labour and $3,000.00 of overhead (150% of $2,000.00), so it is sold at a cost of $9,600.00. Only the $3,000.00 was applied in April.
 
 A job finished in an earlier period and not yet sold opens in Finished Goods: its `opening` line is followed by a `finished` line dated before the period, the one line that may be.
 
@@ -420,9 +422,9 @@ S-10 opens the month in Finished Goods at $4,000.00, as the book does, and its s
 
 ### Applied overhead and the control totals
 
-Overhead is applied on each line that carries the rate's base: a labor line with hours for a rate per labor hour, a `machine-hours` line for a rate per machine hour, and every labor line for a rate on labor cost. It is the exact rate times the hours (or the labor cost), rounded half up to the cent on that line, since each is a posting. A line without the base applies nothing. Everything else is a sum of those postings, so it is exact in cents.
+Overhead is applied on each line that carries the rate's base: a `labor` line with hours for a rate per labour hour, a `machine-hours` line for a rate per machine hour, and every `labor` line for a rate on labour cost. It is the exact rate times the hours (or the labour cost), rounded half up to the cent on that line, since each is a posting. A line without the base applies nothing. Everything else is a sum of those postings, so it is exact in cents.
 
-On any date a job is in process until its `finished` line, then finished until its `sold` line, then sold. Its cost is its opening cost, plus the materials, labor and overhead on its lines up to that date. The control totals on a date are:
+On any date a job is in process until its `finished` line, then finished until its `sold` line, then sold. Its cost is its opening cost, plus the materials, labour and overhead on its lines up to that date. The control totals on a date are:
 
 - **Work in Process:** the cost of the jobs in process.
 - **Finished Goods:** the cost of the finished jobs not yet sold.
@@ -460,7 +462,7 @@ M-1's 47 hours apply $1,566.67 (1,566.666... rounded up), M-2's 28 hours $933.33
 
 ### Under- or overapplied overhead
 
-Actual overhead is what the book debits to Manufacturing Overhead during its period: indirect materials, indirect labor, utilities, depreciation and the like. Entries tagged `[closing]` and the disposal entry are left out. Actual less applied is underapplied overhead when positive (a debit balance left in the account) and overapplied when negative.
+Actual overhead is what the book debits to Manufacturing Overhead during its period: indirect materials, indirect labour, utilities, depreciation and the like. Entries tagged `[closing]` and the disposal entry are left out. Actual less applied is underapplied overhead when positive (a debit balance left in the account) and overapplied when negative.
 
 What is left is disposed of at the end of the period, on the book's last day, in an entry tagged `[adjusting]`. The `job.disposal` setting chooses how:
 
@@ -478,13 +480,13 @@ The jobs imply the journal entries the book should record. On each date there is
 | Kind | Debit | Credit |
 | --- | --- | --- |
 | Materials | Work in Process | Raw Materials |
-| Labor | Work in Process | Wages Payable |
+| Labour | Work in Process | Wages Payable |
 | Applied overhead | Work in Process | Manufacturing Overhead |
 | Finished | Finished Goods | Work in Process |
 | Sold | Cost of Goods Sold | Finished Goods |
 | Sale (with `for`) | Accounts Receivable | Sales Revenue |
 
-The disposal entry follows on the last day. Cedar & Pine's 27 March has one labor entry of $5,900.00 for J-302 and J-303 together, and one overhead entry of $7,080.00. `jobEntries` in `@entrypad/pack-managerial` lists them.
+The disposal entry follows on the last day. Cedar & Pine's 27 March has one labour entry of $5,900.00 for J-302 and J-303 together, and one overhead entry of $7,080.00. `jobEntries` in `@entrypad/pack-managerial` lists them.
 
 ### Checking the book against the jobs
 
@@ -504,7 +506,7 @@ When the end doesn't agree, the difference is traced back through the dates with
 
 > The book has applied $7,200.00 of overhead by March 27, 2027 (credits to Manufacturing Overhead), but the jobs have applied $14,280.00 (J-301, J-302 and J-303)
 
-The book already has that day's labor entry in Work in Process, so only the second offers the fix, which adds the $7,080.00 overhead entry and clears both.
+The book already has that day's labour entry in Work in Process, so only the second offers the fix, which adds the $7,080.00 overhead entry and clears both.
 
 Nothing is compared when the book has no entries, or while a job or the rate has a line that can't be read.
 
@@ -517,13 +519,13 @@ Two `overhead-rate` blocks in one file, or jobs with none, are flagged `job-no-r
 `show job-costs` draws the `JobCostFlow` visual (from `@entrypad/pack-managerial/react`) at the book's last day. Raw Materials, Work in Process, Finished Goods and Cost of Goods Sold each show the jobs' total beside the book's balance, with the difference when they disagree, and each job is a card in the account it sits in, showing its cost; Enter or a click opens its cost sheet. Manufacturing Overhead is drawn as actual against applied overhead, with what is under- or overapplied and how it is disposed of.
 
 - Dragging a card from Work in Process to Finished Goods adds a `finished` line to the job, and from Finished Goods to Cost of Goods Sold a `sold` line; dragging it back removes the line. A new line is dated the book's latest entry, or the period's last day in a book with no entries, and never before the job's own last line. With a card focused, the right and left arrow keys move it a stage, and Home and End move it back to Work in Process or on to Cost of Goods Sold.
-- The handle on the applied bar changes the rate: dragging it, or the arrow keys, move it by `job.rateStep` dollars an hour or `job.percentStep` of labor cost, ten steps with Shift. A rate written as estimated overhead over an estimated base keeps its base, and the estimated overhead moves instead.
+- The handle on the applied bar changes the rate: dragging it, or the arrow keys, move it by `job.rateStep` dollars an hour or `job.percentStep` of labour cost, ten steps with Shift. A rate written as estimated overhead over an estimated base keeps its base, and the estimated overhead moves instead.
 
 Only the changed line or value is written back to the text. Screen readers get the figures as tables, and the visual fits a phone, where the columns are named WIP, Finished Goods and COGS.
 
 ## Standard costs and variances
 
-A `standard-cost` block holds a standard cost card: what one unit of output should take in materials, labor and overhead, and at what prices. When the block also gives the period's actual output and what was actually bought, used, worked and spent, Entrypad works out every variance from standard.
+A `standard-cost` block holds a standard cost card: what one unit of output should take in materials, labour and overhead, and at what prices. When the block also gives the period's actual output and what was actually bought, used, worked and spent, Entrypad works out every variance from standard.
 
 ```entrypad
 standard-cost "Summit Trail Packs, May 2027" output 9,500
@@ -542,39 +544,39 @@ show variances
 | --- | --- |
 | `standard-cost "<Name>" output <units>` | Starts the block. `output` is the period's actual output. Without it the block is a standard cost card alone, and can have no actual lines. |
 | `materials "<Name>" <quantity> <unit> at <price>` | The standard quantity of a material per unit of output, the unit it is measured in (one word, such as `yards`, `lb` or `kg`) and its standard price per unit. One line per material. |
-| `labor "<Name>" <hours> hours at <rate>` | Standard hours per unit of output and the standard rate per hour. One line per kind of labor. |
+| `labor "<Name>" <hours> hours at <rate>` | Standard hours per unit of output and the standard rate per hour. One line per kind of labour. |
 | `machine <hours> hours` | Standard machine hours per unit of output, for overhead charged on machine hours. |
-| `variable-overhead <rate> per labor-hour` | The standard variable overhead rate, per labor hour (every labor line's hours together), `per machine-hour` or `per unit` of output. |
+| `variable-overhead <rate> per labor-hour` | The standard variable overhead rate, per labour hour (every `labor` line's hours together), `per machine-hour` or `per unit` of output. |
 | `fixed-overhead <amount> over <activity> labor-hours` | Budgeted fixed overhead for the period and the denominator activity it is spread over, in `labor-hours`, `machine-hours` or `units`. The fixed overhead rate is the one over the other. |
 | `actual materials "<Name>" bought <quantity> for <amount> used <quantity>` | What was bought in the period and what it cost (or its price, `bought 25,000 at 6.35`), and how much was used. When nothing was bought, give the price of what was used instead: `used 24,100 at 6.35`. |
 | `actual labor "<Name>" <hours> hours for <amount>` | Hours worked and what they cost, or the rate paid (`11,600 hours at 22.20`). |
 | `actual machine <hours> hours` | Machine hours used. |
 | `actual variable-overhead <amount>`, `actual fixed-overhead <amount>` | The overhead actually incurred. |
 
-Names are in double quotes, and each actual line is matched to its standard by name, without regard to case. Quantities, hours and prices per unit can have up to four decimal places (a standard price of `0.8425` a pound, say), and a price can start with `$`. Amounts are written as in a book. Each line is written once, apart from `materials` and `labor` and their actual lines, which are written once for each name. Lines can come in any order. The block needs at least one `materials` or `labor` line, and an overhead rate on labor or machine hours needs the lines that give those hours.
+Names are in double quotes, and each actual line is matched to its standard by name, without regard to case. Quantities, hours and prices per unit can have up to four decimal places (a standard price of `0.8425` a pound, say), and a price can start with `$`. Amounts are written as in a book. Each line is written once, apart from `materials` and `labor` and their actual lines, which are written once for each name. Lines can come in any order. The block needs at least one `materials` or `labor` line, and an overhead rate on labour or machine hours needs the lines that give those hours.
 
 Like the finance pack's blocks, the keyword starts a block only when a name in double quotes follows it, so a debit such as `Standard-Cost Adjustment 50` written at the first column is still a posting.
 
 ### The standard cost card
 
-Each line of the card is a cost per unit of output: a material's quantity times its price, a labor line's hours times its rate, and each overhead rate times the base for one unit (for overhead on labor hours, the hours of every labor line added together). The fixed overhead rate is the budgeted amount over the denominator activity, kept exact. Summit Trail Packs' card is 16.00 for nylon, 26.40 for sewing, 6.00 for variable overhead and 6.00 for fixed overhead: 54.40 a pack. The standard cost of the 9,500 packs made is 516,800, the output times the exact cost per unit, rounded once.
+Each line of the card is a cost per unit of output: a material's quantity times its price, a `labor` line's hours times its rate, and each overhead rate times the base for one unit (for overhead on labour hours, the hours of every `labor` line added together). The fixed overhead rate is the budgeted amount over the denominator activity, kept exact. Summit Trail Packs' card is 16.00 for nylon, 26.40 for sewing, 6.00 for variable overhead and 6.00 for fixed overhead: 54.40 a pack. The standard cost of the 9,500 packs made is 516,800, the output times the exact cost per unit, rounded once.
 
 ### The variances
 
-Every variance is worked out as cost less standard, so a positive figure raises cost and is unfavourable. With output Q, each material has a standard quantity allowed, SQ (Q times its standard quantity per unit), and a standard price SP; each labor line has standard hours allowed, SH, and a standard rate SR. AQ, AP, AH and AR are the actual quantities, prices, hours and rates. An actual price written as a total (`for 158,750`) is the total over the quantity, kept exact.
+Every variance is worked out as cost less standard, so a positive figure raises cost and is unfavourable. With output Q, each material has a standard quantity allowed, SQ (Q times its standard quantity per unit), and a standard price SP; each `labor` line has standard hours allowed, SH, and a standard rate SR. AQ, AP, AH and AR are the actual quantities, prices, hours and rates. An actual price written as a total (`for 158,750`) is the total over the quantity, kept exact.
 
 | Variance | Worked out as | Summit Trail Packs |
 | --- | --- | --- |
 | Materials price, at purchase | AQ bought × (AP - SP) | 158,750 - 25,000 × 6.40 = 1,250 F |
 | Materials quantity | (AQ used - SQ) × SP | (24,100 - 23,750) × 6.40 = 2,240 U |
-| Labor rate | AH × (AR - SR) | 257,520 - 11,600 × 22 = 2,320 U |
-| Labor efficiency | (AH - SH) × SR | (11,600 - 11,400) × 22 = 4,400 U |
+| Labour rate | AH × (AR - SR) | 257,520 - 11,600 × 22 = 2,320 U |
+| Labour efficiency | (AH - SH) × SR | (11,600 - 11,400) × 22 = 4,400 U |
 | Variable overhead spending | actual variable overhead - actual base × rate | 59,740 - 11,600 × 5 = 1,740 U |
 | Variable overhead efficiency | (actual base - standard base allowed) × rate | (11,600 - 11,400) × 5 = 1,000 U |
 | Fixed overhead budget | actual fixed overhead - budgeted fixed overhead | 61,200 - 60,000 = 1,200 U |
 | Fixed overhead volume | budgeted fixed overhead - standard base allowed × fixed rate | 60,000 - 11,400 × 5 = 3,000 U |
 
-The overhead base is labor hours, machine hours or units, as the overhead line says. With variable overhead charged per unit there is no efficiency variance, since the actual and allowed base are both the output.
+The overhead base is labour hours, machine hours or units, as the overhead line says. With variable overhead charged per unit there is no efficiency variance, since the actual and allowed base are both the output.
 
 A variance that raises operating income (a cost below standard) is favourable. Each is shown as a positive amount marked `F` or `U`, and a variance of zero has no letter. With `set variance.style signed` each is shown instead by its effect on operating income: favourable positive, unfavourable negative and in parentheses.
 
@@ -602,7 +604,7 @@ standard-cost "Ashbrook Kettles" output 4,200
 show variances
 ```
 
-Each variance is shown by its effect on operating income. The steel price variance is (1,680), on the 16,800 kg used at 2.60 (at purchase it would be (1,800), on the 18,000 kg bought). The quantity variance and the labor rate variance are 0. Labor efficiency is 1,500, variable overhead spending (410), variable overhead efficiency 300, fixed overhead budget (500), and fixed overhead volume 1,200, since output was above the denominator activity. Together they come to 410, the standard cost of 142,800 (4,200 kettles at 34.00) less the actual cost of 142,390.
+Each variance is shown by its effect on operating income. The steel price variance is (1,680), on the 16,800 kg used at 2.60 (at purchase it would be (1,800), on the 18,000 kg bought). The quantity variance and the labour rate variance are 0. Labour efficiency is 1,500, variable overhead spending (410), variable overhead efficiency 300, fixed overhead budget (500), and fixed overhead volume 1,200, since output was above the denominator activity. Together they come to 410, the standard cost of 142,800 (4,200 kettles at 34.00) less the actual cost of 142,390.
 
 ### Overhead: four-way, three-way and two-way
 
@@ -614,7 +616,7 @@ The visual sets overhead out in four columns: actual overhead (120,940), the fle
 
 ### Rounding
 
-Each variance is worked out exactly, and the figures shown follow the standard cost entries. Every amount an entry posts is rounded once, to the cent, half up: the actual cost, materials at standard, the standard cost allowed for the output, and overhead applied. A cost element's total variance (a labor line's actual pay less its standard cost allowed, say) is the difference between those two postings, and its two variances are footed to it by largest remainder. With the price variance at purchase the two materials variances don't make one total, so each is the difference between its own two postings: what was paid less the purchase at standard, and the materials used at standard less the standard quantity allowed. In the visual's columns, the middle figure is the actual cost less the first variance as shown, so the columns and variances agree to the cent.
+Each variance is worked out exactly, and the figures shown follow the standard cost entries. Every amount an entry posts is rounded once, to the cent, half up: the actual cost, materials at standard, the standard cost allowed for the output, and overhead applied. A cost element's total variance (a `labor` line's actual pay less its standard cost allowed, say) is the difference between those two postings, and its two variances are footed to it by largest remainder. With the price variance at purchase the two materials variances don't make one total, so each is the difference between its own two postings: what was paid less the purchase at standard, and the materials used at standard less the standard quantity allowed. In the visual's columns, the middle figure is the actual cost less the first variance as shown, so the columns and variances agree to the cent.
 
 Overhead applied is one posting: the standard base allowed times the rates, rounded once, and shared between variable and fixed overhead by largest remainder. Each one's total variance is its actual cost less its share, and its two variances are footed to that. A three-way or two-way variance is the sum of the four-way variances it combines, as shown, so every analysis gives the same under- or overapplied overhead and the same columns. In this block, variable overhead efficiency is 12.5 machine hours at 3.25, which is 40.625:
 
@@ -633,7 +635,7 @@ standard-cost "Lakeview Pottery, mugs" output 5,830
 show variances
 ```
 
-Overhead applied is 1,457.5 standard machine hours at 15.25 (3.25 variable and 12.00 fixed), or 22,226.875, posted as 22,226.88: 4,736.88 of variable overhead and 17,490.00 of fixed. Variable overhead's total variance is 4,869.30 less 4,736.88, or 132.42. Spending is exactly 91.80 U (4,869.30 less 1,470 hours at 3.25), so efficiency is shown as 40.62 U and the two add up. Overhead is underapplied by 282.42. The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U. The card is 1.47, 7.40, 0.81 and 3.00, or 12.68 a mug: the total is 12.6825 rounded once, and the lines are footed to it. The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labor and 22,226.88 of overhead.
+Overhead applied is 1,457.5 standard machine hours at 15.25 (3.25 variable and 12.00 fixed), or 22,226.875, posted as 22,226.88: 4,736.88 of variable overhead and 17,490.00 of fixed. Variable overhead's total variance is 4,869.30 less 4,736.88, or 132.42. Spending is exactly 91.80 U (4,869.30 less 1,470 hours at 3.25), so efficiency is shown as 40.62 U and the two add up. Overhead is underapplied by 282.42. The other variances are clay price 440.00 F, clay quantity 123.90 U, labour rate 700.00 F, labour efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U. The card is 1.47, 7.40, 0.81 and 3.00, or 12.68 a mug: the total is 12.6825 rounded once, and the lines are footed to it. The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labour and 22,226.88 of overhead.
 
 ### Standard cost entries
 
@@ -674,9 +676,9 @@ The last entry closes Manufacturing Overhead to the four overhead variance accou
 
 ### Checks and the visual
 
-A `variance-large` hint flags a variance larger than `variance.flagShare` (10%) of what it is measured against: the standard cost allowed for its cost element (SQ × SP for a material, SH × SR for labor, the standard base allowed times the rate for variable overhead, and fixed overhead applied for the volume variance), or for the fixed overhead budget variance the budgeted fixed overhead. A three-way or two-way variance is measured against all overhead applied. A `variance-missing-actual` hint flags a standard line with no actual line in a block that has an output, since its variances can't be worked out. Overhead is analysed only when every overhead line has its actual figures, including the hours its rate is charged on.
+A `variance-large` hint flags a variance larger than `variance.flagShare` (10%) of what it is measured against: the standard cost allowed for its cost element (SQ × SP for a material, SH × SR for labour, the standard base allowed times the rate for variable overhead, and fixed overhead applied for the volume variance), or for the fixed overhead budget variance the budgeted fixed overhead. A three-way or two-way variance is measured against all overhead applied. A `variance-missing-actual` hint flags a standard line with no actual line in a block that has an output, since its variances can't be worked out. Overhead is analysed only when every overhead line has its actual figures, including the hours its rate is charged on.
 
-`show variances` draws the `VarianceAnalysis` visual for the block above it, or for the block its option names, as in `show variances: Lakeview Pottery, mugs`. For each material and labor line it draws the price and quantity diagram: the standard cost (SP by SQ) inside the actual one (AP by AQ), with the price and quantity variances as the strips between them, and the column layout underneath. Drag the corner of the actual rectangle, or focus it and use the arrow keys, to change the actual quantity (Left and Right, by `variance.quantityStep`) and the actual price or rate (Up and Down, by `variance.priceStep`); Shift moves ten steps. A drag rewrites only the values it changes in the block's text. Below the lines come overhead in columns and the standard cost card, and a button under the drawing lists the standard cost entries and copies them as shorthand.
+`show variances` draws the `VarianceAnalysis` visual for the block above it, or for the block its option names, as in `show variances: Lakeview Pottery, mugs`. For each `materials` and `labor` line it draws the price and quantity diagram: the standard cost (SP by SQ) inside the actual one (AP by AQ), with the price and quantity variances as the strips between them, and the column layout underneath. Drag the corner of the actual rectangle, or focus it and use the arrow keys, to change the actual quantity (Left and Right, by `variance.quantityStep`) and the actual price or rate (Up and Down, by `variance.priceStep`); Shift moves ten steps. A drag rewrites only the values it changes in the block's text. Below the lines come overhead in columns and the standard cost card, and a button under the drawing lists the standard cost entries and copies them as shorthand.
 
 ## Settings
 
@@ -694,7 +696,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `budget.decimals` | `0` | Rounds money in master and flexible budgets to whole dollars (`0`) or keeps cents (`2`). Amounts per unit are always shown to the cent. |
 | `budget.costing` | `absorption` | How the budgeted income statement costs units: `absorption` applies overhead at the year's predetermined rate and shows a gross margin; `variable` keeps only variable manufacturing costs in inventory, expenses fixed overhead and shows a contribution margin. |
 | `budget.interest` | `each-period` | How the line of credit charges interest: `each-period` pays it every period on the balance outstanding during it; `with-repayment` pays simple interest with each repayment, from the start of the period it was borrowed to the end of the period it is repaid, and accrues interest on what is still owed at year end. |
-| `budget.wholeUnits` | `on` | Rounds ending finished goods targets up to whole units. Material quantities and labor hours are always exact. |
+| `budget.wholeUnits` | `on` | Rounds ending finished goods targets up to whole units. Material quantities and labour hours are always exact. |
 | `budget.repayInMultiples` | `on` | Repays the line of credit in multiples of the borrow line's `multiple`; `off` repays any amount the cash above the minimum allows. The whole balance can always be repaid. |
 | `budget.unitStep` | `10` | How many units a period's sales bar, or a flexible budget's actual activity, moves for each arrow key press: `1`, `10`, `50` or `100`. |
 | `budget.cashStep` | `1,000` | How many dollars the minimum cash line moves for each arrow key press: `100`, `500`, `1,000` or `5,000`. |
@@ -702,13 +704,13 @@ These settings can be written in a file with `set`, like the core settings in th
 | `job.prorateBasis` | `applied-overhead` | What prorated overhead is shared in proportion to: `applied-overhead`, the overhead applied during the period in each ending balance; or `ending-balances`, the balances themselves. |
 | `job.materialShare` | `5%` | While overhead is closed to cost of goods sold, a hint suggests prorating when the amount is more than this share of the overhead applied: `1%`, `2%`, `5%` or `10%`. |
 | `job.rateStep` | `0.25` | How far an overhead rate per hour moves, in dollars, for each arrow key press or drag step: `0.01`, `0.05`, `0.10`, `0.25`, `0.50` or `1.00`. |
-| `job.percentStep` | `5%` | How far an overhead rate on labor cost moves for each arrow key press or drag step: `1%`, `5%` or `10%`. |
-| `variance.materialsPrice` | `purchase` | Work out the materials price variance on the quantity bought (`purchase`) or on the quantity used (`use`) |
-| `variance.style` | `letters` | Show variances as amounts marked F or U (`letters`), or signed by their effect on operating income (`signed`) |
-| `variance.overheadAnalysis` | `four` | Analyse overhead `four`, `three` or `two` ways |
-| `variance.flagShare` | `10%` | A variance larger than this share of its element's standard cost gets a hint: `2%`, `5%`, `10%` or `20%` |
-| `variance.priceStep` | `0.01` | How far an actual price or rate moves per Up or Down key press, in dollars, and the steps a drag snaps to: `0.01`, `0.05`, `0.10` or `0.25` |
-| `variance.quantityStep` | `10` | How far an actual quantity or number of hours moves per Left or Right key press, and the steps a drag snaps to: `1`, `10`, `100` or `1,000` |
+| `job.percentStep` | `5%` | How far an overhead rate on labour cost moves for each arrow key press or drag step: `1%`, `5%` or `10%`. |
+| `variance.materialsPrice` | `purchase` | Works out the materials price variance on the quantity bought (`purchase`) or on the quantity used (`use`). |
+| `variance.style` | `letters` | Shows variances as amounts marked F or U (`letters`), or signed by their effect on operating income (`signed`). |
+| `variance.overheadAnalysis` | `four` | Analyses overhead `four`, `three` or `two` ways. |
+| `variance.flagShare` | `10%` | A variance larger than this share of its element's standard cost gets a hint: `2%`, `5%`, `10%` or `20%`. |
+| `variance.priceStep` | `0.01` | How far an actual price or rate moves per Up or Down key press, in dollars, and the steps a drag snaps to: `0.01`, `0.05`, `0.10` or `0.25`. |
+| `variance.quantityStep` | `10` | How far an actual quantity or number of hours moves per Left or Right key press, and the steps a drag snaps to: `1`, `10`, `100` or `1,000`. |
 
 ## Checks
 
@@ -724,14 +726,14 @@ These settings can be written in a file with `set`, like the core settings in th
 | `budget-negative-production` | warning | A period's production, or a material's purchases, come out negative: opening inventory is more than the period needs. |
 | `budget-below-minimum` | warning | With no `borrow` line, a period's cash ends below `minimum-cash`, or below zero when the budget has no minimum. |
 | `budget-loan-outstanding` | hint | The line of credit isn't repaid by the end of the year. |
-| `job-wip-mismatch` | warning | Work in Process in the book differs from the cost of the jobs in process, on the first date it does. |
-| `job-finished-goods-mismatch` | warning | Finished Goods in the book differs from the cost of the finished jobs not yet sold, on the first date it does. |
-| `job-applied-mismatch` | warning | The overhead the book has applied (credits to Manufacturing Overhead) differs from the jobs' applied overhead, on the first date it does. |
+| `job-wip-mismatch` | warning | Work in Process in the book differs from the cost of the jobs in process, at the opening or at the end of the period. The finding sits on the date the difference arose. |
+| `job-finished-goods-mismatch` | warning | Finished Goods in the book differs from the cost of the finished jobs not yet sold, at the opening or at the end of the period. The finding sits on the date the difference arose. |
+| `job-applied-mismatch` | warning | The overhead the book has applied (credits to Manufacturing Overhead) differs from the jobs' applied overhead at the end of the period. The finding sits on the date the difference arose. |
 | `job-overhead-open` | hint | Manufacturing Overhead has a balance at the end of the book's period. The fix adds the disposal entry. |
 | `job-misapplied-share` | hint | Under- or overapplied overhead is more than `job.materialShare` of the overhead applied while it is closed to cost of goods sold, so prorating may state inventory more fairly. |
 | `job-no-rate` | error | A file has jobs but no `overhead-rate` block, or more than one `overhead-rate` block. |
-| `job-no-hours` | hint | A labor line has no hours while the rate is per labor hour, so it applies no overhead. |
-| `variance-large` | hint | A variance larger than `variance.flagShare` of the standard cost allowed for its cost element, or for the fixed overhead budget variance of budgeted fixed overhead |
-| `variance-missing-actual` | hint | A standard line with no actual line, so its variances aren't shown |
+| `job-no-hours` | hint | A `labor` line has no hours while the rate is per labour hour, so it applies no overhead. |
+| `variance-large` | hint | A variance larger than `variance.flagShare` of the standard cost allowed for its cost element, or for the fixed overhead budget variance of budgeted fixed overhead. |
+| `variance-missing-actual` | hint | A standard line with no actual line, so its variances aren't shown. |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.
