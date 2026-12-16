@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { diagnose, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
+import { diagnose, diagnoseModels, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
 import type { Book, Entry, ParseResult } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { jobSamples } from "../../../../examples/jobs.ts";
@@ -72,6 +72,10 @@ describe.each(expected.map((c) => [c.business, c] as const))("%s", (_name, want)
       expect(entry.tags).toEqual(["adjusting"]);
       expect(entry.lines[found[0]!.target.line!]).toMatchObject({ account: "cost-of-goods-sold", side: "cr" });
     }
+  });
+
+  it("follows its jobs, so the reconciliation finds nothing and only the expected hints remain", () => {
+    expect(diagnoseModels(r.models, r.book, r.resolved).map((d) => d.code)).toEqual(want.findings);
   });
 
   it("has the rate and every job's cost and status", () => {

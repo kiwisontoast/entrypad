@@ -465,6 +465,32 @@ The jobs imply the journal entries the book should record. On each date there is
 
 The disposal entry follows on the last day. Cedar & Pine's 27 March has one labor entry of $5,900.00 for J-302 and J-303 together, and one overhead entry of $7,080.00. `jobEntries` in `@entrypad/pack-managerial` lists them.
 
+### Checking the book against the jobs
+
+The book's Work in Process, Finished Goods and Manufacturing Overhead are control accounts, and the job cost sheets must agree with them, as a subsidiary ledger does. For each date with a job line, and for the book's last day, the book's balances after that day's entries are compared with the jobs' control totals:
+
+| Check | The book | The jobs |
+| --- | --- | --- |
+| `job-wip-mismatch` | Work in Process | The cost of the jobs in process |
+| `job-finished-goods-mismatch` | Finished Goods | The cost of the finished jobs not yet sold |
+| `job-applied-mismatch` | Credits to Manufacturing Overhead in the period up to that date | The overhead applied on job lines up to that date |
+
+Opening Work in Process, from the `open` lines and any entries before the period, is compared with the cost the jobs bring forward on their `opening` lines. The book is read by date, not by an entry's place in the file, and the disposal entry is left out of every comparison, since the jobs don't carry it. The disposal entry is the one that posts to Manufacturing Overhead and otherwise only to Work in Process, Finished Goods or Cost of Goods Sold, and is tagged `[adjusting]` or posts to Finished Goods or Cost of Goods Sold. It doesn't matter whether the book records a day's costs in one entry, in one entry per job, or in one entry per kind.
+
+Only the first date each check fails on is reported, with both figures and the jobs that make up the jobs' side, so one missing entry gives one squiggle rather than one on every later date. The squiggle sits on the job lines of that date. If the book has no entry that day posting to the account (for applied overhead, none crediting it), the fix "Add the job entries for March 27, 2027" adds that date's implied entries for the account. Without the Cedar & Pine book's overhead entry of 27 March:
+
+> Work in Process in the book is $14,200.00 after March 27, 2027, but the jobs in process (J-302 and J-303) come to $21,280.00
+
+> The book has applied $7,200.00 of overhead by March 27, 2027 (credits to Manufacturing Overhead), but the jobs have applied $14,280.00 (J-301, J-302 and J-303)
+
+The book already has that day's labor entry in Work in Process, so only the second offers the fix, which adds the $7,080.00 overhead entry and clears both.
+
+Nothing is compared when the book has no entries, or while a job or the rate has a line that can't be read.
+
+At the end of the period, `job-overhead-open` flags a balance left in Manufacturing Overhead, and its fix adds the disposal entry as `job.disposal` says. It stays quiet while `job-applied-mismatch` is reported, since a missing overhead entry leaves a balance that disposing of would hide. While overhead is closed to cost of goods sold, `job-misapplied-share` suggests prorating when the amount is more than `job.materialShare` (5%) of the overhead applied: Cedar & Pine's $720.00 is 5.04% of $14,280.00.
+
+Two `overhead-rate` blocks in one file, or jobs with none, are flagged `job-no-rate`.
+
 ## Standard costs and variances
 
 ## Settings
@@ -507,5 +533,11 @@ These settings can be written in a file with `set`, like the core settings in th
 | `budget-negative-production` | warning | A period's production, or a material's purchases, come out negative: opening inventory is more than the period needs. |
 | `budget-below-minimum` | warning | With no `borrow` line, a period's cash ends below `minimum-cash`, or below zero when the budget has no minimum. |
 | `budget-loan-outstanding` | hint | The line of credit isn't repaid by the end of the year. |
+| `job-wip-mismatch` | warning | Work in Process in the book differs from the cost of the jobs in process, on the first date it does. |
+| `job-finished-goods-mismatch` | warning | Finished Goods in the book differs from the cost of the finished jobs not yet sold, on the first date it does. |
+| `job-applied-mismatch` | warning | The overhead the book has applied (credits to Manufacturing Overhead) differs from the jobs' applied overhead, on the first date it does. |
+| `job-overhead-open` | hint | Manufacturing Overhead has a balance at the end of the book's period. The fix adds the disposal entry. |
+| `job-misapplied-share` | hint | Under- or overapplied overhead is more than `job.materialShare` of the overhead applied while it is closed to cost of goods sold, so prorating may state inventory more fairly. |
+| `job-no-rate` | error | A file has jobs but no `overhead-rate` block, or more than one `overhead-rate` block. |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

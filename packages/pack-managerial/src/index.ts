@@ -54,6 +54,7 @@ export { baseUnit, defaultJobAccounts, formatRate, jobAccountKeys, overheadRateR
 export type { JobAccountKey, JobAccounts, OverheadBase, OverheadRateInputs, RateForm } from "./job/rate.js";
 export { jobReader } from "./job/read.js";
 export type { JobInputs, JobLine, JobLineKind, OpeningCost } from "./job/read.js";
+export { jobRules } from "./job/reconcile.js";
 export { jobSettings } from "./job/settings.js";
 export type { Disposal, JobSettings, ProrateBasis } from "./job/settings.js";
 export { isComplete, isJob, isOverheadRate, jobSetOf } from "./job/show.js";

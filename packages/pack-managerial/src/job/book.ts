@@ -6,19 +6,24 @@
  *
  * The disposal of under- or overapplied overhead is left out wherever the
  * book is compared with the jobs, since the jobs don't carry it (proposed
- * decision 284). A disposal entry is one tagged `[adjusting]` that posts to
- * the overhead account and otherwise only to Cost of Goods Sold, Work in
- * Process or Finished Goods.
+ * decision 284); `isDisposal` says which entry that is.
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Entry } from "@entrypad/core";
 import type { JobAccounts } from "./rate.js";
 
-/** True for the entry that closes or prorates under- or overapplied overhead. */
+/**
+ * True for the entry that closes or prorates under- or overapplied
+ * overhead: one that posts to the overhead account and otherwise only to
+ * Work in Process, Finished Goods or Cost of Goods Sold, and is tagged
+ * `[adjusting]` or touches Finished Goods or Cost of Goods Sold, which
+ * applying overhead never does.
+ */
 export function isDisposal(entry: Entry, accounts: JobAccounts): boolean {
-  if (!entry.tags?.includes("adjusting")) return false;
   const others = new Set([accounts["cost-of-goods-sold"], accounts["work-in-process"], accounts["finished-goods"]]);
-  return entry.lines.some((l) => l.account === accounts.overhead) && entry.lines.every((l) => l.account === accounts.overhead || others.has(l.account));
+  const shape = entry.lines.some((l) => l.account === accounts.overhead) && entry.lines.every((l) => l.account === accounts.overhead || others.has(l.account));
+  const marked = entry.tags?.includes("adjusting") || entry.lines.some((l) => l.account === accounts["cost-of-goods-sold"] || l.account === accounts["finished-goods"]);
+  return shape && !!marked;
 }
 
 /** The book's dated entries within its period (or all of them without one), opening balances and closing entries left out. */
@@ -93,7 +98,9 @@ export const actualOverhead = (book: Book, accounts: JobAccounts) => overheadSid
 /** Overhead the book has applied up to a date: credits to the overhead account in the period, the disposal left out. */
 export const bookApplied = (book: Book, accounts: JobAccounts, upTo: string) => overheadSide(book, accounts, "cr", upTo);
 
-/** True when the book has an entry on the date posting to the account (the disposal aside). */
-export function postsOn(book: Book, account: string, accounts: JobAccounts, date: string): boolean {
-  return book.entries.some((e) => e.date === date && e.id !== OPENING_ENTRY_ID && !isDisposal(e, accounts) && e.lines.some((l) => l.account === account));
+/** True when the book has an entry on the date posting to the account, on either side or only the one given (the disposal aside). */
+export function postsOn(book: Book, account: string, accounts: JobAccounts, date: string, side?: "dr" | "cr"): boolean {
+  return book.entries.some(
+    (e) => e.date === date && e.id !== OPENING_ENTRY_ID && !isDisposal(e, accounts) && e.lines.some((l) => l.account === account && (!side || l.side === side)),
+  );
 }

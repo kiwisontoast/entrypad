@@ -97,6 +97,21 @@ describe("docs/managerial.md: job costing", () => {
     );
   });
 
+  it("quotes the findings the book draws without its overhead entry of 27 March", () => {
+    const text = example("cedar-and-pine-cabinetry");
+    const at = text.indexOf("\nMar 27 Apply overhead to J-302, J-303");
+    const r = parse(text.slice(0, at) + text.slice(text.indexOf("\n\n", at + 1)));
+    const found = diagnoseModels(r.models, r.book, r.resolved);
+    const mismatches = found.filter((d) => d.code === "job-wip-mismatch" || d.code === "job-applied-mismatch");
+    expect(mismatches).toHaveLength(2);
+    for (const d of mismatches) expect(section).toContain(`> ${d.message}\n`);
+    expect(mismatches.flatMap((d) => d.fixes ?? []).map((f) => f.label)).toEqual(["Add the job entries for March 27, 2027"]);
+    expect(section).toContain('the fix "Add the job entries for March 27, 2027" adds');
+    const share = diagnoseModels(parse(text).models, parse(text).book).find((d) => d.code === "job-misapplied-share")!;
+    expect(share.message).toContain("$720.00, 5.04% of the $14,280.00 applied");
+    expect(section).toContain("Cedar & Pine's $720.00 is 5.04% of $14,280.00.");
+  });
+
   it("sums a date's jobs into one entry per kind, as the text says", () => {
     const c = costsOf(parse(example("cedar-and-pine-cabinetry")), resolveSettings().settings);
     const on27 = jobEntries(c).filter((e) => e.date === "2027-03-27");
