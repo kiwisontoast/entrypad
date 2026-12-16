@@ -104,9 +104,201 @@ Handles change the block: the price (the right end of the revenue line) and the 
 
 ## Budgets
 
+Two blocks plan a business's year. A `budget` block is a master budget: sales, production and costs by period, the cash budget with its borrowing, and the budgeted income statement and balance sheet for the year. A `flexible-budget` block restates revenue and costs at any level of activity, and sets a period's actual results against it. Neither posts anything to the book.
+
 ### The master budget
 
+A `budget` block plans one calendar year by quarter or by month:
+
+```
+budget "Hilltop Trainers 2027" 2027 by quarter
+  sales 1,000 1,200 1,800 1,400 next 1,100
+  price 80
+  finished-goods ending 20% of next sales opening 200
+  material "Steel" 4 lb per unit at 2.50 ending 10% of next needs opening 440 closing 460
+  labor 0.5 hours per unit at 24
+  overhead 6 per labor-hour fixed 15,000 depreciation 4,000
+  selling 3 per unit fixed 12,000 depreciation 1,000
+  collections 60% 40%
+  purchases-paid 50% 50%
+  opening cash 20,000 receivables 30,000 payables 6,000 equipment 150,000
+  minimum-cash 15,000
+  borrow 12% multiple 1,000
+  capex 0 70,000 0 0
+  dividends 0 0 0 10,000
+  tax 25%
+show budget
+```
+
+The budget line gives a name in double quotes, the year, and `by quarter` (Q1 to Q4) or `by month` (Jan to Dec). A budget always covers a calendar year. Each line below it starts with its keyword and is written once, except `material`, which is written once for each material. Only `sales` and `price` are required.
+
+| Line | What it says |
+| --- | --- |
+| `sales 1,000 1,200 1,800 1,400 next 1,100` | Whole units sold in each period. `next` is the units sold in the first period after the year, which the last period's ending inventory target needs. |
+| `price 80` | The selling price per unit, or a price for each period. |
+| `finished-goods ending 20% of next sales opening 200` | Ending finished goods as a share of the next period's sales, or `ending` followed by the units for each period. `opening` is the units on hand at the start of the year (0 if left out). `cost 7,000` gives the opening units' cost when it differs from the budget's unit cost, and `closing 220` sets the last period's ending units instead of a share of `next`. |
+| `material "Steel" 4 lb per unit at 2.50 ending 10% of next needs opening 440 closing 460` | A direct material: the quantity in each unit made, a word for its unit (which can be left out), its price, its ending inventory as a share of the next period's needs (or `ending` followed by a quantity for each period), the quantity on hand at the start, and the last period's ending quantity, which a share of next needs requires. |
+| `labor 0.5 hours per unit at 24` | Direct labor hours for each unit made, and the rate per hour. |
+| `overhead 6 per labor-hour fixed 15,000 depreciation 4,000` | Variable overhead per direct labor hour (or `per unit` made), fixed overhead for each period, and how much of the fixed overhead is depreciation, which isn't paid in cash. |
+| `selling 3 per unit fixed 12,000 depreciation 1,000` | Selling and administrative expenses: a variable part per unit sold (or a share of sales, as in `selling 5% of sales`), a fixed part for each period, and its depreciation. |
+| `collections 60% 40%` | The share of each period's sales collected in that period, the next, and so on. Without it, every sale is collected in the period it is made. |
+| `purchases-paid 50% 50%` | The same for purchases of materials. |
+| `opening cash 20,000 receivables 30,000 payables 6,000 equipment 150,000` | The balance sheet at the start of the year. `loan` and `tax-payable` can be given too, and anything left out is 0. `equipment` is property and equipment, net. |
+| `minimum-cash 15,000` | The cash balance to keep at the end of every period. |
+| `borrow 12% multiple 1,000` | A line of credit at an annual rate, drawn in multiples of the amount given. Without `multiple`, it is drawn in any amount. |
+| `capex 0 70,000 0 0`, `dividends 0 0 0 10,000`, `tax-payments 0 0 0 40,000` | Cash paid each period for equipment, for dividends and for income tax. |
+| `tax 25%` | The income tax rate on the year's income before taxes. |
+
+Quantities and amounts per unit are read exactly and can have up to four decimal places, so a material can take 1.75 lb a unit at $0.8425 a pound. Money totals are read as amounts in entries are. A list of figures by period can stop short, in which case its last figure carries on to the end of the year: `capex 0 70,000` would spend 70,000 in each of Q2, Q3 and Q4. A list longer than the year is flagged.
+
+#### The schedules
+
+The schedules follow one another, each starting from the figures of those before it.
+
+1. Sales are units sold times the price: 432,000 for Hilltop's year.
+2. Each period produces what it sells, plus its ending finished goods target, less what it starts with. A target given as a share of next period's sales is rounded up to a whole unit (`budget.wholeUnits`). Hilltop's Q1 target is 20% of 1,200, so Q1 makes 1,000 + 240 - 200 = 1,040 units, and the year 5,420.
+3. A material is bought for what production needs, plus its ending target, less its opening inventory, at the material's price. Quantities are never rounded. Hilltop buys 21,700 lb of steel for 54,250.
+4. Direct labor is the hours for the units made, at the rate. Hilltop's 2,710 hours cost 65,040.
+5. Manufacturing overhead is the variable rate on labor hours (or units made) plus the fixed amount, all of it paid in the period except depreciation. Hilltop's overhead is 76,260, of which 60,260 is paid in cash.
+6. Selling and administrative expenses work the same way, on units sold or on sales. Hilltop's are 64,200.
+7. Each period's sales are collected, and its purchases paid, over that period and those after it by the rates given. Opening receivables are collected and opening payables paid in the first period. What the rates leave over at the end of the year stays in receivables or payables.
+8. In the cash budget, opening cash plus collections, less what is paid out (materials, labor, overhead and selling costs paid in cash, equipment, dividends and income tax), gives the period's excess or deficiency of cash. Financing comes next, and then the ending cash, which opens the next period.
+
+Money is shown in whole dollars, which `budget.decimals 2` changes to cents; amounts per unit are always shown to the cent. Every figure is worked out exactly and rounded once, half up. Where a period's figure is made up of several lines (two materials, variable and fixed overhead, collections from several periods' sales), the period's total is rounded once and the lines are made to add up to it, the dollar going to the line whose rounding went furthest the other way. The year column is the sum of the periods as shown. Each schedule then starts from the figures of those before it as they are shown, so every schedule adds up as printed and the balance sheet balances to the dollar. A spreadsheet that carries unrounded figures from one schedule to the next can end a dollar or two away.
+
+#### Borrowing and repaying
+
+When a period's excess of cash, less the interest the period owes, falls below `minimum-cash`, the line of credit is drawn at the start of the period. It is drawn in multiples of the borrow line's `multiple`, and just enough for the period to end at or above the minimum after the interest on what it borrows. Hilltop's Q2 has an excess of 8,180. Borrowing 7,000 would cost 210 of interest and leave 14,970, short of 15,000, so it borrows 8,000, pays 240 and ends Q2 with 15,940.
+
+Cash above the minimum repays the line at the end of a period, the oldest borrowing first and never in the period it was drawn. Repayments come in multiples too (`budget.repayInMultiples`), but the whole balance can always be repaid. Hilltop's Q3 has 72,330 before financing: it pays 240 of interest, repays all 8,000 and ends with 64,090.
+
+`budget.interest` sets how interest is charged:
+
+- `each-period` (the default): the annual rate, divided by the number of periods in the year, on the balance outstanding during the period, paid that period, as a line of credit charges it.
+- `with-repayment`: simple interest on each repayment, from the start of the period it was borrowed to the end of the period it is repaid, paid with it. Interest still owed at the end of the year is accrued as interest payable. Under this setting Hilltop borrows 7,000 in Q2 (no interest is due that period) and repays it in Q3 with 7,000 x 12% x 2 / 4 = 420 of interest.
+
+An opening `loan` is treated as drawn at the start of the year, and needs a borrow line for its rate. Without `minimum-cash` nothing is borrowed or repaid, though interest on an opening loan is still charged.
+
+| Hilltop Trainers 2027 | Q1 | Q2 | Q3 | Q4 |
+| --- | --- | --- | --- | --- |
+| Opening cash | 20,000 | 46,090 | 15,940 | 64,090 |
+| Collections | 78,000 | 89,600 | 124,800 | 124,800 |
+| Disbursements | 51,910 | 127,510 | 68,410 | 71,315 |
+| Excess (deficiency) of cash | 46,090 | 8,180 | 72,330 | 117,575 |
+| Borrowing | 0 | 8,000 | 0 | 0 |
+| Repayment | 0 | 0 | 8,000 | 0 |
+| Interest | 0 | 240 | 240 | 0 |
+| Ending cash | 46,090 | 15,940 | 64,090 | 117,575 |
+
+#### The budgeted income statement and balance sheet
+
+Both are for the year. By default units are costed by absorption costing: overhead is applied at a predetermined rate, the year's overhead over the year's direct labor hours (or units made, when overhead is budgeted per unit), so the year's applied overhead is exactly its budgeted overhead. Hilltop's rate is 76,260 / 2,710 = 28.14 an hour, or 14.07 a unit at half an hour each, so a unit costs 10.00 of steel, 12.00 of labor and 14.07 of overhead: 36.07. Each part is shown to the cent and the parts add up to the total.
+
+Cost of goods sold is opening finished goods, plus the cost of goods manufactured (materials used, labor and overhead for the year), less ending finished goods. Finished goods are valued at the unit cost, or at `cost` for the opening units when it is given. For Hilltop that is 7,214 + 195,500 - 7,935 = 194,779, leaving a gross margin of 237,221. After selling and administrative expenses of 64,200, interest of 480 and income tax of 43,135 (25% of 172,541), net income is 129,406.
+
+Income tax is the rate on the year's income before taxes, and nothing when there is a loss. It is paid only as `tax-payments` says; the rest is income tax payable at the end of the year.
+
+The balance sheet is the year's last ending cash, the receivables and payables the collections and payments leave, the ending inventories, and property and equipment after the year's equipment purchases and depreciation. Equity at the start of the year is whatever balances the opening balance sheet, with its inventories valued as above; net income is added to it and dividends taken off. Hilltop's balance sheet at 31 December 2027 balances at 371,460:
+
+| Assets | | Liabilities and equity | |
+| --- | --- | --- | --- |
+| Cash | 117,575 | Accounts payable | 6,605 |
+| Accounts receivable | 44,800 | Line of credit | 0 |
+| Raw materials | 1,150 | Income tax payable | 43,135 |
+| Finished goods | 7,935 | Stockholders' equity | 321,720 |
+| Property and equipment, net | 200,000 | | |
+| Total assets | 371,460 | Total liabilities and stockholders' equity | 371,460 |
+
+`set budget.costing variable` costs units by variable costing instead. Inventory then carries only materials, labor and variable overhead (25.00 a unit for Hilltop), fixed overhead is an expense of the year, and the income statement takes the contribution format: sales, variable cost of goods sold and variable selling expenses give the contribution margin (280,800), and fixed overhead and fixed selling expenses come off it. Hilltop's operating income is 172,800, which is 221 less than under absorption costing: the 20 more units in finished goods at the end of the year than at the start carry 20 x 30,000 / 2,710 = 221.40 of fixed overhead forward under absorption costing. Opening finished goods are valued at the variable unit cost, since a `cost` written for them is an absorption cost.
+
+#### Checks
+
+Five checks look at what the figures mean:
+
+- `budget-collections-total` (warning): the `collections` rates don't add up to 100%. Whatever is never collected stays in receivables.
+- `budget-payments-total` (warning): the same for `purchases-paid`.
+- `budget-negative-production` (warning): a period's production, or a material's purchases, come out negative, because opening inventory is more than the period needs.
+- `budget-below-minimum` (warning): with no borrow line, a period ends below `minimum-cash`, or below zero when there is no minimum.
+- `budget-loan-outstanding` (hint): the line of credit isn't repaid by the end of the year.
+
+This budget collects only 95% of its sales, so a warning says so:
+
+```
+budget "Hilltop outlet store 2027" 2027 by quarter
+  sales 500 600 700 800
+  price 45
+  collections 70% 25%
+  opening cash 2,000
+```
+
+#### The visual
+
+`show budget` draws the `MasterBudget` visual for the budget above it, or for a budget named in its option, as in `show budget: Hilltop Trainers 2027`. It shows units sold by period as bars and ending cash against the minimum balance, with each period's borrowing (+) and repayment (in parentheses) under its bar. Below are the schedules, each closed to its key lines until its heading is clicked, and then the unit cost, the income statement and the balance sheet. Hovering a figure lights up the figures it is worked out from and those it feeds.
+
+Drag a period's sales bar up or down, or the minimum cash line, and every schedule follows; the drag rewrites only the figure it changes in the block's text, writing out a short list as far as it needs to. With a bar or the line focused, the arrow keys move it by `budget.unitStep` units or `budget.cashStep` dollars, Shift with an arrow by ten steps, and Home and End to the ends of the scale. On a phone the schedules show one period beside the year, with buttons to choose the period.
+
 ### Flexible budgets
+
+A `flexible-budget` block gives revenue and costs as formulas, an amount per unit of activity and a fixed amount, and works them out at each level of activity it lists:
+
+```
+flexible-budget "Hilltop assembly, March 2027"
+  levels 9,000 10,000 11,000
+  revenue 70 per unit
+  cost "Direct materials" 18 per unit
+  cost "Direct labor" 12 per unit
+  cost "Variable overhead" 4.50 per unit
+  cost "Selling, variable" 2.50 per unit
+  cost "Fixed overhead" fixed 60,000
+  cost "Fixed selling and administrative" fixed 40,000
+  planned 10,000
+  actual 10,400 revenue 724,880
+  actual "Direct materials" 189,000
+  actual "Direct labor" 123,500
+  actual "Variable overhead" 47,900
+  actual "Selling, variable" 25,400
+  actual "Fixed overhead" 61,000
+  actual "Fixed selling and administrative" 39,500
+show flexible-budget
+```
+
+| Line | What it says |
+| --- | --- |
+| `levels 9,000 10,000 11,000` | Up to six levels of activity, in units, to show the budget at. |
+| `revenue 70 per unit` | Revenue per unit. Required. |
+| `cost "Direct materials" 18 per unit` | A cost: an amount per unit, a fixed amount (`fixed 60,000`), or both (`cost "Utilities" 0.10 per unit fixed 1,200`). Written once for each cost, in the order the budget lists them. |
+| `planned 10,000` | The activity the planning budget was set at. |
+| `actual 10,400 revenue 724,880` | The actual activity, and the actual revenue. |
+| `actual "Direct materials" 189,000` | A cost's actual amount, naming a cost line. |
+
+A flexible budget needs `levels`, or `planned` and `actual` lines, or both. At each level the budget is in contribution format: revenue, the variable costs, the contribution margin, the fixed costs and operating income. A cost with both parts is split between the two: its amount per unit among the variable costs and its fixed amount among the fixed costs. Each column is worked out exactly; the contribution margin and operating income are each rounded once, and the lines are made to add up to them as the master budget's are.
+
+| Hilltop assembly | 9,000 units | 10,000 units | 11,000 units |
+| --- | --- | --- | --- |
+| Revenue | 630,000 | 700,000 | 770,000 |
+| Variable costs | 333,000 | 370,000 | 407,000 |
+| Contribution margin | 297,000 | 330,000 | 363,000 |
+| Fixed costs | 100,000 | 100,000 | 100,000 |
+| Operating income | 197,000 | 230,000 | 263,000 |
+
+With `planned` and `actual` lines the visual adds a performance report. The planning budget is the budget at the planned activity, the flexible budget is the budget at the actual activity, and beside them are the actual results. Activity variances are the flexible budget less the planning budget: what the change in activity alone should have done. Revenue and spending variances are the actual results less the flexible budget: how well revenue and costs were managed at the activity reached. Each variance is shown as an amount with F (favorable) when it raises operating income or U (unfavorable) when it lowers it, so a cost above its flexible budget is unfavorable and revenue above it favorable. A cost with no `actual` line shows no variance. A cost with both a per-unit and a fixed part can't take an actual amount, since there would be no telling which part it belongs to; write it as two cost lines instead.
+
+At 10,400 units Hilltop's flexible budget earns 243,200, against an actual 238,580:
+
+| Hilltop assembly | Planning budget | Activity variances | Flexible budget | Revenue and spending variances | Actual results |
+| --- | --- | --- | --- | --- | --- |
+| Revenue | 700,000 | 28,000 F | 728,000 | 3,120 U | 724,880 |
+| Direct materials | 180,000 | 7,200 U | 187,200 | 1,800 U | 189,000 |
+| Direct labor | 120,000 | 4,800 U | 124,800 | 1,300 F | 123,500 |
+| Variable overhead | 45,000 | 1,800 U | 46,800 | 1,100 U | 47,900 |
+| Selling, variable | 25,000 | 1,000 U | 26,000 | 600 F | 25,400 |
+| Fixed overhead | 60,000 | 0 | 60,000 | 1,000 U | 61,000 |
+| Fixed selling and administrative | 40,000 | 0 | 40,000 | 500 F | 39,500 |
+| Operating income | 230,000 | 13,200 F | 243,200 | 4,620 U | 238,580 |
+
+The activity variance on operating income is the 400 extra units at a contribution margin of 33 a unit: 13,200 F.
+
+`show flexible-budget` draws the `FlexibleBudget` visual for the block above it, or the one named in its option. Below its tables, a chart shows operating income against activity, with the levels, the planned activity and the actual activity marked. Drag the actual marker left or right, or focus it and use the arrow keys (by `budget.unitStep` units), and the flexible budget and every variance follow; the drag rewrites the actual activity in the block's text.
 
 ## Job costing
 
