@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, dragInSteps, mouseDrag } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
 
 interface Golden {
   name: string;
@@ -213,6 +213,8 @@ test.describe("cost-volume-profit chart", () => {
     await page.keyboard.press("End");
     await expect.poll(() => line(page, "Fernwood Candles", 'product "Jar"')).toBe("price 24 variable-cost 11 mix 1");
 
+    // The divider slides to its new place; grab it where it comes to rest.
+    await steady(handle(page, "mix-0"));
     const from = await center(handle(page, "mix-0"));
     const width = (await page.locator("#cvp-mix-0 rect").boundingBox())!.width;
     // Pillar now holds 6 of 8 units; drag the divider back two units' width.
@@ -251,28 +253,34 @@ test.describe("cost-volume-profit chart", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a drag on five products previews each value it passes once", async ({ page }) => {
+  test("a drag on five products previews each value it passes once, however many pointer events it takes", async ({ page }) => {
     const errors = await openCvp(page, "five:Kestrel Outfitters");
-    await page.evaluate(() => (window.__cvp.renders = 0));
-    const from = await center(handle(page, "mix-2"));
-    const width = (await page.locator("#cvp-mix-2 rect").boundingBox())!.width;
-    // The sleeping bag holds 3 of 18 units: drag the divider after it three units' width to the right, then back one.
-    const unit = width / 3;
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(from.x + 6, from.y, { steps: 2 });
-    await page.mouse.move(from.x + 3 * unit, from.y, { steps: 20 });
-    await page.mouse.move(from.x + 2 * unit, from.y, { steps: 10 });
-    const during = await page.evaluate(() => window.__cvp.renders);
-    await page.mouse.up();
-    await expect.poll(() => line(page, "Kestrel Outfitters", 'product "Sleeping bag"', "five")).toBe("price 120 variable-cost 61 mix 5");
-    await page.waitForTimeout(1500);
-    const total = await page.evaluate(() => window.__cvp.renders);
-    console.log(`Five products, one divider drag over four values: ${during} drawings during the drag, ${total - during} for the drop's animation`);
-    // Four values (3 to 6 units), each previewed once, and the starting state.
-    expect(during).toBeLessThanOrEqual(6);
-    // Dragology animates every change of state from its props, drawing each frame (about a fifth of a second); nothing should keep drawing after it.
-    expect(total - during).toBeLessThanOrEqual(30);
+    const before = await cvpText(page, "five");
+    for (const steps of [1, 5, 20, 60]) {
+      await page.evaluate((t) => window.__cvp.setText("five", t), before);
+      // Count only what the drag draws, not the frames of the last change's animation.
+      await settled(page);
+      await page.evaluate(() => (window.__cvp.renders = 0));
+      const from = await center(handle(page, "mix-2"));
+      const width = (await page.locator("#cvp-mix-2 rect").boundingBox())!.width;
+      // The sleeping bag holds 3 of 18 units: drag the divider after it three units' width to the right, then back one.
+      const unit = width / 3;
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 6, from.y, { steps: 2 });
+      await page.mouse.move(from.x + 3 * unit, from.y, { steps });
+      await page.mouse.move(from.x + 2 * unit, from.y, { steps: Math.ceil(steps / 2) });
+      const during = await page.evaluate(() => window.__cvp.renders);
+      await page.mouse.up();
+      await expect.poll(() => line(page, "Kestrel Outfitters", 'product "Sleeping bag"', "five")).toBe("price 120 variable-cost 61 mix 5");
+      await settled(page);
+      const total = await page.evaluate(() => window.__cvp.renders);
+      console.log(`Five products, one divider drag over four values in ${steps} moves: ${during} drawings during the drag, ${total - during} for the drop's animation`);
+      // Four values (3 to 6 units), each previewed once, and the starting state.
+      expect(during, `${steps} moves`).toBeLessThanOrEqual(6);
+      // Dragology animates every change of state from its props, drawing each frame (about a fifth of a second); nothing should keep drawing after it.
+      expect(total - during, `${steps} moves`).toBeLessThanOrEqual(30);
+    }
     expect(errors).toEqual([]);
   });
 
