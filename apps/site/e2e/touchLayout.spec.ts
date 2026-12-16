@@ -60,6 +60,8 @@ for (const [name, viewport] of Object.entries(touchViewports)) {
       }
       await page.locator("#more").click();
       await expect(page.locator("#controls")).toBeVisible();
+      // Measure once the sheet has finished sliding in.
+      await page.locator("#controls").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       expect(await smallControls(page), "More").toEqual([]);
       expect(await sideways(page), "More").toEqual([]);
       await page.keyboard.press("Escape");

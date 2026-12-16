@@ -162,7 +162,12 @@ export interface EntrypadSettings {
     textSize: number;
     /** Line numbers beside the shorthand on touch layouts. */
     lineNumbers: boolean;
+    /** Keys for Dr, Cr, indenting and new entries above the on-screen keyboard. */
+    keyBar: boolean;
+    /** The text editor on touch layouts: CodeMirror, or a plain text box if CodeMirror misbehaves on a device. */
+    textEditor: "codemirror" | "plain";
   };
+
   /** The editor's form for adding and changing entries. */
   entryForm: {
     /** After saving, close the form or start another entry. */
@@ -270,7 +275,8 @@ function coreDefaults(): EntrypadSettings {
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
     sharing: { linkWarningLength: 8000, sizeLimit: 2 },
     editor: { keepTextInTab: true },
-    touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false },
+    touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false, keyBar: true, textEditor: "codemirror" },
+
     entryForm: {
       afterSave: "close",
       datePicker: "native",
@@ -863,6 +869,26 @@ export const settingsSpec: readonly SettingSpec[] = [
     description: "Show line numbers beside the text in the touch layout. They take up width a phone can't spare.",
     scope: "app",
     ...onOff,
+  },
+  {
+    key: "touch.keyBar",
+    group: "Touch",
+    label: "Key bar above the keyboard",
+    description: "Keys for Dr and Cr, indenting, a new entry, Undo and Done while you type the shorthand, with the problem under the cursor and its fixes.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "touch.textEditor",
+    group: "Touch",
+    label: "Text editor",
+    description: "The plain text box has no highlighting or squiggles; problems are listed under it instead. Use it if typing in the text misbehaves on your device.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "codemirror", label: "The full editor" },
+      { value: "plain", label: "A plain text box" },
+    ],
   },
   {
     key: "entryForm.afterSave",

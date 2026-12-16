@@ -41,7 +41,9 @@ import type { ToastMessage } from "./toast.js";
 import { useKeyboardInset } from "./keyboardInset.js";
 import { shownTab, TouchBar, useMoreMenu, useTouchLayout } from "./layout.js";
 import type { Tab } from "./layout.js";
-import { layoutText, layoutTextExtensions } from "./touchText.js";
+import { KeyBar } from "./keyBar.js";
+import { PlainText } from "./plainText.js";
+import { layoutText, layoutTextExtensions, textWatcher } from "./touchText.js";
 import "./editor.css";
 import "./touch.css";
 
@@ -385,6 +387,7 @@ function App() {
             }
           }),
           EditorView.contentAttributes.of({ "aria-label": "Book text", spellcheck: "false" }),
+          textWatcher,
           editorTheme,
           wrapping.of(wrapFor(matchMedia(NARROW).matches)),
         ],
@@ -416,6 +419,18 @@ function App() {
   useEffect(() => {
     if (viewRef.current) forceLinting(viewRef.current);
   }, [settings]);
+
+  // When the text's pane shrinks (the on-screen keyboard or the key bar coming up), keep the cursor in view.
+  useEffect(() => {
+    const el = editorEl.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      const view = viewRef.current;
+      if (view?.hasFocus) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: 16 }) });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: layoutText.reconfigure(layoutTextExtensions(touch !== undefined, settings)) });
@@ -683,6 +698,8 @@ function App() {
   // A visual that failed to draw tries again when anything it draws from changes.
   const redraw = [analysis, shownAt, width, settings];
 
+  // The plain text fallback (decision 115) replaces CodeMirror in the Text tab when chosen.
+  const plain = touch !== undefined && settings.touch.textEditor === "plain";
   const statusText = errors || warnings ? `${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "No problems";
 
   return (
@@ -846,7 +863,17 @@ function App() {
             />
           </section>
         )}
-        <div className="editor" ref={editorEl} {...(touch && { id: "pane-text", role: "tabpanel", "aria-labelledby": "tab-text" })} />
+        <div
+          className="editor"
+          ref={editorEl}
+          {...(touch && !plain && { id: "pane-text", role: "tabpanel", "aria-labelledby": "tab-text" })}
+          {...(plain && { "data-replaced": "", inert: true })}
+        />
+        {plain && viewRef.current && (
+          <section className="plain-pane" id="pane-text" role="tabpanel" aria-labelledby="tab-text">
+            <PlainText view={viewRef.current} analysis={analysis} settings={settings} />
+          </section>
+        )}
         <div className="visuals" ref={visualsEl} {...(touch && { id: "pane-visuals", ...(touch === "phone" && { role: "tabpanel", "aria-labelledby": "tab-visuals" }) })}>
           <section id="equation" ref={equationEl} aria-label="Accounting equation">
             <Guarded part="equation" text={text} resetKeys={redraw}>
@@ -1036,6 +1063,7 @@ function App() {
           ))}
         </div>
       </main>
+      {touch && !plain && settings.touch.keyBar && viewRef.current && <KeyBar view={viewRef.current} book={book} settings={settings} />}
       {touch && (
         <TouchBar layout={touch} tab={tab} onTab={setTab} view={viewRef.current}>
           <button type="button" id="new-entry" onClick={() => openForm()}>

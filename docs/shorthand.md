@@ -476,6 +476,8 @@ These settings belong to the editor on your own device, not to a book, so a `set
 | `touch.startTab` | `entries` | The tab a phone opens on: `entries`, `visuals` or `text`. |
 | `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
 | `touch.lineNumbers` | `off` | Line numbers beside the text in the touch layout. |
+| `touch.keyBar` | `on` | A row of keys above the on-screen keyboard while the text has focus: Dr, Cr, Indent, Outdent, New entry, Undo and Done, with the finding under the cursor and its fixes. |
+| `touch.textEditor` | `codemirror` | The text editor in the touch layout. `plain` is a simple text box, with the findings listed under it, for a device where the full editor misbehaves. |
 | `entryForm.afterSave` | `close` | After saving an entry, close the form, or start another (`new-entry`) dated like the last one. |
 | `entryForm.datePicker` | `native` | The date field: the device's date picker, or a `text` field read as the shorthand reads dates. |
 | `entryForm.newEntryDate` | `last-entry` | The date a new entry starts with: the last entry's, `today`, or the first day of the period (`period-start`). |

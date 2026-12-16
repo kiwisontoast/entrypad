@@ -27,3 +27,15 @@ export function layoutTextExtensions(touch: boolean, settings: EntrypadSettings)
   if (!touch) return numbers;
   return [textSize(settings.touch.textSize), settings.touch.lineNumbers ? numbers : []];
 }
+
+/**
+ * Tells the key bar when to look again at the text: the cursor moved, the
+ * text changed, focus came or went, or the linter's findings changed.
+ */
+export const textEvents = new EventTarget();
+
+export const textWatcher = EditorView.updateListener.of((update) => {
+  if (update.selectionSet || update.docChanged || update.focusChanged || update.transactions.some((tr) => tr.effects.length)) {
+    textEvents.dispatchEvent(new Event("change"));
+  }
+});

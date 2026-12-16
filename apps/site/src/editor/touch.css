@@ -14,9 +14,30 @@
   height: var(--visual-height, 100dvh);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   overflow: hidden;
   background: var(--canvas);
+}
+
+/* Fixed rows, so a part that is hidden (with the keyboard up) leaves the others where they are. */
+.app:not([data-layout="desktop"]) > aside {
+  grid-row: 1;
+}
+
+.app:not([data-layout="desktop"]) > header {
+  grid-row: 2;
+}
+
+.app:not([data-layout="desktop"]) > .workspace {
+  grid-row: 3;
+}
+
+.app:not([data-layout="desktop"]) > .key-bar {
+  grid-row: 4;
+}
+
+.app:not([data-layout="desktop"]) > .touch-bar {
+  grid-row: 5;
 }
 
 /* Every control outside the visuals is at least 44 by 44 pixels, and form text is 16px so iOS doesn't zoom. */
@@ -255,14 +276,14 @@
 /* A phone on its side: the bar becomes a rail down the left. */
 .app[data-layout="landscape"] {
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
-.app[data-layout="landscape"] > :is(aside, header, .workspace) {
+.app[data-layout="landscape"] > :is(aside, header, .workspace, .key-bar) {
   grid-column: 2;
 }
 
-.app[data-layout="landscape"] .touch-bar {
+.app[data-layout="landscape"] > .touch-bar {
   grid-column: 1;
   grid-row: 1 / -1;
   flex-direction: column;
@@ -418,4 +439,108 @@
 
 .touch-head #status.has-errors {
   color: var(--error);
+}
+
+/* The key bar above the on-screen keyboard: the finding under the cursor, then the keys. */
+.key-bar {
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+.key-row {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+}
+
+.app:not([data-layout="desktop"]) .key-row button {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.key-finding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 10px;
+  border-left: 3px solid var(--muted);
+  background: var(--canvas);
+  font-size: 14px;
+}
+
+.key-finding[data-severity="error"] {
+  border-left-color: var(--error);
+}
+
+.key-finding[data-severity="warning"] {
+  border-left-color: #b26a00;
+}
+
+.key-finding-text {
+  flex: 1 1 12em;
+}
+
+/* The plain text fallback, with its findings listed underneath. */
+.app .editor[data-replaced] {
+  visibility: hidden !important;
+}
+
+.plain-pane {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  visibility: hidden;
+}
+
+.app[data-tab="text"] .plain-pane {
+  visibility: visible;
+}
+
+.plain-text {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.plain-text textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 0;
+  resize: none;
+  font: 16px/1.5 var(--font-mono, monospace);
+  white-space: pre;
+}
+
+.plain-findings {
+  max-height: 40%;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+.plain-findings li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.plain-findings .plain-go {
+  flex: 1 1 14em;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
