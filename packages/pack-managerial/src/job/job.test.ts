@@ -174,6 +174,8 @@ describe("the job block", () => {
       [["  Mar 2  opening materials 100"], "dated at or before the book's start, March 1, 2027"],
       [["  Feb 27, 2027  materials 100"], "before the book's period, which starts March 1, 2027"],
       [["  Apr 2, 2027  materials 100"], "after the book's period, which ends March 31, 2027"],
+      [["  Feb 27, 2027  finished"], "A job finished before the period, which starts March 1, 2027, brings its cost forward on an opening line above"],
+      [["  Feb 20, 2027  opening materials 100", "  Feb 27, 2027  finished", "  Feb 28, 2027  sold"], "before the book's period, which starts March 1, 2027"],
     ];
     for (const [lines, problem] of cases) {
       const r = read('job "J-1"', ...lines);
@@ -181,6 +183,16 @@ describe("the job block", () => {
       expect(messages(r)[0]).toContain(problem);
       expect(jobsOf(r)[0]!.data.complete).toBe(false);
     }
+  });
+
+  it("reads a job finished in an earlier period: an opening line, then finished before the period starts", () => {
+    const r = read('job "J-1"', "  Feb 28, 2027  opening materials 1,500 labor 1,000 overhead 1,500", "  Feb 28, 2027  finished", "  Mar 10  sold for 9,000");
+    expect(r.diagnostics).toEqual([]);
+    expect(jobsOf(r)[0]!.data.lines.map((l) => [l.kind, l.date])).toEqual([
+      ["opening", "2027-02-28"],
+      ["finished", "2027-02-28"],
+      ["sold", "2027-03-10"],
+    ]);
   });
 
   it("flags a line it can't read with the shapes a line can take", () => {

@@ -251,6 +251,41 @@ describe("a book that doesn't follow its jobs", () => {
   });
 });
 
+describe("a job finished in an earlier period and sold in this one", () => {
+  const sold = (openFinishedGoods: string) =>
+    [
+      'book "Brightwater Signs" period 2027-04-01..2027-04-30',
+      "",
+      "open Cash 30,000",
+      `open Finished Goods ${openFinishedGoods}`,
+      `open Common Stock ${openFinishedGoods === "4,000" ? "34,000" : "33,500"}`,
+      "",
+      "Apr 10 Cost of S-10: Cost of Goods Sold 4,000 / Finished Goods 4,000",
+      "",
+      'overhead-rate "Plant" 150% of labor-cost',
+      "",
+      'job "S-10"',
+      "  Mar 31  opening materials 1,500 labor 1,000 overhead 1,500",
+      "  Mar 31  finished",
+      "  Apr 10  sold",
+    ].join("\n");
+
+  it("opens in Finished Goods, and the book that carries it there agrees", () => {
+    const r = parse(sold("4,000"));
+    expect(r.diagnostics).toEqual([]);
+    expect(diagnose(r.book)).toEqual([]);
+    expect(found(r)).toEqual([]);
+  });
+
+  it("is flagged at the opening when the book opens Finished Goods at another figure", () => {
+    const text = sold("3,500");
+    const ds = found(parse(text));
+    expect(ds.map((d) => d.code)).toEqual(["job-finished-goods-mismatch"]);
+    expect(ds[0]!.message).toBe("Finished Goods in the book opens at $3,500.00, but the finished jobs brought forward (S-10) come to $4,000.00");
+    expect(under(text, ds[0]!)).toBe("Mar 31  opening materials 1,500 labor 1,000 overhead 1,500");
+  });
+});
+
 describe("job-no-rate", () => {
   it("flags jobs with no overhead rate, once, on the first job", () => {
     const text = ['book "Shop" period 2027-03-01..2027-03-31', "", 'job "A"', "  Mar 2  materials 100", "", 'job "B"', "  Mar 3  materials 100"].join("\n");

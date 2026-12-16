@@ -376,7 +376,7 @@ A `job` line gives the job's number in double quotes and, optionally, a descript
 | `<date> sold [for <amount>]` | The job is sold and its cost moves to Cost of Goods Sold. `for` gives the sale price, which adds the sale to the implied entries. |
 | `<date> opening materials <amount> labor <amount> overhead <amount>` | Cost brought forward from an earlier period, on the job's first line only. Any of the three parts can be left out. |
 
-The lines are in date order. A job's costs come before its `finished` line, and a job is sold only once it is finished, so `sold` needs a `finished` line above it. With a book period, an `opening` line is dated on or before the period's first day and every other line inside the period. Amounts and hours must be more than zero; hours can have up to four decimal places.
+The lines are in date order. A job's costs come before its `finished` line, and a job is sold only once it is finished, so `sold` needs a `finished` line above it. With a book period, an `opening` line is dated on or before the period's first day and every other line inside the period, but for the `finished` line of a job finished before it (below). Amounts and hours must be more than zero; hours can have up to four decimal places.
 
 A line that can't be read is flagged, and while any line of a job or of the rate is flagged, nothing is worked out from them, so no figure is drawn from a guess.
 
@@ -396,6 +396,27 @@ job "S-11" "Storefront sign, Harbor Bakery"
 ```
 
 S-11 cost $4,000.00 in March, and April adds $600.00 of materials, $2,000.00 of labor and $3,000.00 of overhead (150% of $2,000.00), so it is sold at a cost of $9,600.00. Only the $3,000.00 was applied in April.
+
+A job finished in an earlier period and not yet sold opens in Finished Goods: its `opening` line is followed by a `finished` line dated before the period, the one line that may be.
+
+```entrypad
+book "Brightwater Signs" period 2027-04-01..2027-04-30
+
+open Cash 30,000
+open Finished Goods 4,000
+open Common Stock 34,000
+
+Apr 10 Cost of S-10: Cost of Goods Sold 4,000 / Finished Goods 4,000
+
+overhead-rate "Sign shop, 2027" 150% of labor-cost
+
+job "S-10" "Window lettering, Ferry Street"
+  Mar 31  opening materials 1,500 labor 1,000 overhead 1,500
+  Mar 31  finished
+  Apr 10  sold
+```
+
+S-10 opens the month in Finished Goods at $4,000.00, as the book does, and its sale moves it to Cost of Goods Sold.
 
 ### Applied overhead and the control totals
 
@@ -475,7 +496,7 @@ The book's Work in Process, Finished Goods and Manufacturing Overhead are contro
 | `job-finished-goods-mismatch` | Finished Goods | The cost of the finished jobs not yet sold |
 | `job-applied-mismatch` | Credits to Manufacturing Overhead in the period | The overhead applied on job lines in the period |
 
-The opening balances, from the `open` lines and any entries before the period, are compared with the cost the jobs bring forward on their `opening` lines. The book is read by date, not by an entry's place in the file, and the disposal entry is left out of every comparison, since the jobs don't carry it. The disposal entry is the one that posts to Manufacturing Overhead and otherwise only to Work in Process, Finished Goods or Cost of Goods Sold, and is tagged `[adjusting]` or posts to Finished Goods or Cost of Goods Sold. It doesn't matter whether the book records a day's costs in one entry, in one entry per job, or in one entry per kind, nor whether it posts them as they happen or in summary entries at the end of the month, as `examples/cedar-and-pine-month-end.entrypad` does: when the end of the period agrees, nothing is reported.
+The opening balances, from the `open` lines and any entries before the period, are compared with the cost the jobs bring forward on their `opening` lines: in Work in Process for the jobs still in process at the start, and in Finished Goods for those finished before it. The book is read by date, not by an entry's place in the file, and the disposal entry is left out of every comparison, since the jobs don't carry it. The disposal entry is the one that posts to Manufacturing Overhead and otherwise only to Work in Process, Finished Goods or Cost of Goods Sold, and is tagged `[adjusting]` or posts to Finished Goods or Cost of Goods Sold. It doesn't matter whether the book records a day's costs in one entry, in one entry per job, or in one entry per kind, nor whether it posts them as they happen or in summary entries at the end of the month, as `examples/cedar-and-pine-month-end.entrypad` does: when the end of the period agrees, nothing is reported.
 
 When the end doesn't agree, the difference is traced back through the dates with job lines. The finding sits on the earliest of them from which the difference stays what it is at the end, which is where the entry that makes it was missed; it can be the opening, when the book opens with a different balance. It gives both figures on that date and the jobs that make up the jobs' side, so one missing entry gives one squiggle. The squiggle sits on the job lines of that date. If the book has no entry that day posting to the account (for applied overhead, none crediting it), the fix "Add the job entries for March 27, 2027" adds that date's implied entries for the account. Without the Cedar & Pine book's overhead entry of 27 March:
 

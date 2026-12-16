@@ -13,7 +13,14 @@
  * before `finished`, and `finished` before `sold`. A job is sold only after
  * it is finished (proposed decision 281). With a book period, an `opening`
  * line is dated at or before its start and every other line inside it
- * (proposed decision 282).
+ * (proposed decision 282), except that a job finished in an earlier period
+ * and not yet sold has an `opening` line and then a `finished` line dated
+ * before the period, so it opens in Finished Goods (proposed decision 331):
+ *
+ *     job "S-10"
+ *       Mar 31  opening materials 1,500 labor 1,000 overhead 1,500
+ *       Mar 31  finished
+ *       Apr 10  sold
  */
 import { isRealDate, parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, SourceRange, Token } from "@entrypad/core";
@@ -200,7 +207,9 @@ export const jobReader: BlockReader = {
       let problem: string | undefined;
       if (read.kind === "opening" && lines.length) problem = "An opening line can only be a job's first line";
       else if (read.kind === "opening" && period && date > period.start) problem = `An opening line brings cost forward, so it is dated at or before the book's start, ${longDate(period.start)}`;
-      else if (read.kind !== "opening" && period && date < period.start)
+      else if (read.kind === "finished" && period && date < period.start && !(lines.length === 1 && lines[0]!.kind === "opening"))
+        problem = `A job finished before the period, which starts ${longDate(period.start)}, brings its cost forward on an opening line above its finished line`;
+      else if (read.kind !== "opening" && read.kind !== "finished" && period && date < period.start)
         problem = `This line is dated before the book's period, which starts ${longDate(period.start)}. Bring cost from an earlier period forward on an opening line.`;
       else if (read.kind !== "opening" && period && date > period.end) problem = `This line is dated after the book's period, which ends ${longDate(period.end)}`;
       else if (previous && date < previous.date) problem = "List a job's lines in date order";

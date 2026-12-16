@@ -3,7 +3,7 @@ import { diagnoseModels, parse, registerPack, resolveSettings, unregisterPack } 
 import type { ParseResult } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { managerialPack } from "../index.js";
-import { disposeOf, jobAt, jobCosts } from "./costs.js";
+import { controlTotals, disposeOf, jobAt, jobCosts } from "./costs.js";
 import { jobEntries } from "./entries.js";
 import { formatRate } from "./rate.js";
 import { isComplete, jobSetOf } from "./show.js";
@@ -34,7 +34,7 @@ function costsOf(r: ParseResult, settings = r.resolved) {
 /** Every example in the Job costing section of docs/managerial.md, checked against what the pack makes of it. */
 describe("docs/managerial.md: job costing", () => {
   it("has the examples these tests expect", () => {
-    expect(blocks).toHaveLength(4);
+    expect(blocks).toHaveLength(5);
   });
 
   it("works out the first example's jobs and control totals as the table gives them", () => {
@@ -70,8 +70,18 @@ describe("docs/managerial.md: job costing", () => {
     expect(section).toContain("so it is sold at a cost of $9,600.00. Only the $3,000.00 was applied in April.");
   });
 
-  it("rounds each line of the fourth on its own", () => {
+  it("opens S-10 in Finished Goods in the fourth, agreeing with the book", () => {
     const r = parse(blocks[3]!);
+    expect(r.diagnostics).toEqual([]);
+    expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+    const c = costsOf(r);
+    expect(controlTotals(c.sheets, "2027-03-31")).toMatchObject({ workInProcess: 0, finishedGoods: 400_000, finished: ["S-10"] });
+    expect(jobAt(c.sheets[0]!, "2027-04-30")).toMatchObject({ status: "sold", cost: 400_000, applied: 0 });
+    expect(section).toContain("S-10 opens the month in Finished Goods at $4,000.00");
+  });
+
+  it("rounds each line of the fifth on its own", () => {
+    const r = parse(blocks[4]!);
     expect(r.diagnostics).toEqual([]);
     const c = costsOf(r);
     expect(c.sheets.map((s) => s.applied.map((a) => a.amount))).toEqual([[156_667], [93_333], [63_333]]);
