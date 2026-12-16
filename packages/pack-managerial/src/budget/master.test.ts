@@ -44,6 +44,8 @@ function work(text: string, sets: Record<string, string | number | boolean> = {}
 }
 
 const row = (b: MasterBudget, id: string) => shownLine(budgetLines(b).get(id)!, b.decimals);
+const figure = (b: MasterBudget, id: string) => b.statements.figures[id];
+const $ = (dollars: number) => Math.round(dollars * 100);
 
 describe("the master budget: the plan's case 1, Hilltop Trainers 2027", () => {
   const { budget: b } = work(HILLTOP);
@@ -82,9 +84,51 @@ describe("the master budget: the plan's case 1, Hilltop Trainers 2027", () => {
     expect([shown.materials, shown.labor, shown.overhead, shown.total].map((c) => formatUnitAmount({ num: BigInt(c), den: 1n }))).toEqual(["10.00", "12.00", "14.07", "36.07"]);
   });
 
+  it("budgets net income of 129,406 and a balance sheet that balances at 371,460", () => {
+    expect([figure(b, "sales"), figure(b, "cogs.opening"), figure(b, "cogs.manufactured"), figure(b, "cogs.closing"), figure(b, "cogs")]).toEqual(
+      [432_000, 7_214, 195_500, 7_935, 194_779].map($),
+    );
+    expect([figure(b, "grossMargin"), figure(b, "selling"), figure(b, "operatingIncome"), figure(b, "interest"), figure(b, "incomeBeforeTax"), figure(b, "tax"), figure(b, "netIncome")]).toEqual(
+      [237_221, 64_200, 173_021, 480, 172_541, 43_135, 129_406].map($),
+    );
+    expect([figure(b, "cash"), figure(b, "receivables"), figure(b, "rawMaterials"), figure(b, "finishedGoods"), figure(b, "equipment"), figure(b, "totalAssets")]).toEqual(
+      [117_575, 44_800, 1_150, 7_935, 200_000, 371_460].map($),
+    );
+    expect([figure(b, "payables"), figure(b, "lineOfCredit"), figure(b, "taxPayable"), figure(b, "equity.opening"), figure(b, "equity"), figure(b, "totalLiabilitiesAndEquity")]).toEqual(
+      [6_605, 0, 43_135, 202_314, 321_720, 371_460].map($),
+    );
+    expect(b.statements.balanced).toBe(true);
+  });
+
+  it("keeps cents with budget.decimals 2, and still balances", () => {
+    const { budget: c } = work(HILLTOP, { "budget.decimals": 2 });
+    expect([figure(c, "cogs.opening"), figure(c, "cogs.closing"), figure(c, "cogs"), figure(c, "tax"), figure(c, "netIncome"), figure(c, "equity"), figure(c, "totalAssets")]).toEqual([
+      721_402, 793_542, 19_477_860, 4_313_535, 12_940_605, 32_172_007, 37_146_042,
+    ]);
+    expect(c.statements.balanced).toBe(true);
+  });
+
   it("has no findings", () => {
     const r = parse(HILLTOP);
     expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+  });
+});
+
+describe("the master budget: the plan's case 2, variable costing", () => {
+  const { budget: b } = work(HILLTOP, { "budget.costing": "variable" });
+
+  it("budgets a contribution margin of 280,800 and net income of 129,240", () => {
+    expect(b.variableUnitCost.shown.total).toBe(2_500);
+    expect(["sales", "cogs", "variableSelling", "contributionMargin", "fixedOverhead", "fixedSelling", "operatingIncome", "interest", "tax", "netIncome"].map((id) => figure(b, id))).toEqual(
+      [432_000, 135_000, 16_200, 280_800, 60_000, 48_000, 172_800, 480, 43_080, 129_240].map($),
+    );
+  });
+
+  it("carries finished goods at variable cost, and balances at 369,025", () => {
+    expect(["cogs.opening", "finishedGoods", "equity.opening", "totalAssets", "totalLiabilities", "equity"].map((id) => figure(b, id))).toEqual(
+      [5_000, 5_500, 200_100, 369_025, 49_685, 319_340].map($),
+    );
+    expect(b.statements.balanced).toBe(true);
   });
 });
 
@@ -96,5 +140,11 @@ describe("the master budget: the plan's case 3, interest paid with each repaymen
     expect(row(b, "cash.repayment")).toEqual(["0", "0", "7,000", "0", "7,000"]);
     expect(row(b, "cash.interest")).toEqual(["0", "0", "420", "0", "420"]);
     expect(row(b, "cash.ending")).toEqual(["46,090", "15,180", "64,150", "117,635", "117,635"]);
+  });
+
+  it("budgets net income of 129,451 and balances at 371,520", () => {
+    expect(["interest", "tax", "netIncome", "totalAssets", "totalLiabilities", "equity", "interestPayable"].map((id) => figure(b, id))).toEqual(
+      [420, 43_150, 129_451, 371_520, 49_755, 321_765, 0].map($),
+    );
   });
 });

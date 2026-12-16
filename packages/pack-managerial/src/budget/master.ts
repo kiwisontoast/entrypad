@@ -1,12 +1,14 @@
 /**
  * The master budget (section 6 of the Phase 5 plan): the operating
- * schedules by period and the cash budget with its line of credit.
+ * schedules by period, the cash budget with its line of credit, and the
+ * year's budgeted income statement and balance sheet.
  *
  * Quantities are exact fractions throughout. Money is worked out exactly
  * and rounded once per figure to the budget's unit (whole dollars unless
  * `budget.decimals` is 2); a schedule with several lines is footed both
  * ways with `footGrid`, and every rounded figure is carried into the
- * schedules it feeds (decision 122), so each schedule adds up as printed.
+ * schedules it feeds (decision 122), so each schedule adds up as printed and
+ * the balance sheet balances to the unit.
  */
 import { add, cents, div, fraction, mul, ONE, rate, sub, sum, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
@@ -17,6 +19,8 @@ import { lineOfCredit } from "./financing.js";
 import { expand, periodCount, periodLabels } from "./read.js";
 import type { BudgetInputs } from "./read.js";
 import type { BudgetSettings } from "./settings.js";
+import { budgetStatements } from "./statements.js";
+import type { BudgetStatements } from "./statements.js";
 
 /** A line of a schedule: one figure per period and, where it means something, one for the year. */
 export type BudgetLine = {
@@ -76,6 +80,7 @@ export interface MasterBudget {
   variableUnitCost: UnitCost;
   /** The predetermined overhead rate: the year's overhead over the year's base, in cents per labor hour or per unit. */
   overheadRate?: { rate: Fraction; per: "labor-hour" | "unit" };
+  statements: BudgetStatements;
   /** Cash at the end of each period, and the minimum to keep. */
   endingCash: number[];
   minimumCash?: number;
@@ -432,6 +437,44 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
   links["cash.opening@year"] = ["cash.opening@0"];
   links["cash.ending@year"] = [`cash.ending@${m - 1}`];
 
+  // 12 and 13. The year's income statement and balance sheet.
+  const rawMaterialsValue = (pick: (x: (typeof materials)[number]) => Fraction) => round(sum(materials.map((x) => mul(pick(x), x.mat.price))));
+  const statements = budgetStatements({
+    costing: settings.costing,
+    unit,
+    revenue: total(revenue),
+    purchases: total(purchases),
+    rawMaterials: { opening: rawMaterialsValue((x) => x.mat.opening), closing: rawMaterialsValue((x) => x.ending[m - 1]!) },
+    finishedGoods: {
+      openingUnits: fraction(fg.opening),
+      closingUnits: endingFG[m - 1]!,
+      openingCost: fg.cost !== undefined ? money(fg.cost) : undefined,
+    },
+    unitCost: unitCost.total,
+    variableUnitCost: variableUnitCost.total,
+    labor: total(laborCost),
+    overhead: { variable: total(ohVariable), fixed: total(ohFixed), depreciation: total(ohDepreciation) },
+    selling: { variable: total(sVariable), fixed: total(sFixed), depreciation: total(sDepreciation) },
+    interest: total(cash.interest) + (credit?.accrued() ?? 0),
+    interestPayable: credit?.accrued() ?? 0,
+    taxRate: inputs.tax,
+    cash: cash.ending[m - 1]!,
+    receivables: openingReceivables + total(revenue) - total(collections),
+    payables: openingPayables + total(purchases) - total(payments),
+    lineOfCredit: credit?.balance() ?? openingLoan,
+    capex: total(capex),
+    dividends: total(dividends),
+    taxPayments: total(taxPayments),
+    opening: {
+      cash: money(inputs.opening.cash),
+      receivables: openingReceivables,
+      payables: openingPayables,
+      equipment: money(inputs.opening.equipment),
+      loan: openingLoan,
+      taxPayable: money(inputs.opening.taxPayable),
+    },
+  });
+
   return {
     ...(name !== undefined && { name }),
     year: inputs.year,
@@ -442,6 +485,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     unitCost,
     variableUnitCost,
     ...(overhead && { overheadRate: { rate: ohRate, per: overhead.per } }),
+    statements,
     endingCash: cash.ending,
     ...(minimum !== undefined && { minimumCash: minimum }),
     loanOutstanding: credit?.balance() ?? openingLoan,
