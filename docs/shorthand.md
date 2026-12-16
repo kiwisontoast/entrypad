@@ -466,6 +466,18 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `spreadsheet.groupRows` | `auto` | Pasted rows are grouped into entries by the Ref column, then by blank rows, then by a change in date or memo. `blank-rows` and `date-and-memo` use only that rule. |
 | `spreadsheet.amountSigns` | `negative-credit` | In a single Amount column with no Dr/Cr column, negative amounts are credits, or debits (`negative-debit`). |
 
+### Editing on a phone or tablet
+
+On a phone or tablet the editor uses a touch layout; the `touch.layout` setting can turn it on or off. A phone shows one pane at a time, chosen from the bar at the bottom: Entries, Visuals or Text. A tablet keeps the visuals on the right and switches the left pane between Entries and Text.
+
+The Entries tab lists the book's entries, one month at a time when the book spans several months. Tap an entry to change it in the entry form, or tap New entry to add one. The form has the date, memo and tags, then a row for each line with its account (picked from a searchable list), its amount and a Dr/Cr switch. One amount can be left blank, and it is filled in as it would be in the shorthand. Saving writes the entry into the text after the last entry dated on or before it. An unbalanced entry still saves, and is flagged.
+
+The Visuals tab works as on the desktop, with a finger. A tap on a posting or an entry card line brings up Edit entry, Flip side, Move to account and Change amount, which make the same changes as the drags.
+
+The Text tab is the shorthand itself. While the on-screen keyboard is up, a row of keys sits above it: Dr and Cr set the side of the line the cursor is on, and there are Indent, Outdent, New entry, Undo and Done. The row also shows any problem on the cursor's line, with its fixes.
+
+Tap the problem count in the header for a list of every problem in the book. Undo and Redo undo typing, drags, fixes and form saves alike, because each of them changes the same text.
+
 ### Editor settings for phones and tablets
 
 These settings belong to the editor on your own device, not to a book, so a `set` line can't change them. They are in the editor's settings.
