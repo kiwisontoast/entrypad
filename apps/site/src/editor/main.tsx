@@ -349,6 +349,8 @@ function App() {
   const [problems, setProblems] = useState(false);
   // A posting or card line tapped in a visual, with its action bar (actionBar.tsx).
   const [tapped, setTapped] = useState<TapTarget | undefined>(undefined);
+  const tapRef = useRef<(target: TapTarget) => void>(() => {});
+  const onTap = useCallback((target: TapTarget) => tapRef.current(target), []);
   // The entries list follows the month of the entry last saved.
   const [savedMonth, setSavedMonth] = useState<string | undefined>(undefined);
   const openForm = (request: FormRequest = {}) => {
@@ -671,6 +673,9 @@ function App() {
     if (latest) setCardsMonth(monthOfEntry(book.entries, latest.id));
   };
   const display = settings.display;
+  // One function for the life of the page, so a redraw of the editor doesn't hand every visual a new prop (see useLagging).
+  tapRef.current = (target: TapTarget) =>
+    settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target);
   const interaction = {
     staticPartsAsComponents: display.staticPartsAsComponents,
     singlePointerDrags: display.singlePointerDrags,
@@ -679,7 +684,7 @@ function App() {
     fingerDrags: settings.touch.dragging,
     ...(touch && {
       targetSize: settings.touch.handleSize,
-      onSelect: (target: TapTarget) => (settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target)),
+      onSelect: onTap,
     }),
   };
   // Everything the visuals draw from. Each section draws the latest of these
