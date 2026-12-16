@@ -46,7 +46,7 @@ describe("the intermediate pack beside the finance pack", () => {
 });
 
 describe("the shared arithmetic", () => {
-  it("comes from the finance pack and rounds half up on the absolute value", () => {
+  it("comes from @entrypad/core/exact and rounds half up on the absolute value", () => {
     expect(roundHalfUp(fraction(5n, 2n))).toBe(3);
     expect(roundHalfUp(fraction(-5n, 2n))).toBe(-3);
   });
