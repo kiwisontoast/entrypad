@@ -15,8 +15,11 @@ async function openEditor(page: Page, query = "?example=bakery-2026", settings?:
     await page.evaluate((s) => localStorage.setItem("entrypad.editor.settings", JSON.stringify(s)), settings);
   }
   await page.goto(`/editor/${query}`);
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
+  // A phone shows one pane at a time: the visuals have a tab of their own.
+  if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
   await page.locator("#cards svg").waitFor();
 }
 
