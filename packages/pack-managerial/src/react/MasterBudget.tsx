@@ -15,7 +15,7 @@ import { budgetSettings } from "../budget/settings.js";
 import type { BudgetSettings } from "../budget/settings.js";
 import type { StatementLine } from "../budget/statements.js";
 import { formatMoney, formatUnitAmount } from "../quantity.js";
-import { mirroredAria, niceCeil, SR_ONLY, useAriaMirror, useFocusKeeper } from "./a11y.js";
+import { mirroredAria, niceCeil, outOfTabOrder, SR_ONLY, useAriaMirror, useFocusKeeper } from "./a11y.js";
 
 export interface MasterBudgetProps extends InteractionProps, StaticProps {
   /** The `budget` block to draw, as the parser reads it. */
@@ -236,12 +236,16 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
 ): Draggable<MBState> {
+  // The same inputs give the same budget object, so the tables (a memoised part) only redraw when a figure changes.
+  const budgets = new WeakMap<BudgetInputs, Budget>();
   return ({ state, d, draggedId }) => {
     const { inputs, axis, expanded, period } = state;
     const m = periodCount(inputs.grain);
     const g = geometry(maxWidth, m);
-    const budget = masterBudget(inputs, settings, name);
+    let budget = budgets.get(inputs);
+    if (!budget) budgets.set(inputs, (budget = masterBudget(inputs, settings, name)));
     const L = layout(budget, expanded, g);
+    const tables: TablesProps = { budget, expanded, period, maxWidth, theme, costing: settings.costing, interest: settings.interest, year: inputs.year };
     const width = g.width;
     const decimals = budget.decimals;
     const money = (c: number) => formatMoney(c, decimals);
@@ -264,10 +268,6 @@ function makeDraggable(
         ...mirroredAria("valuetext", valueText),
       }),
     });
-    /** Which period a figure column shows, or -1 for the year: every period then the year, or (narrow) the chosen period then the year. */
-    const columnOf = (c: number) => (g.narrow ? (c === 0 ? period : c === 1 ? -1 : -2) : c === m ? -1 : c);
-    const cols = m + 1;
-
     const income = budget.statements.figures;
     const unitCost = settings.costing === "variable" ? budget.variableUnitCost : budget.unitCost;
     const stats: [string, string, string][] = [
@@ -306,27 +306,6 @@ function makeDraggable(
     const repayment = flow("cash.repayment");
     const wideCash = cashSlot >= 52;
     const minimum = budget.minimumCash;
-
-    const st = budget.statements;
-    const lineH = L.lineH;
-    const colW = g.narrow ? (width - 2 * g.pad - 8) : (width - 2 * g.pad - 8 - 32) / 2;
-    const incomeX = g.pad + 4;
-    const balanceX = g.narrow ? incomeX : incomeX + colW + 32;
-    const balanceTop = g.narrow ? L.statsBlock + (st.income.length + 2) * lineH + 24 : L.statsBlock;
-    // Interest payable only arises when interest is paid with each repayment; equity is one line, so it needs no heading of its own.
-    const owes = (l: StatementLine) => l.id !== "interestPayable" || l.cents !== 0 || settings.interest === "with-repayment";
-    const balanceRows: (StatementLine | string)[] = ["Assets", ...st.balanceSheet.assets, "Liabilities", ...st.balanceSheet.liabilities.filter(owes), ...st.balanceSheet.equity];
-    const statementRow = (line: StatementLine, x: number, y: number, w: number) => (
-      <g id={`mb-st-${line.id.replace(/\./g, "-")}`} transform={translate(x, y)}>
-        <line x1={w - 110} x2={w} y1={-13} y2={-13} stroke={theme.ink} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
-        <text transform={translate(line.total ? 4 : line.id.startsWith("cogs.") ? 24 : 14, 0)} fontSize={12} fontWeight={line.total ? 600 : 400} fill={theme.ink}>
-          {line.label}
-        </text>
-        <text transform={translate(w, 0)} textAnchor="end" fontSize={12} fontWeight={line.total ? 600 : 400} fill={theme.ink} style={FIGURES} data-entrypad-cell={`statement.${line.id}`}>
-          {money(line.cents)}
-        </text>
-      </g>
-    );
 
     return (
       <g>
@@ -493,112 +472,177 @@ function makeDraggable(
             );
           })}
 
-        {L.sections.map(({ schedule, top, lines }) => {
-          const open = expanded.includes(schedule.id);
-          const hidden = schedule.lines.length - lines.length;
+        <g id="mb-tables">
+          {/* Sized for its whole area (Phase 0 rule 2). */}
+          <rect transform={translate(0, g.tablesTop)} width={width} height={L.height - g.tablesTop} fill="none" />
+          {frames ? <Tables {...tables} /> : tablesDrawing(tables)}
+        </g>
+      </g>
+    );
+  };
+}
+
+interface TablesProps {
+  budget: Budget;
+  expanded: readonly string[];
+  period: number;
+  maxWidth: number;
+  theme: Theme;
+  costing: BudgetSettings["costing"];
+  interest: BudgetSettings["interest"];
+  year: number;
+}
+
+/**
+ * The schedules, the unit cost and the statements: about a thousand
+ * figures for a monthly budget with every schedule open. Drawn as a
+ * memoised component (Phase 0 rule 2), Dragology neither walks nor blends
+ * them, so a drag redraws only the figures that change.
+ */
+const Tables = memo(function Tables(props: TablesProps) {
+  return <g ref={outOfTabOrder}>{tablesDrawing(props)}</g>;
+});
+
+function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, interest, year }: TablesProps): Svgx {
+  const m = budget.periods.length;
+  const g = geometry(maxWidth, m);
+  const L = layout(budget, expanded, g);
+  const width = g.width;
+  const decimals = budget.decimals;
+  const money = (c: number) => formatMoney(c, decimals);
+  const periods = budget.periods;
+  const unitCost = costing === "variable" ? budget.variableUnitCost : budget.unitCost;
+  /** Which period a figure column shows, or -1 for the year: every period then the year, or (narrow) the chosen period then the year. */
+  const columnOf = (c: number) => (g.narrow ? (c === 0 ? period : c === 1 ? -1 : -2) : c === m ? -1 : c);
+  const cols = m + 1;
+  const st = budget.statements;
+  const lineH = L.lineH;
+  const colW = g.narrow ? (width - 2 * g.pad - 8) : (width - 2 * g.pad - 8 - 32) / 2;
+  const incomeX = g.pad + 4;
+  const balanceX = g.narrow ? incomeX : incomeX + colW + 32;
+  const balanceTop = g.narrow ? L.statsBlock + (st.income.length + 2) * lineH + 24 : L.statsBlock;
+  // Interest payable only arises when interest is paid with each repayment; equity is one line, so it needs no heading of its own.
+  const owes = (l: StatementLine) => l.id !== "interestPayable" || l.cents !== 0 || interest === "with-repayment";
+  const balanceRows: (StatementLine | string)[] = ["Assets", ...st.balanceSheet.assets, "Liabilities", ...st.balanceSheet.liabilities.filter(owes), ...st.balanceSheet.equity];
+  const statementRow = (line: StatementLine, x: number, y: number, w: number) => (
+    <g id={`mb-st-${line.id.replace(/\./g, "-")}`} transform={translate(x, y)}>
+      <line x1={w - 110} x2={w} y1={-13} y2={-13} stroke={theme.ink} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
+      <text transform={translate(line.total ? 4 : line.id.startsWith("cogs.") ? 24 : 14, 0)} fontSize={12} fontWeight={line.total ? 600 : 400} fill={theme.ink}>
+        {line.label}
+      </text>
+      <text transform={translate(w, 0)} textAnchor="end" fontSize={12} fontWeight={line.total ? 600 : 400} fill={theme.ink} style={FIGURES} data-entrypad-cell={`statement.${line.id}`}>
+        {money(line.cents)}
+      </text>
+    </g>
+  );
+
+  return (
+    <g>
+      {L.sections.map(({ schedule, top, lines }) => {
+        const open = expanded.includes(schedule.id);
+        const hidden = schedule.lines.length - lines.length;
+        return (
+          <g
+            id={`mb-head-${schedule.id.replace(/\./g, "-")}`}
+            transform={translate(0, top)}
+            data-entrypad-toggle={schedule.id}
+            tabIndex={0}
+            role="button"
+            {...mirroredAria("expanded", open ? "true" : "false")}
+          >
+            <title>{`${schedule.title}: ${open ? "show the key lines only" : `show all ${schedule.lines.length} lines (${hidden} hidden)`}`}</title>
+            <rect transform={translate(g.pad + 4, 0)} width={width - 2 * g.pad - 8} height={g.headH - 4} rx={4} fill={theme.canvas} />
+            <text transform={translate(g.labelX, g.headH / 2 + 2)} fontSize={12} fontWeight={600} fill={theme.ink}>
+              {`${open ? "▾" : "▸"} ${schedule.title}`}
+            </text>
+            {Array.from({ length: cols }, (_, c) => {
+              const p = columnOf(c);
+              return (
+                <text transform={translate(g.colRight(c), g.narrow ? g.headH / 2 + 2 : g.headH / 2 + 2)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
+                  {g.narrow && p === -2 ? "" : p === -1 ? "Year" : (periods[p] ?? "")}
+                </text>
+              );
+            })}
+          </g>
+        );
+      })}
+      {L.sections.flatMap(({ top, lines }) =>
+        lines.map((line, i) => {
+          const shown = shownLine(line, decimals);
+          const y = top + g.headH + i * g.rowH;
+          const valueY = g.narrow ? 26 : 13;
           return (
-            <g
-              id={`mb-head-${schedule.id.replace(/\./g, "-")}`}
-              transform={translate(0, top)}
-              data-entrypad-toggle={schedule.id}
-              tabIndex={0}
-              role="button"
-              {...mirroredAria("expanded", open ? "true" : "false")}
-            >
-              <title>{`${schedule.title}: ${open ? "show the key lines only" : `show all ${schedule.lines.length} lines (${hidden} hidden)`}`}</title>
-              <rect transform={translate(g.pad + 4, 0)} width={width - 2 * g.pad - 8} height={g.headH - 4} rx={4} fill={theme.canvas} />
-              <text transform={translate(g.labelX, g.headH / 2 + 2)} fontSize={12} fontWeight={600} fill={theme.ink}>
-                {`${open ? "▾" : "▸"} ${schedule.title}`}
+            <g id={`mb-row-${line.id.replace(/\./g, "-")}`} transform={translate(0, y)}>
+              <line x1={g.colRight(0) - 60} x2={g.colRight(g.narrow ? 1 : m)} y1={valueY - (g.narrow ? 10 : 12)} y2={valueY - (g.narrow ? 10 : 12)} stroke={theme.border} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
+              <text transform={translate(g.labelX + (line.total ? 0 : 8), g.narrow ? 11 : 13)} fontSize={g.narrow ? 11.5 : g.font} fontWeight={line.total ? 600 : 400} fill={g.narrow ? theme.muted : theme.ink}>
+                {line.label}
               </text>
               {Array.from({ length: cols }, (_, c) => {
                 const p = columnOf(c);
+                const text = p === -2 ? "" : p === -1 ? shown[m]! : shown[p]!;
                 return (
-                  <text transform={translate(g.colRight(c), g.narrow ? g.headH / 2 + 2 : g.headH / 2 + 2)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
-                    {g.narrow && p === -2 ? "" : p === -1 ? "Year" : (periods[p] ?? "")}
+                  <text
+                    transform={translate(g.colRight(c), valueY)}
+                    textAnchor="end"
+                    fontSize={g.font}
+                    fontWeight={line.total ? 600 : 400}
+                    fill={theme.ink}
+                    style={FIGURES}
+                    {...(p !== -2 && { "data-entrypad-cell": `${line.id}@${p === -1 ? "year" : p}` })}
+                  >
+                    {text}
                   </text>
                 );
               })}
             </g>
           );
-        })}
-        {L.sections.flatMap(({ top, lines }) =>
-          lines.map((line, i) => {
-            const shown = shownLine(line, decimals);
-            const y = top + g.headH + i * g.rowH;
-            const valueY = g.narrow ? 26 : 13;
-            return (
-              <g id={`mb-row-${line.id.replace(/\./g, "-")}`} transform={translate(0, y)}>
-                <line x1={g.colRight(0) - 60} x2={g.colRight(g.narrow ? 1 : m)} y1={valueY - (g.narrow ? 10 : 12)} y2={valueY - (g.narrow ? 10 : 12)} stroke={theme.border} strokeWidth={0.75} strokeOpacity={line.total ? 1 : 0} />
-                <text transform={translate(g.labelX + (line.total ? 0 : 8), g.narrow ? 11 : 13)} fontSize={g.narrow ? 11.5 : g.font} fontWeight={line.total ? 600 : 400} fill={g.narrow ? theme.muted : theme.ink}>
-                  {line.label}
-                </text>
-                {Array.from({ length: cols }, (_, c) => {
-                  const p = columnOf(c);
-                  const text = p === -2 ? "" : p === -1 ? shown[m]! : shown[p]!;
-                  return (
-                    <text
-                      transform={translate(g.colRight(c), valueY)}
-                      textAnchor="end"
-                      fontSize={g.font}
-                      fontWeight={line.total ? 600 : 400}
-                      fill={theme.ink}
-                      style={FIGURES}
-                      {...(p !== -2 && { "data-entrypad-cell": `${line.id}@${p === -1 ? "year" : p}` })}
-                    >
-                      {text}
-                    </text>
-                  );
-                })}
-              </g>
-            );
-          }),
-        )}
+        }),
+      )}
 
-        <g id="mb-unit-cost" transform={translate(g.pad + 4, L.unitTop)}>
-          <rect width={width - 2 * g.pad - 8} height={56} rx={6} fill={theme.canvas} stroke={theme.border} />
-          <text transform={translate(12, 20)} fontSize={12} fontWeight={600} fill={theme.ink}>
-            {settings.costing === "variable" ? "Variable manufacturing cost per unit" : "Unit product cost"}
-          </text>
-          <text transform={translate(12, 42)} fontSize={12} fill={theme.ink} style={FIGURES}>
-            {[
-              `Materials ${formatUnitAmount({ num: BigInt(unitCost.shown.materials), den: 1n })}`,
-              `labor ${formatUnitAmount({ num: BigInt(unitCost.shown.labor), den: 1n })}`,
-              `${settings.costing === "variable" ? "variable overhead" : "overhead"} ${formatUnitAmount({ num: BigInt(unitCost.shown.overhead), den: 1n })}`,
-              `total ${formatUnitAmount({ num: BigInt(unitCost.shown.total), den: 1n })}`,
-            ].join(", ")}
-          </text>
-          <text transform={translate(width - 2 * g.pad - 20, 20)} textAnchor="end" fontSize={11} fill={theme.muted} style={FIGURES}>
-            {budget.overheadRate && settings.costing === "absorption" && !g.narrow
-              ? `Overhead rate ${formatUnitAmount(budget.overheadRate.rate)} per ${budget.overheadRate.per === "unit" ? "unit" : "labor-hour"}`
-              : ""}
-          </text>
-        </g>
-
-        <g id="mb-income-head" transform={translate(incomeX, L.statsBlock - 6)}>
-          <text fontFamily={theme.headingFont} fontSize={14} fontWeight={600} fill={theme.ink}>
-            {`Budgeted income statement, ${inputs.year}`}
-          </text>
-        </g>
-        {st.income.map((line, i) => statementRow(line, incomeX, L.statsBlock + 18 + i * lineH, colW))}
-        <g id="mb-balance-head" transform={translate(balanceX, balanceTop - 6)}>
-          <text fontFamily={theme.headingFont} fontSize={14} fontWeight={600} fill={theme.ink}>
-            {`Budgeted balance sheet, December 31, ${inputs.year}`}
-          </text>
-        </g>
-        {balanceRows.map((row, i) =>
-          typeof row === "string" ? (
-            <g id={`mb-bs-group-${i}`} transform={translate(balanceX, balanceTop + 18 + i * lineH)}>
-              <text fontSize={12} fontWeight={600} fill={theme.muted}>
-                {row}
-              </text>
-            </g>
-          ) : (
-            statementRow(row, balanceX, balanceTop + 18 + i * lineH, colW)
-          ),
-        )}
+      <g id="mb-unit-cost" transform={translate(g.pad + 4, L.unitTop)}>
+        <rect width={width - 2 * g.pad - 8} height={56} rx={6} fill={theme.canvas} stroke={theme.border} />
+        <text transform={translate(12, 20)} fontSize={12} fontWeight={600} fill={theme.ink}>
+          {costing === "variable" ? "Variable manufacturing cost per unit" : "Unit product cost"}
+        </text>
+        <text transform={translate(12, 42)} fontSize={12} fill={theme.ink} style={FIGURES}>
+          {[
+            `Materials ${formatUnitAmount({ num: BigInt(unitCost.shown.materials), den: 1n })}`,
+            `labor ${formatUnitAmount({ num: BigInt(unitCost.shown.labor), den: 1n })}`,
+            `${costing === "variable" ? "variable overhead" : "overhead"} ${formatUnitAmount({ num: BigInt(unitCost.shown.overhead), den: 1n })}`,
+            `total ${formatUnitAmount({ num: BigInt(unitCost.shown.total), den: 1n })}`,
+          ].join(", ")}
+        </text>
+        <text transform={translate(width - 2 * g.pad - 20, 20)} textAnchor="end" fontSize={11} fill={theme.muted} style={FIGURES}>
+          {budget.overheadRate && costing === "absorption" && !g.narrow
+            ? `Overhead rate ${formatUnitAmount(budget.overheadRate.rate)} per ${budget.overheadRate.per === "unit" ? "unit" : "labor-hour"}`
+            : ""}
+        </text>
       </g>
-    );
-  };
+
+      <g id="mb-income-head" transform={translate(incomeX, L.statsBlock - 6)}>
+        <text fontFamily={theme.headingFont} fontSize={14} fontWeight={600} fill={theme.ink}>
+          {`Budgeted income statement, ${year}`}
+        </text>
+      </g>
+      {st.income.map((line, i) => statementRow(line, incomeX, L.statsBlock + 18 + i * lineH, colW))}
+      <g id="mb-balance-head" transform={translate(balanceX, balanceTop - 6)}>
+        <text fontFamily={theme.headingFont} fontSize={14} fontWeight={600} fill={theme.ink}>
+          {`Budgeted balance sheet, December 31, ${year}`}
+        </text>
+      </g>
+      {balanceRows.map((row, i) =>
+        typeof row === "string" ? (
+          <g id={`mb-bs-group-${i}`} transform={translate(balanceX, balanceTop + 18 + i * lineH)}>
+            <text fontSize={12} fontWeight={600} fill={theme.muted}>
+              {row}
+            </text>
+          </g>
+        ) : (
+          statementRow(row, balanceX, balanceTop + 18 + i * lineH, colW)
+        ),
+      )}
+    </g>
+  );
 }
 
 const DEFAULTS = defaultSettings();

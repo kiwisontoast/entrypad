@@ -62,6 +62,18 @@ export function useFocusKeeper(container: RefObject<Element | null>): (selector:
   );
 }
 
+/**
+ * Dragology draws a component (a memoised static part, Phase 0 rule 2)
+ * through a React portal into a bare <g>, which Chrome makes a Tab stop
+ * because React listens for focus on it. Given as the ref of a part's outer
+ * <g>, this takes that container out of the Tab order (as `outOfTabOrder`
+ * on `hotfix-a11y` does).
+ */
+export function outOfTabOrder(el: Element | null): void {
+  const container = el?.parentElement;
+  if (container?.tagName === "g" && container.attributes.length === 0) container.setAttribute("tabindex", "-1");
+}
+
 /** Hidden from sight but read by screen readers. On a wrapper: a table ignores a 1px width and would widen the page. */
 export const SR_ONLY: CSSProperties = {
   position: "absolute",
