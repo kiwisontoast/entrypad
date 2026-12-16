@@ -35,12 +35,54 @@ test.describe("shorthand reference", () => {
     expect(prose).toContain("Colors and fonts");
   });
 
+  for (const pack of [
+    { path: "/docs/finance/", title: "The corporate finance pack", first: "Discounted cash flow models", code: "registerPack(financePack);", converted: "neighboring" },
+    { path: "/docs/intermediate/", title: "The intermediate accounting pack", first: "Accounts", code: "registerPack(intermediatePack);", converted: "amortization" },
+  ]) {
+    test(`the reference at ${pack.path} renders in American English, its links working on the site`, async ({ page }) => {
+      await page.goto(pack.path);
+      await expect(page.locator("h1")).toHaveText(pack.title);
+      await expect(page.locator(".contents li").first()).toHaveText(pack.first);
+      await expect(page.locator(`nav[aria-label="Site"] a[href="${pack.path}"]`)).toHaveAttribute("aria-current", "page");
+      await expect(page.locator(".reference pre").first()).toContainText(pack.code);
+      const prose = await page.locator(".reference").evaluate((el) => {
+        const copy = el.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll("pre, code").forEach((c) => c.remove());
+        return copy.textContent ?? "";
+      });
+      expect(britishLeft(prose)).toEqual([]);
+      expect(prose).toContain(pack.converted);
+      // Dates read month first.
+      expect(prose).toMatch(/December 31, 2017|January 1, 2027/);
+      const broken = await page.evaluate(() =>
+        [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")!.slice(1)).filter((id) => !document.getElementById(id)),
+      );
+      expect(broken).toEqual([]);
+      // A link to another document goes to its page on the site, never to a Markdown file.
+      const links = await page.locator(".reference a").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+      expect(links.filter((href) => href.endsWith(".md") || href.includes(".md#"))).toEqual([]);
+      expect(links).toContain("/docs/");
+    });
+  }
+
+  test("every reference page links to the others", async ({ page }) => {
+    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"]) {
+      await page.goto(path);
+      const nav = page.locator('nav[aria-label="Site"]');
+      for (const [href, name] of [["/docs/", "Shorthand"], ["/docs/components/", "Components"], ["/docs/finance/", "Finance"], ["/docs/intermediate/", "Intermediate"]]) {
+        await expect(nav.locator(`a[href="${href}"]`), `${path} ${name}`).toHaveText(name!);
+      }
+    }
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test("fits the screen; wide tables and code scroll inside themselves", async ({ page }) => {
-      await page.goto("/docs/");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      for (const path of ["/docs/", "/docs/finance/", "/docs/intermediate/"]) {
+        await page.goto(path);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+      }
     });
   });
 });

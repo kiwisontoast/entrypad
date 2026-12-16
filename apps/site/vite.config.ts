@@ -18,7 +18,12 @@ const internal = profile || process.env.ENTRYPAD_INTERNAL === "1";
 export default defineConfig({
   plugins: [
     react(),
-    referencePages({ shorthand: resolve(root, "../../docs/shorthand.md"), components: resolve(root, "../../docs/components.md") }),
+    referencePages({
+      shorthand: resolve(root, "../../docs/shorthand.md"),
+      components: resolve(root, "../../docs/components.md"),
+      finance: resolve(root, "../../docs/finance.md"),
+      intermediate: resolve(root, "../../docs/intermediate.md"),
+    }),
   ],
   resolve: {
     alias: profile ? [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] : [],
@@ -35,6 +40,8 @@ export default defineConfig({
         embed: resolve(root, "embed/index.html"),
         docs: resolve(root, "docs/index.html"),
         components: resolve(root, "docs/components/index.html"),
+        finance: resolve(root, "docs/finance/index.html"),
+        intermediate: resolve(root, "docs/intermediate/index.html"),
         // Development pages, for the team only.
         ...(internal && {
           spike: resolve(root, "spike/index.html"),

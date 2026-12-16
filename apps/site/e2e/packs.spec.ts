@@ -473,12 +473,14 @@ test.describe("intermediate visuals in the editor and the embed player", () => {
   });
 });
 
-test("the components reference leaves the finance visuals out until the finance pack is published", async ({ page }) => {
+test("the components reference documents the finance and intermediate visuals", async ({ page }) => {
   await page.goto("/docs/components/");
   await expect(page.locator("h1")).toHaveText("Entrypad components");
+  await expect(page.locator(".contents")).toContainText("Finance visuals");
+  await expect(page.locator(".contents")).toContainText("Intermediate visuals");
+  for (const name of ["ProjectCashFlows", "Dcf", "LoanSchedule", "LeaseSchedule", "BondSchedule", "DeferredTax", "ContractRevenue"]) {
+    await expect(page.locator(`h3#${name.toLowerCase()}`), name).toHaveText(name);
+  }
   await expect(page.locator("main, body").first()).toContainText("Exporting a visual");
-  await expect(page.locator("body")).not.toContainText("ProjectCashFlows");
-  // The intermediate pack's visuals too, until that pack is published.
-  await expect(page.locator("body")).not.toContainText("LeaseSchedule");
   await expect(page.locator("body")).not.toContainText("not-on-site");
 });

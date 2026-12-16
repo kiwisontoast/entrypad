@@ -11,7 +11,7 @@ import { allowClipboard, center, copiedText, grabPoint, mouseDrag } from "./help
  */
 
 const LANDING = "/";
-const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/", "/docs/components/"];
+const PUBLIC_PAGES = [LANDING, "/editor/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"];
 
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/editor/");

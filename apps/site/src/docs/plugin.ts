@@ -14,6 +14,21 @@ export function slug(text: string): string {
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Where each document in docs/ is on the site, so a link from one to another works on both. */
+const SITE_PAGES: Record<string, string> = {
+  "shorthand.md": "/docs/",
+  "components.md": "/docs/components/",
+  "finance.md": "/docs/finance/",
+  "intermediate.md": "/docs/intermediate/",
+};
+
+/** A link between the documents, as the site has it: `shorthand.md#settings` is `/docs/#settings`. Any other link is kept. */
+export function siteLink(href: string): string {
+  const m = /^(?:\.\/)?([a-z-]+\.md)(#.*)?$/.exec(href);
+  const page = m && SITE_PAGES[m[1]!];
+  return page ? `${page}${m[2] ?? ""}` : href;
+}
+
 /** Renders a Markdown reference page: heading anchors, and a contents list of its second-level headings. */
 export function renderReference(markdown: string): { body: string; contents: string; title: string } {
   const md = new MarkdownIt({ html: false, linkify: false });
@@ -34,6 +49,8 @@ export function renderReference(markdown: string): { body: string; contents: str
     });
     // Wide tables scroll sideways on narrow screens, so they take keyboard focus too.
     for (const token of state.tokens) if (token.type === "table_open") token.attrSet("tabindex", "0");
+    // Links between the documents go to their pages on the site.
+    for (const token of state.tokens) for (const child of token.children ?? []) if (child.type === "link_open") child.attrSet("href", siteLink(String(child.attrGet("href") ?? "")));
   });
   // Code blocks scroll sideways on narrow screens, so they take keyboard focus.
   const fence = md.renderer.rules.fence!;
@@ -46,7 +63,7 @@ export function renderReference(markdown: string): { body: string; contents: str
 /**
  * Leaves out the parts of a document marked `<!-- not-on-site -->` to
  * `<!-- /not-on-site -->`: written and kept in the repository, but not yet
- * on the site (the finance visuals until the finance pack is published).
+ * on the site.
  */
 export const offSite = (markdown: string) => markdown.replace(/<!-- not-on-site -->[\s\S]*?<!-- \/not-on-site -->\r?\n?/g, "");
 

@@ -125,7 +125,7 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
   return async () => [...logged, ...(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations))];
 }
 
-const PAGES = ["/", "/editor/", "/embed/", "/docs/", "/docs/components/"];
+const PAGES = ["/", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"];
 
 test.describe("security headers", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
@@ -152,7 +152,7 @@ test.describe("security headers", () => {
     const violations = await watchViolations(page);
     await page.goto(`${local}/`);
     await expect(page.locator("svg").first()).toBeVisible();
-    for (const path of ["/docs/", "/docs/components/"]) {
+    for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"]) {
       await page.goto(`${local}${path}`);
       await expect(page.locator("h1").first()).toBeVisible();
       await page.waitForLoadState("networkidle");

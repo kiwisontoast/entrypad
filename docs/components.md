@@ -125,7 +125,6 @@ Wrap several visuals in a `HighlightProvider` to link them: pointing at a line i
 
 A searchable panel for every Entrypad setting, generated from the settings registry. It takes `settings` and `onChange`, and `scope` to show only the settings saved with a book (`"file"`), only personal ones (`"app"`), or both (`"all"`, the default).
 
-<!-- not-on-site -->
 ## Finance visuals
 
 The finance pack, `@entrypad/pack-finance`, adds visuals for the blocks and lines it reads. Register the pack with core before reading any text, so its blocks are read; its visuals are in `@entrypad/pack-finance/react`. They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw.
@@ -214,8 +213,6 @@ function Npv({ text, setText }: { text: string; setText: (text: string) => void 
 
 In Markdown, `registerBlockVisuals(financeVisuals)` from `@entrypad/markdown` lets `entrypad` blocks show them; do it, with `registerPack`, both where the page is rendered and in the browser bundle that calls `hydrateEntrypad`. A block draws each named visual once, for the subject its first `show` line picks.
 
-<!-- /not-on-site -->
-<!-- not-on-site -->
 ## Intermediate visuals
 
 The intermediate pack, `@entrypad/pack-intermediate`, adds visuals for the lines and blocks it reads. Register the pack with core before reading any text; its visuals are in `@entrypad/pack-intermediate/react`, and `intermediateVisuals` maps their show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above). They take the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and keep only the findings about what they draw. Figures always show cents.
@@ -304,7 +301,6 @@ A `contract` block as the five steps side by side (stacked on a phone): the cont
 
 - Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles.
 
-<!-- /not-on-site -->
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.
