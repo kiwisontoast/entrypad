@@ -301,6 +301,32 @@ A `contract` block as the five steps side by side (stacked on a phone): the cont
 
 - Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles.
 
+<!-- not-on-site -->
+## Managerial visuals
+
+The managerial pack, `@entrypad/pack-managerial`, has a visual for each of its blocks, in `@entrypad/pack-managerial/react`. Register the pack with core before reading any text. Each visual takes the drag and touch options above, `showDiagnostics`, `diagnostics`, `maxWidth` and `theme`, and draws only the findings about its own block. Leave out `onChange` and a visual is read-only.
+
+| Show name | Component | What it draws |
+| --- | --- | --- |
+| `cvp` | `CvpChart` | A `cvp` block: break-even, the target and the margin of safety on a cost-volume-profit or profit-volume chart. |
+| `budget` | `MasterBudget` | A `budget` block: the schedules, the cash budget and the budgeted statements. |
+| `flexible-budget` | `FlexibleBudget` | A `flexible-budget` block, with its performance report when it has actual figures. |
+| `job-costs` | `JobCostFlow` | The file's `overhead-rate` and `job` blocks, beside the book's control accounts. |
+| `variances` | `VarianceAnalysis` | A `standard-cost` block: the standard cost card and every variance. |
+
+| Component | Props of its own |
+| --- | --- |
+| `CvpChart` | `model`, the `cvp` block; `onChange(inputs)`, which `cvpChanges(text, model, inputs)` writes back; `settings`, for the `cvp.*` settings; `chart`, `"cost-volume-profit"` or `"profit-volume"` to start on. |
+| `MasterBudget` | `model`, the `budget` block; `onChange(inputs)`, written back by `budgetChanges`; `settings`; `expanded`, the schedules (by id, such as `"production"`) that show every line at first. The cash budget is open by default. |
+| `FlexibleBudget` | `model`, the `flexible-budget` block; `onChange(inputs)`, written back by `flexibleBudgetChanges`; `settings`. |
+| `JobCostFlow` | `book` and `models`, the whole file as `parse` reads it; `onChange(next)`, called with the edited rate and jobs, which `jobChanges(text, jobSetOf(models), next, book, settings)` writes back; `settings`. |
+| `VarianceAnalysis` | `model`, the `standard-cost` block; `onChange(inputs)`, written back by `standardCostChanges`; `settings`; `controls`, the button that lists the standard cost entries (on by default; exports leave it out). |
+
+What each one draws, and what its handles and keys change, is in the managerial pack's reference, `docs/managerial.md`.
+
+`managerialVisuals` maps the five show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above), and the editor, the embed player, `@entrypad/markdown` and the Obsidian plugin draw them that way. `job-costs` has one subject, the whole file, since it draws the rate and every job together. A move or a new rate changes one block, so it comes back through `onModelChange` as that block (a job, or the rate) with its new inputs, and `modelChanges` reads the book's period from the text to date a new `finished` or `sold` line. In Markdown, call `registerBlockVisuals(managerialVisuals)` alongside `registerPack(managerialPack)`, both where the page is rendered and in the browser bundle.
+
+<!-- /not-on-site -->
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.

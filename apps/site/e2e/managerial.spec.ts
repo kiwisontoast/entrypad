@@ -243,3 +243,11 @@ test.describe("managerial visuals on a phone", () => {
     await fits(page, "figure.entrypad svg");
   });
 });
+
+test("the components reference leaves the managerial visuals out until the pack is published", async ({ page }) => {
+  await page.goto("/docs/components/");
+  await expect(page.locator("h1")).toHaveText("Entrypad components");
+  await expect(page.locator("main, body").first()).toContainText("Exporting a visual");
+  for (const name of ["Managerial visuals", "CvpChart", "managerialVisuals"]) await expect(page.locator("body")).not.toContainText(name);
+  await expect(page.locator("body")).not.toContainText("not-on-site");
+});
