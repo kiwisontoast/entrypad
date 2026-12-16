@@ -534,7 +534,7 @@ function App() {
     if (base !== forVisuals(current).book) return;
     writeBook(view, current, next, settingsRef.current);
   }, []);
-  /** A drag (or a move from the keyboard) in one of the core visuals, counted once per visual a page load. */
+  /** A drag (or a move from the keyboard) in one of the core visuals, counted by the visual's name. */
   const dragIn = (name: VisualName, base: Book) => (next: Book) => {
     track(`drag:${name}`);
     onBookChange(base, next);
@@ -721,7 +721,14 @@ function App() {
             >
               Copy link
             </button>
-            <button type="button" id="copy-embed" onClick={() => void copy(embedLink(), "Embed link")}>
+            <button
+              type="button"
+              id="copy-embed"
+              onClick={() => {
+                track("embed-link");
+                void copy(embedLink(), "Embed link");
+              }}
+            >
               Copy embed link
             </button>
             <span id="share-status" role="status">

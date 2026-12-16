@@ -15,9 +15,13 @@
  *   automated, and what GoatCounter reads from the request itself: the
  *   browser and system from its headers, and the country from its IP
  *   address, which it doesn't keep;
- * - for an event, its name from the fixed list in `MetricEvent`, sent at
- *   most once per page load, so a name can never hold anything a reader
- *   typed and a busy reader can't flood the counts.
+ * - for an event, its name from the fixed list in `MetricEvent`, so a name
+ *   can never hold anything a reader typed.
+ *
+ * An event counts every time it happens: each is sent with count.js's
+ * `no_session`, so GoatCounter doesn't fold a visitor's repeats into one.
+ * Repeats of one event less than two seconds apart count once, so a held
+ * arrow key or a burst of changes isn't dozens of counts.
  *
  * GoatCounter's own count.js does the sending. It is served from this site
  * (public/vendor/goatcounter-count.js, unchanged and pinned by its SHA-256,
@@ -57,7 +61,7 @@ export const VISUAL_NAMES = [
 ] as const;
 /** What the editor's Export menus make. */
 export const EXPORT_KINDS = ["png", "svg", "gif", "clipboard"] as const;
-const PLAIN_EVENTS = ["share-link", "file-open", "file-save", "import-rows", "settings-change"] as const;
+const PLAIN_EVENTS = ["share-link", "embed-link", "file-open", "file-save", "import-rows", "import-journal", "settings-change", "home-try-it"] as const;
 
 export type ExampleId = (typeof EXAMPLE_IDS)[number];
 export type VisualName = (typeof VISUAL_NAMES)[number];
@@ -129,6 +133,8 @@ export interface CountVars {
   title: string;
   referrer: string;
   event: boolean;
+  /** Count this event every time, rather than once per GoatCounter session; count.js sends it as `ns`. */
+  no_session?: boolean;
 }
 
 /** The parts of count.js's `window.goatcounter` used here. */
@@ -160,16 +166,20 @@ export interface Metrics {
 }
 
 /** The fields count.js may send from `get_data`; `rnd`, which stops caching, is added after. */
-const SENT_FIELDS = ["p", "r", "t", "e", "s", "b"] as const;
+const SENT_FIELDS = ["p", "r", "t", "e", "s", "b", "ns"] as const;
+
+/** Repeats of one event closer together than this count once. */
+export const REPEAT_MS = 2000;
 
 /**
  * Fits count.js, once loaded, to the rules above. Its `get_data` adds the
  * page's query string (`q`, for campaign links), so only the listed fields
- * are kept. Its `filter` reads localStorage unguarded, which throws in an
- * embed whose host blocks storage, and turns away frames and localhost,
- * which are decided here; the replacement keeps the rest: no counting while
- * the page is prerendered, or in a browser where the owner has turned
- * counting off with GoatCounter's `#toggle-goatcounter`.
+ * are kept, `ns` among them for events. Its `filter` reads localStorage
+ * unguarded, which throws in an embed whose host blocks storage, and turns
+ * away frames and localhost, which are decided here; the replacement keeps
+ * the rest: no counting while the page is prerendered, or in a browser
+ * where the owner has turned counting off with GoatCounter's
+ * `#toggle-goatcounter`.
  */
 export function harden(gc: GoatCounter, win: Pick<MetricsWindow, "document" | "localStorage">): boolean {
   const getData = gc.get_data;
@@ -195,7 +205,7 @@ export function harden(gc: GoatCounter, win: Pick<MetricsWindow, "document" | "l
 /**
  * Starts counting on one page: loads count.js, counts the page once it is
  * visible, then sends events as `track` is called. On the embed (`embed`),
- * only `embed:` events are sent; elsewhere, none are.
+ * only `embed:` events are sent; elsewhere, none of those are.
  */
 export function createMetrics(win: MetricsWindow, options: { embed?: boolean } = {}): Metrics {
   const nav = win.navigator as Navigator & { globalPrivacyControl?: boolean };
@@ -211,7 +221,8 @@ export function createMetrics(win: MetricsWindow, options: { embed?: boolean } =
   const embed = options.embed === true;
   const doc = win.document;
   const referrer = referrerOrigin(doc.referrer, win.location.origin);
-  const sent = new Set<string>();
+  /** When each event last happened, sent or not, so a run of repeats counts once however long it lasts. */
+  const lastSeen = new Map<string, number>();
   const queue: CountVars[] = [];
   let ready = false;
   let failed = false;
@@ -258,9 +269,12 @@ export function createMetrics(win: MetricsWindow, options: { embed?: boolean } =
 
   return {
     track(name) {
-      if (failed || !isMetricEvent(name) || name.startsWith("embed:") !== embed || sent.has(name)) return;
-      sent.add(name);
-      const vars = { path: name, title: "", referrer: embed ? referrer : "", event: true };
+      if (failed || !isMetricEvent(name) || name.startsWith("embed:") !== embed) return;
+      const now = Date.now();
+      const last = lastSeen.get(name);
+      lastSeen.set(name, now);
+      if (last !== undefined && now - last < REPEAT_MS) return;
+      const vars = { path: name, title: "", referrer: embed ? referrer : "", event: true, no_session: true };
       if (ready) send(vars);
       else queue.push(vars);
     },
@@ -274,7 +288,7 @@ export function startMetrics(options: { embed?: boolean } = {}): void {
   current ??= createMetrics(window, options);
 }
 
-/** Counts one event, if counting is on and it hasn't been counted on this page load yet. */
+/** Counts one event, if counting is on and it didn't also happen in the two seconds before. */
 export function track(name: MetricEvent): void {
   current?.track(name);
 }

@@ -84,7 +84,7 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
   const stepAt = visual.stepsThrough && at !== undefined ? { at } : {};
   // A GIF is "of the month" only when every dated entry falls in one month.
   const oneMonth = new Set(analysis.book.entries.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : []))).size <= 1;
-  /** A drag in the visual, counted once per visual a page load. */
+  /** A drag in the visual, counted by its name. */
   const dragged = () => {
     if (isVisualName(name)) track(`drag:${name}`);
   };

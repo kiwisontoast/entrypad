@@ -60,7 +60,7 @@ function expectNothingFromTheBook(counts: Count[], more: string[] = []): void {
   for (const count of counts) {
     const sent = decodeURIComponent(`${count.url} ${count.body ?? ""}`);
     for (const word of [...BOOK_WORDS, ...more]) expect(sent, word).not.toContain(word);
-    expect(Object.keys(count.fields).every((f) => ["p", "r", "t", "e", "s", "b", "rnd"].includes(f)), count.url).toBe(true);
+    expect(Object.keys(count.fields).every((f) => ["p", "r", "t", "e", "s", "b", "ns", "rnd"].includes(f)), count.url).toBe(true);
     expect(count.body ?? "").toBe("");
   }
 }
@@ -81,7 +81,7 @@ async function dragAPosting(page: Page): Promise<void> {
 }
 
 async function exportSvg(page: Page): Promise<void> {
-  await page.locator("#t-accounts .export summary").click();
+  if (!(await page.locator("#t-accounts details.export").evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator("#t-accounts .export summary").click();
   await Promise.all([page.waitForEvent("download"), page.locator("#t-accounts .export-svg").click()]);
   await expect(page.locator("#t-accounts .export-status")).toHaveText("SVG saved");
 }
@@ -104,27 +104,43 @@ test.describe("usage counts", () => {
     expect(await page.evaluate(() => window.goatcounter)).toBeUndefined();
   });
 
-  test("count the editor opened from a share link by its path alone, and an export and a drag by their names, once each", async ({ page }) => {
+  test("count the editor opened from a share link by its path alone, each export and drag by name, and a held key once", async ({ page }) => {
     await countHere(page);
     const counts = await catchCounts(page);
     await openEditor(page, `/editor/?example=bikes${hash}`);
     expect(await editorText(page)).toBe(book);
     await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/"]);
-    expect(counts[0]!.fields.e).toBeUndefined();
+    expect([counts[0]!.fields.e, counts[0]!.fields.ns]).toEqual([undefined, undefined]);
 
+    await exportSvg(page);
+    // A held arrow key on a posting: a dozen moves in quick succession count as one drag.
+    const before = await editorText(page);
+    await page.locator("#p-e4-0").focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowUp");
+    await expect.poll(() => editorText(page)).not.toBe(before);
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "export:svg", "drag:t-accounts"]);
+
+    // The same export more than two seconds after the first counts again, and so does a drag.
+    await page.waitForTimeout(2_100);
     await exportSvg(page);
     await dragAPosting(page);
-    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "export:svg", "drag:t-accounts"]);
-    expect(counts.slice(1).map((c) => c.fields.e)).toEqual(["true", "true"]);
-
-    // The same again counts nothing more on this page load.
-    await page.locator("#t-accounts .export summary").click();
-    await exportSvg(page);
-    await page.locator("#t-accounts .export summary").click();
-    await page.locator("#cl-e1-0").focus();
-    await page.keyboard.press("Enter");
-    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "export:svg", "drag:t-accounts", "drag:entry-cards"]);
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "export:svg", "drag:t-accounts", "export:svg", "drag:t-accounts"]);
+    // Each event goes with no_session, so GoatCounter counts it every time rather than once a visitor.
+    expect(counts.slice(1).map((c) => [c.fields.e, c.fields.ns])).toEqual(Array(4).fill(["true", "true"]));
     expectNothingFromTheBook(counts, ["example", "bikes"]);
+  });
+
+  test("count a journal opened with the Open file button, and a copied embed link", async ({ page }) => {
+    await countHere(page);
+    const counts = await catchCounts(page);
+    await openEditor(page, "/editor/?example=blank");
+    const journal = ["; Quillfeather Private Ledger", "2026-01-03 Buy oven", "    assets:equipment     $8,000", "    assets:cash         $-8,000", ""].join("\n");
+    await page.locator('input[type="file"]').setInputFiles({ name: "quillfeather.journal", mimeType: "text/plain", buffer: Buffer.from(journal) });
+    await page.locator("#import-insert").click();
+    await expect.poll(() => editorText(page)).toContain("Buy oven");
+    await page.locator("#copy-embed").click();
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "file-open", "import-journal", "embed-link"]);
+    expectNothingFromTheBook(counts, ["oven", "equipment", "quillfeather"]);
   });
 
   test("count the embed's load with the framing page's origin only, and the visual it shows", async ({ page, baseURL }) => {
@@ -184,7 +200,7 @@ test.describe("usage counts", () => {
     }
   });
 
-  test("count a gallery card's Open in the editor on the landing page", async ({ page }) => {
+  test("count a gallery card's Open in the editor and the Try it link on the landing page", async ({ page }) => {
     await countHere(page);
     const counts = await catchCounts(page);
     // Stays on the page, so the test reads what the click sent rather than following the link.
@@ -200,9 +216,12 @@ test.describe("usage counts", () => {
     await page.goto("/");
     await page.locator("#gallery").scrollIntoViewIfNeeded();
     const open = page.locator("#gallery .card a.open").first();
+    // Two clicks in quick succession count once.
     await open.click();
     await open.click();
-    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/", "home-open:t-accounts"]);
+    await page.locator("#try").scrollIntoViewIfNeeded();
+    await page.locator("#try a.open").click();
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/", "home-open:t-accounts", "home-try-it"]);
     expectNothingFromTheBook(counts);
   });
 });

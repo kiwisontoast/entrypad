@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import { bookUrl } from "../share.js";
 import { GalleryCard, Island } from "./parts.js";
-import { startMetrics } from "../metrics.js";
+import { startMetrics, track } from "../metrics.js";
 import "../typography.js";
 import "./home.css";
 
@@ -185,7 +185,7 @@ function TryIt() {
         <Island>{(width) => <TAccount book={book} maxWidth={width} idPrefix="try-" />}</Island>
         <Island>{(width) => <Equation book={book} maxWidth={Math.min(width, 520)} idPrefix="try-" />}</Island>
       </HighlightProvider>
-      <a className="open" href={bookUrl("/editor/", text)}>
+      <a className="open" href={bookUrl("/editor/", text)} onClick={() => track("home-try-it")}>
         Open these entries in the full editor
       </a>
     </div>

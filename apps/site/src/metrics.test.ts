@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import type { financeVisuals } from "@entrypad/pack-finance/react";
 import type { intermediateVisuals } from "@entrypad/pack-intermediate/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COUNT_SCRIPT,
   COUNT_SCRIPT_SHA256,
@@ -14,6 +14,7 @@ import {
   LIVE_HOST,
   pagePath,
   referrerOrigin,
+  REPEAT_MS,
   track,
   VISUAL_NAMES,
 } from "./metrics.js";
@@ -142,7 +143,22 @@ describe("what a count holds", () => {
   });
 
   it("knows only the listed events", () => {
-    for (const name of ["example:bakery", "drag:t-accounts", "drag:deferred-tax", "export:clipboard", "share-link", "file-open", "file-save", "import-rows", "settings-change", "embed:npv", "home-open:contract"]) {
+    for (const name of [
+      "example:bakery",
+      "drag:t-accounts",
+      "drag:deferred-tax",
+      "export:clipboard",
+      "share-link",
+      "embed-link",
+      "file-open",
+      "file-save",
+      "import-rows",
+      "import-journal",
+      "settings-change",
+      "embed:npv",
+      "home-open:contract",
+      "home-try-it",
+    ]) {
       expect(isMetricEvent(name), name).toBe(true);
     }
     for (const name of ["", "export:pdf", "example:Quillfeather Ledger", "drag:", "drag:t-accounts ", "/editor/", "settings-change:roundTo", "home-open:try", {}, 3, undefined]) {
@@ -228,22 +244,77 @@ describe("counting with the real count.js", () => {
     for (const secret of ["example", "bikes", "Quillfeather", "v2:", "jane", "month-end"]) expect(decodeURIComponent(beacon!), secret).not.toContain(secret);
     metrics.track("export:svg");
     expect(fields(page.beacons[1]!)).toMatchObject({ p: "export:svg", e: "true" });
-    expect(Object.keys(fields(page.beacons[1]!)).sort()).toEqual(["b", "e", "p", "rnd", "s"]);
+    expect(Object.keys(fields(page.beacons[1]!)).sort()).toEqual(["b", "e", "ns", "p", "rnd", "s"]);
   });
 
-  it("sends each event once per page load, holds early ones until the page is counted, and drops names off the list", () => {
+  it("sends events with no_session, so GoatCounter counts each one rather than one a visitor, and the page view without it", () => {
+    const page = fakePage(`https://${LIVE_HOST}/editor/`);
+    const metrics = createMetrics(page.win);
+    page.load();
+    metrics.track("share-link");
+    expect(page.beacons.map((b) => [fields(b).p, fields(b).ns])).toEqual([
+      ["/editor/", undefined],
+      ["share-link", "true"],
+    ]);
+  });
+
+  it("holds early events until the page is counted, and drops names off the list", () => {
     const page = fakePage(`https://${LIVE_HOST}/editor/`);
     const metrics = createMetrics(page.win);
     metrics.track("example:bikes");
-    metrics.track("example:bikes");
     expect(page.beacons).toEqual([]);
     page.load();
-    metrics.track("drag:t-accounts");
-    metrics.track("drag:t-accounts");
     metrics.track("drag:entry-cards");
     metrics.track("embed:t-accounts");
     metrics.track("Quillfeather Ledger" as MetricEvent);
-    expect(page.beacons.map((b) => fields(b).p)).toEqual(["/editor/", "example:bikes", "drag:t-accounts", "drag:entry-cards"]);
+    expect(page.beacons.map((b) => fields(b).p)).toEqual(["/editor/", "example:bikes", "drag:entry-cards"]);
+  });
+
+  describe("repeats", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("count an event every time it happens two seconds or more after the last", () => {
+      vi.useFakeTimers();
+      const page = fakePage(`https://${LIVE_HOST}/editor/`);
+      const metrics = createMetrics(page.win);
+      page.load();
+      metrics.track("export:png");
+      vi.advanceTimersByTime(REPEAT_MS);
+      metrics.track("export:png");
+      vi.advanceTimersByTime(REPEAT_MS + 500);
+      metrics.track("export:png");
+      expect(page.beacons.map((b) => fields(b).p)).toEqual(["/editor/", "export:png", "export:png", "export:png"]);
+    });
+
+    it("collapse a run of one event less than two seconds apart into one, however long the run lasts", () => {
+      vi.useFakeTimers();
+      const page = fakePage(`https://${LIVE_HOST}/editor/`);
+      const metrics = createMetrics(page.win);
+      page.load();
+      // A held arrow key: a move every 30 ms for six seconds.
+      for (let i = 0; i < 200; i++) {
+        metrics.track("drag:t-accounts");
+        vi.advanceTimersByTime(30);
+      }
+      // Another event in the middle of the run is counted on its own.
+      metrics.track("drag:entry-cards");
+      vi.advanceTimersByTime(REPEAT_MS);
+      metrics.track("drag:t-accounts");
+      expect(page.beacons.map((b) => fields(b).p)).toEqual(["/editor/", "drag:t-accounts", "drag:entry-cards", "drag:t-accounts"]);
+    });
+
+    it("collapse repeats that happen before count.js has loaded too", () => {
+      vi.useFakeTimers();
+      const page = fakePage(`https://${LIVE_HOST}/editor/`);
+      const metrics = createMetrics(page.win);
+      metrics.track("settings-change");
+      vi.advanceTimersByTime(100);
+      metrics.track("settings-change");
+      page.load();
+      expect(page.beacons.map((b) => fields(b).p)).toEqual(["/editor/", "settings-change"]);
+    });
   });
 
   it("counts the embed with the framing page's origin, and sends only its embed event", () => {
@@ -255,7 +326,7 @@ describe("counting with the real count.js", () => {
     metrics.track("export:png");
     expect(page.beacons.map(fields)).toEqual([
       expect.objectContaining({ p: "/embed/", r: "https://lms.example.edu" }),
-      expect.objectContaining({ p: "embed:npv", r: "https://lms.example.edu", e: "true" }),
+      expect.objectContaining({ p: "embed:npv", r: "https://lms.example.edu", e: "true", ns: "true" }),
     ]);
     for (const b of page.beacons) for (const secret of ["courses", "student", "12345", "Quillfeather", "visual"]) expect(decodeURIComponent(b), secret).not.toContain(secret);
   });
