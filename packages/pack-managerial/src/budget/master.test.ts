@@ -158,3 +158,28 @@ describe("edge cases", () => {
     expect(b.statements.figures.receivables).toBe(50_000);
   });
 });
+
+describe("income tax on a loss", () => {
+  // Fixed selling costs of 30,000 a quarter and no manufacturing costs, so each quarter's operating income is its sales less 30,000.
+  const lossy = (sales: string) =>
+    work([`budget "Seasonal" 2027 by quarter`, `  sales ${sales}`, "  price 80", "  selling 0 per unit fixed 30,000", "  opening cash 200,000", "  tax 25%"].join("\n")).budget;
+
+  it("taxes the year's income once, so a quarter's loss reduces what later quarters' profits are taxed on", () => {
+    // Q1: 100 x 80 - 30,000 = -22,000; Q2 to Q4: 1,000 x 80 - 30,000 = 50,000 each. Year: 128,000 before tax.
+    const b = lossy("100 1,000 1,000 1,000");
+    expect(figure(b, "incomeBeforeTax")).toBe($(128_000));
+    // 25% of 128,000; taxing Q2 to Q4 alone, without Q1's loss, would give 37,500.
+    expect(figure(b, "tax")).toBe($(32_000));
+    expect(figure(b, "netIncome")).toBe($(96_000));
+    expect(figure(b, "taxPayable")).toBe($(32_000));
+  });
+
+  it("gives a loss for the year no tax benefit: no tax and nothing receivable", () => {
+    // Four quarters of 100 units: 4 x (8,000 - 30,000) = -88,000.
+    const b = lossy("100");
+    expect(figure(b, "incomeBeforeTax")).toBe($(-88_000));
+    expect(figure(b, "tax")).toBe(0);
+    expect(figure(b, "netIncome")).toBe($(-88_000));
+    expect(figure(b, "taxPayable")).toBe(0);
+  });
+});

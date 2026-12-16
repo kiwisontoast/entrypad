@@ -112,7 +112,8 @@ export function budgetStatements(s: StatementInputs): BudgetStatements {
     income.push({ id: "grossMargin", label: "Gross margin", cents: gross, total: true }, { id: "selling", label: "Selling and administrative expenses", cents: sellingTotal });
   }
   const beforeTax = operatingIncome - s.interest;
-  // Tax on the year's income before taxes; no tax benefit on a loss (open question 2, as proposed).
+  // Tax on the year's income before taxes, worked out once, so a period's loss offsets the year's other periods.
+  // A loss for the year gets no tax benefit: nothing refunded, and no deferred tax asset for the loss carried forward.
   const tax = beforeTax > 0 ? round(mul(cents(beforeTax), rate(s.taxRate))) : 0;
   const netIncome = beforeTax - tax;
   income.push(
