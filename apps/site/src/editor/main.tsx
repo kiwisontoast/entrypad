@@ -340,7 +340,7 @@ function App() {
   const touch = useTouchLayout(settings.touch.layout);
   const touchRef = useRef(touch);
   touchRef.current = touch;
-  // "new-entry" starts on the entries with a new entry's form open, on a phone only (owner, 13 December).
+  // "new-entry" starts on the entries with a new entry's form open, on a phone only; a tablet starts on the entries.
   const startTab = settings.touch.startTab;
   const startForm = startTab === "new-entry";
   const [tab, setTab] = useState<Tab>(startTab === "new-entry" ? "entries" : startTab);
@@ -456,7 +456,7 @@ function App() {
     if (shown === "text") viewRef.current?.requestMeasure();
   }, [shown]);
 
-  // Alt+N opens a new entry anywhere; Alt+E opens the entry under the cursor in the text (decision 110).
+  // Alt+N opens a new entry anywhere; Alt+E opens the entry under the cursor in the text.
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
   shortcuts.current = (e: KeyboardEvent) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || form || importRequest || problems) return;
@@ -724,7 +724,7 @@ function App() {
   // A visual that failed to draw tries again when anything it draws from changes.
   const redraw = [analysis, shownAt, width, settings];
 
-  // The plain text fallback (decision 115) replaces CodeMirror in the Text tab when chosen.
+  // The plain text fallback replaces CodeMirror in the Text tab when chosen.
   const plain = touch !== undefined && settings.touch.textEditor === "plain";
   const statusText = errors || warnings ? `${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "No problems";
 
@@ -955,7 +955,7 @@ function App() {
                 maxWidth={ec.width}
                 {...interaction}
                 // On the desktop a click on a card line shows the action bar too, so flipping takes two
-                // deliberate clicks and a stray one changes nothing (owner, 13 December; WCAG 2.5.7).
+                // deliberate clicks and a stray one changes nothing (WCAG 2.5.7).
                 {...(!touch && { onSelect: onTap })}
                 animateChanges={ecAnimate}
               />

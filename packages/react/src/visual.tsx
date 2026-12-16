@@ -667,7 +667,7 @@ export function VisualShell(props: ShellProps) {
   );
 
   // Both listen in the capture phase on the container, which sits outside
-  // Dragology, so they act before the drawing's own handlers (rule 7).
+  // Dragology, so they act before the drawing's own handlers.
   useEffect(() => {
     const el = container.current;
     if (!el) return;

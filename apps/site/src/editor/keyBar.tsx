@@ -9,12 +9,12 @@ import { newEntryDate } from "./entryDraft.js";
 import { textEvents } from "./touchText.js";
 
 /**
- * The key bar (decision 101): a row of keys on top of the on-screen
+ * The key bar: a row of keys on top of the on-screen
  * keyboard while the shorthand has focus on a touch layout. Indentation
  * decides debit or credit, and spaces are the hardest thing to count on a
  * phone, so "Dr" and "Cr" set the side of the cursor's line through core
  * (`lineSideChange`) rather than by typing spaces. The bar also shows the
- * finding under the cursor, with each fix as a button (decision 104), since
+ * finding under the cursor, with each fix as a button, since
  * a finger can't hover over a squiggle.
  *
  * It sits in the page's own flow at the bottom of the app, which follows

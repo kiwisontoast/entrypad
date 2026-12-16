@@ -10,7 +10,7 @@ const read = (text: string, s = defaultSettings()) => parse(text, s, { today }).
 const meaning = (e: Entry) =>
   JSON.stringify({ date: e.date, memo: e.memo || undefined, tags: e.tags?.length ? e.tags : undefined, lines: e.lines.map((l) => [l.account, l.side, l.blank ? null : l.amount]) });
 
-// A small seeded generator, so a failure can be replayed. (Cases from the touch editing audit, 8 December 2026.)
+// A small seeded generator, so a failure can be replayed.
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => {

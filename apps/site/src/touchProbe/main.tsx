@@ -14,12 +14,12 @@ import "./probe.css";
 
 /**
  * An internal page for checking touch editing on real phones and tablets
- * before the editor's touch layouts rely on it (decision 114). It shows the
+ * before the editor's touch layouts rely on it. It shows the
  * visual viewport's figures and the keyboard inset worked out from them,
  * the form inputs the entry form will use, a CodeMirror instance at 16px
  * with a key bar, and a small T-account to drag. Everything that happens is
- * logged, and "Copy report" puts the log on the clipboard for the owner to
- * paste into chat.
+ * logged, and "Copy report" puts the log on the clipboard to paste into a
+ * bug report.
  */
 
 const SAMPLE = `book "Probe" period 2026-01-01..2026-01-31

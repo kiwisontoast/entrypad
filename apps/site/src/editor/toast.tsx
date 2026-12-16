@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 /**
- * The note after a form save or delete (decision 100): what happened, with
+ * The note after a form save or delete: what happened, with
  * an Undo button bound to CodeMirror's history, for `entryForm.toastSeconds`
  * seconds. It sits above the on-screen keyboard and the bottom bar.
  */

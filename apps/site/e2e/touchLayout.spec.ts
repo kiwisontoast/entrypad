@@ -6,8 +6,8 @@ import { center } from "./helpers.js";
 import { touchViewports } from "./keyboard.js";
 
 /**
- * The editor's touch layouts (decision 107) on the five viewports of
- * decision 113, with touch emulation.
+ * The editor's touch layouts on the five viewports touch editing is tested
+ * on (two phones, two tablets and a desktop), with touch emulation.
  */
 
 export async function openTouchEditor(page: Page, query = ""): Promise<void> {

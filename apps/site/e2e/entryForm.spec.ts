@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { touchViewports } from "./keyboard.js";
 
 /**
- * The entry form (decisions 92 to 99, 102, 110) on a phone, a tablet and the
+ * The entry form on a phone, a tablet and the
  * desktop. Every save goes through core, so each test checks the text.
  */
 
@@ -159,7 +159,7 @@ test.describe("entry form on a phone", () => {
     await expect(page.locator(".picker-list button")).toHaveCount(0);
     await page.locator("#picker-add").tap();
     await page.locator('.picker-types [data-type="asset"]').tap();
-    // It asks first, naming the line it will write (owner, 13 December).
+    // It asks first, naming the line it will write, so the chart never changes unseen.
     await expect(page.locator(".picker-confirm")).toContainText('account "Delivery Van" asset');
     await page.locator("#picker-confirm-add").tap();
     await page.locator(".line-amount").nth(0).fill("30k");

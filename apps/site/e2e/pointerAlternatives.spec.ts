@@ -5,7 +5,7 @@ import type { Locator, Page } from "@playwright/test";
  * WCAG 2.2 SC 2.5.7 (Dragging Movements): everything a drag does can be
  * done with single pointer clicks, without dragging and without the
  * keyboard. Each test here uses only mouse clicks. A single click never
- * flips an entry card line (owner, 13 December): in the editor it shows
+ * flips an entry card line, so a stray click can't reverse a debit: in the editor it shows
  * the action bar, whose Flip side does it, so it takes two deliberate clicks.
  */
 
@@ -30,7 +30,7 @@ test.describe("single-pointer alternatives to every drag", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
   test("a click on an entry card line doesn't flip it, and Enter on it does", async ({ page }) => {
-    // The owner's decision (13 December): a stray click silently reversing a debit is too risky.
+    // A stray click must never silently reverse a debit.
     // On touch screens the tap action bar flips a line; with a keyboard, Enter or Space.
     await openVisuals(page);
     expect((await line(page, "e1", 1))!.side).toBe("cr");

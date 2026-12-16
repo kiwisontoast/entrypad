@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 import { touchViewports } from "./keyboard.js";
 
 /**
- * The entries list a month at a time, and findings without hover
- * (decisions 104 and 108), on a phone.
+ * The entries list a month at a time, and findings without hover, on a
+ * phone.
  */
 
 async function openEditor(page: Page, query = ""): Promise<void> {

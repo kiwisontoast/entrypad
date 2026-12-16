@@ -32,7 +32,7 @@ export function keyboardInset(page: Page): Promise<number> {
   return page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--keyboard-inset") || "0"));
 }
 
-/** The five viewports touch editing is tested on (decision 113). */
+/** The five viewports touch editing is tested on: two phones, two tablets and a desktop. */
 export const touchViewports = {
   phone: { width: 390, height: 844 },
   smallPhone: { width: 360, height: 800 },

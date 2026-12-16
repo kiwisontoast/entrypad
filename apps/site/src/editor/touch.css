@@ -1,5 +1,5 @@
 /*
- * The editor's layouts for phones and tablets (decision 107). Everything
+ * The editor's layouts for phones and tablets. Everything
  * here is scoped to `.app[data-layout]` other than "desktop", so the desktop
  * editor looks exactly as it did. The app fills the visible part of the
  * screen above any on-screen keyboard (see keyboardInset.ts); the header

@@ -2,7 +2,7 @@ import { formatAmount, formatEntry, matchAccount, OPENING_ENTRY_ID, parse, parse
 import type { Account, AccountType, Book, Entry, EntryTag, EntrypadSettings, Line, Side } from "@entrypad/core";
 
 /**
- * The entry form's working copy of an entry (decisions 94 to 97), and the
+ * The entry form's working copy of an entry, and the
  * reading and writing between it and core's `Entry`. Fields hold what the
  * person typed; core reads them exactly as it reads the shorthand, so the
  * form and the text never disagree. Nothing here touches the text: saving
@@ -131,7 +131,7 @@ export function readAmount(text: string, settings: EntrypadSettings): AmountRead
 /**
  * A hint for an amount typed with a comma as the decimal point, as phones
  * set to many European languages offer on their number pad: `1,5` reads as
- * 15 in US amounts. Never changes the amount (decision 95).
+ * 15 in US amounts. Never changes the amount: it only suggests.
  */
 export function decimalCommaHint(text: string): string | undefined {
   const m = /^(.*\d),(\d{1,2})$/.exec(text.trim());

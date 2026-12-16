@@ -355,7 +355,7 @@ test.describe("touch", () => {
 });
 
 /**
- * Touch in the editor (decisions 105 and 106): finger drags, the action
+ * Touch in the editor: finger drags, the action
  * bar a tap brings up, finger drags turned off, and touch-sized handles.
  */
 for (const [name, viewport] of [

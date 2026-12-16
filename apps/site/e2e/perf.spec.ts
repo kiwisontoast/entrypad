@@ -282,7 +282,7 @@ test.describe("drag performance", () => {
     }
   }
 
-  // The editor on a phone (decision 105): a finger picks a posting up and
+  // The editor on a phone: a finger picks a posting up and
   // carries it across the T-accounts, with the CPU slowed to a mid-range
   // phone's (4x) and a slow one's (6x). The pick-up hitch is the longest
   // task the page runs. The January book always; the full year, and 6x,
@@ -334,9 +334,9 @@ test.describe("drag performance", () => {
       await context.close();
       expect(row.targets).toBeGreaterThan(1);
       expect(row.unchanged).toBe(true);
-      // Recorded, not yet held to a target: the Phase 2 one (500 ms at 4x) was set on /visuals/,
-      // where one visual is drawn; the editor draws every visual and the text. The year-speed
-      // work is where an editor target belongs. PERF_STRICT=1 holds it to 500 ms anyway.
+      // Recorded, not yet held to a target: the 500 ms at 4x the visuals are held to was set on
+      // /visuals/, where one visual is drawn; the editor draws every visual and the text, and
+      // needs a target of its own. PERF_STRICT=1 holds it to 500 ms anyway.
       if (process.env.PERF_STRICT === "1" && cpu === 4) expect(row.longestMs).toBeLessThan(500);
     });
   }

@@ -5,7 +5,7 @@ import { writeBook } from "./analyse.js";
 import type { Analysis } from "./analyse.js";
 
 /**
- * The plain text fallback (decision 115, `touch.textEditor: plain`): a
+ * The plain text fallback (`touch.textEditor: plain`): a
  * `<textarea>` in the Text tab, for a device where CodeMirror's editing
  * turns out to be unusable, with the findings listed under it since a
  * textarea can't draw squiggles. Typing is passed into CodeMirror as the

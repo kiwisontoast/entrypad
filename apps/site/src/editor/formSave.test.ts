@@ -1,4 +1,4 @@
-// Cases from the touch editing audit, 8 December 2026.
+// Edge cases of saving through the form: blank opening balances, typed dates, decimal commas, minus signs and unchanged entries.
 import { applyChanges, defaultSettings, entryChanges, OPENING_ENTRY_ID, parse, parseAmount } from "@entrypad/core";
 import { describe, expect, it } from "vitest";
 import { decimalCommaHint, draftFromEntry, draftToEntry, inferredAmount, readAmount, readDateText, resolveAccounts } from "./entryDraft.js";

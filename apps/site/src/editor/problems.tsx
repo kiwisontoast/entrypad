@@ -8,7 +8,7 @@ import { shortDate } from "./entriesList.js";
 import type { TouchLayout } from "./layout.js";
 
 /**
- * The Problems sheet (decision 104): every finding in the book, opened from
+ * The Problems sheet: every finding in the book, opened from
  * the status count in the header. Tapping a finding goes to its entry, in
  * the form, or to its line in the text; each fix is a button, applied
  * through `writeBook` as the squiggles' quick fixes are. Findings never

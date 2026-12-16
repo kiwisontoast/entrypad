@@ -33,7 +33,7 @@ import type { TouchLayout } from "./layout.js";
 import "./entryForm.css";
 
 /**
- * The entry form (decisions 92 to 99, 102, 110): the main way to add and
+ * The entry form: the main way to add and
  * change entries on a phone, and a keyboard-driven one on the desktop.
  *
  * It is only an input, like a pasted spreadsheet: saving turns the draft
@@ -119,7 +119,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
       ? "Enter a date like 1/3 or Jan 3."
       : undefined;
 
-  // The draft's findings, as the text will show them once it is saved (decision 104).
+  // The draft's findings, as the text will show them once it is saved.
   const deferred = useDeferredValue(filled);
   const preview = useMemo((): Book => {
     const entries = existing ? book.entries.map((e) => (e.id === existing.id ? deferred : e)) : [...book.entries, deferred];

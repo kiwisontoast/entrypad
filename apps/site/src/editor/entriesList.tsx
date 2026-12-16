@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { KeyboardEvent } from "react";
 
 /**
- * The entries list on touch layouts (decision 108): one row per entry, with
+ * The entries list on touch layouts: one row per entry, with
  * its date, memo, the larger of its total debits and credits, its tags and
  * a dot for its worst finding. A plain HTML list, not a drawing, so it
  * scrolls natively and costs nothing on long books. A book that spans

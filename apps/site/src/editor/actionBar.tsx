@@ -14,7 +14,7 @@ import type { NewAccount } from "./entryDraft.js";
 import type { FormRequest } from "./entryForm.js";
 
 /**
- * The action bar (decision 105): what a tap on a posting or an entry card
+ * The action bar: what a tap on a posting or an entry card
  * line offers, and on the desktop what a click on a card line offers, so every drag has a single-pointer alternative without
  * dragging (WCAG 2.5.7). "Flip side" is the card's drag across columns,
  * "Move to account" the T-account's drag onto another account, and

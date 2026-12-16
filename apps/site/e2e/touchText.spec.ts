@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { fakeKeyboard, touchViewports } from "./keyboard.js";
 
 /**
- * Writing the shorthand on a phone (decisions 101, 103, 104 and 115): the
+ * Writing the shorthand on a phone: the
  * key bar above a stand-in keyboard, the finding under the cursor, and the
  * plain text fallback.
  */

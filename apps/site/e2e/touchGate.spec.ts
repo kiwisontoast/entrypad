@@ -6,9 +6,10 @@ import { center } from "./helpers.js";
 import { touchViewports } from "./keyboard.js";
 
 /**
- * The touch editing gate (milestone 9): a month of books entered on a
+ * The touch editing gate: a month of books entered on a
  * phone and on a tablet, by taps, finger drags and typed text only, with no
- * keyboard shortcuts. The ten entries are the Phase 1 gate's.
+ * keyboard shortcuts. The ten entries are the ones `gate.spec.ts` types on
+ * the desktop.
  */
 
 const expectedFile = new URL("./touchGate.expected.entrypad", import.meta.url);
@@ -94,7 +95,7 @@ for (const [name, viewport] of [
       await page.locator(".more-backdrop").tap({ position: { x: 10, y: 10 } });
       await expect(page.locator("h1")).toHaveText("My company");
 
-      // The Phase 1 gate's ten entries, through the form.
+      // The ten entries `gate.spec.ts` types, through the form.
       for (const spec of ENTRIES) await addEntry(page, spec);
       await expect.poll(() => page.evaluate(() => window.__editor.book().entries.length)).toBe(10);
       await expect(page.locator("#status")).toHaveText("No problems");

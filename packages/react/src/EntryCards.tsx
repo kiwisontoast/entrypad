@@ -468,7 +468,7 @@ export function EntryCards(props: EntryCardsProps) {
     return true;
   };
   // Keys are handled on the container, from the line's data attributes (see entryAttrs). A click
-  // doesn't flip a line: a stray click silently reversing a debit is too risky (owner, 13 December).
+  // doesn't flip a line: a stray click silently reversing a debit is too risky.
   // A host page offers the single-pointer way through onSelect, as the editor's tap action bar does.
   const handlers = {
     ...highlightHandlers(store),

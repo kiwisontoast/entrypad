@@ -5,7 +5,7 @@ import { orderedAccounts, searchAccounts } from "./entryDraft.js";
 import type { NewAccount } from "./entryDraft.js";
 
 /**
- * The account picker (decision 97): a search field over the chart, each
+ * The account picker: a search field over the chart, each
  * row showing the account's type so Supplies and Supplies Expense can't be
  * confused. Matching uses core (`matchAccount`, then `suggestAccounts`), so
  * the picker and the parser never disagree. A name that matches nothing can

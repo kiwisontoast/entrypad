@@ -4,7 +4,7 @@ import { EditorView, highlightActiveLineGutter, lineNumbers } from "@codemirror/
 import type { EntrypadSettings } from "@entrypad/core";
 
 /**
- * The parts of the text editor that depend on the layout (decision 101).
+ * The parts of the text editor that depend on the layout.
  * On the desktop: line numbers, at the editor's usual size. On touch
  * layouts: text of `touch.textSize` pixels (iOS zooms into focused text
  * under 16px), and line numbers only with `touch.lineNumbers`, since they

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 /**
- * The editor's layouts for phones and tablets (decision 107). The desktop
+ * The editor's layouts for phones and tablets. The desktop
  * layout is the editor as it always was; these restyle the same page:
  *
  * - `phone` (narrower than 600px): one pane at a time, chosen by tabs in a
@@ -83,8 +83,7 @@ interface BarProps {
 /**
  * The bottom bar on a phone, or the rail on the left of a phone on its side:
  * the tabs, then the actions. Undo and Redo run CodeMirror's own history,
- * so they undo typing, drags, fixes, imports and form saves alike
- * (decision 100).
+ * so they undo typing, drags, fixes, imports and form saves alike.
  */
 export function TouchBar({ layout, tab, onTab, view, children }: BarProps) {
   const shown = shownTab(layout, tab);
