@@ -1,24 +1,25 @@
 import { defaultSettings } from "@entrypad/core";
 import type { Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
+import { staticSvg, useHighlight } from "@entrypad/react";
+import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import {
   closestWith,
   DRAG_HANDLE,
+  DraggableRenderer,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
+  renderStateReadOnly,
   resolveTheme,
-  SR_ONLY,
   squiggle,
-  staticSvg,
+  SR_ONLY,
+  translate,
   useDragReporter,
   useFocusKeeper,
-  useHighlight,
   useLatest,
   VisualShell,
-} from "@entrypad/react";
-import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
-import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
-import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
+} from "@entrypad/react/pack-kit";
+import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { withActualUnits } from "../budget/edit.js";
