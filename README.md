@@ -39,10 +39,11 @@ export function Books() {
 
 The [shorthand reference](docs/shorthand.md) covers the format and the [component reference](docs/components.md) the visuals. The packages are `entrypad` (core, react and export in one install), [`@entrypad/core`](packages/core), [`@entrypad/react`](packages/react), [`@entrypad/export`](packages/export) and [`@entrypad/markdown`](packages/markdown).
 
-Two packs add to the shorthand. Register a pack once with core's `registerPack`, before reading any text. A pack's calculations install and run without React, and its visuals, in the pack's `/react` entry, need `@entrypad/react`.
+Three packs add to the shorthand. Register a pack once with core's `registerPack`, before reading any text. A pack's calculations install and run without React, and its visuals, in the pack's `/react` entry, need `@entrypad/react`.
 
 - [`@entrypad/pack-finance`](packages/pack-finance): corporate finance, with discounted cash flow valuations, NPV, IRR and payback for single projects, and loan schedules.
 - [`@entrypad/pack-intermediate`](packages/pack-intermediate): intermediate accounting, with leases, bonds, deferred tax and revenue from contracts with customers.
+- [`@entrypad/pack-managerial`](packages/pack-managerial): managerial accounting, with cost-volume-profit and break-even analysis, master and flexible budgets, job costing and standard cost variances.
 
 ## A quick look at the format
 
@@ -66,8 +67,8 @@ show equation
 2. First release, 0.1: the full set of statements, schedules, export, embedding, and this website with live demos. Done.
 3. Corporate finance: discounted cash flow valuations with a sensitivity grid, NPV, IRR and payback for single projects, and loan schedules, each with a visual you can drag. A valuation can take its base year from the book in the same file, with revenue from the income statement and working capital from the balance sheet. Released as `@entrypad/pack-finance`.
 4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition, each with a schedule the books are checked against and a visual you can drag. Released as `@entrypad/pack-intermediate`.
-5. Managerial accounting: cost-volume-profit, budgets, job costing and variances. Next.
-6. Editing on phones and tablets.
+5. Managerial accounting: cost-volume-profit, budgets, job costing and variances, each with a visual you can drag. The books are checked against the job cost sheets. Released as `@entrypad/pack-managerial`.
+6. Editing on phones and tablets. Next.
 
 ## Development
 
@@ -96,7 +97,7 @@ To try them on a phone, run `pnpm --filter @entrypad/site dev:phone` and open th
 
 `examples/` holds sample books for invented businesses: a month each of a bakery, a bike shop and a consulting firm, and the bakery's full year (`sunrise-bakery-2026.entrypad`). Each has an `.expected.json` with its balances, trial balance, accounting equation, financial statements, cash flow statement and depreciation schedules. `projects.entrypad` holds single projects for the finance pack, with their NPV, IRR and payback in `projects.expected.json`, and `dcf.ts` works out the figures for the pack's DCF models. `examples/generate.ts`, `projects.ts` and `dcf.ts` work everything out with plain arithmetic and none of Entrypad's code, and the tests check Entrypad against them. Run `pnpm examples` to regenerate the books and projects.
 
-The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `packages/pack-finance` and `packages/pack-intermediate` hold the two packs. `apps/site` is the website and `apps/obsidian` the Obsidian plugin.
+The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `packages/pack-finance`, `packages/pack-intermediate` and `packages/pack-managerial` hold the three packs. `apps/site` is the website and `apps/obsidian` the Obsidian plugin.
 
 ## Credits
 
