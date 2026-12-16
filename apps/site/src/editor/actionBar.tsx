@@ -44,6 +44,8 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit }:
   // Keep the tapped entry lit in every visual while the bar is open.
   useEffect(() => {
     store.set({ entry: target.entry, ...(target.line !== undefined && { line: target.line }) });
+    // A finger never "leaves" the way a mouse does, so the bar clears the highlight it set when it closes.
+    return () => store.set(null);
     // Only when the target changes; the store changes on every highlight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.entry, target.line]);

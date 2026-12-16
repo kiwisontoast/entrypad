@@ -341,6 +341,78 @@ test.describe("drag performance", () => {
     });
   }
 
+  // The pick-up on a phone (from the touch editing review, 8 December 2026): a finger
+  // presses a posting and moves a little, with the CPU at 4x. Measured: the longest task
+  // before the second frame after the move, and how many React commits it took and how
+  // long they ran. PERF_STRICT=1 holds the longest task to the 500 ms target.
+  test("pick-up on a phone at 4x CPU: longest task and React commits", async ({ browser }, testInfo) => {
+    test.setTimeout(240_000);
+    const runs: { longestMs: number; commits: number; commitMs: number; wallMs: number }[] = [];
+    for (let run = 0; run < 3; run++) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const w = window as unknown as { __commits: { t: number; d: number }[] };
+        w.__commits = [];
+        (window as unknown as Record<string, unknown>).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+          supportsFiber: true,
+          renderers: new Map(),
+          inject: () => 1,
+          checkDCE: () => {},
+          onScheduleFiberRoot: () => {},
+          onCommitFiberRoot: (_id: number, root: { current: { actualDuration?: number } }) => w.__commits.push({ t: performance.now(), d: root.current.actualDuration ?? -1 }),
+          onCommitFiberUnmount: () => {},
+          onPostCommitFiberRoot: () => {},
+        };
+      });
+      await page.goto("/editor/");
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.locator("#tab-visuals").tap();
+      await page.locator("#p-e4-0").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => {
+        const w = window as unknown as { __long: { start: number; d: number }[] };
+        w.__long = [];
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) w.__long.push({ start: e.startTime, d: e.duration });
+        }).observe({ type: "longtask" });
+      });
+      const from = await center(page.locator("#p-e4-0"));
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      const t0 = await page.evaluate(() => {
+        (window as unknown as { __commits: unknown[] }).__commits.length = 0;
+        return performance.now();
+      });
+      const tp = (p: Point) => [{ x: Math.round(p.x), y: Math.round(p.y), radiusX: 8, radiusY: 8, force: 1 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: tp(from) });
+      for (let i = 1; i <= 3; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: tp({ x: from.x + 8 * i, y: from.y + 6 * i }) });
+      const t1 = await page.evaluate(() => new Promise<number>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: tp(from) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(1000);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const data = await page.evaluate((start) => {
+        const w = window as unknown as { __long: { start: number; d: number }[]; __commits: { t: number; d: number }[] };
+        return { long: w.__long.filter((l) => l.start >= start), commits: w.__commits };
+      }, t0);
+      const pickup = data.commits.filter((c) => c.t < t1);
+      runs.push({
+        longestMs: Math.round(Math.max(0, ...data.long.filter((l) => l.start < t1).map((l) => l.d))),
+        commits: pickup.length,
+        commitMs: Math.round(pickup.reduce((sum, c) => sum + c.d, 0)),
+        wallMs: Math.round(t1 - t0),
+      });
+      await context.close();
+    }
+    const row = { component: "editor pick-up, phone", cpu: 4, runs, medianLongestMs: [...runs.map((r) => r.longestMs)].sort((a, b) => a - b)[1] };
+    results.push(row);
+    console.log(`[perf] ${JSON.stringify(row)}`);
+    await testInfo.attach("perf.json", { body: JSON.stringify(row, null, 2), contentType: "application/json" });
+    expect(runs.every((r) => r.commits > 0)).toBe(true);
+    if (process.env.PERF_STRICT === "1") expect(row.medianLongestMs).toBeLessThan(500);
+  });
+
   test.afterAll(() => {
     if (!results.length) return;
     mkdirSync("test-results", { recursive: true });

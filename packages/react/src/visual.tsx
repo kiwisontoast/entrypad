@@ -488,9 +488,16 @@ export function highlightHandlers(store: HighlightStore) {
     const line = el.getAttribute("data-entrypad-line");
     return { entry: el.getAttribute("data-entrypad-entry")!, ...(line !== null && { line: Number(line) }) };
   };
+  // A finger doesn't hover: lighting up an entry as one lands would redraw every linked visual just
+  // as a drag starts (the pick-up delay on phones). On touch the highlight comes from a tap instead.
+  const hovers = (e: { pointerType?: string }) => e.pointerType !== "touch";
   return {
-    onPointerOver: (e: { target: EventTarget | null }) => store.set(at(e.target)),
-    onPointerLeave: () => store.set(null),
+    onPointerOver: (e: { target: EventTarget | null; pointerType?: string }) => {
+      if (hovers(e)) store.set(at(e.target));
+    },
+    onPointerLeave: (e: { pointerType?: string }) => {
+      if (hovers(e)) store.set(null);
+    },
     onFocus: (e: { target: EventTarget | null }) => store.set(at(e.target)),
     onBlur: () => store.set(null),
   };
