@@ -110,14 +110,23 @@ export function TouchBar({ layout, tab, onTab, view, children }: BarProps) {
       </div>
       <div className="touch-actions">
         {children}
-        <button type="button" id="undo" disabled={!canUndo} {...keepFocus} onClick={() => view && undo(view)}>
-          Undo
+        <button type="button" id="undo" className="icon" aria-label="Undo" title="Undo" disabled={!canUndo} {...keepFocus} onClick={() => view && undo(view)}>
+          <ArrowIcon />
         </button>
-        <button type="button" id="redo" disabled={!canRedo} {...keepFocus} onClick={() => view && redo(view)}>
-          Redo
+        <button type="button" id="redo" className="icon" aria-label="Redo" title="Redo" disabled={!canRedo} {...keepFocus} onClick={() => view && redo(view)}>
+          <ArrowIcon redo />
         </button>
       </div>
     </nav>
+  );
+}
+
+/** A curved arrow back (Undo), or forward (Redo), drawn in the text colour. */
+function ArrowIcon({ redo = false }: { redo?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={redo ? { transform: "scaleX(-1)" } : undefined}>
+      <path d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

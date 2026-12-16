@@ -476,6 +476,15 @@ These settings belong to the editor on your own device, not to a book, so a `set
 | `touch.startTab` | `entries` | The tab a phone opens on: `entries`, `visuals` or `text`. |
 | `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
 | `touch.lineNumbers` | `off` | Line numbers beside the text in the touch layout. |
+| `entryForm.afterSave` | `close` | After saving an entry, close the form, or start another (`new-entry`) dated like the last one. |
+| `entryForm.datePicker` | `native` | The date field: the device's date picker, or a `text` field read as the shorthand reads dates. |
+| `entryForm.newEntryDate` | `last-entry` | The date a new entry starts with: the last entry's, `today`, or the first day of the period (`period-start`). |
+| `entryForm.newEntryPosition` | `date-order` | Where a new entry goes: after the last entry dated on or before it, or at the `end` of the text. |
+| `entryForm.moveOnDateChange` | `off` | When an entry's date changes, it moves into date order. When off, it stays where it is. |
+| `entryForm.accountOrder` | `recent` | The account list: accounts used in the last ten entries first, then the chart; or the `chart` order; or by `name`. |
+| `entryForm.memoAutocorrect` | `on` | The keyboard may correct and capitalise the memo. Account names and amounts are never corrected. |
+| `entryForm.confirmDelete` | `off` | Ask before deleting an entry. Either way, Undo brings it back. |
+| `entryForm.toastSeconds` | `6` | How long the note after a save or delete stays, with its Undo button, from 0 (no note) to 15 seconds. |
 
 ## Grammar
 

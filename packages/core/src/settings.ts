@@ -163,6 +163,27 @@ export interface EntrypadSettings {
     /** Line numbers beside the shorthand on touch layouts. */
     lineNumbers: boolean;
   };
+  /** The editor's form for adding and changing entries. */
+  entryForm: {
+    /** After saving, close the form or start another entry. */
+    afterSave: "close" | "new-entry";
+    /** A date picker, or a text field read like the shorthand (1/3 is January 3). */
+    datePicker: "native" | "text";
+    /** The date a new entry starts with. */
+    newEntryDate: "last-entry" | "today" | "period-start";
+    /** Where a new entry goes in the text. */
+    newEntryPosition: "date-order" | "end";
+    /** Move an entry whose date changes into date order. */
+    moveOnDateChange: boolean;
+    /** The order of the account picker's list. */
+    accountOrder: "recent" | "chart" | "name";
+    /** Let the phone correct and capitalize the memo. */
+    memoAutocorrect: boolean;
+    /** Ask before deleting an entry. */
+    confirmDelete: boolean;
+    /** How long the note after a save or delete stays, with its Undo button; 0 hides it. */
+    toastSeconds: number;
+  };
 }
 
 /** Settings that change how a book is read travel with the file; the rest are personal. */
@@ -250,6 +271,17 @@ function coreDefaults(): EntrypadSettings {
     sharing: { linkWarningLength: 8000, sizeLimit: 2 },
     editor: { keepTextInTab: true },
     touch: { layout: "auto", startTab: "entries", textSize: 16, lineNumbers: false },
+    entryForm: {
+      afterSave: "close",
+      datePicker: "native",
+      newEntryDate: "last-entry",
+      newEntryPosition: "date-order",
+      moveOnDateChange: false,
+      accountOrder: "recent",
+      memoAutocorrect: true,
+      confirmDelete: false,
+      toastSeconds: 6,
+    },
   };
 }
 
@@ -831,6 +863,103 @@ export const settingsSpec: readonly SettingSpec[] = [
     description: "Show line numbers beside the text in the touch layout. They take up width a phone can't spare.",
     scope: "app",
     ...onOff,
+  },
+  {
+    key: "entryForm.afterSave",
+    group: "Entry form",
+    label: "After saving an entry",
+    description: "Start another entry straight away when entering a batch of receipts.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "close", label: "Close the form" },
+      { value: "new-entry", label: "Start a new entry, dated like the last" },
+    ],
+  },
+  {
+    key: "entryForm.datePicker",
+    group: "Entry form",
+    label: "Date field",
+    description: "A text field reads dates the way the shorthand does, so 1/3 is January 3.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "native", label: "The device's date picker" },
+      { value: "text", label: "A text field" },
+    ],
+  },
+  {
+    key: "entryForm.newEntryDate",
+    group: "Entry form",
+    label: "A new entry starts on",
+    description: "",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "last-entry", label: "The date of the last entry" },
+      { value: "today", label: "Today" },
+      { value: "period-start", label: "The first day of the book's period" },
+    ],
+  },
+  {
+    key: "entryForm.newEntryPosition",
+    group: "Entry form",
+    label: "Where a new entry goes",
+    description: "In date order, a new entry goes after the last entry dated on or before it, so the text reads as a journal.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "date-order", label: "In date order" },
+      { value: "end", label: "At the end of the text" },
+    ],
+  },
+  {
+    key: "entryForm.moveOnDateChange",
+    group: "Entry form",
+    label: "Move an entry when its date changes",
+    description: "Put it back in date order. When off, it stays where it is in the text.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "entryForm.accountOrder",
+    group: "Entry form",
+    label: "Account list order",
+    description: "",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "recent", label: "Recently used first, then the chart" },
+      { value: "chart", label: "As in the chart" },
+      { value: "name", label: "By name" },
+    ],
+  },
+  {
+    key: "entryForm.memoAutocorrect",
+    group: "Entry form",
+    label: "Autocorrect the memo",
+    description: "Let the keyboard correct and capitalize the memo. Account names and amounts are never corrected.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "entryForm.confirmDelete",
+    group: "Entry form",
+    label: "Ask before deleting an entry",
+    description: "Either way, Undo brings a deleted entry back.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "entryForm.toastSeconds",
+    group: "Entry form",
+    label: "Seconds to show the note after a save",
+    description: "The note says what changed and has an Undo button. 0 hides it.",
+    scope: "app",
+    type: "number",
+    min: 0,
+    max: 15,
+    step: 1,
   },
 ];
 

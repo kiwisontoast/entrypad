@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory, undo } from "@codemirror/commands";
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
@@ -33,6 +33,10 @@ import { SECOND_OVEN } from "../samples.js";
 import { isExampleId, startMetrics, track } from "../metrics.js";
 import type { ExampleId, VisualName } from "../metrics.js";
 import { EntriesList } from "./entriesList.js";
+import { EntryForm } from "./entryForm.js";
+import type { FormRequest } from "./entryForm.js";
+import { Toast } from "./toast.js";
+import type { ToastMessage } from "./toast.js";
 import { useKeyboardInset } from "./keyboardInset.js";
 import { shownTab, TouchBar, useMoreMenu, useTouchLayout } from "./layout.js";
 import type { Tab } from "./layout.js";
@@ -334,6 +338,14 @@ function App() {
   const [tab, setTab] = useState<Tab>(settings.touch.startTab);
   const keyboard = useKeyboardInset();
   const more = useMoreMenu(touch !== undefined);
+  // The entry form (entryForm.tsx) and the note it leaves after a save.
+  const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(undefined);
+  const [toast, setToast] = useState<ToastMessage | undefined>(undefined);
+
+  const openForm = (request: FormRequest = {}) => {
+    more.setOpen(false);
+    setForm({ ...request, n: Date.now() });
+  };
 
   useEffect(() => {
     const view = new EditorView({
@@ -412,14 +424,27 @@ function App() {
     if (shown === "text") viewRef.current?.requestMeasure();
   }, [shown]);
 
-  /** Shows an entry: on touch layouts, the Text tab with the cursor on its first line. */
-  const openEntry = (entryId: string) => {
+  // Alt+N opens a new entry anywhere; Alt+E opens the entry under the cursor in the text (decision 110).
+  const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
+  shortcuts.current = (e: KeyboardEvent) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || form || importRequest) return;
     const view = viewRef.current;
-    const entry = book.entries.find((e) => e.id === entryId);
-    if (!view || !entry?.source) return;
-    setTab("text");
-    view.dispatch({ selection: { anchor: entry.source.from }, effects: EditorView.scrollIntoView(entry.source.from, { y: "start" }) });
+    if (e.code === "KeyN") {
+      e.preventDefault();
+      openForm();
+    } else if (e.code === "KeyE" && view?.hasFocus) {
+      const at = view.state.selection.main.head;
+      const entry = book.entries.find((x) => x.source && (x.lines.some((l) => l.source && l.source.line.from <= at && at <= l.source.line.to) || (x.source.from <= at && at <= x.source.to)));
+      if (!entry) return;
+      e.preventDefault();
+      openForm({ entryId: entry.id });
+    }
   };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => shortcuts.current(e);
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, []);
 
   useEffect(() => {
     const el = visualsEl.current;
@@ -696,6 +721,11 @@ function App() {
           </div>
         )}
         <div className="controls" id="controls" data-open={more.open || undefined}>
+          {!touch && (
+            <button type="button" id="new-entry" onClick={() => openForm()} aria-keyshortcuts="Alt+N">
+              New entry
+            </button>
+          )}
           <span
             className="example-picker"
             onKeyDown={(e) => {
@@ -805,7 +835,7 @@ function App() {
       <main className="workspace">
         {touch && (
           <section className="entries-pane" id="pane-entries" role="tabpanel" aria-labelledby="tab-entries">
-            <EntriesList book={book} onOpen={openEntry} />
+            <EntriesList book={book} onOpen={(entryId) => openForm({ entryId })} />
           </section>
         )}
         <div className="editor" ref={editorEl} {...(touch && { id: "pane-text", role: "tabpanel", "aria-labelledby": "tab-text" })} />
@@ -998,8 +1028,34 @@ function App() {
           ))}
         </div>
       </main>
-      {touch && <TouchBar layout={touch} tab={tab} onTab={setTab} view={viewRef.current} />}
+      {touch && (
+        <TouchBar layout={touch} tab={tab} onTab={setTab} view={viewRef.current}>
+          <button type="button" id="new-entry" onClick={() => openForm()}>
+            New entry
+          </button>
+        </TouchBar>
+      )}
       </div>
+      <Toast toast={toast} seconds={settings.entryForm.toastSeconds} onDone={() => setToast(undefined)} />
+      {form && viewRef.current && (
+        <EntryForm
+          key={form.n}
+          request={form}
+          view={viewRef.current}
+          analysis={analysis}
+          settings={settings}
+          layout={touch}
+          onClose={() => setForm(undefined)}
+          onSaved={(note) => {
+            setToast({
+              id: Date.now(),
+              text: note,
+              ...(note !== "No changes" && { undo: () => viewRef.current && undo(viewRef.current) }),
+            });
+          }}
+        />
+      )}
+
       {importRequest && viewRef.current && (
         <ImportDialog
           request={importRequest}

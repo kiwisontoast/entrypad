@@ -202,10 +202,10 @@
 /* The bar at the bottom: the tabs, then the actions. */
 .touch-bar {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   background: #fff;
 }
@@ -213,7 +213,20 @@
 .touch-tabs,
 .touch-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
+}
+
+/* Small enough that the tabs, New entry, Undo and Redo fit across a 360px phone. */
+.app:not([data-layout="desktop"]) .touch-bar button {
+  padding: 6px 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.touch-bar .icon {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
 }
 
 .touch-tab {

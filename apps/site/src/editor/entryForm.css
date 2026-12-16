@@ -1,0 +1,501 @@
+/*
+ * The entry form and the account picker. A bottom sheet on a phone held
+ * upright, a side sheet over the visuals on tablets and phones on their
+ * side, a centred dialog on the desktop. Sheets sit above the on-screen
+ * keyboard (--keyboard-inset, see keyboardInset.ts). Plain, in the
+ * editor's own colours; the only motion is the sheet sliding in.
+ */
+
+.entry-form,
+.account-picker {
+  padding: 0;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font: 16px/1.45 var(--font-text);
+  box-shadow: 0 12px 40px rgb(31 35 40 / 0.18);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.entry-form::backdrop,
+.account-picker::backdrop {
+  background: rgb(31 35 40 / 0.28);
+}
+
+.entry-form[data-sheet="center"] {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  border-radius: 8px;
+}
+
+.entry-form[data-sheet="bottom"] {
+  width: 100%;
+  max-width: none;
+  max-height: calc(var(--visual-height, 100dvh) - 24px);
+  margin: auto 0 var(--keyboard-inset, 0px);
+  border-radius: 12px 12px 0 0;
+  border-bottom: 0;
+}
+
+.entry-form[data-sheet="side"] {
+  width: min(460px, 100vw);
+  max-width: none;
+  height: var(--visual-height, 100dvh);
+  max-height: none;
+  margin: var(--visual-top, 0px) 0 0 auto;
+  border-radius: 0;
+  border-right: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry-form[data-sheet="bottom"][open] {
+    animation: form-up 180ms ease-out;
+  }
+
+  .entry-form[data-sheet="side"][open] {
+    animation: form-in 180ms ease-out;
+  }
+}
+
+@keyframes form-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+}
+
+@keyframes form-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+.entry-form form {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.entry-form h2,
+.account-picker h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.entry-form h2:focus {
+  outline: none;
+}
+
+.entry-form :is(button, input, select) {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.entry-form button,
+.account-picker button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.entry-form input,
+.account-picker input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.entry-form :is(input, button):focus-visible,
+.account-picker :is(input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.entry-form [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.form-fields {
+  display: grid;
+  grid-template-columns: minmax(9em, 0.8fr) 2fr;
+  gap: 12px;
+}
+
+.entry-form[data-sheet="bottom"] .form-fields,
+.entry-form[data-sheet="side"] .form-fields {
+  grid-template-columns: 1fr;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.field > span:first-child,
+.field-tags > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.field-tags {
+  grid-column: 1 / -1;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag[aria-pressed="true"],
+.side-switch [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #e8f0fa;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.field-problem,
+.line-problem {
+  margin: 0;
+  color: var(--error);
+  font-size: 14px;
+}
+
+.form-stale {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--error);
+  border-radius: 6px;
+  color: var(--error);
+}
+
+.form-findings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.form-findings li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-left: 3px solid var(--muted);
+  background: var(--canvas);
+  font-size: 14px;
+}
+
+.form-findings li[data-severity="error"] {
+  border-left-color: var(--error);
+}
+
+.form-findings li[data-severity="warning"] {
+  border-left-color: #b26a00;
+}
+
+.finding-severity {
+  font-weight: 600;
+}
+
+.finding-text {
+  flex: 1 1 16em;
+}
+
+.form-lines {
+  display: grid;
+  gap: 8px;
+}
+
+.form-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5em auto auto;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.entry-form[data-sheet="bottom"] .form-line {
+  grid-template-columns: minmax(0, 1fr) 7.5em auto;
+}
+
+.entry-form[data-sheet="bottom"] .line-account {
+  grid-column: 1 / 3;
+}
+
+.entry-form[data-sheet="bottom"] .line-amount {
+  grid-column: 1 / 3;
+  grid-row: 2;
+}
+
+.entry-form[data-sheet="bottom"] .side-switch {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.entry-form[data-sheet="bottom"] .line-menu {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.entry-form[data-sheet="bottom"] .form-line + .form-line,
+.entry-form[data-sheet="bottom"] #add-line {
+  margin-top: 6px;
+}
+
+.line-account {
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.line-account .placeholder {
+  color: var(--muted);
+}
+
+.line-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-switch {
+  display: inline-flex;
+}
+
+.side-switch button {
+  min-width: 48px;
+}
+
+.side-switch button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.side-switch button:last-child {
+  margin-left: -1px;
+  border-radius: 0 6px 6px 0;
+}
+
+.line-menu {
+  min-width: 44px;
+}
+
+.line-options,
+.line-problem {
+  grid-column: 1 / -1;
+}
+
+#add-line {
+  justify-self: start;
+}
+
+.form-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.form-totals .difference {
+  color: var(--error);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-actions .spacer {
+  flex: 1;
+}
+
+.entry-form .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.entry-form .danger {
+  color: var(--error);
+}
+
+.confirm-delete {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The account picker: full screen on a phone, a panel elsewhere. */
+.account-picker {
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(640px, calc(var(--visual-height, 100dvh) - 32px));
+  border-radius: 8px;
+}
+
+@media (max-width: 599px) {
+  .account-picker {
+    width: 100vw;
+    max-width: none;
+    height: var(--visual-height, 100dvh);
+    max-height: none;
+    margin: var(--visual-top, 0px) 0 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.account-picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 4px 16px;
+}
+
+.picker-search {
+  display: block;
+  padding: 4px 16px 8px;
+}
+
+.picker-search input {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.picker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.picker-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.account-picker .picker-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+  text-align: left;
+}
+
+.picker-type {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.picker-new {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+}
+
+.picker-new button,
+.picker-close {
+  min-height: 44px;
+  font-size: 16px;
+  text-align: left;
+}
+
+.picker-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.picker-types > span {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* The note after a save or delete, above the keyboard and the bottom bar. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--keyboard-inset, 0px) + 76px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.app[data-layout="desktop"] ~ .toast,
+.app[data-layout="landscape"] ~ .toast {
+  bottom: calc(var(--keyboard-inset, 0px) + 20px);
+}
+
+.toast-body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 6px 6px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 6px 20px rgb(31 35 40 / 0.2);
+  pointer-events: auto;
+}
+
+.toast-body button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

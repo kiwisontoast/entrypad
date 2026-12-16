@@ -7,9 +7,9 @@ const doc = readFileSync(new URL("../../../docs/shorthand.md", import.meta.url),
 const EDITOR = "### Editor settings for phones and tablets";
 const fileTable = doc.slice(0, doc.indexOf(EDITOR));
 const editorTable = doc.slice(doc.indexOf(EDITOR), doc.indexOf("\n## ", doc.indexOf(EDITOR)));
-const rows = (text: string) => [...text.matchAll(/^\| `([a-z]+\.[A-Za-z]+)` \|/gm)].map((m) => m[1]!);
+const rows = (text: string) => [...text.matchAll(/^\| `([a-z][A-Za-z]*\.[A-Za-z]+)` \|/gm)].map((m) => m[1]!);
 /** The groups of app settings documented in the editor table: every setting in them is listed there. */
-const EDITOR_GROUPS = ["touch."];
+const EDITOR_GROUPS = ["touch.", "entryForm."];
 
 describe("docs/shorthand.md", () => {
   it("documents every setting a book file can carry", () => {
@@ -25,7 +25,7 @@ describe("docs/shorthand.md", () => {
     for (const key of rows(fileTable)) expect(fileKeys.has(key), key).toBe(true);
   });
 
-  it("documents the editor's touch settings in a table of their own, with their defaults", () => {
+  it("documents the editor's touch and entry form settings in a table of their own, with their defaults", () => {
     const appKeys = settingsSpec.filter((s) => s.scope === "app" && EDITOR_GROUPS.some((g) => s.key.startsWith(g))).map((s) => s.key);
     expect(appKeys.length).toBeGreaterThan(0);
     expect(rows(editorTable).sort()).toEqual([...appKeys].sort());
