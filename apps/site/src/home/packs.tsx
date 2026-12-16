@@ -5,7 +5,8 @@ import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
 import { managerialPack } from "@entrypad/pack-managerial";
-import { managerialVisuals } from "@entrypad/pack-managerial/react";
+import type { BudgetInputs } from "@entrypad/pack-managerial";
+import { managerialVisuals, MasterBudget } from "@entrypad/pack-managerial/react";
 import { HighlightProvider } from "@entrypad/react";
 import type { PackFile, PackVisual } from "@entrypad/react";
 import { useState } from "react";
@@ -56,18 +57,33 @@ function useFile(text: string): [PackFile, Dispatch<SetStateAction<PackFile>>] {
   return [file, setFile];
 }
 
-/** Draws one pack visual from the file: the subject its name picks, live, with no squiggles. */
-function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number, subject?: string) {
+/** A model's new inputs written into the file kept as state. */
+const withInputs = (setFile: Dispatch<SetStateAction<PackFile>>) => (model: Model, next: unknown) =>
+  setFile((f) => ({ ...f, models: f.models.map((m) => (m === model ? { ...m, data: next } : m)) }));
+
+/** Draws one pack visual from the file: the subject its name picks, live, with no squiggles. `controls: false` leaves out the visual's own buttons. */
+function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number, options: { subject?: string; controls?: boolean } = {}) {
   const visual = VISUALS[name]!;
-  const picked = subject ?? visual.pick(file);
+  const picked = options.subject ?? visual.pick(file);
   return visual.render({
     file,
     ...(picked !== undefined && { subject: picked }),
+    ...(options.controls !== undefined && { controls: options.controls }),
     onBookChange: (book: Book) => setFile((f) => ({ ...f, book })),
-    onModelChange: (model: Model, next: unknown) => setFile((f) => ({ ...f, models: f.models.map((m) => (m === model ? { ...m, data: next } : m)) })),
+    onModelChange: withInputs(setFile),
     showDiagnostics: false,
     maxWidth: width,
   });
+}
+
+/** No schedule opened at first: each shows its key lines until a click opens it. */
+const KEY_LINES_ONLY: readonly string[] = [];
+
+/** The file's first master budget, with every schedule showing its key lines only at first, so the card stays short. */
+function masterBudget(file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number) {
+  const model = file.models.find((m) => m.kind === "budget" && m.pack === "managerial") as Model<BudgetInputs> | undefined;
+  if (!model) return null;
+  return <MasterBudget model={model} settings={file.settings} onChange={(next) => withInputs(setFile)(model, next)} expanded={KEY_LINES_ONLY} showDiagnostics={false} maxWidth={width} />;
 }
 
 export function FinanceGallery() {
@@ -141,7 +157,7 @@ export function ManagerialGallery() {
         title="Master budget"
         note="Sales through production, materials, labor and overhead to the cash budget and the budgeted statements. Drag a quarter's sales or the minimum cash line and every schedule follows."
       >
-        {(width) => draw("budget", budgets, setBudgets, width)}
+        {(width) => masterBudget(budgets, setBudgets, width)}
       </GalleryCard>
       <GalleryCard
         wide
@@ -168,7 +184,7 @@ export function ManagerialGallery() {
         title="Standard cost variances"
         note="Price and quantity variances for materials and labor, a four-way overhead analysis and the standard cost card. Drag the corner of the actual rectangle."
       >
-        {(width) => draw("variances", standard, setStandard, width)}
+        {(width) => draw("variances", standard, setStandard, width, { controls: false })}
       </GalleryCard>
     </HighlightProvider>
   );

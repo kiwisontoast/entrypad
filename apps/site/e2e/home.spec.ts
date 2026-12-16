@@ -146,6 +146,17 @@ test.describe("landing page", () => {
     await expect(gallery.locator("#jc-head-0 > title")).toHaveText(`Work in Process: jobs ${cedar.atEnd.workInProcess.replace(/\.00$/, "")}, book ${cedar.atEnd.workInProcess.replace(/\.00$/, "")}, in agreement`);
     await expect(gallery.locator("#var-value-net")).toHaveText(summit.net.atPurchase.shown.replace(".00", ""));
 
+    // The master budget starts with every schedule on its key lines, the cash budget too; a click opens one.
+    await expect(gallery.locator('[data-entrypad-toggle][aria-expanded="true"]')).toHaveCount(0);
+    await expect(gallery.locator('text[data-entrypad-cell="cash.ending@0"]')).toHaveCount(1);
+    await expect(gallery.locator('text[data-entrypad-cell="cash.borrowing@1"]')).toHaveCount(0);
+    await gallery.locator("#mb-head-cash").click();
+    await expect(gallery.locator("#mb-head-cash")).toHaveAttribute("aria-expanded", "true");
+    await expect(gallery.locator('text[data-entrypad-cell="cash.borrowing@1"]')).toHaveText(hilltop.budgets[0].rows["cash.borrowing"][1]);
+    // The variances card leaves out the button that lists the standard cost entries; the editor keeps it.
+    await expect(gallery.locator("#var-value-net")).toBeVisible();
+    await expect(gallery.getByRole("button", { name: /standard cost entries/ })).toHaveCount(0);
+
     // A key press changes only what this page shows: 210,000 over a margin of 42.05 is 4,994.05 units, so 4,995.
     await gallery.locator('[data-entrypad-handle="price"]').focus();
     await page.keyboard.press("ArrowUp");
@@ -168,6 +179,8 @@ test.describe("landing page", () => {
       expect(await page.evaluate(() => window.__editor.text()), section).toBe(text);
       await expect(page.locator(`section#${section} svg`).first()).toBeVisible();
       await expect(page.locator("#status"), section).toHaveText("No problems");
+      if (section === "budget") await expect(page.locator("#mb-head-cash")).toHaveAttribute("aria-expanded", "true");
+      if (section === "variances") await expect(page.getByRole("button", { name: "Show standard cost entries" })).toHaveCount(1);
     }
     expect(errors).toEqual([]);
   });
