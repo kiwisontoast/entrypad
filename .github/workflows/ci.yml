@@ -20,9 +20,9 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck, test, build and e2e
+    name: Typecheck, test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,17 +50,50 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # The browser tests run one at a time (workers: 1 in playwright.config.ts),
+  # so they are split into three parts that run side by side, each with its
+  # own time limit. Every test still runs once, in Chromium and, for the public
+  # pages, WebKit.
+  e2e:
+    name: End-to-end tests, part ${{ matrix.shard }} of 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
       # WebKit is Safari's engine: its project runs the public pages' tests (see playwright.config.ts).
       - name: Install Playwright Chromium and WebKit
         run: pnpm --filter @entrypad/site exec playwright install --with-deps chromium webkit
 
       - name: End-to-end tests, in Chromium and WebKit
-        run: pnpm e2e
+        run: pnpm --filter @entrypad/site exec playwright test --shard=${{ matrix.shard }}/3
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/site/playwright-report
           retention-days: 14
