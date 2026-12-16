@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import lz from "lz-string";
 import { PNG } from "pngjs";
+import { COUNT_SCRIPT, GOATCOUNTER_ORIGIN } from "../src/metrics.js";
 
 /**
  * The site under the security headers in netlify.toml. A preview server
@@ -136,6 +137,15 @@ test.describe("security headers", () => {
       const res = await fetch(`${local}${path}`);
       const policy = res.headers.get("content-security-policy")!;
       expect(policy, path).toContain("default-src 'self'; script-src 'self';");
+      // The usage counts may go to GoatCounter, and that address appears nowhere else in the policy.
+      expect(policy, path).toContain(`connect-src 'self' ${GOATCOUNTER_ORIGIN};`);
+      expect(
+        policy
+          .split(";")
+          .filter((d) => d.includes("goatcounter"))
+          .map((d) => d.trim().split(" ")[0]),
+        path,
+      ).toEqual(["connect-src"]);
       if (path === "/embed/") expect(policy, path).not.toContain("frame-ancestors");
       else expect(policy, path).toMatch(/frame-ancestors 'none'$/);
       expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
@@ -146,6 +156,39 @@ test.describe("security headers", () => {
     expect(asset.status).toBe(200);
     expect(asset.headers.get("x-content-type-options")).toBe("nosniff");
     expect(asset.headers.get("content-security-policy")).toBeNull();
+    const counter = await fetch(`${local}${COUNT_SCRIPT}`);
+    expect(counter.status).toBe(200);
+    expect(counter.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  test("let the usage counts reach GoatCounter from the pages and a framed embed, with nothing blocked", async ({ page }) => {
+    const violations = await watchViolations(page);
+    // Counting runs only on the live site; the test build turns it on here.
+    await page.addInitScript(() => {
+      window.__entrypadMetricsHost = true;
+    });
+    const counted: string[] = [];
+    await page.route(`${GOATCOUNTER_ORIGIN}/**`, async (route) => {
+      counted.push(new URL(route.request().url()).searchParams.get("p") ?? "");
+      await route.fulfill({ status: 200, contentType: "image/gif", body: "" });
+    });
+    for (const path of ["/", "/docs/"]) {
+      await page.goto(`${local}${path}`);
+      await expect.poll(() => counted).toContain(path);
+    }
+    const book = "Jan 2 Owner invests\n  Cash 5,000\n      Common Stock 5,000\n";
+    await page.goto(`${local}/editor/#v1:${lz.compressToEncodedURIComponent(book)}`);
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await expect.poll(() => counted).toContain("/editor/");
+    await page.locator("#t-accounts .export summary").click();
+    await Promise.all([page.waitForEvent("download"), page.locator("#t-accounts .export-svg").click()]);
+    await expect.poll(() => counted).toContain("export:svg");
+
+    const embed = `${local}/embed/?visual=t-accounts#v1:${lz.compressToEncodedURIComponent(book)}`;
+    await page.goto(`${other}/frame-host?src=${encodeURIComponent(embed)}`);
+    await expect(page.frameLocator("#framed").locator("svg").first()).toBeVisible();
+    await expect.poll(() => counted).toEqual(["/", "/docs/", "/editor/", "export:svg", "/embed/", "embed:t-accounts"]);
+    expect(await violations()).toEqual([]);
   });
 
   test("let the landing page and the docs run with nothing blocked", async ({ page }) => {
