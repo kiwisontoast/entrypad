@@ -76,14 +76,11 @@ function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<Pac
   });
 }
 
-/** No schedule opened at first: each shows its key lines until a click opens it. */
-const KEY_LINES_ONLY: readonly string[] = [];
-
-/** The file's first master budget, with every schedule showing its key lines only at first, so the card stays short. */
+/** The file's first master budget, its key figures and two charts only, so the card stays short; the editor has the schedules and statements. */
 function masterBudget(file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number) {
   const model = file.models.find((m) => m.kind === "budget" && m.pack === "managerial") as Model<BudgetInputs> | undefined;
   if (!model) return null;
-  return <MasterBudget model={model} settings={file.settings} onChange={(next) => withInputs(setFile)(model, next)} expanded={KEY_LINES_ONLY} showDiagnostics={false} maxWidth={width} />;
+  return <MasterBudget model={model} settings={file.settings} onChange={(next) => withInputs(setFile)(model, next)} parts="charts" showDiagnostics={false} maxWidth={width} />;
 }
 
 export function FinanceGallery() {
@@ -155,7 +152,7 @@ export function ManagerialGallery() {
         card="budget"
         href={links.budgets}
         title="Master budget"
-        note="Sales through production, materials, labor and overhead to the cash budget and the budgeted statements. Drag a quarter's sales or the minimum cash line and every schedule follows."
+        note="Units sold and ending cash by quarter, with the line of credit drawn and repaid. Drag a quarter's sales or the minimum cash line. The editor shows every schedule and the budgeted statements."
       >
         {(width) => masterBudget(budgets, setBudgets, width)}
       </GalleryCard>

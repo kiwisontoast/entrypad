@@ -33,6 +33,19 @@ describe("MasterBudget, drawn statically", () => {
     expect(open).not.toContain('id="mb-row-cash-opening"');
   });
 
+  it("draws only the key figures and both charts with parts set to charts, and is shorter for it", () => {
+    const all = renderToStaticMarkup(<MasterBudget model={budget("Hilltop Trainers 2027")} staticRender />);
+    const charts = renderToStaticMarkup(<MasterBudget model={budget("Hilltop Trainers 2027")} parts="charts" staticRender />);
+    for (const t of ["Hilltop Trainers 2027: master budget", "432,000", "129,406", "117,575", "36.07", "Min 15,000", "+8,000", "(8,000)", 'id="mb-sales-3"', 'data-entrypad-cell="cash.ending@3"']) {
+      expect(charts).toContain(t);
+    }
+    for (const t of ['id="mb-tables"', "Cash budget", "Budgeted income statement", "Budgeted balance sheet", 'data-entrypad-cell="statement.']) expect(charts).not.toContain(t);
+    const heightOf = (html: string) => Number(/<svg[^>]* height="([\d.]+)"/.exec(html)![1]);
+    expect(heightOf(charts)).toBeLessThan(heightOf(all) / 2);
+    // On a phone, without the period buttons, which only choose the column the tables show.
+    expect(renderToStaticMarkup(<MasterBudget model={budget("Hilltop Trainers 2027")} parts="charts" maxWidth={390} staticRender />)).not.toContain("mb-period-");
+  });
+
   it("follows the costing setting", () => {
     const settings = resolveSettings({ budget: { costing: "variable" } }).settings;
     const html = renderToStaticMarkup(<MasterBudget model={budget("Hilltop Trainers 2027")} settings={settings} staticRender />);

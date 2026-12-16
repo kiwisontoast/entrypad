@@ -321,7 +321,7 @@ The managerial pack, `@entrypad/pack-managerial`, has a visual for each of its b
 | Component | Props of its own |
 | --- | --- |
 | `CvpChart` | `model`, the `cvp` block; `onChange(inputs)`, which `cvpChanges(text, model, inputs)` writes back; `settings`, for the `cvp.*` settings; `chart`, `"cost-volume-profit"` or `"profit-volume"` to start on. |
-| `MasterBudget` | `model`, the `budget` block; `onChange(inputs)`, written back by `budgetChanges`; `settings`; `expanded`, the schedules (by id, such as `"production"`) that show every line at first. The cash budget is open by default. |
+| `MasterBudget` | `model`, the `budget` block; `onChange(inputs)`, written back by `budgetChanges`; `settings`; `expanded`, the schedules (by id, such as `"production"`) that show every line at first. The cash budget is open by default. `parts: "charts"` draws only the title, the four figures at the top and the two charts, for a small space; the default, `"all"`, draws everything. |
 | `FlexibleBudget` | `model`, the `flexible-budget` block; `onChange(inputs)`, written back by `flexibleBudgetChanges`; `settings`. |
 | `JobCostFlow` | `book` and `models`, the whole file as `parse` reads it; `onChange(next)`, called with the edited rate and jobs, which `jobChanges(text, jobSetOf(models), next, book, settings)` writes back; `settings`. |
 | `VarianceAnalysis` | `model`, the `standard-cost` block; `onChange(inputs)`, written back by `standardCostChanges`; `settings`; `controls`, the button that lists the standard cost entries (on by default; exports leave it out). |

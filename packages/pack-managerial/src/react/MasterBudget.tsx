@@ -53,10 +53,20 @@ export interface MasterBudgetProps extends InteractionProps, StaticProps {
   diagnostics?: readonly Diagnostic[];
   /** The schedules shown with every line at first, by id (`production`, `cash` and so on). The others show their key lines until opened. Defaults to the cash budget. */
   expanded?: readonly string[];
+  /**
+   * What to draw: everything (`"all"`, the default), or only the title, the
+   * four figures at the top and the two charts (`"charts"`), for a small
+   * space such as a gallery card. With `"charts"` the schedules and
+   * statements are left out, and screen readers get the sales and cash
+   * budgets behind the charts.
+   */
+  parts?: MasterBudgetParts;
   theme?: Theme;
   /** Width available, in pixels; the layout fits itself inside it. */
   maxWidth?: number;
 }
+
+export type MasterBudgetParts = "all" | "charts";
 
 /** The scales of both charts, fixed for the length of a drag so a handle stays under the pointer. */
 interface Axis {
@@ -176,6 +186,11 @@ function layout(budget: Budget, expanded: readonly string[], g: Geometry) {
   return { sections, unitTop, statsBlock, lineH, height };
 }
 
+/** How tall the drawing is: down to the statements, or (`"charts"`) just past the charts. */
+function drawingHeight(budget: Budget, expanded: readonly string[], g: Geometry, parts: MasterBudgetParts): number {
+  return parts === "charts" ? g.pickerTop + 16 : layout(budget, expanded, g).height;
+}
+
 /** Scales with room to drag: the sales chart well past the largest period, the cash chart past every ending balance and the minimum. */
 function axisFor(inputs: BudgetInputs, budget: Budget): Axis {
   const m = periodCount(inputs.grain);
@@ -256,6 +271,7 @@ function makeDraggable(
   editable: boolean,
   onRender: { current: (() => void) | undefined },
   targetSize: number | undefined,
+  parts: MasterBudgetParts,
 ): Draggable<MBState> {
   // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
   const hs = handleArea(targetSize);
@@ -268,7 +284,7 @@ function makeDraggable(
     const g = geometry(maxWidth, m);
     let budget = budgets.get(inputs);
     if (!budget) budgets.set(inputs, (budget = masterBudget(inputs, settings, name)));
-    const L = layout(budget, expanded, g);
+    const height = drawingHeight(budget, expanded, g, parts);
     const tables: TablesProps = { budget, expanded, period, maxWidth, theme, costing: settings.costing, interest: settings.interest, year: inputs.year };
     const width = g.width;
     const decimals = budget.decimals;
@@ -334,8 +350,8 @@ function makeDraggable(
 
     return (
       <g>
-        <rect width={width} height={L.height} fill={theme.canvas} />
-        <rect transform={translate(8, 8)} width={width - 16} height={L.height - 16} rx={8} fill={theme.surface} stroke={theme.border} />
+        <rect width={width} height={height} fill={theme.canvas} />
+        <rect transform={translate(8, 8)} width={width - 16} height={height - 16} rx={8} fill={theme.surface} stroke={theme.border} />
         <g id="mb-title">
           <rect width={width} height={60} fill="none" />
           {frames ? (
@@ -470,7 +486,8 @@ function makeDraggable(
           </g>
         )}
 
-        {g.narrow && (
+        {/* The period buttons and everything below them belong to the tables, which `"charts"` leaves out. */}
+        {g.narrow && parts === "all" && (
           <g id="mb-picker" transform={translate(g.pad + 4, g.pickerTop)}>
             <text transform={translate(0, 12)} fontSize={11} fontWeight={600} fill={theme.muted}>
               {`Showing ${periods[period]} beside the year`}
@@ -478,6 +495,7 @@ function makeDraggable(
           </g>
         )}
         {g.narrow &&
+          parts === "all" &&
           periods.map((label, k) => {
             const per = (width - 2 * g.pad - 8) / m;
             return (
@@ -499,11 +517,13 @@ function makeDraggable(
             );
           })}
 
-        <g id="mb-tables">
-          {/* An invisible rect over the whole area: Dragology doesn't walk the memoised tables, so this keeps the group its full size for drop targets. */}
-          <rect transform={translate(0, g.tablesTop)} width={width} height={L.height - g.tablesTop} fill="none" />
-          {frames ? <Tables {...tables} /> : tablesDrawing(tables)}
-        </g>
+        {parts === "all" && (
+          <g id="mb-tables">
+            {/* An invisible rect over the whole area: Dragology doesn't walk the memoised tables, so this keeps the group its full size for drop targets. */}
+            <rect transform={translate(0, g.tablesTop)} width={width} height={height - g.tablesTop} fill="none" />
+            {frames ? <Tables {...tables} /> : tablesDrawing(tables)}
+          </g>
+        )}
       </g>
     );
   };
@@ -705,7 +725,7 @@ function neighbours(links: Record<string, string[]>): Map<string, Set<string>> {
  * it feeds.
  */
 export function MasterBudget(props: MasterBudgetProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, parts = "all", singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const s = useMemo(() => budgetSettings(settings), [settings]);
@@ -733,7 +753,7 @@ export function MasterBudget(props: MasterBudgetProps) {
   const axis = useMemo(() => axisFor(inputs, budget), [inputs, budget]);
   const near = useMemo(() => neighbours(budget.links), [budget]);
   const g = geometry(maxWidth, m);
-  const height = layout(budget, expanded, g).height;
+  const height = drawingHeight(budget, expanded, g, parts);
 
   /** Lights up a figure and its neighbours, straight on the drawing, so hovering never redraws it. */
   const lit = useRef<Element[]>([]);
@@ -810,8 +830,8 @@ export function MasterBudget(props: MasterBudgetProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
-    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize],
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize, parts),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize, parts],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((next: MBState) => {
@@ -840,7 +860,7 @@ export function MasterBudget(props: MasterBudgetProps) {
             onDragStatus={dragStatus}
           />
           <div style={SR_ONLY}>
-            {budget.schedules.map((sch) => (
+            {budget.schedules.filter((sch) => parts === "all" || sch.id === "sales" || sch.id === "cash").map((sch) => (
               <table key={sch.id}>
                 <caption>{sch.title}</caption>
                 <thead>
@@ -866,10 +886,10 @@ export function MasterBudget(props: MasterBudgetProps) {
                 </tbody>
               </table>
             ))}
-            {[
+            {(parts === "all" ? [
               { caption: `Budgeted income statement, ${inputs.year}`, lines: budget.statements.income },
               { caption: `Budgeted balance sheet, December 31, ${inputs.year}`, lines: [...budget.statements.balanceSheet.assets, ...budget.statements.balanceSheet.liabilities, ...budget.statements.balanceSheet.equity] },
-            ].map((t) => (
+            ] : []).map((t) => (
               <table key={t.caption}>
                 <caption>{t.caption}</caption>
                 <tbody>

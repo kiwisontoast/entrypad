@@ -12,7 +12,7 @@ export type { CvpChartProps } from "./CvpChart.js";
 export { FlexibleBudget } from "./FlexibleBudget.js";
 export type { FlexibleBudgetProps } from "./FlexibleBudget.js";
 export { MasterBudget } from "./MasterBudget.js";
-export type { MasterBudgetProps } from "./MasterBudget.js";
+export type { MasterBudgetParts, MasterBudgetProps } from "./MasterBudget.js";
 
 // Job costing.
 export { JobCostFlow } from "./JobCostFlow.js";
