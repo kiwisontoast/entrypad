@@ -6,7 +6,7 @@ import { PNG } from "pngjs";
 import { allowClipboard, center, copiedText, grabPoint, mouseDrag } from "./helpers.js";
 
 /**
- * The Phase 2 gate: what a visitor does on the public pages, at desktop and
+ * The public pages' launch checks: what a visitor does on the public pages, at desktop and
  * phone sizes, plus an accessibility scan of each page.
  */
 

@@ -117,7 +117,7 @@ describe("examples/contracts.ts", () => {
     expect(at("Shop software", "2026-12-31")).toMatchObject({ revenue: "96,082.19", billed: "106,000.00", contractLiability: "9,917.81" });
   });
 
-  it("matches the audit's deposit: cash before any bill is a contract liability (ASC 606-10-45-2)", () => {
+  it("matches the deposit contract: cash before any bill is a contract liability (ASC 606-10-45-2)", () => {
     const deposit = golden.contracts.find((c) => c.name === "Deposit")!;
     expect(deposit.positions.find((p) => p.date === "2026-01-31")).toMatchObject({
       revenue: "1,019.18",

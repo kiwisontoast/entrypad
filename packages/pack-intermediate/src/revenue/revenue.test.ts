@@ -305,7 +305,7 @@ describe("recognition", () => {
     ]);
   });
 
-  it("accrues a month on the months basis by its days elapsed, not all on its first day (ASC 606-10-25-31, audit L4)", () => {
+  it("accrues a month on the months basis by its days elapsed, not all on its first day (ASC 606-10-25-31)", () => {
     // 12,000 over 15 March to 14 March: twelve months of 1,000, the first running 15 March to 14 April (31 days).
     const o = over("2026-03-15", "2027-03-14");
     expect(recognizedBy(o, 1_200_000, "2026-03-14", "months")).toBe(0);
@@ -346,7 +346,7 @@ describe("contract balances", () => {
     expect([f.first, f.last]).toEqual(["2026-01-15", "2026-04-30"]);
   });
 
-  it("treats cash collected before billing as consideration received: a contract liability, never a negative receivable (ASC 606-10-45-2, audit C1)", () => {
+  it("treats cash collected before billing as consideration received: a contract liability, never a negative receivable (ASC 606-10-45-2)", () => {
     const deposit = 'contract "Deposit" price 12,000 from 2026-01-01\nobligation "Service" ssp 12,000 over 2026-01-01..2026-12-31\ncollect 12,000 on 2026-01-01\n';
     const p = contractFigures(contract(deposit).data, DAYS).at("2026-01-31");
     // 12,000 x 31 / 365 = 1,019.178, so 1,019.18 recognised against 12,000 received.
@@ -398,7 +398,7 @@ describe("contract-mismatch", () => {
     expect(latestMonthEnd(book([]))).toBeUndefined();
   });
 
-  it("compares at the period end when the latest entry falls in its month (audit L3)", () => {
+  it("compares at the period end when the latest entry falls in its month", () => {
     const book = (dates: string[], end: string) =>
       ({ period: { start: "2026-01-01", end }, entries: dates.map((date, i) => ({ id: String(i), date, lines: [] })) }) as unknown as Book;
     expect(latestMonthEnd(book(["2026-03-01", "2026-12-28"], "2026-12-31"))).toBe("2026-12-31");

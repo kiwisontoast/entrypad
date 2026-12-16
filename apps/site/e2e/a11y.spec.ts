@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import lz from "lz-string";
 
 // Accessibility (WCAG 2.2 AA). Each test states the behaviour a keyboard or
-// screen reader user needs; they began as an outside audit's findings.
+// screen reader user needs.
 
 const example = (file: string) => readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const bakery = example("sunrise-bakery.entrypad");

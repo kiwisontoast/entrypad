@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { center, mouseDrag, waitForSettled } from "./helpers.js";
 
 /**
- * The Phase 1 gate: type about ten entries into the editor, check the
+ * The ten-entry editor round trip: type about ten entries into the editor, check the
  * T-accounts and the equation, drag in a visual, and check the text follows.
  */
 
@@ -21,7 +21,7 @@ async function typeLines(page: Page, lines: string[]): Promise<void> {
   }
 }
 
-test.describe("Phase 1 gate", () => {
+test.describe("the ten-entry editor round trip", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
 
   test("ten typed entries drive the visuals, and a drag edits the text", async ({ page }) => {

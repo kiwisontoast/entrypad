@@ -23,7 +23,7 @@ import "../typography.js";
 import "./visuals.css";
 
 /**
- * A development page for the Phase 1 visuals, with the bakery sample book.
+ * A development page for the core visuals, with the bakery sample book.
  * `?accounts=30` draws the same 30 T-accounts as the spike, for the perf tests.
  * `?foot=off` turns off footing (`display.footColumns`), so each figure is rounded on its own.
  * The finance pack is registered for two sections: the project section draws

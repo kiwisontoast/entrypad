@@ -11,7 +11,7 @@ async function openVisuals(page: Page, query = ""): Promise<void> {
 const line = (page: Page, entry: string, index: number) =>
   page.evaluate(([e, i]) => window.__visuals.book().entries.find((x) => x.id === e)?.lines[i], [entry, index] as const);
 
-test.describe("Phase 1 visuals", () => {
+test.describe("core visuals", () => {
   test.use({ viewport: { width: 1280, height: 2200 } });
 
   test("draw the bakery's books without errors", async ({ page }) => {

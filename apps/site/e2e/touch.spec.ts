@@ -164,7 +164,7 @@ test.describe("touch", () => {
     });
   });
 
-  test.describe("the Phase 1 visuals", () => {
+  test.describe("the core visuals", () => {
     const openVisuals = async (page: Page) => {
       await page.goto("/visuals/");
       await page.locator("#t-accounts svg").waitFor();

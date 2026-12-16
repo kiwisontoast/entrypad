@@ -34,7 +34,7 @@ interface Case {
   frames: "opaque" | "plain";
 }
 
-// CI runs the cases that answer the Phase 0 question; PERF_FULL=1 runs all.
+// CI runs the cases at 30 accounts and 1x CPU; PERF_FULL=1 runs all.
 const full = process.env.PERF_FULL === "1";
 const cases: Case[] = [
   { mode: "baseline", accounts: 30, cpu: 1, frames: "opaque" },
@@ -121,7 +121,7 @@ test.describe("drag performance", () => {
     });
   }
 
-  // The Phase 1 TAccount component on the same 30 accounts, dragging a
+  // The TAccount component on the same 30 accounts, dragging a
   // posted amount across every T-account and away again.
   for (const cpu of full ? [1, 4] : [1]) {
     test(`TAccount drag, 30 accounts, ${cpu}x CPU slowdown`, async ({ page }, testInfo) => {
@@ -177,7 +177,7 @@ test.describe("drag performance", () => {
       expect(row.idleAfter).toBe(true);
       expect(row.rentStill).toBe("rent-expense");
       if (cpu === 1) expect(row.reactCommit.p50).toBeLessThan(16);
-      // The Phase 2 target for the pick-up hitch at 4x (a mid-range tablet).
+      // The 500 ms target for the pick-up hitch at 4x (a mid-range tablet).
       if (cpu === 4) expect(row.longFrames.longestMs).toBeLessThan(500);
     });
   }
