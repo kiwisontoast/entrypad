@@ -27,6 +27,7 @@ export { cvpForShow } from "./cvp/show.js";
 
 // Budgets: the master budget and flexible budgets.
 export { budgetRules } from "./budget/checks.js";
+export { budgetChanges, flexibleBudgetChanges, withActualUnits, withMinimumCash, withPeriodSales } from "./budget/edit.js";
 export { flexibleBudget, operatingIncomeAt } from "./budget/flexible.js";
 export type { FlexibleBudget, FlexibleColumn, FlexibleRow, ShownVariance } from "./budget/flexible.js";
 export { flexibleBudgetReader, MAX_LEVELS } from "./budget/flexible-read.js";

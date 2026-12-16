@@ -293,7 +293,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
   if (selling) {
     schedules.push({
       id: "selling",
-      title: "Selling and administrative expense budget",
+      title: "Selling and administrative budget",
       lines: [
         sellingByRevenue
           ? { id: "selling.base", label: "Sales revenue", kind: "money", values: revenue, year: total(revenue) }
@@ -343,14 +343,14 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
   ];
   schedules.push({
     id: "collections",
-    title: "Schedule of expected cash collections",
+    title: "Expected cash collections",
     lines: spreadLines("collections", collectionsGrid, "Opening accounts receivable", (j) => `${periods[j]} sales`),
   });
   K.forEach((j) => link(`collections.from.${j}`, (k) => [k >= j && `sales.revenue@${j}`]));
   link("collections.total", (k) => ["collections.opening", ...K.map((j) => `collections.from.${j}`)].map((id) => k === 0 || id !== "collections.opening" ? `${id}@${k}` : false));
   schedules.push({
     id: "payments",
-    title: "Schedule of expected cash payments for materials",
+    title: "Expected payments for materials",
     lines: spreadLines("payments", paymentsGrid, "Opening accounts payable", (j) => `${periods[j]} purchases`),
   });
   K.forEach((j) => link(`payments.from.${j}`, (k) => [k >= j && `${purchasesId}@${j}`]));
@@ -404,7 +404,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     ...(inputs.dividends.length ? [flow("cash.dividends", "Less: dividends", dividends)] : []),
     ...(inputs.taxPayments.length ? [flow("cash.tax", "Less: income tax", taxPayments)] : []),
     flow("cash.disbursements", "Total disbursements", cash.disbursements, { total: true }),
-    { id: "cash.excess", label: "Excess (deficiency) of cash available over disbursements", kind: "money", values: cash.excess, year: cash.opening[0]! + total(collections) - total(cash.disbursements), total: true },
+    { id: "cash.excess", label: "Excess (deficiency) of cash", kind: "money", values: cash.excess, year: cash.opening[0]! + total(collections) - total(cash.disbursements), total: true },
     ...(borrow
       ? [
           flow("cash.borrowing", "Borrowing", cash.borrowing),
@@ -474,6 +474,35 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
       taxPayable: money(inputs.opening.taxPayable),
     },
   });
+  // The statements' figures, as `statement.<figure id>`, linked to the year totals they come from and to each other.
+  const statementLinks: Record<string, (string | false | undefined)[]> = {
+    sales: ["sales.revenue@year"],
+    "manufacturing.materials.purchases": [`${purchasesId}@year`],
+    "manufacturing.materials.used": ["statement.manufacturing.materials.available", "statement.manufacturing.materials.closing"],
+    "manufacturing.labor": [labor && "labor.cost@year"],
+    "manufacturing.overhead": [overhead && (settings.costing === "variable" ? "overhead.variable@year" : "overhead.total@year")],
+    "manufacturing.manufactured": ["statement.manufacturing.materials.used", "statement.manufacturing.labor", "statement.manufacturing.overhead"],
+    "cogs.manufactured": ["statement.manufacturing.manufactured"],
+    cogs: ["statement.cogs.available", "statement.cogs.closing"],
+    grossMargin: ["statement.sales", "statement.cogs"],
+    selling: [selling && "selling.total@year"],
+    variableSelling: [selling && "selling.variable@year"],
+    fixedSelling: [selling && "selling.fixed@year"],
+    fixedOverhead: [overhead && "overhead.fixed@year"],
+    contributionMargin: ["statement.sales", "statement.cogs", "statement.variableSelling"],
+    interest: [borrow && "cash.interest@year"],
+    incomeBeforeTax: ["statement.operatingIncome", "statement.interest"],
+    tax: ["statement.incomeBeforeTax"],
+    netIncome: ["statement.incomeBeforeTax", "statement.tax"],
+    cash: ["cash.ending@year"],
+    receivables: ["sales.revenue@year", "collections.total@year"],
+    payables: [`${purchasesId}@year`, "payments.total@year"],
+    lineOfCredit: [borrow && "cash.borrowing@year", borrow && "cash.repayment@year"],
+    rawMaterials: ["statement.manufacturing.materials.closing"],
+    finishedGoods: ["statement.cogs.closing"],
+    equity: ["statement.equity.opening", "statement.netIncome"],
+  };
+  for (const [id, from] of Object.entries(statementLinks)) links[`statement.${id}`] = from.filter((x): x is string => !!x);
 
   return {
     ...(name !== undefined && { name }),

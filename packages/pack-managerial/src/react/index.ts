@@ -7,3 +7,9 @@
 // Cost-volume-profit.
 export { CvpChart } from "./CvpChart.js";
 export type { CvpChartProps } from "./CvpChart.js";
+
+// Budgets.
+export { FlexibleBudget } from "./FlexibleBudget.js";
+export type { FlexibleBudgetProps } from "./FlexibleBudget.js";
+export { MasterBudget } from "./MasterBudget.js";
+export type { MasterBudgetProps } from "./MasterBudget.js";

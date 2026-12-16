@@ -22,6 +22,7 @@ import { thirtyAccounts } from "../spike/sample.js";
 import "../typography.js";
 import "./visuals.css";
 import "./managerial-cvp.js";
+import "./managerial-budget.js";
 
 /**
  * A development page for the core visuals, with the bakery sample book.
