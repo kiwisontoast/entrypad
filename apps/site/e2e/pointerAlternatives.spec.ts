@@ -199,3 +199,130 @@ test.describe("single-pointer alternatives in the desktop editor", () => {
     await expect(bar(page)).toHaveCount(0);
   });
 });
+
+test.describe("single-pointer alternatives in the intermediate and managerial visuals", () => {
+  test.use({ viewport: { width: 1280, height: 1100 } });
+
+  async function open(page: Page, section: string, hook: string): Promise<void> {
+    await page.goto("/visuals/");
+    await page.locator(`${section} svg`).first().waitFor();
+    await page.waitForFunction((h) => (window as unknown as Record<string, unknown>)[h] !== undefined, hook);
+  }
+
+  /** Clicks a handle, then one of the buttons its click shows, and checks that handle's value is what changed. */
+  async function stepBy(page: Page, section: string, handle: Locator, button: string): Promise<void> {
+    const value = await handle.getAttribute("aria-valuetext");
+    if ((await stepper(page, section).count()) === 0) await click(handle);
+    await stepper(page, section).getByRole("button", { name: button, exact: true }).click();
+    if (value !== null) await expect(handle).not.toHaveAttribute("aria-valuetext", value);
+  }
+
+  const leaseText = (page: Page) => page.evaluate(() => window.__visuals.leaseText());
+  const bondText = (page: Page) => page.evaluate(() => window.__visuals.bondText());
+  const taxText = (page: Page) => page.evaluate(() => window.__visuals.taxText());
+  const contractText = (page: Page) => page.evaluate(() => window.__visuals.contractText());
+
+  test("the lease schedule's payment, rate and term change by clicks", async ({ page }) => {
+    await open(page, "#lease", "__visuals");
+    for (const [name, button] of [["payment", "Increase"], ["rate", "Increase"], ["term", "Decrease"]] as const) {
+      const before = await leaseText(page);
+      await stepBy(page, "#lease", page.locator(`#lease [data-entrypad-handle="${name}"]`), button);
+      await expect.poll(() => leaseText(page)).not.toBe(before);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("the bond schedule's yield changes by clicks, and the open marker adds a retirement the arrows then move", async ({ page }) => {
+    await open(page, "#bond", "__visuals");
+    let before = await bondText(page);
+    await stepBy(page, "#bond", page.locator('#bond [data-entrypad-handle="yield"]'), "Increase");
+    await expect.poll(() => bondText(page)).not.toBe(before);
+    await page.keyboard.press("Escape");
+    const retirements = () => page.locator("#bond [data-entrypad-retire]:not([data-entrypad-retire=new])").count();
+    const count = await retirements();
+    await click(page.locator('#bond [data-entrypad-retire="new"]'));
+    // Only arrows: a retirement moves along the timeline.
+    await expect(stepper(page, "#bond").getByRole("button")).toHaveText(["\u2190", "\u2192"]);
+    await stepper(page, "#bond").getByRole("button", { name: "A month earlier" }).click();
+    await expect.poll(retirements).toBe(count + 1);
+    // The buttons go with the focus to the new retirement, so the next click moves it rather than adding another.
+    before = await bondText(page);
+    await stepper(page, "#bond").getByRole("button", { name: "A month earlier" }).click();
+    await expect.poll(() => bondText(page)).not.toBe(before);
+    expect(await retirements()).toBe(count + 1);
+  });
+
+  test("the deferred tax rate change moves its rate and its first year by clicks", async ({ page }) => {
+    await open(page, "#deferred-tax", "__visuals");
+    const rate = page.locator('#deferred-tax [data-entrypad-handle="rate-1"]');
+    await stepBy(page, "#deferred-tax", rate, "Higher rate");
+    await expect.poll(() => taxText(page)).toContain("rate 26% from 2028 enacted 2026");
+    await stepBy(page, "#deferred-tax", rate, "A year earlier");
+    await expect.poll(() => taxText(page)).toContain("rate 26% from 2027 enacted 2026");
+    await page.keyboard.press("Escape");
+    const before = await taxText(page);
+    await stepBy(page, "#deferred-tax", page.locator('#deferred-tax [data-entrypad-handle="pretax-1"]'), "Increase");
+    await expect.poll(() => taxText(page)).not.toBe(before);
+  });
+
+  test("the contract's dates, bills and selling prices change by clicks", async ({ page }) => {
+    await open(page, "#contract", "__visuals");
+    for (const [name, button] of [["at-0", "A day later"], ["bill-0", "A day later"], ["bill-0", "Higher amount"], ["ssp-1", "Increase"]] as const) {
+      const before = await contractText(page);
+      await stepBy(page, "#contract", page.locator(`#contract [data-entrypad-handle="${name}"]`), button);
+      await expect.poll(() => contractText(page)).not.toBe(before);
+      if (name !== "bill-0" || button !== "A day later") await page.keyboard.press("Escape");
+    }
+  });
+
+  test("the CVP chart's price, fixed costs and sales level change by clicks", async ({ page }) => {
+    await open(page, "#cvp", "__cvp");
+    const text = () => page.evaluate(() => window.__cvp.text("units"));
+    for (const [name, button] of [["price", "Increase"], ["fixed", "Decrease"], ["sales", "Increase"]] as const) {
+      const before = await text();
+      await stepBy(page, "#cvp", page.locator(`#cvp [data-entrypad-handle="${name}"]`).first(), button);
+      await expect.poll(text).not.toBe(before);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("the master budget's sales bars, minimum cash and the flexible budget's actual activity change by clicks", async ({ page }) => {
+    await open(page, "#budget", "__budgets");
+    const text = () => page.evaluate(() => window.__budgets.text());
+    for (const [section, name, button] of [["#budget", "sales-0", "Increase"], ["#budget", "minimum", "Decrease"], ["#flexible-budget", "actual", "Increase"]] as const) {
+      const before = await text();
+      await stepBy(page, section, page.locator(`${section} [data-entrypad-handle="${name}"]`).first(), button);
+      await expect.poll(text).not.toBe(before);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("a job card moves a stage by clicks, and the overhead rate changes by clicks", async ({ page }) => {
+    await open(page, "#job-costs", "__jobs");
+    const text = () => page.evaluate(() => window.__jobs.text());
+    const before = await text();
+    const card = page.locator('#job-costs [data-entrypad-job="2"]');
+    await click(card);
+    // A click opens the card's cost sheet and shows arrows that move it.
+    await expect(card).toHaveAttribute("aria-expanded", "true");
+    await stepper(page, "#job-costs").getByRole("button", { name: "Move on a stage" }).click();
+    await expect.poll(text).toBe(before.replace("  Mar 27  labor 1,500 hours 60\n", "  Mar 27  labor 1,500 hours 60\n  Mar 31  finished\n"));
+    await stepper(page, "#job-costs").getByRole("button", { name: "Move back a stage" }).click();
+    await expect.poll(text).toBe(before);
+    await page.keyboard.press("Escape");
+    await stepBy(page, "#job-costs", page.locator('#job-costs [data-entrypad-handle="rate"]'), "Increase");
+    await expect.poll(text).not.toBe(before);
+  });
+
+  test("a variance corner moves both ways by clicks", async ({ page }) => {
+    await open(page, "#variances", "__variances");
+    const text = () => page.evaluate(() => window.__variances.text());
+    const corner = page.locator('#variances [data-entrypad-handle="materials-0"]');
+    let before = await text();
+    await stepBy(page, "#variances", corner, "More quantity used");
+    await expect.poll(text).not.toBe(before);
+    before = await text();
+    await stepBy(page, "#variances", corner, "Higher price");
+    await expect.poll(text).not.toBe(before);
+  });
+});

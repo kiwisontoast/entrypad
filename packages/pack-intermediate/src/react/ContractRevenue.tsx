@@ -6,14 +6,17 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -337,6 +340,14 @@ function dragBy(
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Dates move a day at a time, so their buttons are arrows; a bill moves both ways (its date and its amount). */
+const DATE_STEPS = namedSteps({ x: ["A day earlier", "A day later"], y: false });
+const BILL_STEPS = namedSteps({ x: ["A day earlier", "A day later"], y: ["Lower amount", "Higher amount"] });
+const stepsFor = (key: string) => {
+  const kind = key.split("-")[0];
+  return kind === "bill" ? BILL_STEPS : kind === "at" || kind === "start" || kind === "end" ? DATE_STEPS : STEPS;
+};
+
 function makeDraggable(
   maxWidth: number,
   name: string,
@@ -347,7 +358,10 @@ function makeDraggable(
   memoised: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<CState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
     onRender.current?.();
@@ -358,11 +372,12 @@ function makeDraggable(
     const g = layout(maxWidth, inputs, slots);
     const [p1, p2, p3, p4, p5] = g.panels;
     const z = (id: string) => (draggedId === id ? "/1" : 4);
-    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for buttons, to change ${what}.` : "");
     const handle = (key: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...stepsFor(key),
         "data-entrypad-handle": key,
         tabIndex: 0,
         role: "slider",
@@ -596,7 +611,7 @@ function makeDraggable(
           {...(editable && { dragologyOnDrag: dragPrice })}
         >
           <title>{`Fixed price, ${money(inputs.price)}${hint("left or right", "the price")}`}</title>
-          {hitArea(-12, -12, 24, 24)}
+          {hitArea(-hs / 2, -hs / 2, hs, hs)}
           <rect transform={translate(-3, -9)} width={6} height={18} rx={2} fill={theme.surface} stroke={theme.ink} strokeWidth={1.25} />
         </g>
         {waterfall.map(({ v, from }, k) => {
@@ -676,7 +691,7 @@ function makeDraggable(
               {...(editable && { dragologyOnDrag: () => dragSsp(i) })}
             >
               <title>{`${o.name}: standalone selling price ${money(a.ssp)}${hint("left or right", "it")}`}</title>
-              {hitArea(-12, -12, 24, 24)}
+              {hitArea(-hs / 2, -hs / 2, hs, hs)}
               <rect transform={translate(-3, -8)} width={6} height={16} rx={2} fill={theme.surface} stroke={theme.ink} strokeWidth={1.25} />
             </g>
           );
@@ -749,7 +764,7 @@ function makeDraggable(
                 {...(editable && { dragologyOnDrag: () => dragAt(i, s.date) })}
               >
                 <title>{`${o.name}: satisfied on ${shortDate(s.date)}, ${money(allocated)}${hint("left or right", "the date")}`}</title>
-                {hitArea(-12, -12, 24, 24)}
+                {hitArea(-hs / 2, -hs / 2, hs, hs)}
                 <circle r={5} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
               </g>,
             ];
@@ -767,7 +782,7 @@ function makeDraggable(
                   {...(editable && { dragologyOnDrag: () => dragEnd(i, which) })}
                 >
                   <title>{`${o.name}: ${which === "start" ? "starts" : "ends"} ${shortDate(date)}${hint("left or right", "the date")}`}</title>
-                  {hitArea(-12, -12, 24, 24)}
+                  {hitArea(-hs / 2, -hs / 2, hs, hs)}
                   <rect transform={translate(-4.5, -4.5)} width={9} height={9} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
                 </g>
               );
@@ -784,7 +799,7 @@ function makeDraggable(
                 {...(editable && { dragologyOnDrag: () => dragProgress(i, k) })}
               >
                 <title>{`${o.name}: ${pct(p.bp)} complete at ${shortDate(p.date)}${hint("up or down", "the progress")}`}</title>
-                {hitArea(-12, -12, 24, 24)}
+                {hitArea(-hs / 2, -hs / 2, hs, hs)}
                 <path d="M0 -6L6 0L0 6L-6 0Z" fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
                 <text transform={translate(0, -10)} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={theme.ink}>
                   {pct(p.bp)}
@@ -806,8 +821,8 @@ function makeDraggable(
               {...handle(`bill-${k}`, `Bill ${k + 1}`, b.amount / 100, 0.01, axis.revenueMax / 100, `${money(b.amount)} on ${shortDate(b.date)}`)}
               {...(editable && { dragologyOnDrag: () => dragBill(k) })}
             >
-              <title>{`Billed ${money(b.amount)} on ${shortDate(b.date)}${editable ? ". Drag it, or press the left or right arrow keys, to change the date, and up or down to change the amount." : ""}`}</title>
-              {hitArea(-12, -12, 24, 24)}
+              <title>{`Billed ${money(b.amount)} on ${shortDate(b.date)}${editable ? ". Drag it, or press the left or right arrow keys, to change the date, and up or down to change the amount; or click it for buttons that do either." : ""}`}</title>
+              {hitArea(-hs / 2, -hs / 2, hs, hs)}
               <circle r={4.5} fill={theme.muted} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(-7, -8)} textAnchor="end" fontSize={10} fill={theme.muted} style={tabular}>
                 {crowded ? "" : formatCents(b.amount, 0)}
@@ -1062,8 +1077,8 @@ export function ContractRevenue(props: ContractRevenueProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, options, asOf, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   const state = useMemo<CState>(() => ({ inputs, axis }), [inputs, axis]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
@@ -1084,7 +1099,7 @@ export function ContractRevenue(props: ContractRevenueProps) {
   }
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<CState>

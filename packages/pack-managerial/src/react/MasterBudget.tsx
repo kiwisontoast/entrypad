@@ -6,6 +6,8 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
+  hitArea,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
@@ -13,6 +15,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -252,7 +255,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<MBState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   // The same inputs give the same budget object, so the tables (a memoised part) only redraw when a figure changes.
   const budgets = new WeakMap<BudgetInputs, Budget>();
   return ({ state, d, draggedId }) => {
@@ -270,11 +276,12 @@ function makeDraggable(
     const periods = budget.periods;
     const sales = expand(inputs.sales, m, 0);
     const z = (id: string) => (draggedId === id ? "/1" : 4);
-    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change ${what}.` : "");
     const slider = (handle: string, label: string, value: number, min: number, max: number, valueText: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
@@ -454,6 +461,8 @@ function makeDraggable(
             <title>{`Minimum cash, ${money(minimum)}${hint("up or down", "the minimum cash balance")}`}</title>
             <rect transform={translate(plotLeft(cc), -6)} width={cc.x + cc.w - plotLeft(cc)} height={12} fill="transparent" />
             <line x1={plotLeft(cc)} x2={cc.x + cc.w} y1={0} y2={0} stroke={theme.ink} strokeWidth={1.25} strokeDasharray="5 4" />
+            {/* The pill is 20 high; its touch area is at least 24 (WCAG 2.5.8). */}
+            {hitArea(cc.x + cc.w - 92, -hs / 2, 92, hs)}
             <rect transform={translate(cc.x + cc.w - 92, -10)} width={92} height={20} rx={10} fill={theme.surface} stroke={theme.ink} strokeWidth={1.25} />
             <text transform={translate(cc.x + cc.w - 46, 4)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Min ${formatMoney(minimum, 0)}`}
@@ -799,8 +808,8 @@ export function MasterBudget(props: MasterBudgetProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((next: MBState) => {
@@ -815,7 +824,7 @@ export function MasterBudget(props: MasterBudgetProps) {
   const money = (c: number) => formatMoney(c, budget.decimals);
   const css = `[data-entrypad-lit] { font-weight: 700; text-decoration: underline; } [data-entrypad-lit="self"] { fill: ${theme.accent}; }`;
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <style>{css}</style>

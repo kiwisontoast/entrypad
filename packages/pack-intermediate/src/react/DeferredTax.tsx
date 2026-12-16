@@ -6,14 +6,17 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   textWidth,
   translate,
   useDragReporter,
@@ -335,6 +338,9 @@ function gridFor(year: DeferredTaxYear, names: string[], maxColumns: number): Gr
   return { columns, rows };
 }
 
+/** A rate change moves up and down (its rate) and across (its first year), so it has both pairs of buttons. */
+const RATE_CHANGE_STEPS = namedSteps({ x: ["A year earlier", "A year later"], y: ["Lower rate", "Higher rate"] });
+
 function makeDraggable(
   maxWidth: number,
   name: string,
@@ -345,7 +351,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<TState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   const { rateStep } = taxSettings(settings);
   const cache = new WeakMap<DeferredTaxInputs, DeferredTaxResult>();
   const resultOf = (inputs: DeferredTaxInputs) => {
@@ -369,11 +378,12 @@ function makeDraggable(
     const xYear = (i: number) => g.plotLeft + (i + 0.5) * slot;
     const labelEvery = Math.ceil(36 / slot);
     const z = (id: string) => (draggedId === id ? "/1" : 4);
-    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change ${what}.` : "");
     const slider = (handle: string, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...(handle.startsWith("rate-") && handle !== "rate-base" ? RATE_CHANGE_STEPS : STEPS),
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
@@ -574,7 +584,7 @@ function makeDraggable(
         >
           <title>{`Base tax rate, ${formatPercent(baseRate.bp)}, for every year without a rate change${hint("up or down", "it")}`}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8). */}
-          {hitArea(-28, -12, 56, 24)}
+          {hitArea(-28, -hs / 2, 56, hs)}
           <rect transform={translate(-28, -10)} width={56} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatPercent(baseRate.bp)}
@@ -593,8 +603,8 @@ function makeDraggable(
               {...slider(`rate-${i}`, `Rate change ${inputs.rates.slice(0, i + 1).filter((x) => x.from !== undefined).length}`, r.bp / 100, 0, axis.rateMax / 100, label)}
               {...(editable && { dragologyOnDrag: () => dragMarker(d, state, i, perBp, slot, rateStep) })}
             >
-              <title>{`Rate change: ${label}${editable ? ". Drag it up or down, or press the up or down arrow keys, to change the rate; drag it across, or press the left or right arrow keys, to change the first year it applies to." : ""}`}</title>
-              {hitArea(-24, -12, 48, 24)}
+              <title>{`Rate change: ${label}${editable ? ". Drag it up or down, or press the up or down arrow keys, to change the rate; drag it across, or press the left or right arrow keys, to change the first year it applies to; or click it for buttons that do either." : ""}`}</title>
+              {hitArea(-24, -hs / 2, 48, hs)}
               <rect transform={translate(-24, -10)} width={48} height={20} rx={4} fill={theme.accent} />
               <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.surface}>
                 {formatPercent(r.bp)}
@@ -1035,8 +1045,8 @@ export function DeferredTax(props: DeferredTaxProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, book, settings, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   const state = useMemo<TState>(() => ({ inputs, axis, selected }), [inputs, axis, selected]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
@@ -1067,7 +1077,7 @@ export function DeferredTax(props: DeferredTaxProps) {
   });
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ position: "relative", width: g.width, maxWidth: "100%" }}>
           {controls && count > 1 && (

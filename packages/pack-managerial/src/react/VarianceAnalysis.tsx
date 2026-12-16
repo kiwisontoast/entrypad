@@ -6,8 +6,10 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
@@ -396,7 +398,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<VState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   const g = geometry(maxWidth);
   const { width, pad, narrow } = g;
   const caption = [
@@ -475,12 +480,20 @@ function makeDraggable(
       const qLeft = Math.min(sqX, aqX);
       const qW = Math.abs(sqX - aqX);
       const letterOpacity = (v: Variance | undefined, letter: "F" | "U") => (v?.letter === letter ? 0.32 : 0);
-      const hint = editable ? `. Drag it, or use the arrow keys: Left and Right change the ${isMaterial ? "quantity used" : "hours"}, Up and Down the ${isMaterial ? "price" : "rate"}.` : "";
+      const hint = editable
+        ? `. Drag it, use the arrow keys (Left and Right change the ${isMaterial ? "quantity used" : "hours"}, Up and Down the ${isMaterial ? "price" : "rate"}), or click it for buttons that do the same.`
+        : "";
       const valueText = `${formatQuantity(AQ)} ${unit} at ${priceText(AP)}`;
       const slider = editable
         ? {
             ...DRAG_HANDLE,
             ...KEEP_CLICKS,
+            // The corner moves two ways, so its buttons are named for each.
+            ...namedSteps(
+              isMaterial
+                ? { x: ["Less quantity used", "More quantity used"], y: ["Lower price", "Higher price"] }
+                : { x: ["Fewer hours", "More hours"], y: ["Lower rate", "Higher rate"] },
+            ),
             "data-entrypad-handle": handle,
             // Dragology blends every attribute but data ones, so the changing value text rides here and the shell copies it across.
             ...mirroredAria("valuetext", valueText),
@@ -620,7 +633,7 @@ function makeDraggable(
           </text>
           <g id={`${id}-corner`} transform={translate(dx + aqX, dy + apY)} dragologyZIndex={z(`${id}-corner`)} {...slider}>
             <title>{`Actual ${isMaterial ? "quantity used and price" : "hours and rate"}: ${valueText}${hint}`}</title>
-            <rect transform={translate(-15, -15)} width={30} height={30} fill="transparent" />
+            <rect transform={translate(-Math.max(30, hs) / 2, -Math.max(30, hs) / 2)} width={Math.max(30, hs)} height={Math.max(30, hs)} fill="transparent" />
             <circle r={6.5} fill={theme.surface} stroke={theme.ink} strokeWidth={1.75} />
           </g>
           {columns}
@@ -974,8 +987,8 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((next: VState) => {
@@ -1001,7 +1014,7 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
   const shape = `${name}|${lines}|${s.materialsPrice}-${s.overheadAnalysis}-${figures.materials.length}-${figures.labor.length}-${figures.overhead ? 1 : 0}-${g.narrow ? 1 : 0}`;
   const entriesId = `var-entries-${(model.name ?? "block").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<VState>

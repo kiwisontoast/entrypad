@@ -35,7 +35,7 @@ Read-only visuals leave out `onBookChange`, and a few leave out `accounts` where
 
 ### Drag and touch options
 
-The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and `Schedule`, and the finance pack's) also take these. Each mirrors a display setting, and the defaults suit most pages.
+The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and `Schedule`, and the packs') also take these. Each mirrors a display setting, and the defaults suit most pages.
 
 | Prop | Default | What it does |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and
 | `onSelect` | none | `TAccount` and `EntryCards` only. Called with `{ entry, line }` when a posting or line is clicked or tapped, in place of the visual's own click, so a page can offer its own menu of changes, as the editor's touch layout does. Keys work as before. |
 | `onDragStatus` | none | Called with `"dragging"` and `"idle"` as drags start and end. |
 
-Every drag has a keyboard equivalent and a way to do it with clicks alone, without dragging, described with each visual. Clicking something that drags up and down (an amount or a handle) shows a small pair of minus and plus buttons under it, which step it as the arrow keys do; Escape, a second click or a click elsewhere puts them away.
+Every drag has a keyboard equivalent and a way to do it with clicks alone, without dragging, described with each visual. Clicking something that drags up and down (an amount or a handle) shows a small pair of minus and plus buttons under it, which step it as the arrow keys do. Something that moves sideways (a date, a job card) shows left and right arrows instead, and something that moves both ways shows both pairs. Escape, a second click or a click elsewhere puts them away.
 
 ## TAccount
 
@@ -257,7 +257,7 @@ A lease's schedule, from the lessee's side: the five classification tests and th
 | `settings` | `EntrypadSettings` | The settings the text was read with, for the classification thresholds, `lease.shortTerm`, `lease.rateStep` and `display.leaseGrain`. |
 | `controls` | `boolean` | Show the lease menu and the rows switch. On by default; exports leave them out. |
 
-- Drag the first payment up or down, the rate up or down in steps of `lease.rateStep` (0.25% by default), or the term left or right a payment period at a time. The arrow keys do the same on a focused handle; hold Shift for ten steps.
+- Drag the first payment up or down, the rate up or down in steps of `lease.rateStep` (0.25% by default), or the term left or right a payment period at a time. The arrow keys do the same on a focused handle (hold Shift for ten steps), and so do the minus and plus buttons a click on a handle shows.
 - Press Finance or Operating to state the type on the lease line.
 
 Each change goes back into the lease's line through `onBookChange` and `bookChanges`.
@@ -275,7 +275,7 @@ A bond's carrying amount from the issue price to face at maturity, with each ret
 
 - Drag the yield (or the price, on a line with a price) and the coupon rate up or down in steps of `bond.rateStep`, and the term left or right a year at a time.
 - Drag a retirement marker a month at a time; dragged to maturity, it is removed. The open marker at maturity adds a retirement of the face still outstanding.
-- Every handle moves with the arrow keys too, Shift for ten steps.
+- Every handle moves with the arrow keys too, Shift for ten steps. A click on a handle shows buttons that step it: minus and plus, or left and right arrows for a retirement marker.
 
 ### DeferredTax
 
@@ -291,7 +291,7 @@ A `deferred-tax` block year by year: the tax rates, book against tax depreciatio
 | `controls` | `boolean` | Show the buttons that pick the reversal grid's year end. On by default; exports leave them out. |
 
 - Drag the base rate or a rate change up or down in steps of `deferredTax.rateStep` (1% by default), and a rate change across to move its first year.
-- Drag a year's pretax income (unless it is taken from the book) or valuation allowance up or down. Every handle moves with the arrow keys too, Shift for ten steps.
+- Drag a year's pretax income (unless it is taken from the book) or valuation allowance up or down. Every handle moves with the arrow keys too, Shift for ten steps. A click on a handle shows minus and plus buttons; a rate change also gets left and right arrows for its first year.
 
 ### ContractRevenue
 
@@ -304,7 +304,7 @@ A `contract` block as the five steps side by side (stacked on a phone): the cont
 | `settings` | `EntrypadSettings` | The settings the text was read with, for `revenue.variableMethod` and `revenue.overTimeBasis`. |
 | `asOf` | `string` | An ISO date to show the contract's position at as well. `intermediateVisuals.contract` passes the end of the book's period. |
 
-- Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles.
+- Drag a standalone selling price, the price, a point-in-time date, either end of a range, a progress measurement, or a bill's date and amount. Every handle moves with the arrow keys too, Shift for ten steps; on an obligation, Enter moves to its handles. A click on a handle shows buttons that step it: minus and plus, left and right arrows for a date, and both pairs for a bill.
 
 <!-- not-on-site -->
 ## Managerial visuals
@@ -327,7 +327,7 @@ The managerial pack, `@entrypad/pack-managerial`, has a visual for each of its b
 | `JobCostFlow` | `book` and `models`, the whole file as `parse` reads it; `onChange(next)`, called with the edited rate and jobs, which `jobChanges(text, jobSetOf(models), next, book, settings)` writes back; `settings`. |
 | `VarianceAnalysis` | `model`, the `standard-cost` block; `onChange(inputs)`, written back by `standardCostChanges`; `settings`; `controls`, the button that lists the standard cost entries (on by default; exports leave it out). |
 
-What each one draws, and what its handles and keys change, is in the managerial pack's reference, `docs/managerial.md`.
+A click on a handle shows buttons that step it as the arrow keys do, and a click on a job card opens its cost sheet and shows arrows that move it a stage. What each one draws, and what its handles and keys change, is in the managerial pack's reference, `docs/managerial.md`.
 
 `managerialVisuals` maps the five show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above), and the editor, the embed player, `@entrypad/markdown` and the Obsidian plugin draw them that way. `job-costs` has one subject, the whole file, since it draws the rate and every job together. A move or a new rate changes one block, so it comes back through `onModelChange` as that block (a job, or the rate) with its new inputs, and `modelChanges` reads the book's period from the text to date a new `finished` or `sold` line. In Markdown, call `registerBlockVisuals(managerialVisuals)` alongside `registerPack(managerialPack)`, both where the page is rendered and in the browser bundle.
 

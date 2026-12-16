@@ -8,6 +8,7 @@ import {
   DRAG_HANDLE,
   DraggableRenderer,
   fixedLines,
+  handleArea,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
@@ -16,6 +17,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFindings,
@@ -413,7 +415,10 @@ function makeDraggable(
   editable: boolean,
   opts: LeaseSettings,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<LState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
     onRender.current?.();
@@ -503,6 +508,7 @@ function makeDraggable(
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": handle,
         // Dragology blends every attribute but data ones, and aria-valuetext changes between strings, so it goes through a data attribute (see mirroredAria).
         ...mirroredAria("valuetext", text),
@@ -516,7 +522,7 @@ function makeDraggable(
         dragologyOnDrag: () => dragHandle(d, state, lease, handle, g, opts.rateStep),
       }),
     });
-    const hint = (what: string, keys: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
+    const hint = (what: string, keys: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change the ${what}.` : "");
     const termText = formatMonths(lease.term, lease.term % 12 === 0 ? "years" : "months");
     const firstX = xAt(timeOf(1));
     const firstH = barH(s.payments[0]!);
@@ -673,7 +679,7 @@ function makeDraggable(
           {...handleAttrs("payment", lease.payment / 100, amountStep(lease.payment, 2) / 100, axis.payTop / 100, money(lease.payment))}
         >
           <title>{`First payment, ${money(lease.payment)}${hint("payment", "up or down")}`}</title>
-          {hitArea(-12, -12, 24, 24)}
+          {hitArea(-hs / 2, -hs / 2, hs, hs)}
           <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
           <text transform={translate(11, -7)} fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {money(lease.payment)}
@@ -681,7 +687,7 @@ function makeDraggable(
         </g>
         <g id="lease-handle-rate" transform={translate(g.plotRight - 52, g.plotTop - 14)} dragologyZIndex={z("lease-handle-rate")} {...handleAttrs("rate", lease.rate / 100, 0, MAX_RATE / 100, formatPercent(lease.rate))}>
           <title>{`Discount rate, ${formatPercent(lease.rate)} a year${hint("rate", "up or down")}`}</title>
-          {hitArea(-52, -12, 104, 24)}
+          {hitArea(-52, -hs / 2, 104, hs)}
           <rect transform={translate(-52, -11)} width={104} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {`Rate ${formatPercent(lease.rate)}`}
@@ -694,7 +700,7 @@ function makeDraggable(
           {...handleAttrs("term", lease.term, months, Math.min(MAX_TERM, lease.life ?? MAX_TERM), termText)}
         >
           <title>{`Lease term, ${termText}${hint("term", "left or right")}`}</title>
-          {hitArea(-40, -12, 80, 24)}
+          {hitArea(-40, -hs / 2, 80, hs)}
           <rect transform={translate(-40, -10)} width={80} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {termText}
@@ -918,8 +924,8 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, onRender),
-    [maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts],
+    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, onRender, props.targetSize),
+    [maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, props.targetSize],
   );
   const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis, captionLines } : undefined), [book, lease, grain, axis, captionLines]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
@@ -961,7 +967,7 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   });
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           {controls && (

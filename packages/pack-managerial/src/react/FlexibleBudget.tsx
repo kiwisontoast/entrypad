@@ -6,6 +6,8 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
+  hitArea,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
@@ -13,6 +15,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -177,7 +180,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<FState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     onRender.current?.();
     const { inputs, span } = state;
@@ -313,6 +319,7 @@ function makeDraggable(
             {...(editable && {
               ...DRAG_HANDLE,
               ...KEEP_CLICKS,
+              ...STEPS,
               "data-entrypad-handle": "actual",
               tabIndex: 0,
               role: "slider",
@@ -324,10 +331,12 @@ function makeDraggable(
               dragologyOnDrag: () => dragActual(d, state, perUnit, settings.unitStep),
             })}
           >
-            <title>{`Actual activity, ${units(actual.units)}: the flexible budget's operating income is ${money(markerOI)}${editable ? ". Drag it, or press the left or right arrow keys, to change the actual activity." : ""}`}</title>
-            <rect transform={translate(-8, g.chartTop)} width={16} height={g.chartH} fill="transparent" />
+            <title>{`Actual activity, ${units(actual.units)}: the flexible budget's operating income is ${money(markerOI)}${editable ? ". Drag it, press the left or right arrow keys, or click it for minus and plus buttons, to change the actual activity." : ""}`}</title>
+            <rect transform={translate(-hs / 2, g.chartTop)} width={hs} height={g.chartH} fill="transparent" />
             <line x1={0} x2={0} y1={g.chartTop} y2={g.chartTop + g.chartH} stroke={theme.ink} strokeWidth={1} strokeDasharray="3 3" />
             <circle transform={translate(0, yOf(markerOI))} r={4.5} fill={theme.accent} />
+            {/* The pill is 20 high; its touch area is at least 24 (WCAG 2.5.8). */}
+            {hitArea(-44, g.chartTop + g.chartH + 36 - hs / 2, 88, hs)}
             <rect transform={translate(-44, g.chartTop + g.chartH + 26)} width={88} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
             <text transform={translate(0, g.chartTop + g.chartH + 40)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Actual ${actual.units.toLocaleString("en-US")}`}
@@ -394,8 +403,8 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((next: FState) => {
@@ -409,7 +418,7 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
 
   const tables = tablesOf(budget);
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<FState>

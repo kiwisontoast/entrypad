@@ -8,14 +8,17 @@ import {
   DRAG_HANDLE,
   DraggableRenderer,
   fixedLines,
+  handleArea,
   hitArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   textWidth,
   translate,
   useDragReporter,
@@ -414,6 +417,9 @@ function dragHandle(
   });
 }
 
+/** A retirement moves along the timeline, so its buttons are arrows. */
+const RETIRE_STEPS = namedSteps({ x: ["A month earlier", "A month later"], y: false });
+
 function makeDraggable(
   maxWidth: number,
   at: number | undefined,
@@ -423,7 +429,10 @@ function makeDraggable(
   editable: boolean,
   settings: EntrypadSettings,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<BState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   const { dayCount, rateStep } = bondSettings(settings);
   return ({ state, d, draggedId }) => {
     // Counted for the editor, which checks a keystroke that changes nothing drawn draws nothing.
@@ -473,6 +482,7 @@ function makeDraggable(
       ...(can(handle) && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...(handle === "retire" ? RETIRE_STEPS : STEPS),
         "data-entrypad-handle": handle,
         ...(retirement !== undefined && { "data-entrypad-retire": String(retirement) }),
         tabIndex: 0,
@@ -487,7 +497,7 @@ function makeDraggable(
         dragologyOnDrag: () => dragHandle(d, state, bond, handle, g, rateStep, dayCount, retirement),
       }),
     });
-    const hint = (what: string, keys: string) => (can("term") ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
+    const hint = (what: string, keys: string) => (can("term") ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change the ${what}.` : "");
     // The bars' key on one line: in full where it fits, otherwise naming the two methods alone, as on a phone.
     const fullKey = 215 + textWidth("Effective interest", 11) <= g.plotRight - g.plotLeft;
     const key = fullKey
@@ -624,7 +634,7 @@ function makeDraggable(
           >
             <title>{`Yield, ${formatPercent(bond.yield)} a year${can("yield") ? hint("yield", "up or down") : ""}`}</title>
             {/* At least 24 tall to point at (WCAG 2.5.8). */}
-            {hitArea(-54, -12, 108, 24)}
+            {hitArea(-54, -hs / 2, 108, hs)}
             <rect transform={translate(-54, -11)} width={108} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
             <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Yield ${formatPercent(bond.yield)}`}
@@ -638,7 +648,7 @@ function makeDraggable(
             {...handleAttrs("price", HANDLE_NAMES.price, s.price / 100, 0, axis.hi / 100, money(s.price))}
           >
             <title>{`Issue price, ${money(s.price)}${can("price") ? hint("price", "up or down") : ""}`}</title>
-            {hitArea(-12, -12, 24, 24)}
+            {hitArea(-hs / 2, -hs / 2, hs, hs)}
             <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
             <text transform={translate(12, -8)} fontSize={12} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {`Price ${money(s.price)}`}
@@ -652,7 +662,7 @@ function makeDraggable(
           {...handleAttrs("coupon", HANDLE_NAMES.coupon, bond.coupon / 100, 0, MAX_RATE / 100, formatPercent(bond.coupon))}
         >
           <title>{`Coupon rate, ${formatPercent(bond.coupon)} a year${can("coupon") ? hint("coupon rate", "up or down") : ""}`}</title>
-          {hitArea(-58, -12, 116, 24)}
+          {hitArea(-58, -hs / 2, 116, hs)}
           <rect transform={translate(-58, -11)} width={116} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={FIGURES}>
             {`Coupon ${formatPercent(bond.coupon)}`}
@@ -665,7 +675,7 @@ function makeDraggable(
           {...handleAttrs("term", HANDLE_NAMES.term, bond.term, minTerm(bond), MAX_TERM, formatTerm(bond.term))}
         >
           <title>{`Term, ${formatTerm(bond.term)}, maturing ${shortDate(s.maturity)}${hint("term", "left or right")}`}</title>
-          {hitArea(-40, -12, 80, 24)}
+          {hitArea(-40, -hs / 2, 80, hs)}
           <rect transform={translate(-40, -10)} width={80} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatTerm(bond.term)}
@@ -688,8 +698,8 @@ function makeDraggable(
               dragologyZIndex={z(`bond-retire-${i}`)}
               {...handleAttrs("retire", `Retirement ${i + 1}`, m, firstRetire, bond.term, shortDate(r.on), i)}
             >
-              <title>{`Retirement ${i + 1}: ${money(r.face)} of face on ${shortDate(r.on)} for ${money(r.price)}${shownR ? `, ${gainWords(shownR.gain)}` : ""}${can("retire") ? ". Drag it, or press the left or right arrow keys, to move it a month at a time; to maturity removes it." : ""}`}</title>
-              {hitArea(-12, -12, 24, 24)}
+              <title>{`Retirement ${i + 1}: ${money(r.face)} of face on ${shortDate(r.on)} for ${money(r.price)}${shownR ? `, ${gainWords(shownR.gain)}` : ""}${can("retire") ? ". Drag it, press the left or right arrow keys, or click it for arrow buttons, to move it a month at a time; to maturity removes it." : ""}`}</title>
+              {hitArea(-hs / 2, -hs / 2, hs, hs)}
               <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={theme.accent} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(0, 22)} textAnchor="middle" fontSize={10.5} fill={theme.ink}>
                 {monthYear(r.on)}
@@ -704,8 +714,8 @@ function makeDraggable(
             dragologyZIndex={z("bond-retire-new")}
             {...handleAttrs("retire", "Add a retirement", bond.term, firstRetire, bond.term, `At maturity, ${shortDate(s.maturity)}`, "new")}
           >
-            <title>Add a retirement: drag it left, or press the left arrow key, to retire what is left of the face before maturity, at its carrying amount.</title>
-            {hitArea(-12, -12, 24, 24)}
+            <title>Add a retirement: drag it left, press the left arrow key, or click it for arrow buttons, to retire what is left of the face before maturity, at its carrying amount.</title>
+            {hitArea(-hs / 2, -hs / 2, hs, hs)}
             <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           </g>
         )}
@@ -922,8 +932,8 @@ export function BondSchedule(props: BondScheduleProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings, onRender),
-    [maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings],
+    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings, onRender, props.targetSize),
+    [maxWidth, at, findings, theme, staticPartsAsComponents, editable, settings, props.targetSize],
   );
   const state = useMemo<BState | undefined>(() => (bond ? { book, bondId: bond.id, method, axis, head } : undefined), [book, bond, method, axis, head]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
@@ -963,7 +973,7 @@ export function BondSchedule(props: BondScheduleProps) {
   }
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ position: "relative", width: g.width, maxWidth: "100%" }}>
           {controls && (

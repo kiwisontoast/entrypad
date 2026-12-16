@@ -6,13 +6,17 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
+  hitArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -412,6 +416,9 @@ function rangeEnd(state: CState, handle: Handle, end: "home" | "end", opts: CvpS
   return undefined;
 }
 
+/** A mix divider moves along the bar, so its buttons are arrows. */
+const MIX_STEPS = namedSteps({ x: ["Move left", "Move right"], y: false });
+
 function makeDraggable(
   maxWidth: number,
   name: string,
@@ -421,7 +428,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRender: { current: (() => void) | undefined },
+  targetSize: number | undefined,
 ): Draggable<CState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     onRender.current?.();
     const { inputs, axis, mode } = state;
@@ -499,11 +509,12 @@ function makeDraggable(
       return cents < 0 ? `(${text})` : text;
     };
 
-    const hint = (keys: string, what: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change ${what}.` : "");
+    const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for buttons, to change ${what}.` : "");
     const slider = (handle: Handle, label: string, value: number, min: number, max: number, text: string) => ({
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...(handle.startsWith("mix-") ? MIX_STEPS : STEPS),
         "data-entrypad-handle": handle,
         // Dragology blends every attribute but data ones, and the value text changes between strings, so the shell copies it across.
         ...mirroredAria("valuetext", text),
@@ -716,7 +727,7 @@ function makeDraggable(
             {...dragOn("price", "y", pricePerStep)}
           >
             <title>{`Price, ${perUnit(inputs.products[0]!.price)} a unit${hint("up or down", "the price")}`}</title>
-            <circle r={12} fill="transparent" />
+            <circle r={hs / 2} fill="transparent" />
             <circle r={6.5} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
           </g>
         )}
@@ -729,7 +740,7 @@ function makeDraggable(
             {...dragOn("variable-cost", "y", pricePerStep)}
           >
             <title>{`Variable cost, ${perUnit(inputs.products[0]!.variableCost)} a unit${hint("up or down", "the variable cost")}`}</title>
-            <circle r={12} fill="transparent" />
+            <circle r={hs / 2} fill="transparent" />
             <rect transform={translate(-6, -6)} width={12} height={12} fill={theme.surface} stroke={theme.ink} strokeWidth={2} />
           </g>
         )}
@@ -755,7 +766,7 @@ function makeDraggable(
           })}
         >
           <title>{`Fixed costs, ${formatCents(fixed, fixed % 100 ? 2 : 0)}${hint("up or down", "fixed costs")}`}</title>
-          <circle r={12} fill="transparent" />
+          <circle r={hs / 2} fill="transparent" />
           <rect transform={translate(-7, -5)} width={14} height={10} rx={2} fill={theme.surface} stroke={theme.muted} strokeWidth={2} />
         </g>
         {inputs.sales && levelUnits !== undefined && (
@@ -774,6 +785,7 @@ function makeDraggable(
             {...dragOn("sales", "x", salesPerStep)}
           >
             <title>{`Sales level, ${inputs.sales.kind === "units" ? `${formatQuantity(fraction(inputs.sales.units))} units` : formatCents(inputs.sales.cents, inputs.sales.cents % 100 ? 2 : 0)}${hint("left or right", "the sales level")}`}</title>
+            {hitArea(-40, -hs / 2, 80, hs)}
             <rect transform={translate(-40, -11)} width={80} height={22} rx={11} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
             <text transform={translate(0, 4)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink} style={FIGURES}>
               {inputs.sales.kind === "units" ? formatQuantity(fraction(inputs.sales.units)) : `$${formatCents(inputs.sales.cents, 0)}`}
@@ -811,7 +823,7 @@ function makeDraggable(
                 {...dragOn(`mix-${i}`, "x", mixPerStep)}
               >
                 <title>{`Mix between ${p.name} (${mixText(inputs, p.mix!)}) and ${next.name} (${mixText(inputs, next.mix!)})${hint("left or right", "the mix")}`}</title>
-                <rect transform={translate(-9, -mixBarH / 2 - 6)} width={18} height={mixBarH + 12} fill="transparent" />
+                <rect transform={translate(-hs / 2, -mixBarH / 2 - 6)} width={hs} height={mixBarH + 12} fill="transparent" />
                 <rect transform={translate(-3.5, -mixBarH / 2 - 4)} width={7} height={mixBarH + 8} rx={3} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
               </g>
             );
@@ -1039,8 +1051,8 @@ export function CvpChart(props: CvpChartProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, onRender),
-    [maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize),
+    [maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const droppedState = useLatest((s: CState) => {
@@ -1066,7 +1078,7 @@ export function CvpChart(props: CvpChartProps) {
   });
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
           <div role="group" aria-label="Chart" style={{ display: "inline-flex", gap: 4, margin: "0 0 8px" }}>

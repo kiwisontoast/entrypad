@@ -6,13 +6,16 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
   KEEP_CLICKS,
   mirroredAria,
+  namedSteps,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
   SR_ONLY,
+  STEPS,
   translate,
   useDragReporter,
   useFocusKeeper,
@@ -82,8 +85,6 @@ const CARD_H = 44;
 const DETAIL_H = 15;
 const CARD_GAP = 6;
 const OVERHEAD_H = 160;
-/** The smallest a target may be in either direction (WCAG 2.5.8). */
-const TARGET = 24;
 /** The hidden paragraph that tells screen readers how to move a card. */
 const HINT_ID = "jc-moves-hint";
 
@@ -294,6 +295,9 @@ function fit(text: string, width: number, size: number): string {
   return text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}...`;
 }
 
+/** A job card moves a stage at a time, left or right, so its buttons are arrows. */
+const CARD_STEPS = namedSteps({ x: ["Move back a stage", "Move on a stage"], y: false });
+
 function makeDraggable(
   maxWidth: number,
   settings: EntrypadSettings,
@@ -302,7 +306,10 @@ function makeDraggable(
   frames: boolean,
   editable: boolean,
   onRenderState: () => void,
+  targetSize: number | undefined,
 ): Draggable<JState> {
+  // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     onRenderState();
     const g = geometry(maxWidth);
@@ -453,6 +460,7 @@ function makeDraggable(
           {...(editable && {
             ...DRAG_HANDLE,
             ...KEEP_CLICKS,
+            ...CARD_STEPS,
             tabIndex: 0,
             role: "button",
             ...mirroredAria("label", `${shown.join(" ")}, in ${STAGE_ACCOUNT[stage]}`),
@@ -589,6 +597,7 @@ function makeDraggable(
             "data-entrypad-handle": "rate",
             ...DRAG_HANDLE,
             ...KEEP_CLICKS,
+            ...STEPS,
             tabIndex: 0,
             role: "spinbutton",
             "aria-label": "Overhead rate",
@@ -598,8 +607,8 @@ function makeDraggable(
             dragologyOnDrag: () => dragRate(d, state, settings, perCent, costs),
           })}
         >
-          <title>{`Overhead rate, ${formatRate(costs.rate)}${editable ? ". Drag it, or press the arrow keys, to change the rate." : ""}`}</title>
-          <rect transform={translate(-handleW / 2 - 2, -TARGET / 2)} width={handleW + 4} height={TARGET} fill="transparent" />
+          <title>{`Overhead rate, ${formatRate(costs.rate)}${editable ? ". Drag it, press the arrow keys, or click it for minus and plus buttons, to change the rate." : ""}`}</title>
+          <rect transform={translate(-handleW / 2 - 2, -hs / 2)} width={handleW + 4} height={hs} fill="transparent" />
           <rect transform={translate(-handleW / 2, -11)} width={handleW} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {handleText(costs.rate)}
@@ -801,8 +810,8 @@ export function JobCostFlow(props: JobCostFlowProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, settings, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
-    [maxWidth, settings, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, settings, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.(), props.targetSize),
+    [maxWidth, settings, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const droppedState = useLatest((s: JState) => {
@@ -887,7 +896,7 @@ export function JobCostFlow(props: JobCostFlowProps) {
   };
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} fingerDrags={props.fingerDrags} stepSize={props.targetSize} onAbort={() => report("idle")} handlers={handlers}>
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<JState>
@@ -900,7 +909,7 @@ export function JobCostFlow(props: JobCostFlowProps) {
             onDragStatus={dragStatus}
           />
           <div style={SR_ONLY}>
-            <p id={HINT_ID}>Drag a job card, or press the left or right arrow key, to move it a stage; Home and End move it to the first or last. Enter shows or hides its cost sheet.</p>
+            <p id={HINT_ID}>Drag a job card, press the left or right arrow key, or click it for arrow buttons, to move it a stage; Home and End move it to the first or last. Enter or a click shows or hides its cost sheet.</p>
             <JobTables costs={costs} book={state.book} />
           </div>
           <p role="status" style={SR_ONLY}>

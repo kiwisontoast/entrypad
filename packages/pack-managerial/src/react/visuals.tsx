@@ -66,8 +66,10 @@ function blockFor<T>(visual: PackVisual, kind: string, props: PackVisualProps): 
 
 /** The props every managerial visual passes straight on. */
 function shared(props: PackVisualProps) {
-  const { staticPartsAsComponents, singlePointerDrags, touchScroll, onDragStatus, onRenderState, staticRender, showDiagnostics, diagnostics, theme, maxWidth } = props;
+  const { staticPartsAsComponents, singlePointerDrags, touchScroll, fingerDrags, targetSize, onDragStatus, onRenderState, staticRender, showDiagnostics, diagnostics, theme, maxWidth } = props;
   return {
+    ...(fingerDrags !== undefined && { fingerDrags }),
+    ...(targetSize !== undefined && { targetSize }),
     ...(staticPartsAsComponents !== undefined && { staticPartsAsComponents }),
     ...(singlePointerDrags !== undefined && { singlePointerDrags }),
     ...(touchScroll !== undefined && { touchScroll }),
