@@ -89,15 +89,33 @@ export function newEntryDate(book: Book, choice: EntrypadSettings["entryForm"]["
 /**
  * Reads a typed date the way the shorthand reads an entry's date: `1/3` is
  * month first unless `parsing.dateOrder` says otherwise, and a missing year
- * comes from the book's period. Undefined when it isn't a date.
+ * comes from the book's period, or else from the entry above it, as it
+ * would in the text. `previousYear` is that entry's year; it defaults to
+ * the year of the book's last dated entry, where a new entry usually goes.
+ * Undefined when it isn't a date.
  */
-export function readDateText(text: string, book: Book, settings: EntrypadSettings): string | undefined {
+export function readDateText(text: string, book: Book, settings: EntrypadSettings, previousYear = lastYear(book)): string | undefined {
   const t = text.trim();
   if (!t || t === "-") return undefined;
   const head = book.period ? `book "" period ${book.period.start}..${book.period.end}\n` : "";
-  const read = parse(`${head}${t} x\n`, settings);
-  const entry = read.book.entries[0];
+  const above = previousYear !== undefined ? `${String(previousYear).padStart(4, "0")}-01-01 x\n\n` : "";
+  const read = parse(`${head}${above}${t} x\n`, settings);
+  const entry = read.book.entries[above ? 1 : 0];
   return entry && read.diagnostics.every((d) => d.code !== "invalid-date") ? entry.date : undefined;
+}
+
+/** The year of the book's last dated entry. */
+function lastYear(book: Book): number | undefined {
+  const date = lastDated(book);
+  return date ? +date.slice(0, 4) : undefined;
+}
+
+/** The year of the nearest dated entry above an entry, which the parser takes a missing year from. */
+export function yearAbove(book: Book, entryId: string): number | undefined {
+  const i = book.entries.findIndex((e) => e.id === entryId);
+  const above = book.entries.slice(0, i === -1 ? book.entries.length : i).filter((e) => e.id !== OPENING_ENTRY_ID && e.date);
+  const date = above[above.length - 1]?.date;
+  return date ? +date.slice(0, 4) : undefined;
 }
 
 export type AmountReading = { blank: true } | { cents: number; negative: boolean } | { problem: string };
@@ -118,7 +136,9 @@ export function readAmount(text: string, settings: EntrypadSettings): AmountRead
 export function decimalCommaHint(text: string): string | undefined {
   const m = /^(.*\d),(\d{1,2})$/.exec(text.trim());
   if (!m) return undefined;
-  return `Amounts use a period for cents. Did you mean ${m[1]}.${m[2]}?`;
+  // A European amount such as 1.234,56 also groups thousands with periods: those become commas.
+  const whole = m[1]!.replace(/\./g, ",");
+  return `Amounts use a period for cents. Did you mean ${whole}.${m[2]}?`;
 }
 
 /**
@@ -145,7 +165,9 @@ export function lineProblems(draft: Draft, settings: EntrypadSettings): Map<numb
  * account are left out (the form asks for one before saving).
  */
 export function draftToEntry(draft: Draft, id: string, chart: readonly Account[], settings: EntrypadSettings, book: Book): Entry {
-  const date = settings.entryForm.datePicker === "text" ? readDateText(draft.dateText, book, settings) : draft.date || undefined;
+  // A typed date takes a missing year from the entry above it: for an entry in the book, the one above it now.
+  const year = book.entries.some((e) => e.id === id) ? yearAbove(book, id) : undefined;
+  const date = settings.entryForm.datePicker === "text" ? readDateText(draft.dateText, book, settings, ...(year !== undefined ? [year] : [])) : draft.date || undefined;
   const lines: Line[] = [];
   for (const l of draft.lines) {
     if (!l.account.trim()) continue;

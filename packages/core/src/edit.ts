@@ -904,6 +904,24 @@ export interface EntryPlacement extends ParseOptions {
   moveOnDateChange?: boolean;
 }
 
+/**
+ * The opening balances with their one blank amount filled in, as the
+ * parser fills it in: an `open` line can't leave its amount blank, so a
+ * balance left blank (in the entry form, say) is written as the figure
+ * that balances the others. Nothing changes when there are no blanks, more
+ * than one, or `autofix.inferBlankAmount` is off.
+ */
+function filledOpening(entry: Entry, settings: EntrypadSettings): Entry {
+  const blanks = entry.lines.filter((l) => l.blank && !l.inferred);
+  if (blanks.length !== 1 || !settings.autofix.inferBlankAmount) return entry;
+  let net = 0;
+  for (const l of entry.lines) if (!l.blank) net += l.side === "dr" ? l.amount : -l.amount;
+  const blank = blanks[0]!;
+  const needed = blank.side === "dr" ? -net : net;
+  if (needed <= 0) return entry;
+  return { ...entry, lines: entry.lines.map((l) => (l === blank ? { account: l.account, side: l.side, amount: needed } : l)) };
+}
+
 /** The id a moved entry carries while it is written in its new place. */
 const MOVED_ID = "\u0000moved";
 
@@ -943,6 +961,7 @@ export function entryChanges(
   const { position = "end", moveOnDateChange = false, ...parseOptions } = options;
   const r = reading(text, settings, parseOptions);
   const { book } = r;
+  if (entry && entryId === OPENING_ENTRY_ID) entry = filledOpening(entry, r.resolved);
   const inOrder = position === "date-order" && entryId !== OPENING_ENTRY_ID && entry?.date !== undefined;
   const existing = book.entries.find((e) => e.id === entryId);
   let entries: Entry[];
