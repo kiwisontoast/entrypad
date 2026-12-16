@@ -51,10 +51,13 @@ const focused = (page: Page, attribute: string) => page.evaluate((a) => document
 async function mountLanding(page: Page) {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  for (let y = 0; y < 9000; y += 400) {
+  // The page grows as its figures mount, so its height is read again at each step.
+  for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 400) {
     await page.evaluate((yy) => window.scrollTo(0, yy), y);
     await page.waitForTimeout(40);
   }
+  // The pack galleries load their code as they come near.
+  await page.locator("#intermediate-gallery svg").first().waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 

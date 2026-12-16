@@ -152,6 +152,12 @@ test.describe("security headers", () => {
     const violations = await watchViolations(page);
     await page.goto(`${local}/`);
     await expect(page.locator("svg").first()).toBeVisible();
+    // The pack galleries load their code once they come near. The figures above them grow as they mount, so step down the page.
+    for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 600) {
+      await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
+      await page.waitForTimeout(50);
+    }
+    for (const id of ["finance-gallery", "intermediate-gallery"]) await expect(page.locator(`#${id} svg`).first()).toBeVisible();
     for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/"]) {
       await page.goto(`${local}${path}`);
       await expect(page.locator("h1").first()).toBeVisible();

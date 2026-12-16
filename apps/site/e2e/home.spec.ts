@@ -2,13 +2,18 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { center, grabPoint, mouseDrag } from "./helpers.js";
 
-/** Figures below the fold mount as they come near; scroll through the page so all of them do. */
+/**
+ * Figures below the fold mount as they come near; scroll through the page so
+ * all of them do. The page grows as they mount, so its height is read again
+ * at each step, and the pack galleries, which load their code first, are
+ * waited for.
+ */
 async function scrollThrough(page: Page): Promise<void> {
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  for (let y = 0; y < height; y += 600) {
+  for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 600) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
     await page.waitForTimeout(50);
   }
+  await page.locator("#intermediate-gallery svg").first().waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -28,6 +33,8 @@ test.describe("landing page", () => {
     await expect(page.locator("#step-text")).toContainText("Owner invests cash");
     await scrollThrough(page);
     await expect(page.locator("#gallery .card")).toHaveCount(7);
+    await expect(page.locator("#finance-gallery .card h3")).toHaveText(["Discounted cash flow", "Project NPV and IRR", "Loan schedule"]);
+    await expect(page.locator("#intermediate-gallery .card h3")).toHaveText(["Lease schedule", "Bond schedule", "Deferred tax", "Contract revenue"]);
     await expect(page.locator("#dev-example")).toContainText('import { parse, TAccount } from "entrypad";');
     expect(errors).toEqual([]);
   });
@@ -75,6 +82,43 @@ test.describe("landing page", () => {
     await expect(tryIt.locator("#try-t-equipment")).toHaveCount(0);
     const href = await tryIt.locator("a.open").getAttribute("href");
     expect(href).toMatch(/\/editor\/#v2:/);
+  });
+
+  test("the finance and intermediate galleries draw their figures, and each card opens its file in the editor", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    await scrollThrough(page);
+    const finance = page.locator("#finance-gallery");
+    // The finance reference's first model, and its own figures.
+    await expect(finance.locator("#dcf-bridge-equity")).toContainText("1,973,444.81");
+    await expect(finance.locator("#npv-value-npv")).toHaveText("711.32");
+    await expect(finance.locator("#npv-value-irr")).toHaveText("9.68%");
+    await expect(finance).toContainText("Bank loan: loan schedule");
+    const intermediate = page.locator("#intermediate-gallery");
+    await expect(intermediate).toContainText("Workshop on Foundry Road: lease schedule");
+    await expect(intermediate.locator("#bond-price")).toContainText("191,683.39");
+    await expect(intermediate).toContainText("31,132.97");
+    await expect(intermediate.locator("#contract-allocated-0")).toHaveText("80,000.00");
+
+    // A key press changes only what this page shows.
+    await finance.locator(".card").nth(1).locator('[data-entrypad-handle="rate"]').focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(finance.locator("#npv-value-npv")).not.toHaveText("711.32");
+
+    const links = async (gallery: string) => page.locator(`#${gallery} .card a.open`).evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+    const [dcf, ...rest] = await links("finance-gallery");
+    expect(dcf).toMatch(/\/editor\/#v2:/);
+    expect(rest.map((href) => new URL(href, page.url()).pathname + new URL(href, page.url()).search)).toEqual(["/editor/?example=second-oven", "/editor/?example=bakery-2026"]);
+    expect(new Set(await links("intermediate-gallery"))).toEqual(new Set(["/editor/?example=copperline-2027"]));
+
+    // The DCF card's link opens the same model in the editor, with no problems.
+    await page.goto(dcf!);
+    await page.waitForFunction(() => window.__editor !== undefined);
+    expect(await page.evaluate(() => window.__editor.text())).toContain('model "Sunrise Bakery DCF" years 2027..2031');
+    await expect(page.locator("#status")).toHaveText("No problems");
+    await expect(page.locator("#dcf-bridge-equity")).toContainText("1,973,444.81");
+    expect(errors).toEqual([]);
   });
 
   test.describe("on a phone", () => {

@@ -2,11 +2,12 @@ import { parse, toCents } from "@entrypad/core";
 import type { Book } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, HighlightProvider, PostingBoard, Schedule, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
 import type { BoardValue } from "@entrypad/react";
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import { bookUrl } from "../share.js";
+import { GalleryCard, Island } from "./parts.js";
 import "../typography.js";
 import "./home.css";
 
@@ -47,52 +48,33 @@ export function Books() {
   return <TAccount book={book} onBookChange={setBook} />;
 }`;
 
-/** The width of an element's box, kept current as the page resizes. */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(640);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setWidth(Math.max(280, Math.floor(el.clientWidth))));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-function Island({ children, className }: { children: (width: number) => ReactNode; className?: string }) {
-  const [ref, width] = useWidth<HTMLDivElement>();
-  return (
-    <div ref={ref} className={className}>
-      {children(width)}
-    </div>
-  );
-}
-
 function mount(id: string, node: ReactNode): void {
   const el = document.getElementById(id);
   if (el) createRoot(el).render(<StrictMode>{node}</StrictMode>);
 }
 
 /**
- * Mounts a figure once it comes within a screen of view, so a phone isn't
- * busy drawing a dozen live visuals before the first one can be touched.
+ * Runs `start` once an element comes within a screen of view, so a phone
+ * isn't busy drawing a dozen live visuals before the first one can be
+ * touched.
  */
-function mountNear(id: string, node: ReactNode): void {
+function whenNear(id: string, start: () => void): void {
   const el = document.getElementById(id);
   if (!el) return;
-  if (!("IntersectionObserver" in window)) return mount(id, node);
+  if (!("IntersectionObserver" in window)) return start();
   const observer = new IntersectionObserver(
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       observer.disconnect();
-      mount(id, node);
+      start();
     },
     { rootMargin: "400px 0px" },
   );
   observer.observe(el);
 }
+
+/** Mounts a figure once it comes within a screen of view. */
+const mountNear = (id: string, node: ReactNode) => whenNear(id, () => mount(id, node));
 
 // The hero: three unposted cards and four T-accounts.
 
@@ -150,46 +132,34 @@ function StepDrag() {
 const bakeryBook = parse(bakery).book;
 const bakeryLink = bookUrl("/editor/", bakery);
 
-function GalleryCard({ title, note, wide, children }: { title: string; note: string; wide?: boolean; children: (width: number) => ReactNode }) {
-  return (
-    <article className={wide ? "card wide" : "card"}>
-      <h3>{title}</h3>
-      <p>{note}</p>
-      <Island className="card-figure">{children}</Island>
-      <a className="open" href={bakeryLink}>
-        Open in the editor
-      </a>
-    </article>
-  );
-}
-
 function Gallery() {
   const [book, setBook] = useState<Book>(bakeryBook);
   return (
     <HighlightProvider>
-      <GalleryCard title="T-accounts" note="Every posting, a running total and the balance. Drag to reclassify or change an amount.">
+      <GalleryCard href={bakeryLink} title="T-accounts" note="Every posting, a running total and the balance. Drag to reclassify or change an amount.">
         {(width) => <TAccount book={book} onBookChange={setBook} accounts={["cash", "accounts-receivable", "sales-revenue", "rent-expense"]} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard title="The accounting equation" note="Assets against liabilities and equity, drawn to scale, with net income shown until it is closed.">
+      <GalleryCard href={bakeryLink} title="The accounting equation" note="Assets against liabilities and equity, drawn to scale, with net income shown until it is closed.">
         {(width) => <Equation book={book} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
+      <GalleryCard href={bakeryLink} title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
         {(width) => <EntryCards book={book} onBookChange={setBook} at={3} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
+      <GalleryCard href={bakeryLink} title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
         {(width) => <TrialBalance book={book} maxWidth={width} />}
       </GalleryCard>
       <GalleryCard
         wide
+        href={bakeryLink}
         title="Financial statements"
         note="The income statement, retained earnings and the balance sheet, with net income carried through. Drag a revenue or expense figure to change it."
       >
         {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
+      <GalleryCard href={bakeryLink} title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
         {(width) => <CashFlow book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
+      <GalleryCard href={bakeryLink} title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
         {(width) => <Schedule book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
     </HighlightProvider>
@@ -229,3 +199,6 @@ mountNear("step-books", <Island>{(width) => <TAccount book={sampleBook} accounts
 mountNear("step-drag", <StepDrag />);
 mountNear("gallery", <Gallery />);
 mountNear("try", <TryIt />);
+// The pack galleries load with their packs, which the rest of the page doesn't need, once they come near.
+whenNear("finance-gallery", () => void import("./packs.js").then((m) => mount("finance-gallery", <m.FinanceGallery />)));
+whenNear("intermediate-gallery", () => void import("./packs.js").then((m) => mount("intermediate-gallery", <m.IntermediateGallery />)));
