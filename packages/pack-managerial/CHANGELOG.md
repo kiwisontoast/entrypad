@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0
+
+First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.
+
+- `cvp` blocks give one product's, or a sales mix's, contribution margin, break-even in units and sales dollars, the sales a target profit needs before or after tax, the contribution format statement at a sales level, the margin of safety and operating leverage (`cvpFigures`). A mix is read as a composite unit or as shares of sales dollars (`cvp.mixBasis`), and break-even units are shown as the first whole unit to reach them unless `cvp.unitRounding` says otherwise.
+- `budget` blocks work out a master budget for a calendar year by quarter or by month (`masterBudget`): sales, production, materials, labour, overhead and selling expenses, collections and payments, and a cash budget that draws on a line of credit and repays it, with interest each period or with each repayment (`budget.interest`). The budgeted income statement and balance sheet follow, by absorption or variable costing (`budget.costing`), and every schedule adds up as shown.
+- `flexible-budget` blocks give revenue and costs at up to six levels of activity, and a performance report of activity variances and revenue and spending variances against the actual results (`flexibleBudget`).
+- `overhead-rate` and `job` blocks keep job cost sheets beside the book (`jobCosts`): the overhead applied on each line, each job's cost and status on any date (`jobAt`), the control totals (`controlTotals`), the entries the jobs imply (`jobEntries`), and the disposal of under- or overapplied overhead to cost of goods sold or prorated (`job.disposal`, `job.prorateBasis`). `job-wip-mismatch`, `job-finished-goods-mismatch` and `job-applied-mismatch` reconcile the book's control accounts with the jobs and put a finding on the date a difference arose.
+- `standard-cost` blocks give a standard cost card and, with the period's actual figures, the materials price and quantity variances, the labour rate and efficiency variances, and the overhead variances four, three or two ways (`variances`, `variance.overheadAnalysis`), with the price variance at purchase or at use (`variance.materialsPrice`) and the standard cost entries for the period (`standardCostEntries`).
+- The accounts job costing and standard costs post to, such as Work in Process, Manufacturing Overhead and Labor Efficiency Variance, are in the default chart while the pack is registered.
+- Visuals in `@entrypad/pack-managerial/react`: `CvpChart`, `MasterBudget`, `FlexibleBudget`, `JobCostFlow` and `VarianceAnalysis`, with `managerialVisuals` for hosts that draw `show cvp`, `show budget`, `show flexible-budget`, `show job-costs` and `show variances`.
+- `cvpChanges`, `budgetChanges`, `flexibleBudgetChanges`, `jobChanges` and `standardCostChanges` write a visual's changes back into the text.
+- Settings under `cvp.`, `budget.`, `job.` and `variance.`, and nineteen checks. The [managerial accounting reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/managerial.md) lists them.

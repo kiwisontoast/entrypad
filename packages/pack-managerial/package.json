@@ -1,8 +1,7 @@
 {
   "name": "@entrypad/pack-managerial",
   "version": "0.1.0",
-  "private": true,
-  "description": "The Entrypad managerial accounting pack: cost-volume-profit and break-even, budgets, job costing, and standard cost variances.",
+  "description": "The Entrypad managerial accounting pack: cost-volume-profit and break-even analysis, master and flexible budgets, job costing, and standard cost variances.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
