@@ -21,14 +21,15 @@
  *     Principal, period k:  =ROUND(PPMT(R/12, k, n, -P), 2)
  *
  * The payment agrees to the cent (apart from the rare loans where rounding
- * up would repay the loan early; see loanSchedule). IPMT and PPMT carry an
- * unrounded payment and balance, while this schedule pays the rounded
- * payment and rounds each period's interest on the balance actually owed, as
- * a lender's statement does. So interest usually agrees with ROUND(IPMT) but
- * can differ by a cent even when the balances agree to the cent, since IPMT
- * works on the unrounded balance (6,000 at 6.5% paid annually over 30 years:
- * payment 2's balance is 5,930.54 here and 5,930.5353 in Excel, so its
- * interest is 385.49 here and 385.48 by ROUND(IPMT)). Principal can differ
+ * up would repay the loan early; see loanSchedule). IPMT and PPMT assume
+ * every payment is the exact level payment, unrounded, and follow the
+ * balance those payments leave, while this schedule pays the rounded
+ * payment and rounds each period's interest on the balance actually owed.
+ * So interest usually agrees with ROUND(IPMT) but can differ by a cent even
+ * when the balances agree to the cent, since IPMT works on the unrounded
+ * balance (6,000 at 6.5% paid annually over 30 years: payment 2's balance
+ * is 5,930.54 here and 5,930.5353 on the exact payments, so its interest is
+ * 385.49 here and 385.48 by ROUND(IPMT)). Principal can differ
  * by cents, and the difference builds up over the term until the final
  * payment absorbs it all (on 300,000 at 6.5%
  * over 360 months the final payment's principal is 4.68 more than

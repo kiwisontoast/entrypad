@@ -2,7 +2,7 @@ import type { BalanceSheetAt, BalanceSheetPart, Book } from "@entrypad/core";
 import { loansOf } from "./loan.js";
 import { loanPortions, loanSchedule } from "./schedule.js";
 
-/** The balance sheet lines a loan's account is split into, as US GAAP balance sheets usually name them. */
+/** The captions of the two balance sheet lines a loan's account is split into. */
 export const CURRENT_PORTION = "Current portion of long-term debt";
 export const LONG_TERM_PORTION = "Long-term debt, less current portion";
 

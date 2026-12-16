@@ -92,8 +92,8 @@ interface Txn {
   memo: string;
   tags?: string[];
   /**
-   * Where the transaction belongs on the statement of cash flows, by its
-   * economic nature under ASC 230, written here for each transaction rather
+   * Where the transaction belongs on the statement of cash flows, by what
+   * the cash was for, written here for each transaction rather
    * than worked out from its accounts: one activity, or for a payment that
    * mixes them, the cash in each (signed cents), such as a loan payment's
    * interest (operating) and principal (financing). A transaction without
@@ -658,7 +658,7 @@ function expectedFor(b: Business): Expected {
   const endingCash = beginningCash + netChange;
   if (endingCash !== at("cash")) throw new Error(`${b.name}: the cash flows don't reach the cash balance`);
 
-  // Indirect method, the textbook way: net income, depreciation added back,
+  // Indirect method: net income, depreciation added back,
   // then the change in each working capital account from operating
   // transactions. A payable for equipment, or a dividend declared and paid,
   // belongs to investing or financing, so it isn't a working capital change.

@@ -225,7 +225,7 @@ describe("loan schedules", () => {
   it("works out the level payment exactly, as PMT does", () => {
     // 6,000 at 6% over 36 months: 182.5316...
     expect(roundHalfUp(exactPayment(600_000, 600, 36, "monthly"))).toBe(18_253);
-    // 200,000 at 6.5% over 30 years: the textbook 1,264.14.
+    // 200,000 at 6.5% over 30 years: 1,264.136..., so 1,264.14.
     expect(roundHalfUp(exactPayment(20_000_000, 650, 360, "monthly"))).toBe(126_414);
     // 10,000 at 5% over 4 years, paid annually: 2,820.118...
     expect(roundHalfUp(exactPayment(1_000_000, 500, 4, "annually"))).toBe(282_012);
@@ -267,7 +267,7 @@ describe("loan schedules", () => {
 
   it("can differ from ROUND(IPMT) by a cent even when the balances agree to the cent", () => {
     const s = loanSchedule(loan({ principal: 600_000, rate: 650, term: 360, payments: "annually" }));
-    // Excel's balance before payment 2 is 5,930.5353; interest on it rounds to 385.48.
+    // On the exact payments the balance before payment 2 is 5,930.5353, and interest on it rounds to 385.48.
     expect([s.rows[1]!.opening, s.rows[1]!.interest]).toEqual([593_054, 38_549]);
   });
 
@@ -281,7 +281,7 @@ describe("loan schedules", () => {
     ]);
   });
 
-  it("settles the drift from Excel in the final payment", () => {
+  it("settles the drift from ROUND(PPMT) in the final payment", () => {
     const s = loanSchedule(loan({ principal: 30_000_000, rate: 650, term: 360 }));
     expect(s.payment).toBe(189_620);
     // The final payment is 4.71 more than the level payment; its principal is 4.68 more than ROUND(PPMT) gives.

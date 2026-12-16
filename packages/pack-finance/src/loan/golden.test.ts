@@ -71,8 +71,8 @@ describe("the full-year bakery's loan", () => {
     expect(diagnose(book).filter((d) => d.code === "loan-mismatch")).toEqual([]);
   });
 
-  it("agrees with Excel's PMT to the cent, and with IPMT and PPMT within a few cents", () => {
-    // Excel's formulas, in floating point (a test only: no figure shown comes from them).
+  it("agrees with the PMT formula to the cent, and with IPMT and PPMT within a few cents", () => {
+    // The level payment, and the interest on the balance the exact payments leave, in floating point (a test only: no figure shown comes from them).
     const pmt = (r: number, n: number, pv: number) => (pv * r) / (1 - (1 + r) ** -n);
     const ipmt = (r: number, k: number, n: number, pv: number) => {
       const p = pmt(r, n, pv);
@@ -89,7 +89,7 @@ describe("the full-year bakery's loan", () => {
       const principal = Math.round((pmt(r, 36, 6000) - ipmt(r, row.number, 36, 6000)) * 100);
       worst = Math.max(worst, Math.abs(interest - row.interest), Math.abs(principal - row.principal));
     }
-    // The schedule rounds each period's interest on the balance owed; Excel carries the unrounded balance.
+    // The schedule rounds each period's interest on the balance owed; IPMT works on the unrounded balance.
     expect(worst).toBeLessThanOrEqual(6);
     // In the first year the interest agrees exactly.
     for (const row of s.rows.slice(0, 12)) expect(Math.round(ipmt(r, row.number, 36, 6000) * 100)).toBe(row.interest);
@@ -105,7 +105,7 @@ describe("loan schedules against figures worked another way", () => {
     loanSchedule({ id: "l", name: "L", account: "notes-payable", principal, rate, term, payments, from: "2026-01-01" });
 
   it("matches a five-year annual amortisation table worked by hand", () => {
-    // $10,000 at 8% a year over five years, the table laid out as an accounting text does:
+    // $10,000 at 8% a year over five years, as a table of opening balance, payment, interest, principal and closing balance:
     // payment 10,000 x 0.08 / (1 - 1.08^-5) = 2,504.56, each year's interest 8% of the balance.
     const table = [
       [1_000_000, 250_456, 80_000, 170_456, 829_544],
@@ -119,8 +119,8 @@ describe("loan schedules against figures worked another way", () => {
   });
 
   it("matches the level payments on familiar mortgages and a car loan", () => {
-    // Worked to the cent with the PMT formula on a decimal calculator. The first two are the figures
-    // mortgage tables commonly quote: $599.55 a month on $100,000 at 6%, and $1,264.14 on $200,000 at 6.5%.
+    // Worked to the cent with the PMT formula on a decimal calculator: $599.55 a month on $100,000 at 6%,
+    // and $1,264.14 on $200,000 at 6.5%.
     expect(loan(10_000_000, 600, 360).payment).toBe(59_955);
     expect(loan(20_000_000, 650, 360).payment).toBe(126_414);
     expect(loan(25_000_000, 450, 360).payment).toBe(126_671);
