@@ -1,8 +1,7 @@
 {
   "name": "@entrypad/pack-intermediate",
   "version": "0.1.0",
-  "private": true,
-  "description": "The Entrypad intermediate accounting pack: leases, bonds, deferred tax and revenue recognition.",
+  "description": "The Entrypad intermediate accounting pack: lessee leases under ASC 842, bonds payable, deferred income taxes under ASC 740, and revenue from contracts with customers under ASC 606.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,7 +22,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsup src/index.ts src/react/index.ts --format esm --dts --clean --external react --external react-dom",
