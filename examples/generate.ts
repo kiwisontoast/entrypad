@@ -16,6 +16,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { cvpSamples } from "./cvp.ts";
 import { projectSamples } from "./projects.ts";
 import { leaseSamples } from "./leases.ts";
 import { copperlineSample } from "./copperline.ts";
@@ -1038,4 +1039,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(new URL(`${year.slug}.entrypad`, dir), year.text);
   writeFileSync(new URL(`${year.slug}.expected.json`, dir), JSON.stringify(year.expected, null, 2) + "\n");
   console.log(`Wrote ${year.slug}: ${year.expected.entries} entries`);
+  for (const s of cvpSamples()) {
+    for (const f of s.files) writeFileSync(new URL(`${f.slug}.entrypad`, dir), f.text);
+    writeFileSync(new URL(`${s.slug}.expected.json`, dir), JSON.stringify(s.expected, null, 2) + "\n");
+    console.log(`Wrote ${s.slug}: ${s.expected.cases.length} cost-volume-profit cases`);
+  }
 }

@@ -1,0 +1,21 @@
+# Cost-volume-profit for the managerial pack: break-even, target profit, margin of safety and operating leverage.
+
+# One product with an after-tax target: 45,000 after a 25% tax is 60,000 before it.
+cvp "Ridgeline Snowshoes"
+  price 120
+  variable-cost 78
+  fixed-costs 210,000
+  sales 7,000 units
+  target-profit 45,000 after-tax
+  tax 25%
+  capacity 9,000 units
+show cvp
+
+# Three products in a 4:3:1 units mix. Break-even sales foot to the cent: Pillar and Jar tie for the cent, and Pillar, listed first, gives it back.
+cvp "Fernwood Candles"
+  product "Pillar" price 18 variable-cost 7.50 mix 4
+  product "Jar" price 24 variable-cost 11 mix 3
+  product "Tealight set" price 9 variable-cost 4.25 mix 1
+  fixed-costs 182,000
+  sales 20,800 units
+show cvp

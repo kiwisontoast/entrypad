@@ -1,0 +1,11 @@
+# Cost-volume-profit with a sales-dollar mix: each product's share of sales weights its contribution margin ratio.
+
+set cvp.mixBasis sales
+
+# A sales-dollar mix, below break-even: an operating loss and a negative margin of safety.
+cvp "Northgate Print Shop"
+  product "Posters" price 25 variable-cost 15 mix 60%
+  product "Banners" price 80 variable-cost 36 mix 40%
+  fixed-costs 92,000
+  sales 180,000
+show cvp

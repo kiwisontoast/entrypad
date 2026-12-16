@@ -1,0 +1,187 @@
+{
+  "cases": [
+    {
+      "name": "Ridgeline Snowshoes",
+      "file": "cvp",
+      "note": "One product with an after-tax target: 45,000 after a 25% tax is 60,000 before it.",
+      "basis": "single",
+      "marginPerUnit": "42.00",
+      "marginRatio": "35%",
+      "composite": null,
+      "breakEven": {
+        "units": "5,000",
+        "sales": "600,000.00",
+        "composite": null,
+        "products": []
+      },
+      "target": {
+        "units": "6,429",
+        "sales": "771,428.57",
+        "composite": null,
+        "products": [],
+        "beforeTax": "60,000.00"
+      },
+      "level": {
+        "units": "7,000",
+        "sales": "840,000.00",
+        "variableCosts": "546,000.00",
+        "margin": "294,000.00",
+        "fixedCosts": "210,000.00",
+        "income": "84,000.00",
+        "products": []
+      },
+      "marginOfSafety": {
+        "units": "2,000",
+        "dollars": "240,000.00",
+        "percent": "28.57%"
+      },
+      "leverage": "3.50",
+      "findings": [],
+      "spreadsheet": {
+        "breakEvenUnits": "=ROUNDUP(210000/(120-78),0)",
+        "breakEvenSales": "=ROUND(210000/((120-78)/120),2)"
+      }
+    },
+    {
+      "name": "Fernwood Candles",
+      "file": "cvp",
+      "note": "Three products in a 4:3:1 units mix. Break-even sales foot to the cent: Pillar and Jar tie for the cent, and Pillar, listed first, gives it back.",
+      "basis": "units",
+      "marginPerUnit": null,
+      "marginRatio": "56.05%",
+      "composite": {
+        "price": "153.00",
+        "margin": "85.75"
+      },
+      "breakEven": {
+        "units": "16,981",
+        "sales": "324,734.69",
+        "composite": "2,123",
+        "products": [
+          {
+            "name": "Pillar",
+            "units": "8,490",
+            "sales": "152,816.32"
+          },
+          {
+            "name": "Jar",
+            "units": "6,368",
+            "sales": "152,816.33"
+          },
+          {
+            "name": "Tealight set",
+            "units": "2,123",
+            "sales": "19,102.04"
+          }
+        ]
+      },
+      "target": null,
+      "level": {
+        "units": "20,800",
+        "sales": "397,800.00",
+        "variableCosts": "174,850.00",
+        "margin": "222,950.00",
+        "fixedCosts": "182,000.00",
+        "income": "40,950.00",
+        "products": [
+          {
+            "name": "Pillar",
+            "units": "10,400",
+            "sales": "187,200.00",
+            "variableCosts": "78,000.00",
+            "margin": "109,200.00"
+          },
+          {
+            "name": "Jar",
+            "units": "7,800",
+            "sales": "187,200.00",
+            "variableCosts": "85,800.00",
+            "margin": "101,400.00"
+          },
+          {
+            "name": "Tealight set",
+            "units": "2,600",
+            "sales": "23,400.00",
+            "variableCosts": "11,050.00",
+            "margin": "12,350.00"
+          }
+        ]
+      },
+      "marginOfSafety": {
+        "units": "3,819",
+        "dollars": "73,065.31",
+        "percent": "18.37%"
+      },
+      "leverage": "5.44",
+      "findings": [],
+      "spreadsheet": {
+        "breakEvenUnits": "=ROUNDUP(4*182000/(4*(18-7.50)+3*(24-11)+1*(9-4.25)),0)+ROUNDUP(3*182000/(4*(18-7.50)+3*(24-11)+1*(9-4.25)),0)+ROUNDUP(1*182000/(4*(18-7.50)+3*(24-11)+1*(9-4.25)),0)",
+        "breakEvenSales": "=ROUND(182000/((4*(18-7.50)+3*(24-11)+1*(9-4.25))/(4*18+3*24+1*9)),2)"
+      }
+    },
+    {
+      "name": "Northgate Print Shop",
+      "file": "cvp-sales-mix",
+      "note": "A sales-dollar mix, below break-even: an operating loss and a negative margin of safety.",
+      "basis": "sales",
+      "marginPerUnit": null,
+      "marginRatio": "46%",
+      "composite": null,
+      "breakEven": {
+        "units": "5,800",
+        "sales": "200,000.00",
+        "composite": null,
+        "products": [
+          {
+            "name": "Posters",
+            "units": "4,800",
+            "sales": "120,000.00"
+          },
+          {
+            "name": "Banners",
+            "units": "1,000",
+            "sales": "80,000.00"
+          }
+        ]
+      },
+      "target": null,
+      "level": {
+        "units": "5,220",
+        "sales": "180,000.00",
+        "variableCosts": "97,200.00",
+        "margin": "82,800.00",
+        "fixedCosts": "92,000.00",
+        "income": "-9,200.00",
+        "products": [
+          {
+            "name": "Posters",
+            "units": "4,320",
+            "sales": "108,000.00",
+            "variableCosts": "64,800.00",
+            "margin": "43,200.00"
+          },
+          {
+            "name": "Banners",
+            "units": "900",
+            "sales": "72,000.00",
+            "variableCosts": "32,400.00",
+            "margin": "39,600.00"
+          }
+        ]
+      },
+      "marginOfSafety": {
+        "units": "-580",
+        "dollars": "-20,000.00",
+        "percent": "-11.11%"
+      },
+      "leverage": null,
+      "findings": [
+        "cvp-below-break-even"
+      ],
+      "spreadsheet": {
+        "breakEvenUnits": "=ROUNDUP(60%*BE/25,0)+ROUNDUP(40%*BE/80,0) with BE the break-even sales",
+        "breakEvenSales": "=ROUND(92000/(60%*(25-15)/25+40%*(80-36)/80),2)"
+      }
+    }
+  ]
+}
