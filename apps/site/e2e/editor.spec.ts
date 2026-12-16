@@ -20,6 +20,23 @@ async function append(page: Page, more: string): Promise<void> {
 test.describe("editor", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
 
+  test("a file with no entries or opening balances shows its pack visuals first, and the book's come back with an entry", async ({ page }) => {
+    await openEditor(page, "?example=second-oven");
+    const sections = () => page.locator(".visuals > section").evaluateAll((els) => els.map((el) => el.id));
+    await expect.poll(sections).toEqual(["npv"]);
+    // Gone, not just out of sight: no export menu, nothing to tab to or read out.
+    await expect(page.locator("#t-accounts, #equation, #cards, #trial-balance, #statement-flow, #cash-flow, #schedule")).toHaveCount(0);
+    await expect(page.locator(".visuals .export")).toHaveCount(1);
+    await append(page, "\nJan 2 Owner invests\n  Cash 10,000\n      Common Stock\n");
+    await expect.poll(sections).toEqual(["equation", "t-accounts", "cards", "trial-balance", "statement-flow", "cash-flow", "npv"]);
+    // An opening balance alone brings them back too.
+    await page.evaluate(() => window.__editor.setText('book "Second oven"\nopen Cash 5,000\nopen Common Stock 5,000\n\nproject "Second oven" rate 9%\n  2026  -48,000\n  2027   14,000\nshow npv\n'));
+    await expect.poll(sections).toContain("t-accounts");
+    // A blank book, with no pack visuals either, keeps the book's.
+    await page.evaluate(() => window.__editor.setText(""));
+    await expect.poll(sections).toContain("t-accounts");
+  });
+
   test("opens the bakery sample with its visuals and no problems", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

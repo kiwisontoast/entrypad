@@ -611,7 +611,12 @@ function App() {
     }
   };
   const shareLink = () => bookUrl("/editor/", outgoing());
-  const embedVisual = analysis.shows.find((s) => EMBEDDABLE.includes(s.visual))?.visual ?? "t-accounts";
+  const packs = packSections(analysis);
+  // A file with no entries and no opening balances (only a pack's blocks, such as a project) shows its
+  // pack visuals alone, so they come first; the book's visuals return with its first entry or opening
+  // balance. A file with neither keeps the book's, so the pane is never empty.
+  const bookVisuals = book.entries.length > 0 || packs.length === 0;
+  const embedVisual = analysis.shows.find((s) => EMBEDDABLE.includes(s.visual))?.visual ?? (bookVisuals ? "t-accounts" : packs[0]!);
   const embedLink = () => bookUrl("/embed/", outgoing(), `?visual=${embedVisual}`);
 
   /** A book opens in place of this one; rows and journals are previewed, then added at the end. */
@@ -654,7 +659,6 @@ function App() {
     if (at < 0) return;
     writeChanges(view, current, visual.modelChanges(current.text, current.models[at]!, next));
   };
-  const packs = packSections(analysis);
 
   // `show t-accounts: ...` lines pick the T-accounts; otherwise every account in use.
   const tAccounts = visual.tAccounts;
@@ -909,180 +913,185 @@ function App() {
           </section>
         )}
         <div className="visuals" ref={visualsEl} {...(touch && { id: "pane-visuals", ...(touch === "phone" && { role: "tabpanel", "aria-labelledby": "tab-visuals" }) })}>
-          <section id="equation" ref={equationEl} aria-label="Accounting equation">
-            <Guarded part="equation" text={text} resetKeys={redraw}>
-              <Equation book={eq.book} {...(eq.at !== undefined && { at: eq.at })} showDiagnostics={eq.display.showDiagnostics} maxWidth={eq.width} />
-              <ExportMenu
-                section={equationEl}
-                name="the accounting equation"
-                fileName={slug(book.name ?? "book", "equation")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <Equation book={visual.book} at={n} showDiagnostics={false} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
-            <Guarded part="t-accounts" text={text} resetKeys={redraw}>
-              <TAccount
-                book={ta.book}
-                onBookChange={dragIn("t-accounts", ta.book)}
-                {...(ta.at !== undefined && { at: ta.at })}
-                {...(ta.tAccounts && { accounts: ta.tAccounts })}
-                showDiagnostics={ta.display.showDiagnostics}
-                diagnostics={ta.findings}
-                maxWidth={ta.width}
-                {...interaction}
-                animateChanges={taAnimate}
-              />
-              <ExportMenu
-                section={tAccountsEl}
-                name="T-accounts"
-                fileName={slug(book.name ?? "book", "t-accounts")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <TAccount book={visual.book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          <section id="cards" ref={cardsEl} aria-label="Journal entries">
-            <Guarded part="cards" text={text} resetKeys={redraw}>
-              <EntryCards
-                book={ec.book}
-                onBookChange={dragIn("entry-cards", ec.book)}
-                {...(ec.at !== undefined && { at: ec.at })}
-                byMonth={ec.display.cardsByMonth}
-                {...(ec.month !== undefined && { month: ec.month })}
-                onMonthChange={setCardsMonth}
-                showDiagnostics={ec.display.showDiagnostics}
-                diagnostics={ec.findings}
-                maxWidth={ec.width}
-                {...interaction}
-                // On the desktop a click on a card line shows the action bar too, so flipping takes two
-                // deliberate clicks and a stray one changes nothing (WCAG 2.5.7).
-                {...(!touch && { onSelect: onTap })}
-                animateChanges={ecAnimate}
-              />
-              <ExportMenu
-                section={cardsEl}
-                name="journal entries"
-                fileName={slug(book.name ?? "book", "entries")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <EntryCards book={visual.book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
-            <Guarded part="trial-balance" text={text} resetKeys={redraw}>
-              <TrialBalance
-                book={tb.book}
-                {...(tb.at !== undefined && { at: tb.at })}
-                {...(tb.tbAccounts && { accounts: tb.tbAccounts })}
-                showDiagnostics={tb.display.showDiagnostics}
-                footColumns={tb.display.footColumns}
-                maxWidth={tb.width}
-              />
-              <ExportMenu
-                section={trialBalanceEl}
-                name="trial balance"
-                fileName={slug(book.name ?? "book", "trial-balance")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <TrialBalance book={visual.book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          <section id="statement-flow" ref={statementFlowEl} aria-label="Financial statements">
-            <Guarded part="statement-flow" text={text} resetKeys={redraw}>
-              <StatementFlow
-                book={sf.book}
-                onBookChange={dragIn("statement-flow", sf.book)}
-                {...(sf.at !== undefined && { at: sf.at })}
-                showDiagnostics={sf.display.showDiagnostics}
-                footColumns={sf.display.footColumns}
-                maxWidth={sf.width}
-                {...interaction}
-                animateChanges={sfAnimate}
-              />
-              <ExportMenu
-                section={statementFlowEl}
-                name="financial statements"
-                fileName={slug(book.name ?? "book", "statements")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <StatementFlow book={visual.book} at={n} footColumns={display.footColumns} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          <section id="cash-flow" ref={cashFlowEl} aria-label="Statement of cash flows">
-            <Guarded part="cash-flow" text={text} resetKeys={redraw}>
-              <CashFlow
-                book={cf.book}
-                onBookChange={dragIn("cash-flow", cf.book)}
-                {...(cf.at !== undefined && { at: cf.at })}
-                method={cf.cashFlowMethod}
-                onMethodChange={showCashFlowMethod}
-                settings={cf.resolved}
-                showDiagnostics={cf.display.showDiagnostics}
-                diagnostics={cf.findings}
-                maxWidth={cf.width}
-                {...interaction}
-                animateChanges={cfAnimate}
-              />
-              <ExportMenu
-                section={cashFlowEl}
-                name="statement of cash flows"
-                fileName={slug(book.name ?? "book", "cash-flow")}
-                settings={settings}
-                count={count}
-                oneMonth={oneMonth}
-                shareLink={shareLink}
-                renderAt={(n) => <CashFlow book={visual.book} at={n} method={shownCashFlowMethod} settings={visual.resolved} controls={false} maxWidth={width} />}
-              />
-            </Guarded>
-          </section>
-          {book.assets?.length ? (
-            <section id="schedule" ref={scheduleEl} aria-label="Depreciation schedule">
-              <Guarded part="schedule" text={text} resetKeys={redraw}>
-                <Schedule
-                  book={sc.book}
-                  onBookChange={dragIn("schedule", sc.book)}
-                  {...(sc.at !== undefined && { at: sc.at })}
-                  {...(sc.asset !== undefined && { asset: sc.asset })}
-                  onAssetChange={showAsset}
-                  grain={sc.grain}
-                  onGrainChange={showGrain}
-                  settings={sc.resolved}
-                  showDiagnostics={sc.display.showDiagnostics}
-                  diagnostics={sc.findings}
-                  maxWidth={sc.width}
-                  {...interaction}
-                  animateChanges={scAnimate}
-                />
-                <ExportMenu
-                  section={scheduleEl}
-                  name="depreciation schedule"
-                  fileName={slug(book.name ?? "book", "schedule")}
-                  settings={settings}
-                  count={count}
-                  oneMonth={oneMonth}
-                  shareLink={shareLink}
-                  renderAt={(n) => <Schedule book={visual.book} at={n} {...assetProp} grain={shownGrain} settings={visual.resolved} controls={false} maxWidth={width} />}
-                />
-              </Guarded>
-            </section>
-          ) : null}
+          {/* Left out altogether while hidden, so they have no export menu and nothing to tab to or read out. */}
+          {bookVisuals && (
+            <>
+              <section id="equation" ref={equationEl} aria-label="Accounting equation">
+                <Guarded part="equation" text={text} resetKeys={redraw}>
+                  <Equation book={eq.book} {...(eq.at !== undefined && { at: eq.at })} showDiagnostics={eq.display.showDiagnostics} maxWidth={eq.width} />
+                  <ExportMenu
+                    section={equationEl}
+                    name="the accounting equation"
+                    fileName={slug(book.name ?? "book", "equation")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <Equation book={visual.book} at={n} showDiagnostics={false} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
+                <Guarded part="t-accounts" text={text} resetKeys={redraw}>
+                  <TAccount
+                    book={ta.book}
+                    onBookChange={dragIn("t-accounts", ta.book)}
+                    {...(ta.at !== undefined && { at: ta.at })}
+                    {...(ta.tAccounts && { accounts: ta.tAccounts })}
+                    showDiagnostics={ta.display.showDiagnostics}
+                    diagnostics={ta.findings}
+                    maxWidth={ta.width}
+                    {...interaction}
+                    animateChanges={taAnimate}
+                  />
+                  <ExportMenu
+                    section={tAccountsEl}
+                    name="T-accounts"
+                    fileName={slug(book.name ?? "book", "t-accounts")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <TAccount book={visual.book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              <section id="cards" ref={cardsEl} aria-label="Journal entries">
+                <Guarded part="cards" text={text} resetKeys={redraw}>
+                  <EntryCards
+                    book={ec.book}
+                    onBookChange={dragIn("entry-cards", ec.book)}
+                    {...(ec.at !== undefined && { at: ec.at })}
+                    byMonth={ec.display.cardsByMonth}
+                    {...(ec.month !== undefined && { month: ec.month })}
+                    onMonthChange={setCardsMonth}
+                    showDiagnostics={ec.display.showDiagnostics}
+                    diagnostics={ec.findings}
+                    maxWidth={ec.width}
+                    {...interaction}
+                    // On the desktop a click on a card line shows the action bar too, so flipping takes two
+                    // deliberate clicks and a stray one changes nothing (WCAG 2.5.7).
+                    {...(!touch && { onSelect: onTap })}
+                    animateChanges={ecAnimate}
+                  />
+                  <ExportMenu
+                    section={cardsEl}
+                    name="journal entries"
+                    fileName={slug(book.name ?? "book", "entries")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <EntryCards book={visual.book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
+                <Guarded part="trial-balance" text={text} resetKeys={redraw}>
+                  <TrialBalance
+                    book={tb.book}
+                    {...(tb.at !== undefined && { at: tb.at })}
+                    {...(tb.tbAccounts && { accounts: tb.tbAccounts })}
+                    showDiagnostics={tb.display.showDiagnostics}
+                    footColumns={tb.display.footColumns}
+                    maxWidth={tb.width}
+                  />
+                  <ExportMenu
+                    section={trialBalanceEl}
+                    name="trial balance"
+                    fileName={slug(book.name ?? "book", "trial-balance")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <TrialBalance book={visual.book} at={n} {...(tbAccounts && { accounts: tbAccounts })} footColumns={display.footColumns} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              <section id="statement-flow" ref={statementFlowEl} aria-label="Financial statements">
+                <Guarded part="statement-flow" text={text} resetKeys={redraw}>
+                  <StatementFlow
+                    book={sf.book}
+                    onBookChange={dragIn("statement-flow", sf.book)}
+                    {...(sf.at !== undefined && { at: sf.at })}
+                    showDiagnostics={sf.display.showDiagnostics}
+                    footColumns={sf.display.footColumns}
+                    maxWidth={sf.width}
+                    {...interaction}
+                    animateChanges={sfAnimate}
+                  />
+                  <ExportMenu
+                    section={statementFlowEl}
+                    name="financial statements"
+                    fileName={slug(book.name ?? "book", "statements")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <StatementFlow book={visual.book} at={n} footColumns={display.footColumns} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              <section id="cash-flow" ref={cashFlowEl} aria-label="Statement of cash flows">
+                <Guarded part="cash-flow" text={text} resetKeys={redraw}>
+                  <CashFlow
+                    book={cf.book}
+                    onBookChange={dragIn("cash-flow", cf.book)}
+                    {...(cf.at !== undefined && { at: cf.at })}
+                    method={cf.cashFlowMethod}
+                    onMethodChange={showCashFlowMethod}
+                    settings={cf.resolved}
+                    showDiagnostics={cf.display.showDiagnostics}
+                    diagnostics={cf.findings}
+                    maxWidth={cf.width}
+                    {...interaction}
+                    animateChanges={cfAnimate}
+                  />
+                  <ExportMenu
+                    section={cashFlowEl}
+                    name="statement of cash flows"
+                    fileName={slug(book.name ?? "book", "cash-flow")}
+                    settings={settings}
+                    count={count}
+                    oneMonth={oneMonth}
+                    shareLink={shareLink}
+                    renderAt={(n) => <CashFlow book={visual.book} at={n} method={shownCashFlowMethod} settings={visual.resolved} controls={false} maxWidth={width} />}
+                  />
+                </Guarded>
+              </section>
+              {book.assets?.length ? (
+                <section id="schedule" ref={scheduleEl} aria-label="Depreciation schedule">
+                  <Guarded part="schedule" text={text} resetKeys={redraw}>
+                    <Schedule
+                      book={sc.book}
+                      onBookChange={dragIn("schedule", sc.book)}
+                      {...(sc.at !== undefined && { at: sc.at })}
+                      {...(sc.asset !== undefined && { asset: sc.asset })}
+                      onAssetChange={showAsset}
+                      grain={sc.grain}
+                      onGrainChange={showGrain}
+                      settings={sc.resolved}
+                      showDiagnostics={sc.display.showDiagnostics}
+                      diagnostics={sc.findings}
+                      maxWidth={sc.width}
+                      {...interaction}
+                      animateChanges={scAnimate}
+                    />
+                    <ExportMenu
+                      section={scheduleEl}
+                      name="depreciation schedule"
+                      fileName={slug(book.name ?? "book", "schedule")}
+                      settings={settings}
+                      count={count}
+                      oneMonth={oneMonth}
+                      shareLink={shareLink}
+                      renderAt={(n) => <Schedule book={visual.book} at={n} {...assetProp} grain={shownGrain} settings={visual.resolved} controls={false} maxWidth={width} />}
+                    />
+                  </Guarded>
+                </section>
+              ) : null}
+            </>
+          )}
           {packs.map((name) => (
             <Guarded key={name} part={name} text={text} resetKeys={redraw}>
               <PackSection

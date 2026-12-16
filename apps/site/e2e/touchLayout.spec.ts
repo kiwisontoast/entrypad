@@ -126,6 +126,16 @@ for (const [name, viewport] of Object.entries(touchViewports)) {
 test.describe("touch layout, the header", () => {
   test.use({ viewport: touchViewports.phone, hasTouch: true, isMobile: true });
 
+  test("a file with only a pack's blocks shows its pack visuals on the Visuals tab, and the book's return with an entry", async ({ page }) => {
+    await openTouchEditor(page, "?example=second-oven");
+    await page.locator("#tab-visuals").tap();
+    const sections = () => page.locator(".visuals > section").evaluateAll((els) => els.map((el) => el.id));
+    await expect.poll(sections).toEqual(["npv"]);
+    await expect(page.locator("#npv svg").first()).toBeVisible();
+    await page.evaluate(() => window.__editor.setText(window.__editor.text() + "\nJan 2 Owner invests\n  Cash 10,000\n      Common Stock\n"));
+    await expect.poll(sections).toContain("t-accounts");
+  });
+
   test("doesn't move while the page and its fonts load", async ({ page }) => {
     await page.addInitScript(() => {
       const w = window as unknown as { __shift: number };
