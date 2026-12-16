@@ -1,3 +1,4 @@
+import { matchAccount } from "./accounts.js";
 import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatOpenLine, formatPostings, postingText, quoteName } from "./format.js";
 import type { EntryContext, PostingText } from "./format.js";
 import { packDirectiveReaders } from "./packs.js";
@@ -737,6 +738,27 @@ function deleteEntry(r: Reading, existing: Entry): TextChange {
   return { from: lineStart(text, from), to: end, insert: "" };
 }
 
+/**
+ * Where an entry's block ends: after its last line (with any comment at
+ * the end of it), and after comment lines directly below it, unless they
+ * run straight into the next entry's header, in which case they introduce
+ * that entry instead.
+ */
+function afterEntry(r: Reading, entry: Entry): number {
+  const end = lineEnd(r.text, entry.source!.to);
+  let i = lineIndex(r, entry.source!.to) + 1;
+  let last = end;
+  while (i < r.lines.length && classified(r, i).kind === "comment") last = r.lines[i++]!.to;
+  return i < r.lines.length && classified(r, i).kind === "header" ? end : last;
+}
+
+/** Where an entry's block starts: at its header, or at comment lines directly above it. */
+function beforeEntry(r: Reading, entry: Entry): number {
+  let i = lineIndex(r, entry.source!.from);
+  while (i > 0 && classified(r, i - 1).kind === "comment") i--;
+  return r.lines[i]!.from;
+}
+
 /** True when the first line from `at` on that isn't a comment is a posting line (one that joins the entry above it). */
 function postingAt(r: Reading, at: number): boolean {
   for (let i = lineIndex(r, at); at < r.text.length && i < r.lines.length; i++) {
@@ -786,11 +808,16 @@ function addedEntries(r: Reading, entries: readonly Entry[], inText: ReadonlyMap
     const before = start > 0 ? inText.get(list[start - 1]!.id) : undefined;
     const after = i < list.length ? inText.get(list[i]!.id) : undefined;
     if (before) {
-      const at = lineEnd(text, before.source!.to);
-      out.push({ from: at, to: at, insert: nl + nl + block });
+      // After the entry and the comment lines that belong to it, with a blank line on each side.
+      const at = afterEntry(r, before);
+      const next = nextLineStart(text, at);
+      const gap = next < text.length && !isBlankLine(text, next) ? nl : "";
+      out.push({ from: at, to: at, insert: nl + nl + block + gap });
     } else if (after) {
-      const at = lineStart(text, after.source!.from);
-      out.push({ from: at, to: at, insert: block + nl + nl });
+      // Above the first entry and any comment lines that introduce it.
+      const at = beforeEntry(r, after);
+      const gap = at > 0 && !isBlankLine(text, lineStart(text, at - 1)) ? nl : "";
+      out.push({ from: at, to: at, insert: gap + block + nl + nl });
     } else {
       const gap = !text.length ? "" : text.endsWith(nl + nl) || text === nl ? "" : endsWithLineBreak(text) ? nl : nl + nl;
       out.push({ from: text.length, to: text.length, insert: gap + block + nl });
@@ -861,26 +888,77 @@ function entriesWithYears(r: Reading, before: Book, after: Book): TextChange[] {
   return changes;
 }
 
+/** Where `entryChanges` puts an entry, on top of the options for reading the text. */
+export interface EntryPlacement extends ParseOptions {
+  /**
+   * Where a new entry goes: after the last entry (`"end"`, the default),
+   * or after the last entry dated on or before it (`"date-order"`), so the
+   * text reads as a journal. An entry earlier than every dated entry goes
+   * before the first of them.
+   */
+  position?: "end" | "date-order";
+  /**
+   * With `"date-order"`, an existing entry whose date changes moves into
+   * date order too. Off by default: it is rewritten where it is.
+   */
+  moveOnDateChange?: boolean;
+}
+
+/** The id a moved entry carries while it is written in its new place. */
+const MOVED_ID = "\u0000moved";
+
+/**
+ * Where an entry dated `date` goes among `entries` in date order: after
+ * the last entry in the text dated on or before it, or before the first
+ * dated entry when it is earlier than all of them, or at the end when
+ * nothing is dated. Undated entries and the opening balances don't count.
+ * O(n) in the number of entries.
+ */
+function dateIndex(entries: readonly Entry[], date: string): number {
+  let anchor = -1;
+  let first = -1;
+  entries.forEach((e, i) => {
+    if (e.id === OPENING_ENTRY_ID || !e.source || !e.date) return;
+    if (first === -1) first = i;
+    if (e.date <= date) anchor = i;
+  });
+  return anchor !== -1 ? anchor + 1 : first !== -1 ? first : entries.length;
+}
+
 /**
  * The changes that rewrite one entry in the text and touch nothing else, so
  * a drag in a visual never reformats the rest of the user's file. See
  * `bookChanges`: `null` deletes the entry, and an id that isn't in the text
- * adds the entry after the last one.
+ * adds the entry after the last one, or in date order with
+ * `position: "date-order"` (see `EntryPlacement`). Later entries keep the
+ * years they were read with, as `bookChanges` keeps them.
  */
 export function entryChanges(
   text: string,
   entryId: string,
   entry: Entry | null,
   settings: EntrypadSettings = defaultSettings(),
-  options: ParseOptions = {},
+  options: EntryPlacement = {},
 ): TextChange[] {
-  const r = reading(text, settings, options);
+  const { position = "end", moveOnDateChange = false, ...parseOptions } = options;
+  const r = reading(text, settings, parseOptions);
   const { book } = r;
-  const entries = !entry
-    ? book.entries.filter((e) => e.id !== entryId)
-    : book.entries.some((e) => e.id === entryId)
-      ? book.entries.map((e) => (e.id === entryId ? entry : e))
-      : [...book.entries, entry];
+  const inOrder = position === "date-order" && entryId !== OPENING_ENTRY_ID && entry?.date !== undefined;
+  const existing = book.entries.find((e) => e.id === entryId);
+  let entries: Entry[];
+  if (!entry) entries = book.entries.filter((e) => e.id !== entryId);
+  else if (!existing) {
+    const at = inOrder ? dateIndex(book.entries, entry.date!) : book.entries.length;
+    entries = [...book.entries.slice(0, at), entry, ...book.entries.slice(at)];
+  } else if (inOrder && moveOnDateChange && entry.date !== existing.date && existing.source) {
+    // Moving: the entry leaves its place and is written afresh in its new one, unless that is where it already is.
+    const others = book.entries.filter((e) => e !== existing);
+    const at = dateIndex(others, entry.date!);
+    entries =
+      at === book.entries.indexOf(existing)
+        ? book.entries.map((e) => (e === existing ? entry : e))
+        : [...others.slice(0, at), { ...entry, id: MOVED_ID }, ...others.slice(at)];
+  } else entries = book.entries.map((e) => (e.id === entryId ? entry : e));
   return entriesWithYears(r, book, { ...book, entries });
 }
 
@@ -1030,7 +1108,123 @@ export function editEntry(
   entryId: string,
   entry: Entry | null,
   settings: EntrypadSettings = defaultSettings(),
-  options: ParseOptions = {},
+  options: EntryPlacement = {},
 ): string {
   return applyChanges(text, entryChanges(text, entryId, entry, settings, options));
+}
+
+/**
+ * The change that adds an account to the chart as an `account` line:
+ * `account "<Name>" <type>`. It goes after the last `account` line, or
+ * else after the `book` line, or else at the top of the text. Nothing
+ * changes when the chart already has the account with that type, or when
+ * the name is empty or holds a double quote (which the line can't carry).
+ *
+ * O(n) in the length of the text.
+ */
+export function accountChanges(
+  text: string,
+  account: Pick<Account, "name" | "type">,
+  settings: EntrypadSettings = defaultSettings(),
+  options: ParseOptions = {},
+): TextChange[] {
+  const name = account.name.trim().replace(/\s+/g, " ");
+  if (!name || name.includes('"')) return [];
+  const r = reading(text, settings, options);
+  if (matchAccount(name, r.book.chart, r.resolved)?.type === account.type) return [];
+  const line = `account "${name}" ${account.type}`;
+  let after = -1;
+  let book = -1;
+  r.lines.forEach((_, i) => {
+    const c = classified(r, i);
+    if (c.kind !== "directive") return;
+    if (c.keyword === "account") after = i;
+    else if (c.keyword === "book") book = i;
+  });
+  const at = after !== -1 ? after : book;
+  if (at !== -1) return [{ from: r.lines[at]!.to, to: r.lines[at]!.to, insert: r.nl + line }];
+  // At the top: a blank line keeps it apart from an entry or comment below.
+  const first = r.lines.length && text.length ? classified(r, 0) : undefined;
+  const gap = !first || first.kind === "blank" || first.kind === "directive" ? "" : r.nl;
+  return [{ from: 0, to: 0, insert: line + (text.length ? r.nl + gap : r.nl) }];
+}
+
+/**
+ * The changes that put the posting at text offset `at` on the given side,
+ * keeping its account and amount as written.
+ *
+ * - A line that starts with `dr` or `cr` has that word changed.
+ * - In an entry that spells its sides out with `dr` and `cr`, the line gets
+ *   the word too.
+ * - Otherwise its indentation changes: a credit moves to the column the
+ *   entry's other credits use (or four columns right of the first line),
+ *   a debit back to the first line's column. The first line sets that
+ *   column, so making it a credit spells out every side of the entry.
+ * - When none of that reads back as the same book with just that side
+ *   changed (the one-line form, for instance), the entry is rewritten by
+ *   `entryChanges`, which keeps everything else as written.
+ *
+ * Returns nothing when `at` isn't on a posting, or it is already on that side.
+ * O(n) in the length of the text.
+ */
+export function lineSideChange(
+  text: string,
+  at: number,
+  side: Side,
+  settings: EntrypadSettings = defaultSettings(),
+  options: ParseOptions = {},
+): TextChange[] {
+  const r = reading(text, settings, options);
+  if (!r.lines.length) return [];
+  const row = r.lines[lineIndex(r, at)]!;
+  if (at > row.to) return [];
+  const onRow = (l: Line) => l.source !== undefined && l.source.line.from >= row.from && l.source.line.to <= row.to;
+  const entry = r.book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.lines.some(onRow));
+  if (!entry) return [];
+  // A one-line entry holds several postings on its header row; take the one under the offset.
+  const candidates = entry.lines.flatMap((l, i) => (onRow(l) ? [i] : []));
+  const target = candidates.find((i) => entry.lines[i]!.source!.line.from <= at && at <= entry.lines[i]!.source!.line.to) ?? candidates[0]!;
+  if (entry.lines[target]!.side === side) return [];
+
+  const want: Entry = { ...entry, lines: entry.lines.map((l, i) => (i === target ? { ...l, side } : l)) };
+  const expected = r.book.entries.map((e) => (e === entry ? want : e));
+  const minimal = sideChanges(r, entry, target, side);
+  if (minimal) {
+    const back = parse(applyChanges(text, minimal), settings, options).book.entries;
+    if (back.length === expected.length && back.every((e, i) => meaning(e) === meaning(expected[i]!))) return minimal;
+  }
+  return entryChanges(text, entry.id, want, settings, options);
+}
+
+const SIDE_WORD = /^(dr|cr)([ \t]+)/i;
+
+/** Writes a side word in the case of the entry's own, so DR becomes CR and Dr becomes Cr. */
+function sideWord(side: Side, like: string | undefined): string {
+  if (!like) return side;
+  if (like === like.toUpperCase()) return side.toUpperCase();
+  if (like[0] === like[0]!.toUpperCase()) return side[0]!.toUpperCase() + side[1];
+  return side;
+}
+
+/** The smallest edit that changes one posting's side, before it is checked. */
+function sideChanges(r: Reading, entry: Entry, index: number, side: Side): TextChange[] | undefined {
+  const rows = entry.lines.map((l) => (l.source ? classified(r, lineIndex(r, l.source.line.from)) : undefined));
+  if (rows.some((row) => !row || row.kind !== "posting")) return undefined;
+  const row = rows[index]!;
+  const own = SIDE_WORD.exec(row.text.slice(row.start));
+  if (own) return [{ from: row.from + row.start, to: row.from + row.start + own[1]!.length, insert: sideWord(side, own[1]) }];
+
+  const like = rows.map((x) => SIDE_WORD.exec(x!.text.slice(x!.start))).find((m) => m)?.[1];
+  if (like) return [{ from: row.from + row.start, to: row.from + row.start, insert: `${sideWord(side, like)} ` }];
+
+  // By indentation. The first posting line sets the reference column.
+  const reference = rows[0]!.column;
+  if (index === 0) {
+    // The first line is always a debit unless it says otherwise, so every side is spelled out.
+    return rows.map((x, i) => ({ from: x!.from + x!.start, to: x!.from + x!.start, insert: `${i === 0 ? side : entry.lines[i]!.side} ` }));
+  }
+  const credits = rows.filter((_, i) => i !== index && entry.lines[i]!.side === "cr").map((x) => x!.column);
+  const column = side === "dr" ? reference : (credits[0] ?? reference + 4);
+  if (side === "cr" && column <= reference) return undefined;
+  return [{ from: row.from, to: row.from + row.start, insert: " ".repeat(column) }];
 }
