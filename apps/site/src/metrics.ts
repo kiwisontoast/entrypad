@@ -42,7 +42,7 @@ export const COUNT_SCRIPT_SHA256 = "792b7abd26c1fb6ae62906833e09a301251e2641816e
 
 /** The editor's examples, by the keys its picker uses. */
 export const EXAMPLE_IDS = ["bakery", "bakery-2026", "bikes", "advisory", "copperline-2027", "second-oven", "blank"] as const;
-/** Every visual, by its show name: the core ones, then the finance and intermediate packs'. The landing page's gallery cards use the same names. */
+/** Every visual, by its show name: the core ones, then the finance, intermediate and managerial packs'. The landing page's gallery cards use the same names. */
 export const VISUAL_NAMES = [
   "t-accounts",
   "equation",
@@ -58,6 +58,11 @@ export const VISUAL_NAMES = [
   "bond",
   "deferred-tax",
   "contract",
+  "cvp",
+  "budget",
+  "flexible-budget",
+  "job-costs",
+  "variances",
 ] as const;
 /** What the editor's Export menus make. */
 export const EXPORT_KINDS = ["png", "svg", "gif", "clipboard"] as const;

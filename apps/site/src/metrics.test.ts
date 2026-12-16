@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import type { financeVisuals } from "@entrypad/pack-finance/react";
 import type { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import type { managerialVisuals } from "@entrypad/pack-managerial/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COUNT_SCRIPT,
@@ -182,7 +183,7 @@ describe("what a count holds", () => {
 
 /** True when A and B are the same type. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const packsListed: Same<Exclude<VisualName, (typeof VISUAL_NAMES)[0 | 1 | 2 | 3 | 4 | 5 | 6]>, keyof typeof financeVisuals | keyof typeof intermediateVisuals> = true;
+const packsListed: Same<Exclude<VisualName, (typeof VISUAL_NAMES)[0 | 1 | 2 | 3 | 4 | 5 | 6]>, keyof typeof financeVisuals | keyof typeof intermediateVisuals | keyof typeof managerialVisuals> = true;
 
 describe("the lists", () => {
   it("name every pack visual, so a new one can't go uncounted (checked by the type checker)", () => {
