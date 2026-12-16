@@ -189,6 +189,17 @@ test.describe("keyboard", () => {
     expect(await ghostStops(page, 140)).toEqual([]);
   });
 
+  test("every Tab stop inside each gallery on the landing page has a role and a name", async ({ page }) => {
+    test.setTimeout(180_000);
+    await mountLanding(page);
+    // Each gallery from its first control to its last, so none sits past the presses the test above makes.
+    for (const id of ["#gallery", "#finance-gallery", "#intermediate-gallery", "#managerial-gallery"]) {
+      const { ghosts, stops } = await ghostStopsIn(page, id);
+      expect(stops, id).toBeGreaterThan(5);
+      expect.soft(ghosts, id).toEqual([]);
+    }
+  });
+
   test("no Tab stop inside a drawing in the editor lacks a role", async ({ page }) => {
     test.setTimeout(120_000);
     await openEditor(page);
@@ -215,6 +226,26 @@ test.describe("keyboard", () => {
       const { ghosts, stops } = await ghostStopsIn(page, id);
       expect(stops, id).toBeGreaterThan(2);
       expect.soft(ghosts, id).toEqual([]);
+    }
+  });
+
+  test("every Tab stop inside the managerial drawings in the editor has a role and a name", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openEditor(page, "?example=blank");
+    // Each file draws one or two of the five; the fewest stops each visual has.
+    for (const [file, sections] of [
+      ["cvp.entrypad", { "#cvp": 4 }],
+      ["budgets.entrypad", { "#budget": 5, "#flexible-budget": 1 }],
+      ["cedar-and-pine-cabinetry.entrypad", { "#job-costs": 4 }],
+      ["variances.entrypad", { "#variances": 2 }],
+    ] as const) {
+      await page.evaluate((t) => window.__editor.setText(t), example(file));
+      for (const [id, fewest] of Object.entries(sections)) {
+        await page.locator(`${id} svg`).first().waitFor();
+        const { ghosts, stops } = await ghostStopsIn(page, id);
+        expect(stops, id).toBeGreaterThanOrEqual(fewest);
+        expect.soft(ghosts, id).toEqual([]);
+      }
     }
   });
 
