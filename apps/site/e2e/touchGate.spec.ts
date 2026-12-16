@@ -156,6 +156,8 @@ for (const [name, viewport] of [
       await page.locator("#picker-search").fill("Delivery Van");
       await page.locator("#picker-add").tap();
       await page.locator('.picker-types [data-type="asset"]').tap();
+      await expect(page.locator(".picker-confirm")).toContainText('account "Delivery Van" asset');
+      await page.locator("#picker-confirm-add").tap();
       await page.locator(".line-amount").nth(0).fill("3,000");
       await page.locator(".line-account").nth(1).tap();
       await page.locator("#picker-search").fill("notes");

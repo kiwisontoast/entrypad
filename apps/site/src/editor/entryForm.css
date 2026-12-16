@@ -454,6 +454,23 @@
   align-items: center;
 }
 
+.picker-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.picker-confirm > span {
+  flex-basis: 100%;
+  font-size: 15px;
+}
+
+.picker-confirm code {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+}
+
 .picker-types > span {
   flex-basis: 100%;
   color: var(--muted);

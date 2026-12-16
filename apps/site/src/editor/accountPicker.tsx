@@ -37,6 +37,8 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initial);
   const [adding, setAdding] = useState(false);
+  // The type chosen for a new account, waiting for the person to confirm the line it adds.
+  const [confirming, setConfirming] = useState<AccountType | undefined>(undefined);
 
   useEffect(() => {
     const el = dialog.current;
@@ -112,6 +114,7 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
           onChange={(e) => {
             setQuery(e.target.value);
             setAdding(false);
+            setConfirming(undefined);
           }}
           onKeyDown={onSearchKey}
         />
@@ -136,14 +139,43 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
               Add &ldquo;{typed}&rdquo; as a new account
             </button>
           )}
-          {canAdd && adding && (
+          {canAdd && adding && !confirming && (
             <div role="group" aria-label={`Type of ${typed}`} className="picker-types">
               <span>{`What kind of account is ${typed}?`}</span>
               {TYPES.map((t) => (
-                <button key={t} type="button" data-type={t} onClick={() => pick(typed, { name: typed, type: t })}>
+                <button key={t} type="button" data-type={t} onClick={() => setConfirming(t)}>
                   {TYPE_LABELS[t]}
                 </button>
               ))}
+            </div>
+          )}
+          {/* Asks before changing the chart, naming the line it will write; Cancel adds nothing. */}
+          {canAdd && confirming && (
+            <div role="group" aria-label="Add a new account" className="picker-confirm">
+              <span id="picker-confirm-line">
+                This adds the line <code>{`account "${typed}" ${confirming}`}</code> to the book.
+              </span>
+              {/* Focus moves here, as the type buttons it replaces go away; a screen reader reads the line with it. */}
+              <button
+                type="button"
+                id="picker-confirm-add"
+                autoFocus
+                aria-describedby="picker-confirm-line"
+                onClick={() => pick(typed, { name: typed, type: confirming })}
+              >
+                Add account
+              </button>
+              <button
+                type="button"
+                id="picker-confirm-cancel"
+                onClick={() => {
+                  setConfirming(undefined);
+                  setAdding(false);
+                  search.current?.focus();
+                }}
+              >
+                Cancel
+              </button>
             </div>
           )}
         </div>

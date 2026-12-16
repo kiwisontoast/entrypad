@@ -100,8 +100,15 @@ test.describe("touch editing review, phone", () => {
     await expect(page.locator(".account-picker")).toBeVisible();
     const axePicker = await new AxeBuilder({ page }).include(".account-picker").analyze();
     const pickerSmall = await small(".account-picker");
-    expect({ form: axeForm.violations.map((v) => v.id), picker: axePicker.violations.map((v) => v.id) }).toEqual({ form: [], picker: [] });
-    expect({ formSmall, pickerSmall }).toEqual({ formSmall: [], pickerSmall: [] });
+    // The question asked before a new account is added.
+    await page.locator("#picker-search").fill("Delivery Van");
+    await page.locator("#picker-add").tap();
+    await page.locator('.picker-types [data-type="asset"]').tap();
+    await expect(page.locator(".picker-confirm")).toBeVisible();
+    const axeConfirm = await new AxeBuilder({ page }).include(".account-picker").analyze();
+    const confirmSmall = await small(".picker-confirm");
+    expect({ form: axeForm.violations.map((v) => v.id), picker: axePicker.violations.map((v) => v.id), confirm: axeConfirm.violations.map((v) => v.id) }).toEqual({ form: [], picker: [], confirm: [] });
+    expect({ formSmall, pickerSmall, confirmSmall }).toEqual({ formSmall: [], pickerSmall: [], confirmSmall: [] });
   });
 
   test("rotating mid-edit keeps the open form's typing, the text's history and the CodeMirror view", async ({ page }) => {

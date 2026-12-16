@@ -159,6 +159,9 @@ test.describe("entry form on a phone", () => {
     await expect(page.locator(".picker-list button")).toHaveCount(0);
     await page.locator("#picker-add").tap();
     await page.locator('.picker-types [data-type="asset"]').tap();
+    // It asks first, naming the line it will write (owner, 13 December).
+    await expect(page.locator(".picker-confirm")).toContainText('account "Delivery Van" asset');
+    await page.locator("#picker-confirm-add").tap();
     await page.locator(".line-amount").nth(0).fill("30k");
     await chooseAccount(page, 1, "notes", "notes-payable", true);
     await page.locator("#entry-save").tap();
@@ -166,6 +169,27 @@ test.describe("entry form on a phone", () => {
     expect(await text(page)).toMatch(/Jan 31 Buy a delivery van\n {2}Delivery Van +30,000\n {6}Notes Payable\n\nshow t-accounts/);
     const findings = await page.evaluate(() => window.__editor.analysis().findings.map((f) => f.code));
     expect(findings).not.toContain("unknown-account");
+  });
+
+  test("cancelling a new account adds nothing, and leaves the search as typed", async ({ page }) => {
+    await openEditor(page, "?example=blank");
+    const before = await text(page);
+    await page.locator("#new-entry").tap();
+    await page.locator(".line-account").nth(0).tap();
+    await page.locator("#picker-search").fill("Delivery Van");
+    await page.locator("#picker-add").tap();
+    await page.locator('.picker-types [data-type="asset"]').tap();
+    await expect(page.locator(".picker-confirm")).toContainText('account "Delivery Van" asset');
+    // Focus moves to the question, as the type buttons go away.
+    await expect(page.locator("#picker-confirm-add")).toBeFocused();
+    await page.locator("#picker-confirm-cancel").tap();
+    await expect(page.locator(".picker-confirm")).toHaveCount(0);
+    await expect(page.locator(".account-picker")).toBeVisible();
+    await expect(page.locator("#picker-search")).toHaveValue("Delivery Van");
+    await page.locator(".account-picker .picker-close").tap();
+    await expect(page.locator(".line-account").nth(0)).toContainText("Choose account");
+    await page.locator("#entry-cancel").tap();
+    expect(await text(page)).toBe(before);
   });
 
   test("uses a name as written, which the text then squiggles", async ({ page }) => {
