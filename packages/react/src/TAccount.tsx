@@ -259,35 +259,20 @@ function makeDraggable(
             <title>{`${account.name}, ${side} ${spokenMoney(r.amount, view)}${r.memo ? `, ${r.memo}` : ""}`}</title>
           )}
           {editable && <desc>Press the up or down arrow to change the amount, or Enter, then another account, to move it. A click shows minus and plus buttons for the amount.</desc>}
-          {layout.touchRows ? (
-            // Touch-sized rows: the touch area is the whole row, as wide as the column, so neighbours touch but never overlap.
-            <>
-              {editable && hitArea((r.side === "dr" ? 6 : T_W / 2 + 4) - colRight, -4 - layout.rowH / 2, T_W / 2 - 10, layout.rowH)}
-              <rect
-                x={(r.side === "dr" ? 6 : T_W / 2 + 4) - colRight}
-                y={-13}
-                width={T_W / 2 - 10}
-                height={17}
-                rx={3}
-                fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
-                stroke={picked ? theme.accent : "none"}
-              />
-            </>
-          ) : (
-            <>
-              {/* An invisible target at least 24 tall. It reaches down under the next amount, which covers it there. */}
-              {editable && hitArea(-72, -13, 78, TARGET)}
-              <rect
-                x={-72}
-                y={-13}
-                width={78}
-                height={17}
-                rx={3}
-                fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
-                stroke={picked ? theme.accent : "none"}
-              />
-            </>
-          )}
+          {/* No fragments: Dragology refuses them. Touch-sized rows make the touch area the whole row, as wide as
+              the column, so neighbours touch but never overlap; on the desktop it is at least 24 tall and reaches
+              down under the next amount, which covers it there. */}
+          {editable &&
+            (layout.touchRows ? hitArea((r.side === "dr" ? 6 : T_W / 2 + 4) - colRight, -4 - layout.rowH / 2, T_W / 2 - 10, layout.rowH) : hitArea(-72, -13, 78, TARGET))}
+          <rect
+            x={layout.touchRows ? (r.side === "dr" ? 6 : T_W / 2 + 4) - colRight : -72}
+            y={-13}
+            width={layout.touchRows ? T_W / 2 - 10 : 78}
+            height={17}
+            rx={3}
+            fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
+            stroke={picked ? theme.accent : "none"}
+          />
           <text textAnchor="end" fontSize={12} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
             {amount}
           </text>
