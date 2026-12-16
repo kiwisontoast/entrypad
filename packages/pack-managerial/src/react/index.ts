@@ -21,3 +21,6 @@ export type { JobCostFlowProps } from "./JobCostFlow.js";
 // Standard costs and variances.
 export { nudgeStandardCost, VarianceAnalysis, withCorner } from "./VarianceAnalysis.js";
 export type { CornerHandle, VarianceAnalysisProps } from "./VarianceAnalysis.js";
+
+// Every visual by its show name, for the editor, embeds, Markdown and Obsidian.
+export { managerialVisuals } from "./visuals.js";
