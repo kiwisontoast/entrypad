@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, waitForSettled } from "./helpers.js";
 
 interface Golden {
   name: string;
@@ -214,7 +214,7 @@ test.describe("cost-volume-profit chart", () => {
     await expect.poll(() => line(page, "Fernwood Candles", 'product "Jar"')).toBe("price 24 variable-cost 11 mix 1");
 
     // The divider slides to its new place; grab it where it comes to rest.
-    await steady(handle(page, "mix-0"));
+    await waitForSettled(handle(page, "mix-0"));
     const from = await center(handle(page, "mix-0"));
     const width = (await page.locator("#cvp-mix-0 rect").boundingBox())!.width;
     // Pillar now holds 6 of 8 units; drag the divider back two units' width.

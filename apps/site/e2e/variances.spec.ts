@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, waitForSettled } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/variances.expected.json", import.meta.url), "utf8"));
 const summit = expected.cases[0];
@@ -102,10 +102,10 @@ test.describe("variance analysis", () => {
       const seen: string[] = [];
       for (const steps of [1, 5, 20, 60]) {
         await page.evaluate((t) => window.__variances.setText(t), before);
-        await steady(corner(page, handle));
+        await waitForSettled(corner(page, handle));
         const from = await center(corner(page, handle));
         await dragInSteps(page, from, { x: from.x + 40, y: from.y - 30 }, steps);
-        await steady(corner(page, handle));
+        await waitForSettled(corner(page, handle));
         seen.push(line.exec(await text(page))![0]);
       }
       expect(new Set(seen).size, seen.join(" / ")).toBe(1);

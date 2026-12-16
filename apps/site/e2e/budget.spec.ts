@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, waitForSettled } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/budgets.expected.json", import.meta.url), "utf8"));
 const hilltop = expected.budgets[0];
@@ -32,10 +32,10 @@ async function sameDragInSteps(page: Page, grab: () => Locator, by: { x: number;
   const seen: string[] = [];
   for (const steps of [1, 5, 20, 60]) {
     await page.evaluate((t) => window.__budgets.setText(t), before);
-    await steady(grab());
+    await waitForSettled(grab());
     const from = await center(grab());
     await dragInSteps(page, from, { x: from.x + by.x, y: from.y + by.y }, steps);
-    await steady(grab());
+    await waitForSettled(grab());
     seen.push(read(await budgetText(page)));
   }
   return seen;

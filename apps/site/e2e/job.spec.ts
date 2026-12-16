@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, dragInSteps, mouseDrag, steady } from "./helpers.js";
+import { center, dragInSteps, mouseDrag, waitForSettled } from "./helpers.js";
 
 const expected = JSON.parse(readFileSync(new URL("../../../examples/jobs.expected.json", import.meta.url), "utf8")) as {
   cases: { slug: string; jobs: { number: string; cost: string; status: string }[]; atEnd: Record<string, string>; actual: string }[];
@@ -110,11 +110,11 @@ test.describe("job cost flow", () => {
       for (const steps of [1, 5, 20, 60]) {
         await page.evaluate((t) => window.__jobs.setText(t), before);
         await page.waitForFunction(() => window.__jobs.status() === "idle");
-        await steady(grab());
+        await waitForSettled(grab());
         const from = await center(grab());
         await dragInSteps(page, from, await to(from), steps);
         await page.waitForFunction(() => window.__jobs.status() === "idle");
-        await steady(grab());
+        await waitForSettled(grab());
         seen.push(read(await text(page)));
       }
       return seen;
