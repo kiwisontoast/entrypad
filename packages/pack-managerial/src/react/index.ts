@@ -3,4 +3,7 @@
  * Kept apart from the main entry so the calculations work without React.
  * Each area's visual is exported here as it lands.
  */
-export {};
+
+// Cost-volume-profit.
+export { CvpChart } from "./CvpChart.js";
+export type { CvpChartProps } from "./CvpChart.js";

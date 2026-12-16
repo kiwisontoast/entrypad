@@ -21,6 +21,7 @@ import { DcfSection } from "./dcf.js";
 import { thirtyAccounts } from "../spike/sample.js";
 import "../typography.js";
 import "./visuals.css";
+import "./managerial-cvp.js";
 
 /**
  * A development page for the core visuals, with the bakery sample book.

@@ -89,6 +89,9 @@ importers:
       '@entrypad/pack-intermediate':
         specifier: workspace:*
         version: link:../../packages/pack-intermediate
+      '@entrypad/pack-managerial':
+        specifier: workspace:*
+        version: link:../../packages/pack-managerial
       '@entrypad/react':
         specifier: workspace:*
         version: link:../../packages/react

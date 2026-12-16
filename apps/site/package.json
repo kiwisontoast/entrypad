@@ -23,6 +23,7 @@
     "@entrypad/markdown": "workspace:*",
     "@entrypad/pack-finance": "workspace:*",
     "@entrypad/pack-intermediate": "workspace:*",
+    "@entrypad/pack-managerial": "workspace:*",
     "@entrypad/react": "workspace:*",
     "@fontsource/source-code-pro": "5.3.1",
     "@fontsource/source-sans-3": "5.3.1",
