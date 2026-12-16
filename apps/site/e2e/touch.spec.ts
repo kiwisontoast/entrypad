@@ -480,3 +480,51 @@ for (const [name, viewport] of [
     });
   });
 }
+
+/**
+ * The pack visuals in the phone editor: the full-year book draws its bank
+ * loan, whose handles take `touch.handleSize` and step by tap.
+ */
+test.describe("touch in the editor, pack visuals on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  const openYear = async (page: Page, handleSize: number) => {
+    await page.addInitScript((s) => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ touch: { handleSize: s } })), handleSize);
+    await page.goto("/editor/?example=bakery-2026", { timeout: 120_000 });
+    await page.locator(".cm-content").waitFor({ state: "attached", timeout: 120_000 });
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await page.locator("#tab-visuals").tap();
+    await page.locator('#loan [data-entrypad-handle="principal"]').waitFor({ timeout: 120_000 });
+  };
+
+  for (const size of [32, 44]) {
+    test(`the loan's handles take touch.handleSize ${size}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await openYear(page, size);
+      for (const name of ["principal", "rate", "term"]) {
+        const box = (await page.locator(`#loan [data-entrypad-handle="${name}"]`).boundingBox())!;
+        expect(box.height, name).toBeGreaterThanOrEqual(size - 0.5);
+      }
+    });
+  }
+
+  test("a tap on a loan handle shows its stepper, not the action bar, and Increase rewrites only the loan line", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openYear(page, 32);
+    const before = await page.evaluate(() => window.__editor.text());
+    const handle = page.locator('#loan [data-entrypad-handle="principal"]');
+    await handle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const finger = await Finger.on(page);
+    const at = await center(handle);
+    await finger.down(at);
+    await finger.up();
+    await expect(page.locator("#loan [data-entrypad-stepper]")).toBeVisible();
+    await expect(page.locator(".action-bar")).toHaveCount(0);
+    await page.locator("#loan [data-entrypad-stepper]").getByRole("button", { name: "Increase" }).tap();
+    await expect.poll(() => page.evaluate(() => window.__editor.text())).not.toBe(before);
+    const changed = (await page.evaluate(() => window.__editor.text())).split("\n").filter((l, i) => l !== before.split("\n")[i]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatch(/^loan "Bank loan"/);
+  });
+});

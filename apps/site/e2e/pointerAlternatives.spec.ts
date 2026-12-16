@@ -87,6 +87,37 @@ test.describe("single-pointer alternatives to every drag", () => {
     await expect.poll(rate).not.toBe(before);
   });
 
+  test("the loan schedule's handles change by clicks", async ({ page }) => {
+    await openVisuals(page);
+    const loan = () => page.evaluate(() => (window.__visuals.yearBook().directives!.loan![0] as { principal: number; rate: number; term: number }));
+    const before = await loan();
+    await click(page.locator('#loan [data-entrypad-handle="principal"]'));
+    await stepper(page, "#loan").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => loan().then((l) => l.principal)).toBeGreaterThan(before.principal);
+    await click(page.locator('#loan [data-entrypad-handle="rate"]'));
+    await stepper(page, "#loan").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => loan().then((l) => l.rate)).toBeGreaterThan(before.rate);
+    await click(page.locator('#loan [data-entrypad-handle="term"]'));
+    await stepper(page, "#loan").getByRole("button", { name: "Decrease" }).click();
+    await expect.poll(() => loan().then((l) => l.term)).toBeLessThan(before.term);
+  });
+
+  test("the DCF's assumptions and yearly points change by clicks, rewriting only their line", async ({ page }) => {
+    await page.goto("/visuals/?view=dcf");
+    await page.locator("#dcf svg").waitFor();
+    await page.waitForFunction(() => window.__dcf !== undefined);
+    const text = () => page.evaluate(() => window.__dcf.text());
+    const line = (start: string) => text().then((t) => t.split("\n").find((l) => l.startsWith(start)));
+    const wacc = await line("wacc");
+    await click(page.locator('#dcf [data-entrypad-handle="wacc"]'));
+    await stepper(page, "#dcf-section").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => line("wacc")).not.toBe(wacc);
+    const growth = await line("revenue growth");
+    await click(page.locator('#dcf [data-entrypad-handle="growth.0"]'));
+    await stepper(page, "#dcf-section").getByRole("button", { name: "Increase" }).click();
+    await expect.poll(() => line("revenue growth")).not.toBe(growth);
+  });
+
   test("the stepper goes away with Escape, a second click, or a click elsewhere", async ({ page }) => {
     await openVisuals(page);
     const handle = page.locator('#schedule [data-entrypad-handle="cost"]');

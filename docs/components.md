@@ -148,8 +148,8 @@ One project's cash flows and what they are worth: the four figures, a bar for ea
 | `onChange` | `(inputs: ProjectInputs) => void` | Called with the project's new rate or cash flows when a drag or key press changes them. `projectChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
 | `settings` | `EntrypadSettings` | The settings the text was read with (`parse(text).resolved`), for `project.rateStep` and `project.paybackDecimals`. |
 
-- Drag a bar up or down to change that year's cash flow, in steps of the largest power of ten within 1% of the largest flow (at least a dollar, or a cent when the project has cents). The up and down arrow keys do the same on a focused bar; hold Shift for ten steps.
-- Drag the rate handle along the profile to change the rate, in steps of `project.rateStep` (0.25% by default), or use the left and right arrow keys on it.
+- Drag a bar up or down to change that year's cash flow, in steps of the largest power of ten within 1% of the largest flow (at least a dollar, or a cent when the project has cents). The up and down arrow keys do the same on a focused bar, as do the minus and plus buttons a click on it shows; hold Shift for ten steps.
+- Drag the rate handle along the profile to change the rate, in steps of `project.rateStep` (0.25% by default), or use the left and right arrow keys on it, or click it for minus and plus buttons.
 
 ### Dcf
 
@@ -165,6 +165,8 @@ A `model` block's valuation: its assumptions as handles, free cash flow by year 
 | `method` | `"perpetuity"` or `"multiple"` | The terminal value method to show. By default, the model's own. |
 | `expanded` | `number` | A projected year whose free cash flow opens as a small cash flow statement. A click on a bar opens another. |
 
+Drag an assumption or a year's growth or margin point up or down, use the arrow keys on it, or click it for minus and plus buttons.
+
 Inside a `HighlightProvider` with the book's `CashFlow`, pointing at the D&A, capex or working capital line of an opened year lights up the matching line of the book's statement.
 
 ### LoanSchedule
@@ -178,7 +180,7 @@ A loan's schedule: the balance owed over the term as a chart, and the payments b
 | `grain` | `"year"` or `"payment"` | A row for each calendar year (the default) or each payment. |
 | `controls` | `boolean` | Show the loan menu and the year and payment switch. On by default; exports leave them out. |
 
-Drag the handles to change the principal, the rate or the term, or use the arrow keys on a focused handle; the change goes back into the loan's line through `onBookChange` and `bookChanges`.
+Drag the handles to change the principal, the rate or the term, use the arrow keys on a focused handle, or click a handle for minus and plus buttons; the change goes back into the loan's line through `onBookChange` and `bookChanges`.
 
 ### Drawing a show line
 

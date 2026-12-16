@@ -7,11 +7,13 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  hitArea,
   KEEP_CLICKS,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
+  STEPS,
   translate,
   useDragReporter,
   useFindings,
@@ -203,7 +205,11 @@ function dragHandle(d: DragSpecBuilder<LState>, state: LState, loan: Loan, handl
 
 const POINTS = 96;
 
-function makeDraggable(maxWidth: number, at: number | undefined, findings: readonly Diagnostic[], theme: Theme, frames: boolean, editable: boolean): Draggable<LState> {
+/** The touch area of a handle, in pixels: 24 (WCAG 2.5.8), or the larger target asked for (`touch.handleSize`). */
+const handleArea = (targetSize: number | undefined) => Math.max(24, targetSize ?? 24);
+
+function makeDraggable(maxWidth: number, at: number | undefined, findings: readonly Diagnostic[], theme: Theme, frames: boolean, editable: boolean, targetSize?: number): Draggable<LState> {
+  const hs = handleArea(targetSize);
   return ({ state, d, draggedId }) => {
     const book = state.book;
     const loan = loansOf(book).find((l) => l.id === state.loanId);
@@ -251,6 +257,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
       ...(editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
@@ -262,7 +269,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
         dragologyOnDrag: () => dragHandle(d, state, loan, handle, g),
       }),
     });
-    const hint = (what: string, keys: string) => (editable ? `. Drag it, or press the ${keys} arrow keys, to change the ${what}.` : "");
+    const hint = (what: string, keys: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for minus and plus buttons, to change the ${what}.` : "");
 
     // The table: a row per calendar year or per payment.
     const tableTop = base + 58;
@@ -385,7 +392,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
           {...handleAttrs("principal", loan.principal / 100, amountStep(loan.principal, 2) / 100, axis.top / 100)}
         >
           <title>{`Principal, ${money(loan.principal)}${hint("principal", "up or down")}`}</title>
-          <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+          {hitArea(-hs / 2, -hs / 2, hs, hs)}
           <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
           <text transform={translate(12, -8)} fontSize={12} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
             {`Principal ${money(loan.principal)}`}
@@ -398,6 +405,8 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
           {...handleAttrs("rate", loan.rate / 100, 0, MAX_RATE / 100)}
         >
           <title>{`Interest rate, ${formatPercent(loan.rate)} a year${hint("rate", "up or down")}`}</title>
+          {/* The pill is 22 high; its touch area is at least 24 (WCAG 2.5.8). */}
+          {hitArea(-52, -hs / 2, 104, hs)}
           <rect transform={translate(-52, -11)} width={104} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
             {`Rate ${formatPercent(loan.rate)}`}
@@ -405,6 +414,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
         </g>
         <g id="loan-handle-term" transform={translate(xAt(loan.term), base)} dragologyZIndex={z("loan-handle-term")} {...handleAttrs("term", loan.term, termUnit(loan), axis.months)}>
           <title>{`Term, ${formatTerm(loan.term)}${hint("term", "left or right")}`}</title>
+          {hitArea(-38, -hs / 2, 76, hs)}
           <rect transform={translate(-38, -10)} width={76} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
             {formatTerm(loan.term)}
@@ -520,8 +530,8 @@ export function LoanSchedule(props: LoanScheduleProps) {
   };
 
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable),
-    [maxWidth, at, findings, theme, staticPartsAsComponents, editable],
+    () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, props.targetSize),
+    [maxWidth, at, findings, theme, staticPartsAsComponents, editable, props.targetSize],
   );
   const state = useMemo<LState | undefined>(() => (loan ? { book, loanId: loan.id, grain, axis } : undefined), [book, loan, grain, axis]);
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
@@ -554,7 +564,16 @@ export function LoanSchedule(props: LoanScheduleProps) {
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, `Loan schedule, ${loan.name}`);
 
   return (
-    <VisualShell label={`Loan schedule, ${loan.name}`} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell
+      label={`Loan schedule, ${loan.name}`}
+      theme={theme}
+      singlePointerDrags={singlePointerDrags}
+      touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      stepSize={props.targetSize}
+      onAbort={() => report("idle")}
+      handlers={handlers}
+    >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
           {controls && (

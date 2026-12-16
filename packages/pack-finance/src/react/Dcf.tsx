@@ -7,12 +7,14 @@ import {
   DRAG_HANDLE,
   DraggableRenderer,
   fixedLines,
+  hitArea,
   KEEP_CLICKS,
   mirroredAria,
   outOfTabOrder,
   renderStateReadOnly,
   resolveTheme,
   squiggle,
+  STEPS,
   translate,
   useDragReporter,
   useLatest,
@@ -558,6 +560,8 @@ interface DrawOptions {
   editable: boolean;
   /** Drawn for the screen, not as a static image: bars open and focus. */
   interactive: boolean;
+  /** The touch area of a growth or margin point, in pixels: at least 24 (`touch.handleSize`). */
+  pointArea: number;
   showDiagnostics: boolean;
   onRender: () => void;
 }
@@ -662,12 +666,13 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
     // layers keep the drawing's order, which is the reading and Tab order:
     // the assumptions, the growth points, the margin points, then the bars.
     const z = (id: string) => (draggedId === id ? "/1" : 0);
-    const hint = o.editable ? ". Drag it up or down, or press the up or down arrow keys, to change it." : "";
+    const hint = o.editable ? ". Drag it up or down, press the up or down arrow keys, or click it for minus and plus buttons, to change it." : "";
 
     const handleAttrs = (key: HandleKey, valueNow: number, spec: () => DragSpec<DState>) => ({
       ...(o.editable && {
         ...DRAG_HANDLE,
         ...KEEP_CLICKS,
+        ...STEPS,
         "data-entrypad-handle": key,
         tabIndex: 0,
         role: "slider",
@@ -801,7 +806,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               {...handleAttrs(key, bp, () => valueDrag(d, state, bp, step * pxPerBp, step, lo, frame.rates.hi, (next) => withYearRate(inputs, series, i, next), ok))}
             >
               <title>{`${series === "growth" ? "Revenue growth" : "Operating margin"} in ${year}, ${formatPercent(bp)}${written ? "" : " (the last rate written, repeated)"}${hint}`}</title>
-              <rect transform={translate(-12, -12)} width={24} height={24} fill="transparent" />
+              {hitArea(-o.pointArea / 2, -o.pointArea / 2, o.pointArea, o.pointArea)}
               {inner([series, bp, written, labelsFit], () => [
                 series === "growth" ? (
                   <circle r={5.5} fill={written ? theme.accent : theme.surface} stroke={theme.accent} strokeWidth={2} />
@@ -1450,10 +1455,11 @@ export function Dcf(props: DcfProps): ReactElement {
         frames: staticPartsAsComponents,
         editable,
         interactive: !props.staticRender,
+        pointArea: Math.max(24, props.targetSize ?? 24),
         showDiagnostics,
         onRender: () => renderRef.current?.(),
       }),
-    [model.name, book, base, links, settings, figures, frameOf, maxWidth, theme, staticPartsAsComponents, editable, props.staticRender, showDiagnostics],
+    [model.name, book, base, links, settings, figures, frameOf, maxWidth, theme, staticPartsAsComponents, editable, props.staticRender, props.targetSize, showDiagnostics],
   );
   const g = geometry(maxWidth, n, statementRows(shownExpanded !== null, base?.book !== undefined), base?.book !== undefined, dcfSettings(settings).gridSize);
 
@@ -1582,7 +1588,16 @@ export function Dcf(props: DcfProps): ReactElement {
   });
 
   return (
-    <VisualShell label={label} theme={theme} singlePointerDrags={singlePointerDrags} touchScroll={touchScroll} onAbort={() => report("idle")} handlers={handlers}>
+    <VisualShell
+      label={label}
+      theme={theme}
+      singlePointerDrags={singlePointerDrags}
+      touchScroll={touchScroll}
+      fingerDrags={props.fingerDrags}
+      stepSize={props.targetSize}
+      onAbort={() => report("idle")}
+      handlers={handlers}
+    >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>
           {controls && (

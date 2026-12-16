@@ -70,9 +70,12 @@ net-debt -71,157.17
 
 async function openEditor(page: Page, text: string): Promise<void> {
   await page.goto("/editor/?example=blank");
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
   await page.evaluate((t) => window.__editor.setText(t), text);
+  // A phone shows one pane at a time: the visuals have a tab of their own.
+  if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
 }
 
 const editorText = (page: Page) => page.evaluate(() => window.__editor.text());
