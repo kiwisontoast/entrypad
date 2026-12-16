@@ -66,11 +66,32 @@ export const VISUAL_NAMES = [
 ] as const;
 /** What the editor's Export menus make. */
 export const EXPORT_KINDS = ["png", "svg", "gif", "clipboard"] as const;
-const PLAIN_EVENTS = ["share-link", "embed-link", "file-open", "file-save", "import-rows", "import-journal", "settings-change", "home-try-it"] as const;
+/** What the editor's action bar does to a line it was opened on. */
+export const ACTION_BAR_ACTIONS = ["flip", "move", "amount", "edit"] as const;
+/** The editor's touch layouts, as counted: a phone on its side counts as a phone. */
+export const TOUCH_LAYOUTS = ["phone", "tablet"] as const;
+const PLAIN_EVENTS = [
+  "share-link",
+  "embed-link",
+  "file-open",
+  "file-save",
+  "import-rows",
+  "import-journal",
+  "settings-change",
+  "home-try-it",
+  // The entry form: opened for a new entry, saved, or an entry deleted. Never what was entered.
+  "entry-form:new",
+  "entry-form:save",
+  "entry-form:delete",
+  // Any key on the key bar above a touch screen's keyboard; never which key, nor the text.
+  "key-bar",
+] as const;
 
 export type ExampleId = (typeof EXAMPLE_IDS)[number];
 export type VisualName = (typeof VISUAL_NAMES)[number];
 export type ExportKind = (typeof EXPORT_KINDS)[number];
+export type ActionBarAction = (typeof ACTION_BAR_ACTIONS)[number];
+export type TouchLayoutName = (typeof TOUCH_LAYOUTS)[number];
 
 /** Every event the site can send. Each is a fixed name, so nothing a reader typed can be sent. */
 export type MetricEvent =
@@ -79,7 +100,9 @@ export type MetricEvent =
   | `export:${ExportKind}`
   | (typeof PLAIN_EVENTS)[number]
   | `embed:${VisualName}`
-  | `home-open:${VisualName}`;
+  | `home-open:${VisualName}`
+  | `action-bar:${ActionBarAction}`
+  | `touch-layout:${TouchLayoutName}`;
 
 const EVENTS: ReadonlySet<string> = new Set<MetricEvent>([
   ...EXAMPLE_IDS.map((id) => `example:${id}` as const),
@@ -88,6 +111,8 @@ const EVENTS: ReadonlySet<string> = new Set<MetricEvent>([
   ...PLAIN_EVENTS,
   ...VISUAL_NAMES.map((v) => `embed:${v}` as const),
   ...VISUAL_NAMES.map((v) => `home-open:${v}` as const),
+  ...ACTION_BAR_ACTIONS.map((a) => `action-bar:${a}` as const),
+  ...TOUCH_LAYOUTS.map((l) => `touch-layout:${l}` as const),
 ]);
 
 export const isMetricEvent = (name: unknown): name is MetricEvent => typeof name === "string" && EVENTS.has(name);

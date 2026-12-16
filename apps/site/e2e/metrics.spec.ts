@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import lz from "lz-string";
 import { COUNT_SCRIPT, GOATCOUNTER_ORIGIN } from "../src/metrics.js";
+import { Finger } from "./finger.js";
 import { center, mouseDrag } from "./helpers.js";
 
 /**
@@ -223,5 +224,76 @@ test.describe("usage counts", () => {
     await page.locator("#try a.open").click();
     await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/", "home-open:t-accounts", "home-try-it"]);
     expectNothingFromTheBook(counts);
+  });
+});
+
+/** Opens the editor on the shared book with a touch layout, and waits for its first counts. */
+async function openTouchEditor(page: Page, counts: Count[], layout: string): Promise<void> {
+  await page.goto(`/editor/${hash}`);
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
+  await page.waitForFunction(() => window.__editor !== undefined);
+  await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", `touch-layout:${layout}`]);
+}
+
+/** A finger tap on an element in a visual, as a person's would land. */
+async function fingerTap(page: Page, target: Locator): Promise<void> {
+  await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(300);
+  const finger = await Finger.on(page);
+  await finger.down(await center(target));
+  await finger.up();
+}
+
+test.describe("usage counts on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("count the touch layout once, the entry form, the action bar and the key bar by name, and nothing typed", async ({ page }) => {
+    await countHere(page);
+    const counts = await catchCounts(page);
+    await openTouchEditor(page, counts, "phone");
+
+    // The form: a new entry saved, then an entry deleted. The memo typed in it is never sent.
+    await page.locator("#new-entry").tap();
+    await page.locator("#entry-memo").fill("Quillfeather secret memo");
+    await page.locator("#entry-save").tap();
+    await expect.poll(() => editorText(page)).toContain("Quillfeather secret memo");
+    await page.locator('.entry-row[data-entry="e2"]').tap();
+    await page.locator("#entry-delete").tap();
+    await expect(page.locator(".entry-form")).toHaveCount(0);
+
+    // The action bar: a card line flipped, then another opened in the form and the form closed.
+    await page.locator("#tab-visuals").tap();
+    await fingerTap(page, page.locator("#cl-e3-1"));
+    await page.locator("#action-flip").tap();
+    await expect(page.locator(".action-bar")).toHaveCount(0);
+    await fingerTap(page, page.locator("#cl-e3-0"));
+    await page.locator("#action-edit").tap();
+    await page.locator("#entry-cancel").tap();
+
+    // The key bar, then typing straight into the text.
+    await page.locator("#tab-text").tap();
+    await page.locator(".cm-line").first().click();
+    await page.locator("#key-dr").tap();
+    await page.keyboard.type(" Quillfeather typed");
+
+    await expect
+      .poll(() => counts.map((c) => c.fields.p))
+      .toEqual(["/editor/", "touch-layout:phone", "entry-form:new", "entry-form:save", "entry-form:delete", "action-bar:flip", "action-bar:edit", "key-bar"]);
+    expectNothingFromTheBook(counts, ["secret", "memo", "typed"]);
+  });
+});
+
+test.describe("usage counts on a tablet", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test("count the tablet layout once a page load", async ({ page }) => {
+    await countHere(page);
+    const counts = await catchCounts(page);
+    await openTouchEditor(page, counts, "tablet");
+    // Turning the tablet doesn't count the layout again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.waitForTimeout(500);
+    expect(counts.map((c) => c.fields.p)).toEqual(["/editor/", "touch-layout:tablet"]);
   });
 });

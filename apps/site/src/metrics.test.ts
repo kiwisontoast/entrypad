@@ -159,10 +159,20 @@ describe("what a count holds", () => {
       "embed:npv",
       "home-open:contract",
       "home-try-it",
+      "entry-form:new",
+      "entry-form:save",
+      "entry-form:delete",
+      "action-bar:flip",
+      "action-bar:move",
+      "action-bar:amount",
+      "action-bar:edit",
+      "key-bar",
+      "touch-layout:phone",
+      "touch-layout:tablet",
     ]) {
       expect(isMetricEvent(name), name).toBe(true);
     }
-    for (const name of ["", "export:pdf", "example:Quillfeather Ledger", "drag:", "drag:t-accounts ", "/editor/", "settings-change:roundTo", "home-open:try", {}, 3, undefined]) {
+    for (const name of ["", "export:pdf", "example:Quillfeather Ledger", "drag:", "drag:t-accounts ", "/editor/", "settings-change:roundTo", "home-open:try", "entry-form:", "action-bar:delete", "key-bar:Dr", "touch-layout:landscape", {}, 3, undefined]) {
       expect(isMetricEvent(name), String(name)).toBe(false);
     }
   });

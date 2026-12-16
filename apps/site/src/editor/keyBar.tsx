@@ -5,6 +5,7 @@ import type { EditorView } from "@codemirror/view";
 import { formatDate, lineSideChange, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, EntrypadSettings, Side } from "@entrypad/core";
 import { useEffect, useState } from "react";
+import { track } from "../metrics.js";
 import { newEntryDate } from "./entryDraft.js";
 import { textEvents } from "./touchText.js";
 
@@ -114,7 +115,15 @@ export function KeyBar({ view, book, settings }: Props) {
   const finding = here[0];
 
   return (
-    <div className="key-bar" role="toolbar" aria-label="Keys">
+    // Any key counts as a use of the key bar (repeats within two seconds count once); never which key.
+    <div
+      className="key-bar"
+      role="toolbar"
+      aria-label="Keys"
+      onClick={(e) => {
+        if ((e.target as Element).closest("button")) track("key-bar");
+      }}
+    >
       {finding && (
         <div className="key-finding" data-severity={finding.severity} role="status">
           <span className="key-finding-text">{finding.message}</span>

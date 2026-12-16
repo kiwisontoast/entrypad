@@ -340,6 +340,13 @@ function App() {
   const touch = useTouchLayout(settings.touch.layout);
   const touchRef = useRef(touch);
   touchRef.current = touch;
+  // The first touch layout a visit opens, counted once a page load; a phone on its side counts as a phone.
+  const touchCounted = useRef(false);
+  useEffect(() => {
+    if (!touch || touchCounted.current) return;
+    touchCounted.current = true;
+    track(`touch-layout:${touch === "tablet" ? "tablet" : "phone"}`);
+  }, [touch]);
   // "new-entry" starts on the entries with a new entry's form open, on a phone only; a tablet starts on the entries.
   const startTab = settings.touch.startTab;
   const startForm = startTab === "new-entry";
@@ -358,6 +365,7 @@ function App() {
   const [savedMonth, setSavedMonth] = useState<string | undefined>(undefined);
   const openForm = (request: FormRequest = {}) => {
     more.setOpen(false);
+    if (request.entryId === undefined) track("entry-form:new");
     setForm({ ...request, n: Date.now() });
   };
 

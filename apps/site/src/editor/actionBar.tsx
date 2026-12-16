@@ -6,6 +6,7 @@ import type { EntrypadSettings } from "@entrypad/core";
 import { reclassify, useHighlight } from "@entrypad/react";
 import type { TapTarget } from "@entrypad/react";
 import { useEffect, useRef, useState } from "react";
+import { track } from "../metrics.js";
 import { AccountPicker } from "./accountPicker.js";
 import type { Analysis } from "./analyse.js";
 import { shortDate } from "./entriesList.js";
@@ -86,6 +87,7 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
     if (!line?.source || !current()) return;
     const changes = lineSideChange(analysis.text, line.source.line.from, line.side === "dr" ? "cr" : "dr", settings);
     dispatch(ChangeSet.of(changes, analysis.text.length));
+    track("action-bar:flip");
     onClose();
   };
 
@@ -105,6 +107,7 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
     const moved = reclassify(book, entry.id, target.line, id).entries.find((e) => e.id === entry.id)!;
     const changes = entryChanges(text, entry.id, resolveAccounts(moved, chart, resolved), settings);
     dispatch(set.compose(ChangeSet.of(changes, text.length)));
+    track("action-bar:move");
     onClose();
   };
 
@@ -118,7 +121,14 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
         {what && <span className="action-line">{what}</span>}
       </p>
       <div className="action-buttons">
-        <button type="button" id="action-edit" onClick={() => onEdit({ entryId: entry.id, ...(target.line !== undefined && { line: target.line }) })}>
+        <button
+          type="button"
+          id="action-edit"
+          onClick={() => {
+            track("action-bar:edit");
+            onEdit({ entryId: entry.id, ...(target.line !== undefined && { line: target.line }) });
+          }}
+        >
           Edit entry
         </button>
         {line && (
@@ -132,7 +142,14 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
             <button type="button" id="action-move" onClick={() => setMoving(true)}>
               Move to account
             </button>
-            <button type="button" id="action-amount" onClick={() => onEdit({ entryId: entry.id, line: target.line!, focus: "amount" })}>
+            <button
+              type="button"
+              id="action-amount"
+              onClick={() => {
+                track("action-bar:amount");
+                onEdit({ entryId: entry.id, line: target.line!, focus: "amount" });
+              }}
+            >
               Change amount
             </button>
           </>

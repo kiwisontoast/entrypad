@@ -5,6 +5,7 @@ import { accountChanges, applyChanges, diagnose, entryChanges, formatAmount, OPE
 import type { Book, Diagnostic, Entry, EntrypadSettings, TextChange } from "@entrypad/core";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
+import { track } from "../metrics.js";
 import { analyse } from "./analyse.js";
 import type { Analysis } from "./analyse.js";
 import { AccountPicker } from "./accountPicker.js";
@@ -222,6 +223,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
     const { set } = write(opened.text, written, draftId);
     if (!set.empty) dispatch(set);
     onSaved(existing ? (set.empty ? "No changes" : "Entry saved") : "Entry added", written.date);
+    track("entry-form:save");
     if (!existing && settings.entryForm.afterSave === "new-entry") {
       // A fresh entry dated like the one just saved, for entering a batch.
       const next = analyse(view.state.doc.toString(), settings);
@@ -242,6 +244,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
     if (view.state.doc.toString() !== opened.text) return setStale(true);
     dispatch(write(opened.text, null, existing.id).set);
     onSaved("Entry deleted");
+    track("entry-form:delete");
     close();
   };
 
