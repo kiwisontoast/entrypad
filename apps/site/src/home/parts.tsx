@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { track } from "../metrics.js";
+import type { VisualName } from "../metrics.js";
 
 /** The landing page's building blocks, shared by the page and the pack galleries it loads as they come near. */
 
@@ -26,14 +28,28 @@ export function Island({ children, className }: { children: (width: number) => R
   );
 }
 
-/** One card of a gallery: a title, a line on what it shows, the figure live in place, and a link to open it in the editor. */
-export function GalleryCard({ title, note, wide, href, children }: { title: string; note: string; wide?: boolean; href: string; children: (width: number) => ReactNode }) {
+/** One card of a gallery: a title, a line on what it shows, the figure live in place, and a link to open it in the editor. `card` is the visual it shows. */
+export function GalleryCard({
+  card,
+  title,
+  note,
+  wide,
+  href,
+  children,
+}: {
+  card: VisualName;
+  title: string;
+  note: string;
+  wide?: boolean;
+  href: string;
+  children: (width: number) => ReactNode;
+}) {
   return (
     <article className={wide ? "card wide" : "card"}>
       <h3>{title}</h3>
       <p>{note}</p>
       <Island className="card-figure">{children}</Island>
-      <a className="open" href={href}>
+      <a className="open" href={href} onClick={() => track(`home-open:${card}`)}>
         Open in the editor
       </a>
     </article>

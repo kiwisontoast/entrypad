@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import { bookUrl } from "../share.js";
 import { GalleryCard, Island } from "./parts.js";
+import { startMetrics } from "../metrics.js";
 import "../typography.js";
 import "./home.css";
 
@@ -15,6 +16,8 @@ import "./home.css";
  * The landing page. The text is plain HTML in home/index.html, so it reads
  * without JavaScript; each live figure is a small React island mounted here.
  */
+
+startMetrics();
 
 const SAMPLE = `book "Sunrise Bakery" period 2026-01-01..2026-01-31
 
@@ -136,30 +139,31 @@ function Gallery() {
   const [book, setBook] = useState<Book>(bakeryBook);
   return (
     <HighlightProvider>
-      <GalleryCard href={bakeryLink} title="T-accounts" note="Every posting, a running total and the balance. Drag to reclassify or change an amount.">
+      <GalleryCard card="t-accounts" href={bakeryLink} title="T-accounts" note="Every posting, a running total and the balance. Drag to reclassify or change an amount.">
         {(width) => <TAccount book={book} onBookChange={setBook} accounts={["cash", "accounts-receivable", "sales-revenue", "rent-expense"]} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard href={bakeryLink} title="The accounting equation" note="Assets against liabilities and equity, drawn to scale, with net income shown until it is closed.">
+      <GalleryCard card="equation" href={bakeryLink} title="The accounting equation" note="Assets against liabilities and equity, drawn to scale, with net income shown until it is closed.">
         {(width) => <Equation book={book} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard href={bakeryLink} title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
+      <GalleryCard card="entry-cards" href={bakeryLink} title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
         {(width) => <EntryCards book={book} onBookChange={setBook} at={3} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard href={bakeryLink} title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
+      <GalleryCard card="trial-balance" href={bakeryLink} title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
         {(width) => <TrialBalance book={book} maxWidth={width} />}
       </GalleryCard>
       <GalleryCard
         wide
+        card="statement-flow"
         href={bakeryLink}
         title="Financial statements"
         note="The income statement, retained earnings and the balance sheet, with net income carried through. Drag a revenue or expense figure to change it."
       >
         {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard href={bakeryLink} title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
+      <GalleryCard card="cash-flow" href={bakeryLink} title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
         {(width) => <CashFlow book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
-      <GalleryCard href={bakeryLink} title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
+      <GalleryCard card="schedule" href={bakeryLink} title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
         {(width) => <Schedule book={book} onBookChange={setBook} maxWidth={width} />}
       </GalleryCard>
     </HighlightProvider>

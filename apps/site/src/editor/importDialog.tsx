@@ -4,6 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { bookFindings, dataRows, importContext, importedMessage, insertImport } from "./paste.js";
+import { track } from "../metrics.js";
 import type { Imported, ImportRequest } from "./paste.js";
 import "./importDialog.css";
 
@@ -140,6 +141,7 @@ export function ImportDialog({ request, view, settings, onDone }: ImportDialogPr
   };
   const insert = () => {
     insertImport(view, request.from, request.to, result);
+    if (request.kind === "rows") track("import-rows");
     close(importedMessage(request, result));
   };
 

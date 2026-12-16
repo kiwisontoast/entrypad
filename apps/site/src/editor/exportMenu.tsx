@@ -6,6 +6,8 @@ import { Fragment, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { track } from "../metrics.js";
+import type { ExportKind } from "../metrics.js";
 
 /**
  * The export menu under each visual in the editor: SVG, PNG, PNG to the
@@ -186,7 +188,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     return serializeSvgWithFonts(svg, { includeDiagnostics: settings.export.includeDiagnostics, embedFonts: settings.export.embedFonts });
   };
 
-  const run = (label: string, task: () => Promise<string>) => async (e: MouseEvent<HTMLButtonElement>) => {
+  const run = (label: string, kind: ExportKind, task: () => Promise<string>) => async (e: MouseEvent<HTMLButtonElement>) => {
     if (busyRef.current) return;
     busyRef.current = true;
     startedBy.current = e.currentTarget;
@@ -194,6 +196,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     setStatus(label);
     try {
       setStatus(await task());
+      track(`export:${kind}`);
     } catch (err) {
       const canceled = err instanceof DOMException && err.name === "AbortError";
       setStatus(canceled ? "GIF canceled." : err instanceof Error ? err.message : "Export failed");
@@ -207,10 +210,11 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     }
   };
 
-  const all: [string, string, () => Promise<string>][] = [
+  const all: [string, string, ExportKind, () => Promise<string>][] = [
     [
       "export-svg",
       "Download SVG",
+      "svg",
       async () => {
         download(svgBlob(await currentSvg()), `${fileName}.svg`);
         return "SVG saved";
@@ -219,6 +223,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     [
       "export-png",
       "Download PNG",
+      "png",
       async () => {
         download(await svgToPng(await currentSvg(), { scale: settings.export.pngScale }), `${fileName}.png`);
         return "PNG saved";
@@ -227,6 +232,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     [
       "export-copy",
       "Copy as PNG",
+      "clipboard",
       async () => {
         // Started before any await, so the clipboard write still counts as part of the click.
         await copyPng(currentSvg().then((svg) => svgToPng(svg, { scale: settings.export.pngScale })));
@@ -236,6 +242,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     [
       "export-gif",
       gifLabel,
+      "gif",
       async () => {
         download(await makeGif(), `${fileName}.gif`);
         return `${gifSaved}.${moreEntries}`;
@@ -244,6 +251,7 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
     [
       "export-gif-link",
       "GIF + link",
+      "gif",
       async () => {
         // For Google Slides and Keynote, which can't show live pages: the GIF
         // goes on the slide and links to the live book. The link is copied
@@ -261,13 +269,13 @@ export function ExportMenu({ section, fileName, settings, count, oneMonth = fals
       <summary {...(name && { "aria-label": `Export ${name}` })}>Export</summary>
       <div className="export-items">
         {/* aria-disabled rather than disabled while busy: a disabled button would drop the focus to the page. */}
-        {items.map(([id, label, task]) => (
+        {items.map(([id, label, kind, task]) => (
           <button
             key={id}
             type="button"
             className={id}
             aria-disabled={busy || undefined}
-            onClick={run(id.startsWith("export-gif") ? "Making the GIF…" : "Exporting…", task)}
+            onClick={run(id.startsWith("export-gif") ? "Making the GIF…" : "Exporting…", kind, task)}
           >
             {label}
           </button>

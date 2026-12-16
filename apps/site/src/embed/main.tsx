@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import { decodeBook } from "../share.js";
+import { isVisualName, startMetrics, track } from "../metrics.js";
 import { embedTooLarge, tooLarge } from "../limits.js";
 import "../typography.js";
 import "./embed.css";
@@ -71,6 +72,10 @@ if (shared.kind === "book" && !refusal) {
 const visual: VisualName = isVisual(params.get("visual"))
   ? (params.get("visual") as VisualName)
   : (parsed?.shows.map((s) => s.visual).find(isVisual) ?? "t-accounts");
+
+// The embed counts its load, with the framing page's origin, and which visual it shows; nothing else.
+startMetrics({ embed: true });
+if (parsed && isVisualName(visual)) track(`embed:${visual}`);
 
 declare global {
   interface Window {

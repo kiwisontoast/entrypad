@@ -7,6 +7,7 @@ import type { Extension, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { analyse } from "./analyse.js";
 import { fileTooLarge, pasteTooLarge, tooLarge } from "../limits.js";
+import { track } from "../metrics.js";
 
 /**
  * Bringing rows and journals into the editor: spreadsheet rows pasted from
@@ -227,6 +228,7 @@ export async function takeFile(file: File, view: EditorView, hooks: ImportHooks,
   const text = (await file.text()).replace(/^﻿/, "");
   const ctx = importContext(view.state.doc.toString(), hooks.settings());
   const kind = fileKind(file.name, text, ctx);
+  if (kind === "book" || kind === "rows" || kind === "hledger") track("file-open");
   if (kind === "book") hooks.open(file.name, text);
   else if (kind === "rows" || kind === "hledger") hooks.request({ kind, text, name: file.name, from: at, to: at });
   else if (kind === "workbook") hooks.status(`Entrypad can't read ${file.name} directly. Save the sheet as a CSV file and drop that, or copy the rows and paste them.`);
@@ -258,6 +260,7 @@ export function importInput(hooks: ImportHooks): Extension {
           hooks.request({ kind: "rows", text, from, to });
         } else {
           insertImport(view, from, to, rows);
+          track("import-rows");
           hooks.status(importedMessage({ kind: "rows" }, rows));
         }
         return true;

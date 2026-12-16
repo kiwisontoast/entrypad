@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { forVisuals } from "./analyse.js";
 import type { Analysis } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
+import { isVisualName, track } from "../metrics.js";
 
 /**
  * The packs' visuals in the editor, by the names `show` lines use. Adding a
@@ -83,6 +84,10 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
   const stepAt = visual.stepsThrough && at !== undefined ? { at } : {};
   // A GIF is "of the month" only when every dated entry falls in one month.
   const oneMonth = new Set(analysis.book.entries.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : []))).size <= 1;
+  /** A drag in the visual, counted once per visual a page load. */
+  const dragged = () => {
+    if (isVisualName(name)) track(`drag:${name}`);
+  };
 
   return (
     <section id={name} ref={ref} aria-label={visual.label}>
@@ -103,8 +108,14 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
       {visual.render({
         file,
         ...(subject !== undefined && { subject }),
-        onModelChange: (model, next) => onModelChange(visual, model, next),
-        onBookChange,
+        onModelChange: (model, next) => {
+          dragged();
+          onModelChange(visual, model, next);
+        },
+        onBookChange: (book) => {
+          dragged();
+          onBookChange(book);
+        },
         ...stepAt,
         showDiagnostics: display.showDiagnostics,
         diagnostics: forVisuals(analysis).findings,

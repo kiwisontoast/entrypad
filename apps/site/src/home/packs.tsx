@@ -75,16 +75,17 @@ export function FinanceGallery() {
     <HighlightProvider>
       <GalleryCard
         wide
+        card="dcf"
         href={link}
         title="Discounted cash flow"
         note="Five years of free cash flow, discounted to a value per share. Drag the WACC, terminal growth or one year's revenue growth, and every figure moves with it. The finance reference also links a model to a full year of books."
       >
         {(width) => draw("dcf", model, setModel, width)}
       </GalleryCard>
-      <GalleryCard href="/editor/?example=second-oven" title="Project NPV and IRR" note="A project's cash flows by year, with NPV, every IRR, payback and discounted payback. Drag a year's bar or the discount rate.">
+      <GalleryCard card="npv" href="/editor/?example=second-oven" title="Project NPV and IRR" note="A project's cash flows by year, with NPV, every IRR, payback and discounted payback. Drag a year's bar or the discount rate.">
         {(width) => draw("npv", oven, setOven, width)}
       </GalleryCard>
-      <GalleryCard href="/editor/?example=bakery-2026" title="Loan schedule" note="Level payments to the cent, the balance owed over the term and the part due within a year. Drag the principal, the rate or the term.">
+      <GalleryCard card="loan" href="/editor/?example=bakery-2026" title="Loan schedule" note="Level payments to the cent, the balance owed over the term and the part due within a year. Drag the principal, the rate or the term.">
         {(width) => draw("loan", year, setYear, width)}
       </GalleryCard>
     </HighlightProvider>
@@ -96,16 +97,16 @@ export function IntermediateGallery() {
   const href = "/editor/?example=copperline-2027";
   return (
     <HighlightProvider>
-      <GalleryCard wide href={href} title="Lease schedule" note="The classification tests, then the lease liability and the right-of-use asset over the term. Drag the payment, the rate or the term.">
+      <GalleryCard wide card="lease" href={href} title="Lease schedule" note="The classification tests, then the lease liability and the right-of-use asset over the term. Drag the payment, the rate or the term.">
         {(width) => draw("lease", file, setFile, width)}
       </GalleryCard>
-      <GalleryCard wide href={href} title="Bond schedule" note="The issue price at the market yield, then interest by the effective interest method up to face value. Drag the yield, the coupon or the term.">
+      <GalleryCard wide card="bond" href={href} title="Bond schedule" note="The issue price at the market yield, then interest by the effective interest method up to face value. Drag the yield, the coupon or the term.">
         {(width) => draw("bond", file, setFile, width)}
       </GalleryCard>
-      <GalleryCard wide href={href} title="Deferred tax" note="Book and tax depreciation year by year, the temporary differences and how they reverse. Drag a tax rate or a year's projected pretax income.">
+      <GalleryCard wide card="deferred-tax" href={href} title="Deferred tax" note="Book and tax depreciation year by year, the temporary differences and how they reverse. Drag a tax rate or a year's projected pretax income.">
         {(width) => draw("deferred-tax", file, setFile, width)}
       </GalleryCard>
-      <GalleryCard wide href={href} title="Contract revenue" note="A customer contract in five steps, from the transaction price and its allocation to revenue recognized over time. Drag a selling price or a date.">
+      <GalleryCard wide card="contract" href={href} title="Contract revenue" note="A customer contract in five steps, from the transaction price and its allocation to revenue recognized over time. Drag a selling price or a date.">
         {(width) => draw("contract", file, setFile, width)}
       </GalleryCard>
     </HighlightProvider>

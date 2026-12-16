@@ -30,7 +30,11 @@ import { linkTooLarge, tooLarge } from "../limits.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
 import { SECOND_OVEN } from "../samples.js";
+import { isExampleId, startMetrics, track } from "../metrics.js";
+import type { ExampleId, VisualName } from "../metrics.js";
 import "./editor.css";
+
+startMetrics();
 
 /**
  * The editor: shorthand on the left, the visuals on the right. The text is
@@ -38,6 +42,7 @@ import "./editor.css";
  * rewrites just the entries it changed.
  */
 
+// Each example has an event name of its own in metrics.ts; `satisfies` keeps the two lists the same.
 const EXAMPLES: Record<string, { label: string; text: string }> = {
   bakery: { label: "Sunrise Bakery (January)", text: bakery },
   "bakery-2026": { label: "Sunrise Bakery (2026)", text: bakeryYear },
@@ -46,7 +51,7 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
   "copperline-2027": { label: "Copperline Fabrication (2027)", text: copperline },
   "second-oven": { label: "Second oven (NPV)", text: SECOND_OVEN },
   blank: { label: "Blank book", text: 'book "My company" period 2026-01-01..2026-01-31\n\n' },
-};
+} satisfies Record<ExampleId, { label: string; text: string }>;
 
 const params = new URLSearchParams(location.search);
 const STORAGE_KEY = "entrypad.editor.settings";
@@ -443,6 +448,7 @@ function App() {
   }, []);
 
   const updateSettings = (next: EntrypadSettings) => {
+    track("settings-change");
     setSettings(next);
     kept.on = next.editor.keepTextInTab;
   };
@@ -451,6 +457,7 @@ function App() {
     const view = viewRef.current;
     const next = EXAMPLES[key];
     if (!view || !next) return;
+    if (isExampleId(key)) track(`example:${key}`);
     setExample(key);
     kept.example = key;
     setLinkNote(undefined);
@@ -527,6 +534,11 @@ function App() {
     if (base !== forVisuals(current).book) return;
     writeBook(view, current, next, settingsRef.current);
   }, []);
+  /** A drag (or a move from the keyboard) in one of the core visuals, counted once per visual a page load. */
+  const dragIn = (name: VisualName, base: Book) => (next: Book) => {
+    track(`drag:${name}`);
+    onBookChange(base, next);
+  };
 
   /**
    * A drag in a pack visual's model (a project's cash flows, say): write just
@@ -692,11 +704,21 @@ function App() {
             <button
               type="button"
               id="save-file"
-              onClick={() => download(new Blob([outgoing()], { type: "text/plain;charset=utf-8" }), `${fileBase}.entrypad`)}
+              onClick={() => {
+                track("file-save");
+                download(new Blob([outgoing()], { type: "text/plain;charset=utf-8" }), `${fileBase}.entrypad`);
+              }}
             >
               Save file
             </button>
-            <button type="button" id="copy-link" onClick={() => void copy(shareLink(), "Link")}>
+            <button
+              type="button"
+              id="copy-link"
+              onClick={() => {
+                track("share-link");
+                void copy(shareLink(), "Link");
+              }}
+            >
               Copy link
             </button>
             <button type="button" id="copy-embed" onClick={() => void copy(embedLink(), "Embed link")}>
@@ -749,7 +771,7 @@ function App() {
             <Guarded part="t-accounts" text={text} resetKeys={redraw}>
               <TAccount
                 book={ta.book}
-                onBookChange={(next) => onBookChange(ta.book, next)}
+                onBookChange={dragIn("t-accounts", ta.book)}
                 {...(ta.at !== undefined && { at: ta.at })}
                 {...(ta.tAccounts && { accounts: ta.tAccounts })}
                 showDiagnostics={ta.display.showDiagnostics}
@@ -774,7 +796,7 @@ function App() {
             <Guarded part="cards" text={text} resetKeys={redraw}>
               <EntryCards
                 book={ec.book}
-                onBookChange={(next) => onBookChange(ec.book, next)}
+                onBookChange={dragIn("entry-cards", ec.book)}
                 {...(ec.at !== undefined && { at: ec.at })}
                 byMonth={ec.display.cardsByMonth}
                 {...(ec.month !== undefined && { month: ec.month })}
@@ -823,7 +845,7 @@ function App() {
             <Guarded part="statement-flow" text={text} resetKeys={redraw}>
               <StatementFlow
                 book={sf.book}
-                onBookChange={(next) => onBookChange(sf.book, next)}
+                onBookChange={dragIn("statement-flow", sf.book)}
                 {...(sf.at !== undefined && { at: sf.at })}
                 showDiagnostics={sf.display.showDiagnostics}
                 footColumns={sf.display.footColumns}
@@ -847,7 +869,7 @@ function App() {
             <Guarded part="cash-flow" text={text} resetKeys={redraw}>
               <CashFlow
                 book={cf.book}
-                onBookChange={(next) => onBookChange(cf.book, next)}
+                onBookChange={dragIn("cash-flow", cf.book)}
                 {...(cf.at !== undefined && { at: cf.at })}
                 method={cf.cashFlowMethod}
                 onMethodChange={showCashFlowMethod}
@@ -875,7 +897,7 @@ function App() {
               <Guarded part="schedule" text={text} resetKeys={redraw}>
                 <Schedule
                   book={sc.book}
-                  onBookChange={(next) => onBookChange(sc.book, next)}
+                  onBookChange={dragIn("schedule", sc.book)}
                   {...(sc.at !== undefined && { at: sc.at })}
                   {...(sc.asset !== undefined && { asset: sc.asset })}
                   onAssetChange={showAsset}
