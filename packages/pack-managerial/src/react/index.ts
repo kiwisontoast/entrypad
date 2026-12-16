@@ -17,3 +17,7 @@ export type { MasterBudgetProps } from "./MasterBudget.js";
 // Job costing.
 export { JobCostFlow } from "./JobCostFlow.js";
 export type { JobCostFlowProps } from "./JobCostFlow.js";
+
+// Standard costs and variances.
+export { nudgeStandardCost, VarianceAnalysis, withCorner } from "./VarianceAnalysis.js";
+export type { CornerHandle, VarianceAnalysisProps } from "./VarianceAnalysis.js";
