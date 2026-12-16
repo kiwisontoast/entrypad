@@ -1,6 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { HILLTOP, RIDGELINE, SUMMIT } from "../src/samples.js";
 import { center, grabPoint, mouseDrag } from "./helpers.js";
+
+const examples = new URL("../../../examples/", import.meta.url);
+const example = (name: string) => readFileSync(new URL(name, examples), "utf8").replace(/\r\n/g, "\n");
+const golden = (name: string) => JSON.parse(example(name));
 
 /**
  * Figures below the fold mount as they come near; scroll through the page so
@@ -13,7 +19,7 @@ async function scrollThrough(page: Page): Promise<void> {
     await page.evaluate((top) => window.scrollTo(0, top), y);
     await page.waitForTimeout(50);
   }
-  await page.locator("#intermediate-gallery svg").first().waitFor();
+  await page.locator("#managerial-gallery svg").first().waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -35,6 +41,7 @@ test.describe("landing page", () => {
     await expect(page.locator("#gallery .card")).toHaveCount(7);
     await expect(page.locator("#finance-gallery .card h3")).toHaveText(["Discounted cash flow", "Project NPV and IRR", "Loan schedule"]);
     await expect(page.locator("#intermediate-gallery .card h3")).toHaveText(["Lease schedule", "Bond schedule", "Deferred tax", "Contract revenue"]);
+    await expect(page.locator("#managerial-gallery .card h3")).toHaveText(["Cost-volume-profit", "Master budget", "Flexible budget", "Job costs", "Standard cost variances"]);
     await expect(page.locator("#dev-example")).toContainText('import { parse, TAccount } from "entrypad";');
     expect(errors).toEqual([]);
   });
@@ -118,6 +125,50 @@ test.describe("landing page", () => {
     expect(await page.evaluate(() => window.__editor.text())).toContain('model "Sunrise Bakery DCF" years 2027..2031');
     await expect(page.locator("#status")).toHaveText("No problems");
     await expect(page.locator("#dcf-bridge-equity")).toContainText("1,973,444.81");
+    expect(errors).toEqual([]);
+  });
+
+  test("the managerial gallery draws the goldens' figures, and each card opens its file in the editor with no problems", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    await scrollThrough(page);
+    const gallery = page.locator("#managerial-gallery");
+    const ridgeline = golden("cvp.expected.json").cases[0];
+    const hilltop = golden("budgets.expected.json");
+    const cedar = golden("jobs.expected.json").cases[0];
+    const summit = golden("variances.expected.json").cases[0];
+    await expect(gallery.locator("#cvp-value-break-even-units")).toHaveText(ridgeline.breakEven.units);
+    await expect(gallery.locator("#cvp-value-break-even-sales")).toHaveText(ridgeline.breakEven.sales);
+    await expect(gallery.locator("#mb-value-net-income")).toHaveText(hilltop.budgets[0].statements.netIncome);
+    await expect(gallery.locator("#fb-report-operatingIncome text").last()).toHaveText(hilltop.flexible[0].report.operatingIncome[4]);
+    await expect(gallery.locator("#jc-head-0 > title")).toHaveText(`Work in Process: jobs ${cedar.atEnd.workInProcess.replace(/\.00$/, "")}, book ${cedar.atEnd.workInProcess.replace(/\.00$/, "")}, in agreement`);
+    await expect(gallery.locator("#var-value-net")).toHaveText(summit.net.atPurchase.shown.replace(".00", ""));
+
+    // A key press changes only what this page shows: 210,000 over a margin of 42.05 is 4,994.05 units, so 4,995.
+    await gallery.locator('[data-entrypad-handle="price"]').focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(gallery.locator("#cvp-value-break-even-units")).toHaveText("4,995");
+
+    // The CVP card opens the editor's example; the others open their file as a share link, the two budgets the same one.
+    const links = await gallery.locator(".card a.open").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+    expect(new URL(links[0]!, page.url()).pathname + new URL(links[0]!, page.url()).search).toBe("/editor/?example=ridgeline");
+    expect(links[1]).toBe(links[2]);
+    const opens: [string, string, string][] = [
+      [links[0]!, RIDGELINE, "cvp"],
+      [links[1]!, HILLTOP, "budget"],
+      [links[3]!, example("cedar-and-pine-cabinetry.entrypad"), "job-costs"],
+      [links[4]!, SUMMIT, "variances"],
+    ];
+    for (const [href, text, section] of opens) {
+      if (section !== "cvp") expect(href, section).toMatch(/\/editor\/#v2:/);
+      await page.goto(href);
+      await page.waitForFunction(() => window.__editor !== undefined);
+      expect(await page.evaluate(() => window.__editor.text()), section).toBe(text);
+      await expect(page.locator(`section#${section} svg`).first()).toBeVisible();
+      await expect(page.locator("#status"), section).toHaveText("No problems");
+    }
     expect(errors).toEqual([]);
   });
 

@@ -4,28 +4,32 @@ import { financePack } from "@entrypad/pack-finance";
 import { financeVisuals } from "@entrypad/pack-finance/react";
 import { intermediatePack } from "@entrypad/pack-intermediate";
 import { intermediateVisuals } from "@entrypad/pack-intermediate/react";
+import { managerialPack } from "@entrypad/pack-managerial";
+import { managerialVisuals } from "@entrypad/pack-managerial/react";
 import { HighlightProvider } from "@entrypad/react";
 import type { PackFile, PackVisual } from "@entrypad/react";
 import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import bakeryYear from "../../../../examples/sunrise-bakery-2026.entrypad?raw";
 import copperline from "../../../../examples/copperline-fabrication-2027.entrypad?raw";
-import { SECOND_OVEN } from "../samples.js";
+import cedar from "../../../../examples/cedar-and-pine-cabinetry.entrypad?raw";
+import { HILLTOP, RIDGELINE, SECOND_OVEN, SUMMIT } from "../samples.js";
 import { bookUrl } from "../share.js";
 import { GalleryCard } from "./parts.js";
 
 /**
- * The landing page's galleries for the finance and intermediate packs. The
- * page loads this module, and the packs with it, only as these galleries
- * come near. Each gallery reads its file once and keeps it as state, so a
+ * The landing page's galleries for the finance, intermediate and managerial
+ * packs. The page loads this module, and the packs with it, only as these
+ * galleries come near. Each gallery reads its file once and keeps it as state, so a
  * drag on one card moves every card drawn from the same file; nothing is
  * written anywhere.
  */
 
 registerPack(financePack);
 registerPack(intermediatePack);
+registerPack(managerialPack);
 
-const VISUALS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals };
+const VISUALS: Readonly<Record<string, PackVisual>> = { ...financeVisuals, ...intermediateVisuals, ...managerialVisuals };
 
 /** The finance reference's first model, standing on its own; the reference also links one to a year of books. */
 const DCF = `model "Sunrise Bakery DCF" years 2027..2031
@@ -108,6 +112,63 @@ export function IntermediateGallery() {
       </GalleryCard>
       <GalleryCard wide card="contract" href={href} title="Contract revenue" note="A customer contract in five steps, from the transaction price and its allocation to revenue recognized over time. Drag a selling price or a date.">
         {(width) => draw("contract", file, setFile, width)}
+      </GalleryCard>
+    </HighlightProvider>
+  );
+}
+
+export function ManagerialGallery() {
+  const [cvp, setCvp] = useFile(RIDGELINE);
+  const [budgets, setBudgets] = useFile(HILLTOP);
+  const [jobs, setJobs] = useFile(cedar);
+  const [standard, setStandard] = useFile(SUMMIT);
+  const [links] = useState(() => ({ budgets: bookUrl("/editor/", HILLTOP), jobs: bookUrl("/editor/", cedar), standard: bookUrl("/editor/", SUMMIT) }));
+  return (
+    <HighlightProvider>
+      <GalleryCard
+        wide
+        card="cvp"
+        href="/editor/?example=ridgeline"
+        title="Cost-volume-profit"
+        note="Break-even, target profit, margin of safety and operating leverage on one chart. Drag the price, the variable cost, fixed costs or the sales level."
+      >
+        {(width) => draw("cvp", cvp, setCvp, width)}
+      </GalleryCard>
+      <GalleryCard
+        wide
+        card="budget"
+        href={links.budgets}
+        title="Master budget"
+        note="Sales through production, materials, labor and overhead to the cash budget and the budgeted statements. Drag a quarter's sales or the minimum cash line and every schedule follows."
+      >
+        {(width) => draw("budget", budgets, setBudgets, width)}
+      </GalleryCard>
+      <GalleryCard
+        wide
+        card="flexible-budget"
+        href={links.budgets}
+        title="Flexible budget"
+        note="The budget at each level of activity, and a performance report with activity and spending variances. Drag the actual activity."
+      >
+        {(width) => draw("flexible-budget", budgets, setBudgets, width)}
+      </GalleryCard>
+      <GalleryCard
+        wide
+        card="job-costs"
+        href={links.jobs}
+        title="Job costs"
+        note="Job cost sheets beside the book's Work in Process, Finished Goods and Cost of Goods Sold, with applied overhead against actual. Drag a job to its next stage or change the overhead rate."
+      >
+        {(width) => draw("job-costs", jobs, setJobs, width)}
+      </GalleryCard>
+      <GalleryCard
+        wide
+        card="variances"
+        href={links.standard}
+        title="Standard cost variances"
+        note="Price and quantity variances for materials and labor, a four-way overhead analysis and the standard cost card. Drag the corner of the actual rectangle."
+      >
+        {(width) => draw("variances", standard, setStandard, width)}
       </GalleryCard>
     </HighlightProvider>
   );

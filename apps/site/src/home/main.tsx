@@ -206,3 +206,4 @@ mountNear("try", <TryIt />);
 // The pack galleries load with their packs, which the rest of the page doesn't need, once they come near.
 whenNear("finance-gallery", () => void import("./packs.js").then((m) => mount("finance-gallery", <m.FinanceGallery />)));
 whenNear("intermediate-gallery", () => void import("./packs.js").then((m) => mount("intermediate-gallery", <m.IntermediateGallery />)));
+whenNear("managerial-gallery", () => void import("./packs.js").then((m) => mount("managerial-gallery", <m.ManagerialGallery />)));

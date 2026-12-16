@@ -200,7 +200,7 @@ test.describe("security headers", () => {
       await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
       await page.waitForTimeout(50);
     }
-    for (const id of ["finance-gallery", "intermediate-gallery"]) await expect(page.locator(`#${id} svg`).first()).toBeVisible();
+    for (const id of ["finance-gallery", "intermediate-gallery", "managerial-gallery"]) await expect(page.locator(`#${id} svg`).first()).toBeVisible();
     for (const path of ["/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"]) {
       await page.goto(`${local}${path}`);
       await expect(page.locator("h1").first()).toBeVisible();

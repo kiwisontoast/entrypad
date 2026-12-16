@@ -57,7 +57,7 @@ async function mountLanding(page: Page) {
     await page.waitForTimeout(40);
   }
   // The pack galleries load their code as they come near.
-  await page.locator("#intermediate-gallery svg").first().waitFor();
+  await page.locator("#managerial-gallery svg").first().waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
