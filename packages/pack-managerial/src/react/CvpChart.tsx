@@ -296,25 +296,48 @@ function moveMix(inputs: CvpInputs, index: number, steps: number): CvpInputs | u
   return withProduct(withProduct(inputs, index, "mix", add(a, delta)), index + 1, "mix", add(b, mul(delta, fraction(-1))));
 }
 
-/** A drag that turns pointer movement along one axis into whole steps of a value, previewing each value once. */
+/**
+ * The furthest of `steps` steps a handle can take: `steps` itself when
+ * `stateFor` gives a state for it, otherwise the largest number of steps in
+ * the same direction that it does, found by halving. A handle can take every
+ * step from none up to the end of its range and none past it, so this
+ * depends only on `steps`, never on the steps a drag passed on the way.
+ */
+export function furthestStep(steps: number, valid: (steps: number) => boolean): number {
+  if (steps === 0 || valid(steps)) return steps;
+  const sign = Math.sign(steps);
+  let lo = 0;
+  let hi = Math.abs(steps);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (valid(sign * mid)) lo = mid;
+    else hi = mid;
+  }
+  return sign * lo;
+}
+
+/**
+ * A drag that turns pointer movement along one axis into whole steps of a
+ * value, previewing each value once. The value is a function of where the
+ * pointer is: past the end of a handle's range it holds at the end, however
+ * many pointer events the drag took to get there.
+ */
 function stepDrag(d: DragSpecBuilder<CState>, axis: "x" | "y", perStep: number, stateFor: (steps: number) => CState | undefined, fallback: CState): DragSpec<CState> {
   return d.custom((ctx) => {
     const previews = new Map<number, LayeredSvgx>();
+    const states = new Map<number, CState | undefined>();
+    const stateAt = (steps: number) => {
+      if (!states.has(steps)) states.set(steps, stateFor(steps));
+      return states.get(steps);
+    };
     let origin: number | undefined;
-    let last = 0;
     return (frame) => {
       const at = axis === "x" ? frame.pointer.x : frame.pointer.y;
       origin ??= at;
       // Up and right raise the value.
       const moved = axis === "x" ? at - origin : origin - at;
-      let steps = Math.round(moved / perStep);
-      let dropState = stateFor(steps);
-      if (!dropState) {
-        steps = last;
-        dropState = stateFor(steps) ?? fallback;
-      }
-      last = steps;
-      const s = dropState;
+      const steps = furthestStep(Math.round(moved / perStep), (k) => stateAt(k) !== undefined);
+      const s = stateAt(steps) ?? fallback;
       const preview = () => {
         let p = previews.get(steps);
         if (!p) previews.set(steps, (p = renderStateReadOnly(ctx, s)));

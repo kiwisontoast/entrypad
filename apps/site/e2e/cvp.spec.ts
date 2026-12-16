@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center, mouseDrag } from "./helpers.js";
+import { center, dragInSteps, mouseDrag } from "./helpers.js";
 
 interface Golden {
   name: string;
@@ -32,6 +32,26 @@ async function openCvp(page: Page, pick = "units:Ridgeline Snowshoes"): Promise<
 }
 
 const cvpText = (page: Page, file: FileKey = "units") => page.evaluate((f) => window.__cvp.text(f), file);
+
+/**
+ * Waits until the chart has drawn nothing new for 300 ms: the last change
+ * has finished animating, so what is counted or measured next belongs to
+ * what the test does next.
+ */
+async function settled(page: Page): Promise<void> {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const now = await page.evaluate(() => window.__cvp.renders);
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+}
 const value = (page: Page, key: string) => page.locator(`#cvp-value-${key}`);
 const handle = (page: Page, name: string) => page.locator(`#cvp [data-entrypad-handle="${name}"]`);
 /** Money as the panel shows it: whole dollars without ".00", negatives in parentheses. */
@@ -253,6 +273,45 @@ test.describe("cost-volume-profit chart", () => {
     expect(during).toBeLessThanOrEqual(6);
     // Dragology animates every change of state from its props, drawing each frame (about a fifth of a second); nothing should keep drawing after it.
     expect(total - during).toBeLessThanOrEqual(30);
+    expect(errors).toEqual([]);
+  });
+
+  test("where a drag ends decides the value, however many pointer events it takes to get there", async ({ page }) => {
+    const errors = await openCvp(page);
+    const before = await cvpText(page);
+    const ends = async (name: string, to: (from: { x: number; y: number }) => { x: number; y: number }, key: string) => {
+      const seen: string[] = [];
+      for (const steps of [1, 5, 20, 60]) {
+        await page.evaluate((t) => window.__cvp.setText("units", t), before);
+        await settled(page);
+        const from = await center(handle(page, name));
+        await dragInSteps(page, from, to(from), steps);
+        await settled(page);
+        seen.push(await line(page, "Ridgeline Snowshoes", key));
+      }
+      return seen;
+    };
+    // Far past the top of the chart: the price stops at the most the chart can show.
+    const price = await ends("price", (f) => ({ x: f.x, y: Math.max(5, f.y - 300) }), "price");
+    expect(new Set(price).size, price.join(", ")).toBe(1);
+    expect(price[0]).not.toBe("120");
+    // Within the range: two steps of the fixed costs handle down.
+    const fixed = await ends("fixed", (f) => ({ x: f.x, y: f.y + 25 }), "fixed-costs");
+    expect(new Set(fixed).size, fixed.join(", ")).toBe(1);
+    expect(fixed[0]).not.toBe("210,000");
+    // Fernwood's first divider, two units to the left.
+    await page.locator("#cvp-pick").selectOption("units:Fernwood Candles");
+    const mixes: string[] = [];
+    for (const steps of [1, 5, 20, 60]) {
+      await page.evaluate((t) => window.__cvp.setText("units", t), before);
+      await settled(page);
+      const from = await center(handle(page, "mix-0"));
+      const width = (await page.locator("#cvp-mix-0 rect").boundingBox())!.width;
+      await dragInSteps(page, from, { x: from.x - (2 * width) / 4, y: from.y }, steps);
+      await settled(page);
+      mixes.push(await line(page, "Fernwood Candles", 'product "Pillar"'));
+    }
+    expect(mixes).toEqual(Array(4).fill("price 18 variable-cost 7.50 mix 2"));
     expect(errors).toEqual([]);
   });
 });

@@ -99,6 +99,23 @@ export function nextFrames(page: Page, n = 2): Promise<void> {
   );
 }
 
+/**
+ * Waits until an element stops moving: a visual animates each change for a
+ * moment, and a handle measured mid-animation is measured where it isn't
+ * going to be, so a drag started there can miss it.
+ */
+export async function steady(locator: Locator): Promise<void> {
+  let last = "";
+  for (let i = 0; i < 50; i++) {
+    const box = await locator.boundingBox();
+    const now = box ? `${box.x},${box.y},${box.width},${box.height}` : "";
+    if (now && now === last) return;
+    last = now;
+    await locator.page().waitForTimeout(120);
+  }
+  throw new Error(`${locator} kept moving`);
+}
+
 /** A mouse drag that reaches its end in exactly `steps` pointer moves, to check that only where a drag ends decides what it does. */
 export async function dragInSteps(page: Page, from: Point, to: Point, steps: number): Promise<void> {
   assertOnScreen(page, from, to);

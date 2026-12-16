@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CvpInputs } from "../cvp/read.js";
 import { managerialPack } from "../index.js";
-import { CvpChart } from "./CvpChart.js";
+import { CvpChart, furthestStep } from "./CvpChart.js";
 
 beforeAll(() => registerPack(managerialPack));
 afterAll(() => unregisterPack(managerialPack.id));
@@ -73,5 +73,23 @@ describe("CvpChart with figures too large to show", () => {
     expect(() => (html = renderToStaticMarkup(<CvpChart model={huge} showDiagnostics staticRender />))).not.toThrow();
     expect(html).toContain(">Too large<");
     expect(html).toContain('id="cvp-dx"');
+  });
+});
+
+describe("furthestStep, which a drag's step count goes through", () => {
+  // A handle that can take up to 7 steps up and 3 down.
+  const valid = (k: number) => k >= -3 && k <= 7;
+
+  it("keeps a step count inside the range", () => {
+    for (const k of [-3, -1, 0, 1, 7]) expect(furthestStep(k, valid)).toBe(k);
+  });
+
+  it("holds at the end of the range past it, however far past", () => {
+    for (const k of [8, 9, 50, 4_000]) expect(furthestStep(k, valid)).toBe(7);
+    for (const k of [-4, -100]) expect(furthestStep(k, valid)).toBe(-3);
+  });
+
+  it("stays put when the handle can't move that way at all", () => {
+    expect(furthestStep(5, (k) => k <= 0)).toBe(0);
   });
 });
