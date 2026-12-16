@@ -485,7 +485,7 @@ These settings belong to the editor on your own device, not to a book, so a `set
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `touch.layout` | `auto` | The editor's layout for phones and tablets. `auto` uses it when the main pointer is a finger; `touch` always uses it; `desktop` never does. |
-| `touch.startTab` | `entries` | The tab a phone opens on: `entries`, `visuals` or `text`. |
+| `touch.startTab` | `entries` | What a phone opens on: `entries` (the entries, with the entry form a tap away), `new-entry` (a new entry's form, open), `visuals` or `text`. A tablet opens on the entries for `new-entry` and `visuals`. |
 | `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
 | `touch.lineNumbers` | `off` | Line numbers beside the text in the touch layout. |
 | `touch.keyBar` | `on` | A row of keys above the on-screen keyboard while the text has focus: Dr, Cr, Indent, Outdent, New entry, Undo and Done, with the finding under the cursor and its fixes. |

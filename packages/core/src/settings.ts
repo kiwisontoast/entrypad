@@ -158,7 +158,7 @@ export interface EntrypadSettings {
     /** Use the touch layouts when the main pointer is a finger, always, or never. */
     layout: "auto" | "touch" | "desktop";
     /** The tab a phone opens on. */
-    startTab: "entries" | "visuals" | "text";
+    startTab: "entries" | "new-entry" | "visuals" | "text";
     /** Size of the shorthand text on touch layouts, in CSS pixels; under 16, iOS zooms in on it. */
     textSize: number;
     /** Line numbers beside the shorthand on touch layouts. */
@@ -850,11 +850,12 @@ export const settingsSpec: readonly SettingSpec[] = [
     key: "touch.startTab",
     group: "Touch",
     label: "Phone opens on",
-    description: "The tab the editor shows first on a phone.",
+    description: "What the editor shows first on a phone: the entries, a new entry's form, the visuals or the text.",
     scope: "app",
     type: "choice",
     choices: [
       { value: "entries", label: "Entries" },
+      { value: "new-entry", label: "New entry form" },
       { value: "visuals", label: "Visuals" },
       { value: "text", label: "Text" },
     ],

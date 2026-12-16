@@ -150,6 +150,25 @@ test.describe("touch layout, the header", () => {
     await expect(page.locator(".touch-bar")).toHaveCount(0);
   });
 
+  test("the phone opens form first, on its entries with the text one tap away", async ({ page }) => {
+    await openTouchEditor(page);
+    await expect(page.locator("#tab-entries")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".entries-list")).toBeVisible();
+    await page.locator('.entry-row[data-entry="e2"]').tap();
+    await expect(page.locator("#entry-form-title")).toHaveText("Edit entry");
+    await page.locator("#entry-cancel").tap();
+    await page.locator("#tab-text").tap();
+    await expect(page.locator(".cm-content")).toBeVisible();
+  });
+
+  test("with touch.startTab set to new-entry, the phone opens with a new entry's form", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ touch: { startTab: "new-entry" } })));
+    await openTouchEditor(page);
+    await expect(page.locator("#entry-form-title")).toHaveText("New entry");
+    await page.locator("#entry-cancel").tap();
+    await expect(page.locator("#tab-entries")).toHaveAttribute("aria-selected", "true");
+  });
+
   test("the phone opens on the tab the settings name, with text at the size they set", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ touch: { startTab: "text", textSize: 18 } })));
     await openTouchEditor(page);

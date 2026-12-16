@@ -340,11 +340,14 @@ function App() {
   const touch = useTouchLayout(settings.touch.layout);
   const touchRef = useRef(touch);
   touchRef.current = touch;
-  const [tab, setTab] = useState<Tab>(settings.touch.startTab);
+  // "new-entry" starts on the entries with a new entry's form open, on a phone only (owner, 13 December).
+  const startTab = settings.touch.startTab;
+  const startForm = startTab === "new-entry";
+  const [tab, setTab] = useState<Tab>(startTab === "new-entry" ? "entries" : startTab);
   const keyboard = useKeyboardInset();
   const more = useMoreMenu(touch !== undefined);
   // The entry form (entryForm.tsx) and the note it leaves after a save.
-  const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(undefined);
+  const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(() => (startForm && touch === "phone" ? { n: Date.now() } : undefined));
   const [toast, setToast] = useState<ToastMessage | undefined>(undefined);
   const [problems, setProblems] = useState(false);
   // A posting or card line tapped in a visual, with its action bar (actionBar.tsx).
