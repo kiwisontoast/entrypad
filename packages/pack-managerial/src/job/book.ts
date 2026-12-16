@@ -6,24 +6,58 @@
  *
  * The disposal of under- or overapplied overhead is left out wherever the
  * book is compared with the jobs, since the jobs don't carry it (proposed
- * decision 284); `isDisposal` says which entry that is.
+ * decision 284); `isDisposal` says which entry that is (proposed decision
+ * 332).
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Entry } from "@entrypad/core";
 import type { JobAccounts } from "./rate.js";
 
+const disposalCache = new WeakMap<Book, Map<string, Set<Entry>>>();
+
 /**
- * True for the entry that closes or prorates under- or overapplied
- * overhead: one that posts to the overhead account and otherwise only to
- * Work in Process, Finished Goods or Cost of Goods Sold, and is tagged
- * `[adjusting]` or touches Finished Goods or Cost of Goods Sold, which
- * applying overhead never does.
+ * The entries that close or prorate under- or overapplied overhead
+ * (proposed decision 332). Each posts to the overhead account and otherwise
+ * only to Work in Process, Finished Goods or Cost of Goods Sold, and either
+ * touches Finished Goods or Cost of Goods Sold, which applying overhead
+ * never does, or is dated the last day and clears the overhead account: its
+ * overhead line equals the balance before it (opening balances, earlier
+ * days, and the entries above it that day). A tag doesn't decide it, since
+ * a month-end entry applying overhead may well be tagged `[adjusting]`.
  */
-export function isDisposal(entry: Entry, accounts: JobAccounts): boolean {
+function disposals(book: Book, accounts: JobAccounts): Set<Entry> {
+  const key = [accounts.overhead, accounts["work-in-process"], accounts["finished-goods"], accounts["cost-of-goods-sold"]].join("|");
+  let byAccounts = disposalCache.get(book);
+  if (!byAccounts) disposalCache.set(book, (byAccounts = new Map()));
+  const cached = byAccounts.get(key);
+  if (cached) return cached;
+
+  const out = new Set<Entry>();
   const others = new Set([accounts["cost-of-goods-sold"], accounts["work-in-process"], accounts["finished-goods"]]);
-  const shape = entry.lines.some((l) => l.account === accounts.overhead) && entry.lines.every((l) => l.account === accounts.overhead || others.has(l.account));
-  const marked = entry.tags?.includes("adjusting") || entry.lines.some((l) => l.account === accounts["cost-of-goods-sold"] || l.account === accounts["finished-goods"]);
-  return shape && !!marked;
+  const last = bookEnd(book);
+  book.entries.forEach((entry, index) => {
+    if (entry.id === OPENING_ENTRY_ID || entry.date === undefined) return;
+    const shape = entry.lines.some((l) => l.account === accounts.overhead) && entry.lines.every((l) => l.account === accounts.overhead || others.has(l.account));
+    if (!shape) return;
+    if (entry.lines.some((l) => l.account === accounts["cost-of-goods-sold"] || l.account === accounts["finished-goods"])) {
+      out.add(entry);
+      return;
+    }
+    if (entry.date !== last) return;
+    const before = balanceOf(
+      book,
+      book.entries.filter((e, i) => e.id === OPENING_ENTRY_ID || (e.date !== undefined && (e.date < entry.date! || (e.date === entry.date && i < index)))),
+      accounts.overhead,
+    );
+    if (before !== 0 && balanceOf(book, [entry], accounts.overhead) === -before) out.add(entry);
+  });
+  byAccounts.set(key, out);
+  return out;
+}
+
+/** True for an entry that closes or prorates under- or overapplied overhead (see `disposals`). */
+export function isDisposal(entry: Entry, book: Book, accounts: JobAccounts): boolean {
+  return disposals(book, accounts).has(entry);
 }
 
 /** The book's dated entries within its period (or all of them without one), opening balances and closing entries left out. */
@@ -68,7 +102,7 @@ function balanceOf(book: Book, entries: Iterable<Entry>, account: string): numbe
  */
 export function controlBalance(book: Book, account: string, accounts: JobAccounts, date: string, before = false): number {
   const kept = book.entries.filter(
-    (e) => e.id === OPENING_ENTRY_ID || (e.date !== undefined && (before ? e.date < date : e.date <= date) && !isDisposal(e, accounts)),
+    (e) => e.id === OPENING_ENTRY_ID || (e.date !== undefined && (before ? e.date < date : e.date <= date) && !isDisposal(e, book, accounts)),
   );
   return balanceOf(book, kept, account);
 }
@@ -86,7 +120,7 @@ export function balanceAt(book: Book, account: string, date: string): number {
 function overheadSide(book: Book, accounts: JobAccounts, side: "dr" | "cr", upTo?: string): number {
   let total = 0;
   for (const e of periodEntries(book)) {
-    if ((upTo && e.date! > upTo) || isDisposal(e, accounts)) continue;
+    if ((upTo && e.date! > upTo) || isDisposal(e, book, accounts)) continue;
     for (const l of e.lines) if (l.account === accounts.overhead && l.side === side) total += l.amount;
   }
   return total;
@@ -101,6 +135,6 @@ export const bookApplied = (book: Book, accounts: JobAccounts, upTo: string) => 
 /** True when the book has an entry on the date posting to the account, on either side or only the one given (the disposal aside). */
 export function postsOn(book: Book, account: string, accounts: JobAccounts, date: string, side?: "dr" | "cr"): boolean {
   return book.entries.some(
-    (e) => e.date === date && e.id !== OPENING_ENTRY_ID && !isDisposal(e, accounts) && e.lines.some((l) => l.account === account && (!side || l.side === side)),
+    (e) => e.date === date && e.id !== OPENING_ENTRY_ID && !isDisposal(e, book, accounts) && e.lines.some((l) => l.account === account && (!side || l.side === side)),
   );
 }

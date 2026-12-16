@@ -128,6 +128,40 @@ describe("no false alarms on a book that follows its jobs", () => {
     expect(codesOf(text)).toEqual(["job-misapplied-share"]);
   });
 
+  it("when the overhead a day applies is posted in an entry tagged [adjusting]", () => {
+    const text = swap(cedar, "Mar 27 Apply overhead to J-302, J-303", "Mar 27 Apply overhead to J-302, J-303   [adjusting]");
+    expect(codesOf(text)).toEqual(["job-misapplied-share"]);
+  });
+
+  it("when an untagged disposal on the last day prorates everything to Work in Process", () => {
+    const shop = (disposalTag: string) =>
+      [
+        'book "Shop" period 2027-03-01..2027-03-31',
+        "set job.disposal prorate",
+        "",
+        "open Cash 10,000",
+        "open Common Stock 10,000",
+        "",
+        "Mar 1  Materials on account: Raw Materials 1,000 / Accounts Payable 1,000",
+        "Mar 2  Requisition materials for A: Work in Process 1,000 / Raw Materials 1,000",
+        "Mar 3  Direct labor on A: Work in Process 500 / Wages Payable 500",
+        "Mar 3  Apply overhead to A: Work in Process 600 / Manufacturing Overhead 600",
+        "Mar 31 Factory rent: Manufacturing Overhead 700 / Accounts Payable 700",
+        `Mar 31 Underapplied overhead prorated${disposalTag}: Work in Process 100 / Manufacturing Overhead 100`,
+        "",
+        'overhead-rate "Plant" 30 per labor-hour',
+        "",
+        'job "A"',
+        "  Mar 2  materials 1,000",
+        "  Mar 3  labor 500 hours 20",
+      ].join("\n");
+    for (const tag of ["", " [adjusting]"]) {
+      const r = parse(shop(tag));
+      expect(r.diagnostics, tag).toEqual([]);
+      expect(found(r), tag).toEqual([]);
+    }
+  });
+
   it("when a book without a period ends on its latest entry", () => {
     const text = swap(cedar, 'book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31', 'book "Cedar & Pine Cabinetry"');
     expect(codesOf(text)).toEqual(["job-misapplied-share"]);
