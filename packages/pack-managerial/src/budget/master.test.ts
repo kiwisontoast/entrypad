@@ -1,0 +1,100 @@
+import { defaultSettings, diagnoseModels, parse, registerPack, setSetting, unregisterPack } from "@entrypad/core";
+import type { Model } from "@entrypad/core";
+import { afterAll, describe, expect, it } from "vitest";
+import { managerialPack } from "../index.js";
+import { formatUnitAmount } from "../quantity.js";
+import { budgetLines, masterBudget, shownLine } from "./master.js";
+import type { MasterBudget } from "./master.js";
+import type { BudgetInputs } from "./read.js";
+import { budgetSettings } from "./settings.js";
+
+// Registered as the file loads, since the describe blocks work the budgets out as they are collected.
+registerPack(managerialPack);
+afterAll(() => unregisterPack(managerialPack.id));
+
+/** The plan's case 1: Hilltop Trainers 2027, by quarter. */
+const HILLTOP = [
+  'budget "Hilltop Trainers 2027" 2027 by quarter',
+  "  sales 1,000 1,200 1,800 1,400 next 1,100",
+  "  price 80",
+  "  finished-goods ending 20% of next sales opening 200",
+  '  material "Steel" 4 lb per unit at 2.50 ending 10% of next needs opening 440 closing 460',
+  "  labor 0.5 hours per unit at 24",
+  "  overhead 6 per labor-hour fixed 15,000 depreciation 4,000",
+  "  selling 3 per unit fixed 12,000 depreciation 1,000",
+  "  collections 60% 40%",
+  "  purchases-paid 50% 50%",
+  "  opening cash 20,000 receivables 30,000 payables 6,000 equipment 150,000",
+  "  minimum-cash 15,000",
+  "  borrow 12% multiple 1,000",
+  "  capex 0 70,000 0 0",
+  "  dividends 0 0 0 10,000",
+  "  tax 25%",
+  "show budget",
+].join("\n");
+
+/** Reads a budget with extra `set` lines and works it out. */
+function work(text: string, sets: Record<string, string | number | boolean> = {}): { budget: MasterBudget; model: Model<BudgetInputs> } {
+  let settings = defaultSettings();
+  for (const [k, v] of Object.entries(sets)) settings = setSetting(settings, k, v);
+  const r = parse(text, settings);
+  expect(r.diagnostics).toEqual([]);
+  const model = r.models.find((m): m is Model<BudgetInputs> => m.kind === "budget")!;
+  return { budget: masterBudget(model.data, budgetSettings(r.resolved), model.name), model };
+}
+
+const row = (b: MasterBudget, id: string) => shownLine(budgetLines(b).get(id)!, b.decimals);
+
+describe("the master budget: the plan's case 1, Hilltop Trainers 2027", () => {
+  const { budget: b } = work(HILLTOP);
+
+  it("works out the operating schedules", () => {
+    expect(row(b, "sales.units")).toEqual(["1,000", "1,200", "1,800", "1,400", "5,400"]);
+    expect(row(b, "sales.revenue")).toEqual(["80,000", "96,000", "144,000", "112,000", "432,000"]);
+    expect(row(b, "production.ending")).toEqual(["240", "360", "280", "220", "220"]);
+    expect(row(b, "production.units")).toEqual(["1,040", "1,320", "1,720", "1,340", "5,420"]);
+    expect(row(b, "material.0.needs")).toEqual(["4,160", "5,280", "6,880", "5,360", "21,680"]);
+    expect(row(b, "material.0.ending")).toEqual(["528", "688", "536", "460", "460"]);
+    expect(row(b, "material.0.purchases")).toEqual(["4,248", "5,440", "6,728", "5,284", "21,700"]);
+    expect(row(b, "material.0.cost")).toEqual(["10,620", "13,600", "16,820", "13,210", "54,250"]);
+    expect(row(b, "payments.total")).toEqual(["11,310", "12,110", "15,210", "15,015", "53,645"]);
+    expect(row(b, "labor.hours")).toEqual(["520", "660", "860", "670", "2,710"]);
+    expect(row(b, "labor.cost")).toEqual(["12,480", "15,840", "20,640", "16,080", "65,040"]);
+    expect(row(b, "overhead.total")).toEqual(["18,120", "18,960", "20,160", "19,020", "76,260"]);
+    expect(row(b, "overhead.cash")).toEqual(["14,120", "14,960", "16,160", "15,020", "60,260"]);
+    expect(row(b, "selling.total")).toEqual(["15,000", "15,600", "17,400", "16,200", "64,200"]);
+    expect(row(b, "selling.cash")).toEqual(["14,000", "14,600", "16,400", "15,200", "60,200"]);
+    expect(row(b, "collections.total")).toEqual(["78,000", "89,600", "124,800", "124,800", "417,200"]);
+  });
+
+  it("borrows 8,000 in Q2 and repays it in Q3, paying interest each quarter", () => {
+    expect(row(b, "cash.opening")).toEqual(["20,000", "46,090", "15,940", "64,090", "20,000"]);
+    expect(row(b, "cash.disbursements")).toEqual(["51,910", "127,510", "68,410", "71,315", "319,145"]);
+    expect(row(b, "cash.excess")).toEqual(["46,090", "8,180", "72,330", "117,575", "118,055"]);
+    expect(row(b, "cash.borrowing")).toEqual(["0", "8,000", "0", "0", "8,000"]);
+    expect(row(b, "cash.interest")).toEqual(["0", "240", "240", "0", "480"]);
+    expect(row(b, "cash.repayment")).toEqual(["0", "0", "8,000", "0", "8,000"]);
+    expect(row(b, "cash.ending")).toEqual(["46,090", "15,940", "64,090", "117,575", "117,575"]);
+  });
+
+  it("costs a unit at 36.07, footed to its parts", () => {
+    const shown = b.unitCost.shown;
+    expect([shown.materials, shown.labor, shown.overhead, shown.total].map((c) => formatUnitAmount({ num: BigInt(c), den: 1n }))).toEqual(["10.00", "12.00", "14.07", "36.07"]);
+  });
+
+  it("has no findings", () => {
+    const r = parse(HILLTOP);
+    expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
+  });
+});
+
+describe("the master budget: the plan's case 3, interest paid with each repayment", () => {
+  const { budget: b } = work(HILLTOP, { "budget.interest": "with-repayment" });
+
+  it("borrows 7,000 in Q2 and repays it with 420 of interest in Q3", () => {
+    expect(row(b, "cash.borrowing")).toEqual(["0", "7,000", "0", "0", "7,000"]);
+    expect(row(b, "cash.repayment")).toEqual(["0", "0", "7,000", "0", "7,000"]);
+    expect(row(b, "cash.interest")).toEqual(["0", "0", "420", "0", "420"]);
+    expect(row(b, "cash.ending")).toEqual(["46,090", "15,180", "64,150", "117,635", "117,635"]);
+  });
+});

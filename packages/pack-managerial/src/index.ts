@@ -24,3 +24,15 @@ export type { CvpInputs, CvpProduct, CvpSales, MixBasis } from "./cvp/read.js";
 export { cvpSettings } from "./cvp/settings.js";
 export type { CvpChartKind, CvpSettings, UnitRounding } from "./cvp/settings.js";
 export { cvpForShow } from "./cvp/show.js";
+
+// Budgets: the master budget and flexible budgets.
+export { budgetRules } from "./budget/checks.js";
+export { lineOfCredit } from "./budget/financing.js";
+export type { CreditTerms, FinancingStep } from "./budget/financing.js";
+export { budgetLines, masterBudget, shownLine } from "./budget/master.js";
+export type { BudgetLine, BudgetSchedule, MasterBudget, UnitCost } from "./budget/master.js";
+export { budgetReader, expand, periodCount, periodLabels } from "./budget/read.js";
+export type { BudgetGrain, BudgetInputs, CostLine, MaterialInputs } from "./budget/read.js";
+export { budgetSettings } from "./budget/settings.js";
+export type { BudgetSettings } from "./budget/settings.js";
+export { budgetForShow, flexibleBudgetForShow } from "./budget/show.js";

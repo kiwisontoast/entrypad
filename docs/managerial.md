@@ -125,6 +125,13 @@ These settings can be written in a file with `set`, like the core settings in th
 | `cvp.priceStep` | `0.05` | The price and variable cost handles' step, in dollars per unit: `0.01`, `0.05`, `0.10`, `0.25` or `1.00`. |
 | `cvp.fixedStep` | `1,000` | The fixed costs handle's step, in dollars, and a sales level's in dollars: `100`, `500`, `1,000`, `5,000` or `10,000`. |
 | `cvp.unitStep` | `10` | The sales handle's step, in units: `1`, `10`, `100` or `1000`. |
+| `budget.decimals` | `0` | Rounds money in master and flexible budgets to whole dollars (`0`) or keeps cents (`2`). Amounts per unit are always shown to the cent. |
+| `budget.costing` | `absorption` | How the budgeted income statement costs units: `absorption` applies overhead at the year's predetermined rate and shows a gross margin; `variable` keeps only variable manufacturing costs in inventory, expenses fixed overhead and shows a contribution margin. |
+| `budget.interest` | `each-period` | How the line of credit charges interest: `each-period` pays it every period on the balance outstanding during it; `with-repayment` pays simple interest with each repayment, from the start of the period it was borrowed to the end of the period it is repaid, and accrues interest on what is still owed at year end. |
+| `budget.wholeUnits` | `on` | Rounds ending finished goods targets up to whole units. Material quantities and labor hours are always exact. |
+| `budget.repayInMultiples` | `on` | Repays the line of credit in multiples of the borrow line's `multiple`; `off` repays any amount the cash above the minimum allows. The whole balance can always be repaid. |
+| `budget.unitStep` | `10` | How many units a period's sales bar, or a flexible budget's actual activity, moves for each arrow key press: `1`, `10`, `50` or `100`. |
+| `budget.cashStep` | `1,000` | How many dollars the minimum cash line moves for each arrow key press: `100`, `500`, `1,000` or `5,000`. |
 
 ## Checks
 
@@ -135,5 +142,10 @@ These settings can be written in a file with `set`, like the core settings in th
 | `cvp-below-break-even` | hint | A cvp block's sales level is below break-even. |
 | `cvp-over-capacity` | warning | Break-even, target or sales units are above the block's capacity. |
 | `cvp-too-large` | error | A cvp block's figure is too large to work out to the cent. |
+| `budget-collections-total` | warning | A budget's `collections` rates don't add up to 100%. What is never collected stays in receivables. |
+| `budget-payments-total` | warning | A budget's `purchases-paid` rates don't add up to 100%. What is never paid stays in payables. |
+| `budget-negative-production` | warning | A period's production, or a material's purchases, come out negative: opening inventory is more than the period needs. |
+| `budget-below-minimum` | warning | With no `borrow` line, a period's cash ends below `minimum-cash`, or below zero when the budget has no minimum. |
+| `budget-loan-outstanding` | hint | The line of credit isn't repaid by the end of the year. |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.
