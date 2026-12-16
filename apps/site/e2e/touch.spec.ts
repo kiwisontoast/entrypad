@@ -274,14 +274,21 @@ test.describe("touch", () => {
 
     test("scrolling the page from a visual doesn't redraw it from scratch", async ({ page }) => {
       await page.goto("/editor/");
-      await page.locator(".cm-content").waitFor();
+      await page.locator(".cm-content").waitFor({ state: "attached" });
       await page.waitForFunction(() => window.__editor !== undefined);
+      // The touch layout shows the visuals in their own pane, which scrolls rather than the page.
+      if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
+      const scroller = () =>
+        page.evaluate(() => {
+          const pane = document.querySelector<HTMLElement>(".app:not([data-layout=desktop]) .visuals");
+          return pane ? pane.scrollTop : window.scrollY;
+        });
       const svg = page.locator("#t-accounts svg").first();
       await svg.scrollIntoViewIfNeeded();
       // A remounted renderer draws a new <svg>, which wouldn't carry this mark.
       await svg.evaluate((el) => el.setAttribute("data-mark", ""));
       const box = (await svg.boundingBox())!;
-      const scrolled = await page.evaluate(() => window.scrollY);
+      const scrolled = await scroller();
       const finger = await Finger.on(page);
       // The left edge of the T-accounts, where nothing can be dragged.
       const from = { x: box.x + 4, y: box.y + 40 };
@@ -289,7 +296,7 @@ test.describe("touch", () => {
       await finger.glide(from, { x: from.x, y: from.y - 250 }, 20);
       await finger.up();
       await page.waitForTimeout(300);
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled);
+      expect(await scroller()).toBeGreaterThan(scrolled);
       await expect(page.locator("#t-accounts svg[data-mark]")).toHaveCount(1);
     });
   });

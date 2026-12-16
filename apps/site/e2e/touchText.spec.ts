@@ -113,3 +113,17 @@ test.describe("text on a phone", () => {
     await expect.poll(() => text(page)).toContain("Comon Stock");
   });
 });
+
+test.describe("text on a small phone", () => {
+  test.use({ viewport: touchViewports.smallPhone, hasTouch: true, isMobile: true });
+
+  test("the key row fits a 360 pixel screen, every key at least 44 by 44", async ({ page }) => {
+    await openText(page);
+    await page.locator(".cm-line", { hasText: "Flour, sugar and boxes" }).click();
+    const row = page.locator(".key-row");
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const small = await row.locator("button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((b) => b.width < 44 || b.height < 44).length);
+    expect(small).toBe(0);
+  });
+});

@@ -135,3 +135,16 @@ test.describe("findings and the entries list on a phone", () => {
     await expect(page.locator(".entry-row", { hasText: "Mid-year check" })).toHaveCount(1);
   });
 });
+
+test.describe("findings with squiggles off", () => {
+  test.use({ viewport: touchViewports.phone, hasTouch: true, isMobile: true });
+
+  test("the Problems sheet says the findings are hidden, and the list shows no dots", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ display: { showDiagnostics: false } })));
+    await openEditor(page);
+    await expect(page.locator(".entry-dot")).toHaveCount(0);
+    await page.locator("#status").tap();
+    await expect(page.locator(".problems-list > li")).toHaveCount(0);
+    await expect(page.locator(".problems-empty")).toContainText("Show squiggles is off");
+  });
+});
