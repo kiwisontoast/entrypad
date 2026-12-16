@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -249,10 +250,12 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<MBState> {
   // The same inputs give the same budget object, so the tables (a memoised part) only redraw when a figure changes.
   const budgets = new WeakMap<BudgetInputs, Budget>();
   return ({ state, d, draggedId }) => {
+    onRender.current?.();
     const { inputs, axis, expanded, period } = state;
     const m = periodCount(inputs.grain);
     const g = geometry(maxWidth, m);
@@ -791,10 +794,18 @@ export function MasterBudget(props: MasterBudgetProps) {
     },
   };
 
+  // Drawings are counted through a ref, so a new counting function never redraws the visual.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
     [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
   );
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((next: MBState) => {
+    if (next.inputs !== inputs) onChange?.(next.inputs);
+  });
+  const dragStatus = useLatest((st: { type: "idle" | "dragging" }) => report(st.type));
   const state = useMemo<MBState>(() => ({ inputs, axis, expanded, period: Math.min(period, m - 1) }), [inputs, axis, expanded, period, m]);
   const label = `Master budget, ${name}`;
 
@@ -813,10 +824,8 @@ export function MasterBudget(props: MasterBudgetProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(next) => {
-              if (next.inputs !== inputs) onChange?.(next.inputs);
-            }}
-            onDragStatus={(st) => report(st.type)}
+            onDropState={dropped}
+            onDragStatus={dragStatus}
           />
           <div style={SR_ONLY}>
             {budget.schedules.map((sch) => (

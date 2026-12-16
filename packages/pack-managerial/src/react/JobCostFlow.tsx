@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -802,6 +803,17 @@ export function JobCostFlow(props: JobCostFlowProps) {
     () => makeDraggable(maxWidth, settings, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
     [maxWidth, settings, findings, theme, staticPartsAsComponents, editable],
   );
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const droppedState = useLatest((s: JState) => {
+    lastDrag.current = performance.now();
+    if (s.set === state?.set) return;
+    dropped.current = s;
+    onChange?.(s.set);
+  });
+  const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => {
+    if (s.type === "dragging") lastDrag.current = performance.now();
+    report(s.type);
+  });
 
   if (!state) {
     const reason = !set.rate
@@ -883,16 +895,8 @@ export function JobCostFlow(props: JobCostFlowProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(s) => {
-              lastDrag.current = performance.now();
-              if (s.set === state.set) return;
-              dropped.current = s;
-              onChange?.(s.set);
-            }}
-            onDragStatus={(s) => {
-              if (s.type === "dragging") lastDrag.current = performance.now();
-              report(s.type);
-            }}
+            onDropState={droppedState}
+            onDragStatus={dragStatus}
           />
           <div style={SR_ONLY}>
             <p id={HINT_ID}>Drag a job card, or press the left or right arrow key, to move it a stage; Home and End move it to the first or last. Enter shows or hides its cost sheet.</p>

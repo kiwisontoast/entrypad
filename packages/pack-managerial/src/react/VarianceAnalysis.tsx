@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -393,6 +394,7 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<VState> {
   const g = geometry(maxWidth);
   const { width, pad, narrow } = g;
@@ -406,6 +408,7 @@ function makeDraggable(
   const { F: fColor, U: uColor } = shades(theme);
 
   return ({ state, d, draggedId }) => {
+    onRender.current?.();
     const { inputs, axes } = state;
     const figures = variances(inputs, s);
     const L = layout(inputs, figures, g);
@@ -966,10 +969,18 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
     }),
   };
 
+  // Drawings are counted through a ref, so a new counting function never redraws the visual.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
     [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
   );
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((next: VState) => {
+    if (next.inputs !== inputs) onChange?.(next.inputs);
+  });
+  const dragStatus = useLatest((st: { type: "idle" | "dragging" }) => report(st.type));
   const state = useMemo<VState>(() => ({ inputs, axes }), [inputs, axes]);
   const label = `Standard cost variances, ${name}`;
   const table = <ScreenReaderTable name={name} figures={figures} />;
@@ -998,10 +1009,8 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(next) => {
-              if (next.inputs !== inputs) onChange?.(next.inputs);
-            }}
-            onDragStatus={(st) => report(st.type)}
+            onDropState={dropped}
+            onDragStatus={dragStatus}
           />
           {table}
           {controls && (

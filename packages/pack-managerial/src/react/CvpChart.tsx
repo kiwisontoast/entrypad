@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -418,10 +419,10 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
-  onRenderState: (() => void) | undefined,
+  onRender: { current: (() => void) | undefined },
 ): Draggable<CState> {
   return ({ state, d, draggedId }) => {
-    onRenderState?.();
+    onRender.current?.();
     const { inputs, axis, mode } = state;
     const several = !inputs.single;
     const g = geometry(maxWidth, several);
@@ -1033,10 +1034,19 @@ export function CvpChart(props: CvpChartProps) {
     },
   };
 
+  // Drawings are counted through a ref, so a new counting function never redraws the visual.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, props.onRenderState),
-    [maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, props.onRenderState],
+    () => makeDraggable(maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable, onRender),
+    [maxWidth, name, opts, findings, theme, staticPartsAsComponents, editable],
   );
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const droppedState = useLatest((s: CState) => {
+    dropped.current = s;
+    if (meaning(s.inputs) !== key) onChange?.(s.inputs);
+  });
+  const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
   const g = geometry(maxWidth, !inputs.single);
   const label = `Cost-volume-profit, ${name}`;
   // The drawing's height depends on the panel and the product table; draw once to measure it the same way the draggable does.
@@ -1071,11 +1081,8 @@ export function CvpChart(props: CvpChartProps) {
             state={state}
             width={g.width}
             height={height}
-            onDropState={(s) => {
-              dropped.current = s;
-              if (meaning(s.inputs) !== key) onChange?.(s.inputs);
-            }}
-            onDragStatus={(s) => report(s.type)}
+            onDropState={droppedState}
+            onDragStatus={dragStatus}
           />
           <ScreenReaderTables name={name} inputs={inputs} f={figures} opts={opts} />
         </div>

@@ -13,6 +13,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useHighlight,
+  useLatest,
   VisualShell,
 } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
@@ -166,8 +167,18 @@ function dragActual(d: DragSpecBuilder<FState>, state: FState, perUnit: number, 
   });
 }
 
-function makeDraggable(maxWidth: number, name: string, settings: BudgetSettings, findings: readonly Diagnostic[], theme: Theme, frames: boolean, editable: boolean): Draggable<FState> {
+function makeDraggable(
+  maxWidth: number,
+  name: string,
+  settings: BudgetSettings,
+  findings: readonly Diagnostic[],
+  theme: Theme,
+  frames: boolean,
+  editable: boolean,
+  onRender: { current: (() => void) | undefined },
+): Draggable<FState> {
   return ({ state, d, draggedId }) => {
+    onRender.current?.();
     const { inputs, span } = state;
     const budget = flexibleBudget(inputs, settings, name);
     const g = geometry(maxWidth, budget);
@@ -378,7 +389,18 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
     }),
   };
 
-  const draggable = useMemo(() => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable), [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable]);
+  // Drawings are counted through a ref, so a new counting function never redraws the visual.
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
+  const draggable = useMemo(
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable],
+  );
+  // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
+  const dropped = useLatest((next: FState) => {
+    if (next.inputs !== inputs) onChange?.(next.inputs);
+  });
+  const dragStatus = useLatest((st: { type: "idle" | "dragging" }) => report(st.type));
   const state = useMemo<FState>(() => ({ inputs, span }), [inputs, span]);
   const label = `Flexible budget, ${name}`;
 
@@ -395,10 +417,8 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
             state={state}
             width={g.width}
             height={g.height}
-            onDropState={(next) => {
-              if (next.inputs !== inputs) onChange?.(next.inputs);
-            }}
-            onDragStatus={(st) => report(st.type)}
+            onDropState={dropped}
+            onDragStatus={dragStatus}
           />
           <div style={SR_ONLY}>
             {tables.map((t) => (
