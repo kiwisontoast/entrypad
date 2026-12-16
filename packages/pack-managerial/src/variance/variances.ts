@@ -1,11 +1,10 @@
 /**
  * Standard costs and variances: the standard cost card and, for a period
- * with an output, every variance of a `standard-cost` block (section 8 of
- * the Phase 5 plan, decisions 140 to 144).
+ * with an output, every variance of a `standard-cost` block.
  *
  * Every variance is worked out exactly, as cost less standard, so a
  * positive variance is unfavorable. What is shown follows the postings of
- * the standard cost entries (decision 340):
+ * the standard cost entries:
  *
  * - Each figure that is posted is rounded once, half up, to the cent: the
  *   actual cost (what was paid, or the materials used at actual cost), the

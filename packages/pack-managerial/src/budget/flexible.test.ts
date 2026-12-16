@@ -94,7 +94,7 @@ describe("working a flexible budget out", () => {
   });
 });
 
-describe("the auditor's findings", () => {
+describe("edge cases", () => {
   const work = (text: string) => {
     const r = read(text);
     expect(r.diagnostics).toEqual([]);
@@ -102,7 +102,7 @@ describe("the auditor's findings", () => {
     return flexibleBudget(model.data, budgetSettings(r.resolved), model.name);
   };
 
-  it("never moves a written fixed cost to make a column foot (C1)", () => {
+  it("never moves a written fixed cost to make a column foot", () => {
     const f = work(block("levels 9,000 9,001", "revenue 70 per unit", 'cost "Materials" 37.50 per unit', 'cost "Rent" fixed 300,000', 'cost "Lease" fixed 80'));
     for (const c of f.levels) {
       expect([c.figures["fixed.1"], c.figures["fixed.2"]]).toEqual([30_000_000, 8_000]);
@@ -113,7 +113,7 @@ describe("the auditor's findings", () => {
     expect(f.levels[1]!.figures).toMatchObject({ revenue: 63_007_000, "variable.0": 33_753_800, contributionMargin: 29_253_200, operatingIncome: -754_800 });
   });
 
-  it("keeps a mixed cost on one row of the performance report, so it can take an actual (M5)", () => {
+  it("keeps a mixed cost on one row of the performance report, so it can take an actual", () => {
     const f = work(block("levels 100", "revenue 5 per unit", 'cost "Power" 0.10 per unit fixed 100', "planned 100", "actual 110 revenue 560", 'actual "Power" 112'));
     // The levels still split it between the variable and the fixed costs.
     expect(f.rows.map((r) => r.id)).toContain("fixed.0");

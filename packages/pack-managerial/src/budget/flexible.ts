@@ -1,11 +1,11 @@
 /**
- * Flexible budgets (decision 135): revenue and costs at any level of
+ * Flexible budgets: revenue and costs at any level of
  * activity, in contribution format, and the performance report that sets
  * the planning budget, the flexible budget at the actual activity and the
  * actual results side by side, with activity variances (flexible less
  * planning) and revenue and spending variances (actual less flexible).
  *
- * Each column is worked out exactly and foots as rule 3 of the plan says:
+ * Each column is worked out exactly and footed:
  * contribution margin and operating income are each rounded once, and the
  * lines are footed to them by largest remainder. Variances are the
  * differences of the figures as shown, so the report adds across too.

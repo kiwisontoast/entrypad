@@ -15,7 +15,7 @@ export interface FlexibleCost {
 }
 
 /**
- * What a `flexible-budget` block says (decision 135): revenue and cost
+ * What a `flexible-budget` block says: revenue and cost
  * formulas, the activity levels to show, and optionally the planned and
  * actual activity with actual amounts, for a performance report.
  */

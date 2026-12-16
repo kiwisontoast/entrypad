@@ -1,8 +1,7 @@
 /**
- * Rounding and footing for the managerial pack (decision 122 of the
- * Phase 5 plan): every figure is exact until it is shown, rounded once,
- * half up, to the cent or to the whole dollar, and figures shown together
- * add up as printed.
+ * Rounding and footing for the managerial pack: every figure is exact
+ * until it is shown, rounded once, half up, to the cent or to the whole
+ * dollar, and figures shown together add up as printed.
  *
  * Money is exact fractions of cents going in and integer cents coming out,
  * as in the finance pack. Rounding to whole dollars gives whole multiples of
@@ -11,7 +10,7 @@
 import { compare, footCents, fraction, mul, roundHalfUp, sum, ZERO } from "./exact.js";
 import type { Fraction } from "./exact.js";
 
-/** What a figure is rounded to: the cent, or the whole dollar (budgets, decision 134). */
+/** What a figure is rounded to: the cent, or the whole dollar (budgets, unless `budget.decimals` is 2). */
 export type Unit = "cent" | "dollar";
 
 const HUNDREDTH = fraction(1n, 100n);
@@ -64,9 +63,9 @@ export interface FootedGrid {
  * such as the lines of a budget schedule (rows) by period (columns):
  *
  * - each column's total is its exact sum rounded once, and its cells are
- *   footed to it (rule 3 of the plan's rounding section);
+ *   footed to it;
  * - the total column is the sum of each row's footed cells, never rounded
- *   on its own, so rows and columns both add as printed (rule 4).
+ *   on its own, so rows and columns both add as printed.
  *
  * A row that is subtracted (less depreciation, say) is a negative part.
  * Every row must have the same number of columns.

@@ -59,7 +59,7 @@ describe("the budget keyword", () => {
 });
 
 describe("reading a budget's lines", () => {
-  it("reads every line of the plan's example", () => {
+  it("reads every line of a full example", () => {
     const text = budget(
       "finished-goods ending 20% of next sales opening 200 cost 7,000",
       'material "Steel" 4 lb per unit at $2.5 ending 10% of next needs opening 440 closing 460',
@@ -155,8 +155,8 @@ describe("reading a budget's lines", () => {
   }
 });
 
-describe("the auditor's findings", () => {
-  it("refuses a line of credit rate a period can't carry (C2)", () => {
+describe("edge cases", () => {
+  it("refuses a line of credit rate a period can't carry", () => {
     for (const rate of ["400%", "500%"]) {
       expect(problems(budget(`borrow ${rate} multiple 1,000`))).toEqual([
         ["invalid-amount", "A line of credit's rate must be below 400% a year in a budget by quarter, so that a quarter's interest is less than what is borrowed", rate],
@@ -169,7 +169,7 @@ describe("the auditor's findings", () => {
     expect(problems(budget("borrow 399.99% multiple 1,000"))).toEqual([]);
   });
 
-  it("warns that cash ends below zero when a borrow line has no minimum to draw it (M2)", () => {
+  it("warns that cash ends below zero when a borrow line has no minimum to draw it", () => {
     expect(findings(budget("capex 0 200,000 0", "borrow 12% multiple 1,000"))).toEqual([
       [
         "budget-below-minimum",
@@ -180,7 +180,7 @@ describe("the auditor's findings", () => {
     ]);
   });
 
-  it("finds the largest repayment in multiples without counting down one multiple at a time (L3)", () => {
+  it("finds the largest repayment in multiples without counting down one multiple at a time", () => {
     // A $400 million balance repaid in $1 multiples from $300 million of room: counting down would take nearly nine million steps.
     const credit = lineOfCredit({ rate: 1200, multiple: 100, periods: 4, minimum: 0, convention: "with-repayment", repayInMultiples: true, unit: "dollar", opening: 40_000_000_000 });
     // 29,126,213,600 cents costs 873,786,408 of interest, 873,786,400 to the dollar: 30,000,000,000 in all, exactly the room; a dollar more doesn't fit.

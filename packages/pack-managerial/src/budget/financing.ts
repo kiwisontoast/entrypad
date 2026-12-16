@@ -1,5 +1,5 @@
 /**
- * The line of credit in a cash budget (decision 133): drawn at the start of
+ * The line of credit in a cash budget: drawn at the start of
  * a period, in multiples, just enough to end the period at or above the
  * minimum cash balance; repaid at the end of a period from cash above the
  * minimum, oldest borrowing first, never in the period it was drawn.

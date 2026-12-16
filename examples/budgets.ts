@@ -18,16 +18,15 @@
  *   process and finished goods into cost of goods sold, and the ledger
  *   must balance before any figure is written.
  *
- * What can't differ is the plan's rounding (decision 122): each figure is
+ * What can't differ is the pack's rounding rule: each figure is
  * rounded once, half up, to the budget's unit; a schedule's columns are
  * footed by largest remainder and its year column is the sum of the
  * footed figures; rounded figures are carried forward. That is coded here
- * on its own, from the plan's words.
+ * on its own, from the rule's words.
  *
- * Cases 1 to 3 are the plan's (section 10), worked there by hand; case 4
- * is a monthly budget whose figures exist only here. The flexible budgets,
- * below, are the plan's golden and a second whose columns have to be
- * footed.
+ * Cases 1 to 3 were also worked by hand; case 4 is a monthly budget whose
+ * figures exist only here. The flexible budgets, below, are a golden also
+ * worked by hand and a second whose columns have to be footed.
  *
  * To cross-check a case in a spreadsheet, round with ROUND(x, 0) (or 2) at
  * each schedule figure and carry the rounded figure; where a column has
@@ -85,7 +84,7 @@ function roundUnit(x: Q, unit: bigint): bigint {
 }
 
 /**
- * Largest remainder, written from the plan's words: round each part, then
+ * Largest remainder, written out again here: round each part, then
  * move a unit at a time on the parts whose rounding went furthest the other
  * way, the larger part first on a tie, then the earlier.
  */
@@ -190,7 +189,7 @@ export interface BudgetOptions {
 
 const DEFAULTS: BudgetOptions = { decimals: 0, costing: "absorption", interest: "each-period", wholeUnits: true, repayInMultiples: true };
 
-/** The plan's case 1, Hilltop Trainers 2027 (section 6). */
+/** Case 1, Hilltop Trainers 2027, by quarter. */
 const HILLTOP: BudgetSpec = {
   name: "Hilltop Trainers 2027",
   year: 2027,
@@ -211,7 +210,7 @@ const HILLTOP: BudgetSpec = {
   capex: ["0", "70,000", "0", "0"],
   dividends: ["0", "0", "0", "10,000"],
   tax: "25%",
-  note: "The plan's master budget: by quarter, absorption costing, interest paid each quarter.",
+  note: "A master budget by quarter, with absorption costing and interest paid each quarter.",
 };
 
 /**
@@ -776,7 +775,7 @@ export interface FlexibleSpec {
   note: string;
 }
 
-/** The plan's flexible budget golden, with its performance report. */
+/** The flexible budget golden, worked by hand, with its performance report. */
 const ASSEMBLY: FlexibleSpec = {
   name: "Hilltop assembly, March 2027",
   levels: [9000, 10000, 11000],
@@ -791,7 +790,7 @@ const ASSEMBLY: FlexibleSpec = {
   ],
   planned: 10000,
   actual: { units: 10400, revenue: "724,880" },
-  note: "The plan's flexible budget: three activity levels and a performance report at 10,400 units.",
+  note: "A flexible budget at three activity levels, with a performance report at 10,400 units.",
 };
 
 /**
@@ -908,6 +907,6 @@ export interface BudgetSample {
 export function budgetSamples(): BudgetSample[] {
   const specs = [HILLTOP, MONTHLY];
   const flexible = [ASSEMBLY, PACKING];
-  const text = `# Master and flexible budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for the plan's cases 2 and 3.\n\n${[...specs.map(budgetShorthand), ...flexible.map(flexibleShorthand)].join("\n\n")}\n`;
+  const text = `# Master and flexible budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for cases 2 and 3.\n\n${[...specs.map(budgetShorthand), ...flexible.map(flexibleShorthand)].join("\n\n")}\n`;
   return [{ slug: "budgets", text, expected: { budgets: CASES.map(workBudget), flexible: flexible.map((f) => workFlexible(f)) } }];
 }

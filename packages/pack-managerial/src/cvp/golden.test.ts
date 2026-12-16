@@ -98,7 +98,7 @@ describe("the cost-volume-profit goldens in examples/cvp.entrypad and cvp-sales-
   }
 });
 
-describe("the goldens against the plan's hand-worked figures (section 10)", () => {
+describe("the goldens against figures worked by hand", () => {
   const byName = (name: string) => golden.cases.find((c) => c.name === name)!;
 
   it("Ridgeline Snowshoes: one product with an after-tax target", () => {
@@ -111,9 +111,9 @@ describe("the goldens against the plan's hand-worked figures (section 10)", () =
     expect(c.findings).toEqual([]);
   });
 
-  // The plan worked each product's units as its own share rounded up (8,490, 6,368 and 2,123, 16,981 in all,
-  // and a margin of safety of 3,819 units). The review found that can fall short of break-even when a product
-  // of the mix sells at a loss, so units are now the composite units rounded up times each weight (decision 351).
+  // Each product's units as its own share rounded up (8,490, 6,368 and 2,123, 16,981 in all, and a margin of
+  // safety of 3,819 units) can fall short of break-even when a product of the mix sells at a loss, so units are
+  // the composite units rounded up times each weight.
   it("Fernwood Candles: a units mix whose break-even sales foot with a tie", () => {
     const c = byName("Fernwood Candles");
     expect([c.composite, c.marginRatio, c.breakEven.composite]).toEqual([{ price: "153.00", margin: "85.75" }, "56.05%", "2,123"]);

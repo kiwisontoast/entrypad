@@ -379,7 +379,7 @@ describe("show cvp", () => {
 });
 
 describe("the cvp settings", () => {
-  it("default as the plan proposes", () => {
+  it("default as documented", () => {
     expect(cvpSettings(defaultSettings())).toEqual({
       unitRounding: "up",
       mixBasis: "units",
@@ -413,8 +413,8 @@ describe("the cvp settings", () => {
   });
 });
 
-describe("findings from the independent review of the cvp block", () => {
-  it("C3: reports figures too large to show as cvp-too-large, and never throws", () => {
+describe("edge cases of the cvp block", () => {
+  it("reports figures too large to show as cvp-too-large, and never throws", () => {
     const text = 'cvp "Huge"\n  price 10\n  variable-cost 9.9999\n  fixed-costs 999,999,999\n  sales 10 units\n';
     const r = read(text);
     expect(r.diagnostics).toEqual([]);
@@ -426,7 +426,7 @@ describe("findings from the independent review of the cvp block", () => {
     expect(text.slice(d.target.source!.from, d.target.source!.to)).toBe('cvp "Huge"');
   });
 
-  it("C3: still reports what can be worked out beside what is too large", () => {
+  it("still reports what can be worked out beside what is too large", () => {
     // Break-even sales are past 2^53 cents; the statement at ten units is not.
     const { f } = { f: cvpFigures(blocks(read('cvp "Huge"\n  price 10\n  variable-cost 9.9999\n  fixed-costs 999,999,999\n  sales 10 units\n'))[0]!.data) };
     expect(f.breakEven).toBeUndefined();
@@ -434,13 +434,13 @@ describe("findings from the independent review of the cvp block", () => {
     expect(f.level!.statement.sales).toBe(10_000);
   });
 
-  it("L1: foots the margin of safety in dollars as printed, sales shown less break-even sales shown", () => {
+  it("foots the margin of safety in dollars as printed, sales shown less break-even sales shown", () => {
     const { f } = one('cvp "Foot"\n  price 3\n  variable-cost 1\n  fixed-costs 1,000.01\n  sales 2,000\n');
     expect([f.level!.statement.sales, f.breakEven!.sales]).toEqual([200_000, 150_002]);
     expect(f.marginOfSafety!.dollars).toBe(49_998);
   });
 
-  it("L2: shows units-mix break-even units that break even, as composite units rounded up times each weight", () => {
+  it("shows units-mix break-even units that break even, as composite units rounded up times each weight", () => {
     const { f } = one('cvp "Mixed"\n  product "X" price 10 variable-cost 110 mix 1\n  product "Y" price 60.50 variable-cost 10 mix 2\n  fixed-costs 1,000.40\n');
     expect(f.breakEven!.products.map((p) => formatQuantity(p.units))).toEqual(["1,001", "2,002"]);
     expect(formatQuantity(f.breakEven!.units)).toBe("3,003");
@@ -448,7 +448,7 @@ describe("findings from the independent review of the cvp block", () => {
     expect(margin).toBeGreaterThanOrEqual(100_040);
   });
 
-  it("L2: the units shown reach break-even and the target for any units mix", () => {
+  it("the units shown reach break-even and the target for any units mix", () => {
     let seed = 11;
     const next = (n: number) => ((seed = (seed * 48_271) % 2_147_483_647), seed % n);
     for (let i = 0; i < 200; i++) {
@@ -469,7 +469,7 @@ describe("findings from the independent review of the cvp block", () => {
     }
   });
 
-  it("L5: rounds a rewritten mix percentage rather than cutting it off", () => {
+  it("rounds a rewritten mix percentage rather than cutting it off", () => {
     expect(writeMix(fraction(2, 3), "60%")).toBe("66.67%");
     expect(writeMix(fraction(1, 3), "40%")).toBe("33.33%");
     expect(writeMix(fraction(5, 9), "50%")).toBe("55.56%");

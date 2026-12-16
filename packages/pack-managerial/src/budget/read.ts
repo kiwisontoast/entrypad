@@ -4,7 +4,7 @@ import { parsePercent } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { parseQuantity, parseUnitAmount, parseWhole } from "../quantity.js";
 
-/** A master budget runs for one calendar year by quarter or by month (decision 129). */
+/** A master budget runs for one calendar year by quarter or by month. */
 export type BudgetGrain = "quarter" | "month";
 
 /** One direct material in a `budget` block. */
@@ -198,7 +198,7 @@ const FORMS: Record<string, string> = {
 };
 const LINE_WORDS = Object.keys(FORMS);
 
-/** Reads a `budget` block: the master budget (decisions 129 to 134). */
+/** Reads a `budget` block: the master budget. */
 export const budgetReader: BlockReader = {
   keyword: "budget",
   // So that a posting such as `Budget Reserve 1,000` at the first column stays a posting.

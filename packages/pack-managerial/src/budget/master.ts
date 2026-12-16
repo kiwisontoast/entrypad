@@ -1,5 +1,5 @@
 /**
- * The master budget (section 6 of the Phase 5 plan): the operating
+ * The master budget: the operating
  * schedules by period, the cash budget with its line of credit, and the
  * year's budgeted income statement and balance sheet.
  *
@@ -7,7 +7,7 @@
  * and rounded once per figure to the budget's unit (whole dollars unless
  * `budget.decimals` is 2); a schedule with several lines is footed both
  * ways with `footGrid`, and every rounded figure is carried into the
- * schedules it feeds (decision 122), so each schedule adds up as printed and
+ * schedules it feeds, so each schedule adds up as printed and
  * the balance sheet balances to the unit.
  */
 import { add, cents, div, fraction, mul, ONE, rate, sub, sum, ZERO } from "../exact.js";

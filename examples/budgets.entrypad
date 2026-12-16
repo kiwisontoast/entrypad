@@ -1,6 +1,6 @@
-# Master and flexible budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for the plan's cases 2 and 3.
+# Master and flexible budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for cases 2 and 3.
 
-# The plan's master budget: by quarter, absorption costing, interest paid each quarter.
+# A master budget by quarter, with absorption costing and interest paid each quarter.
 budget "Hilltop Trainers 2027" 2027 by quarter
   sales 1,000 1,200 1,800 1,400 next 1,100
   price 80
@@ -40,7 +40,7 @@ budget "Hilltop Trainers 2028" 2028 by month
   tax 21%
 show budget
 
-# The plan's flexible budget: three activity levels and a performance report at 10,400 units.
+# A flexible budget at three activity levels, with a performance report at 10,400 units.
 flexible-budget "Hilltop assembly, March 2027"
   levels 9,000 10,000 11,000
   revenue 70 per unit

@@ -1,5 +1,5 @@
 /**
- * Reads a `cvp` block (section 5 of the Phase 5 plan):
+ * Reads a `cvp` block:
  *
  *     cvp "Ridgeline Snowshoes"
  *       price 120

@@ -1,6 +1,6 @@
 /**
- * The standard cost journal entries a `standard-cost` block implies
- * (decision 144): a view worked out from the variances, not checked against
+ * The standard cost journal entries a `standard-cost` block implies: a
+ * view worked out from the variances, not checked against
  * the book. Materials go into Raw Materials at standard (or at actual cost
  * with the price variance at use), Work in Process is charged the standard
  * cost allowed for the output, each variance goes to its own account

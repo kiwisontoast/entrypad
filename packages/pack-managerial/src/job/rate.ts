@@ -1,8 +1,7 @@
 /**
- * The `overhead-rate` block: the plant-wide predetermined overhead rate
- * (decision 137), written directly or as estimated overhead over an
- * estimated base, with optional lines naming the accounts the implied
- * entries use (decision 139):
+ * The `overhead-rate` block: the plant-wide predetermined overhead rate,
+ * written directly or as estimated overhead over an estimated base, with
+ * optional lines naming the accounts the implied entries use:
  *
  *     overhead-rate "Plant, 2027" estimated 480,000 over 16,000 labor-hours
  *     overhead-rate "Shop" 33.50 per machine-hour

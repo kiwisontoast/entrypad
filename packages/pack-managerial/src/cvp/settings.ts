@@ -6,15 +6,15 @@ import type { MixBasis } from "./read.js";
 
 const GROUP = "Cost-volume-profit";
 
-/** How break-even and target units are shown (decision 124). */
+/** How break-even and target units are shown. */
 export type UnitRounding = "up" | "nearest" | "exact";
-/** Which chart `show cvp` draws first (decision 128). */
+/** Which chart `show cvp` draws first. */
 export type CvpChartKind = "cost-volume-profit" | "profit-volume";
 
 const choices = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
 
 /**
- * The cost-volume-profit settings (section 5 of the Phase 5 plan). The drag
+ * The cost-volume-profit settings. The drag
  * steps are written as a set line spells them: `set cvp.priceStep 0.25`,
  * `set cvp.fixedStep 5,000`, `set cvp.unitStep 100`.
  */

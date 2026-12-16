@@ -1,10 +1,10 @@
 /**
- * Cost-volume-profit figures for a `cvp` block, worked out exactly (section
- * 5 of the Phase 5 plan): prices and costs are exact fractions of cents,
+ * Cost-volume-profit figures for a `cvp` block, worked out exactly: prices
+ * and costs are exact fractions of cents,
  * every break-even, target and statement figure is an exact fraction, and
  * each is rounded once when shown. Floating point decides nothing.
  *
- * Notation as in the plan: p price, v variable cost per unit, F fixed costs,
+ * Notation: p price, v variable cost per unit, F fixed costs,
  * t tax rate. For several products, w_i are the mix weights; with the units
  * basis they make a composite unit (price P, contribution margin C), and
  * with the sales basis their shares s_i weight each product's contribution
@@ -148,7 +148,7 @@ function ceil(q: Fraction): bigint {
 }
 
 /**
- * Units as shown (decision 124): the first whole unit at or past the exact
+ * Units as shown: the first whole unit at or past the exact
  * figure (`up`), the nearest whole unit, half up (`nearest`), or the figure
  * to two decimal places, half up (`exact`).
  */
@@ -374,7 +374,7 @@ export function cvpFigures(inputs: CvpInputs, settings?: EntrypadSettings | CvpS
     out.breakEven = part("break-even", () => pointFor(mix, fixed, rounding));
     if (inputs.target) {
       const afterTax = inputs.target.afterTax;
-      // T = A / (1 - t) for an after-tax target (decision 126).
+      // T = A / (1 - t) for an after-tax target.
       const beforeTax = afterTax ? div(toFraction(inputs.target.cents), sub(ONE, rate(inputs.tax ?? 0))) : toFraction(inputs.target.cents);
       out.target = part("target", () => ({ ...pointFor(mix, add(fixed, beforeTax), rounding), beforeTax, beforeTaxShown: roundTo(beforeTax, "cent"), afterTax }));
     }
@@ -398,7 +398,7 @@ export function cvpFigures(inputs: CvpInputs, settings?: EntrypadSettings | CvpS
 }
 
 /**
- * The chart's width in units (section 5, "Chart data"): the capacity when
+ * The chart's width in units: the capacity when
  * the block gives one; otherwise the larger of 1.5 times break-even units
  * and 1.2 times sales units, rounded up to 1, 2 or 5 times a power of ten.
  * With neither, 1,000 units.

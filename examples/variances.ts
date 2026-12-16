@@ -20,8 +20,7 @@
  * footing by largest remainder (on a tie, the larger part, then the
  * earlier), written out again here.
  *
- * Each case carries what it exercises; the plan's section 10 works case 1
- * by hand, and the owner cross-checks one case in a spreadsheet.
+ * Each case carries what it exercises; case 1 was also worked by hand.
  */
 
 import { writeFileSync } from "node:fs";

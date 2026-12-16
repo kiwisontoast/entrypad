@@ -2,11 +2,11 @@
  * Job cost sheets worked out from the `job` blocks and the overhead rate:
  * applied overhead on each line, each job's cost and status at any date,
  * the control totals the book's accounts are checked against, under- or
- * overapplied overhead and its disposal (section 7 of the Phase 5 plan).
+ * overapplied overhead and its disposal.
  *
  * Applied overhead is worked out on each line from the exact rate and
- * rounded once, half up, to the cent there, since each is a posting
- * (decisions 122 and 137); every total is a sum of postings, so it is exact
+ * rounded once, half up, to the cent there, since each is a posting;
+ * every total is a sum of postings, so it is exact
  * in cents. A prorated disposal is footed to its amount by largest
  * remainder (`footTo`).
  */
@@ -183,14 +183,14 @@ export function controlTotals(sheets: readonly JobSheet[], date: string): Contro
 }
 
 /**
- * Where under- or overapplied overhead goes (decision 138): all of it to
+ * Where under- or overapplied overhead goes: all of it to
  * cost of goods sold, or prorated among the three accounts. On the
  * applied-overhead basis, each job's overhead applied during the period
  * weighs in the account it ends the period in; on the ending-balances
  * basis, the three ending balances weigh. Each share is the amount times
  * its weight over the sum of the weights, footed to the amount by largest
  * remainder. With nothing to weigh, the whole amount goes to cost of goods
- * sold (proposed decision 285).
+ * sold.
  */
 export function disposeOf(amount: number, sheets: readonly JobSheet[], end: string, method: DisposalMethod, basis: ProrateBasis): OverheadDisposal {
   const none = { workInProcess: 0, finishedGoods: 0, costOfGoodsSold: 0 };

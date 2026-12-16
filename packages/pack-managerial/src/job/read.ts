@@ -1,6 +1,6 @@
 /**
  * The `job` block: one job cost sheet, the subsidiary record behind the
- * book's Work in Process and Finished Goods (decision 136).
+ * book's Work in Process and Finished Goods.
  *
  *     job "J-301" "Kitchen, Alder Street"
  *       Mar 3   materials 8,000
@@ -11,11 +11,11 @@
  * Each body line starts with its date, read as entry dates are (date.ts).
  * Lines are in date order. Cost lines (materials, labor, machine-hours) come
  * before `finished`, and `finished` before `sold`. A job is sold only after
- * it is finished (proposed decision 281). With a book period, an `opening`
+ * it is finished. With a book period, an `opening`
  * line is dated at or before its start and every other line inside it
- * (proposed decision 282), except that a job finished in an earlier period
+ * except that a job finished in an earlier period
  * and not yet sold has an `opening` line and then a `finished` line dated
- * before the period, so it opens in Finished Goods (proposed decision 331):
+ * before the period, so it opens in Finished Goods:
  *
  *     job "S-10"
  *       Mar 31  opening materials 1,500 labor 1,000 overhead 1,500

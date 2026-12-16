@@ -254,7 +254,7 @@ describe("the variance checks", () => {
 });
 
 describe("the standard cost entries", () => {
-  it("post overhead applied rounded once, so Work in Process is charged the standard cost of the output (the auditor's case)", () => {
+  it("post overhead applied rounded once, so Work in Process is charged the standard cost of the output", () => {
     const { figures } = read(
       lines(
         'standard-cost "Lakeview Pottery, mugs" output 5,830',

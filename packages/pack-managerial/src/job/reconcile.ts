@@ -1,21 +1,18 @@
 /**
- * The checks that reconcile the book with the job cost sheets (section 7 of
- * the Phase 5 plan, "Reconciliation with the book"), and the checks on the
- * overhead left at the end of the period.
+ * The checks that reconcile the book with the job cost sheets, and the
+ * checks on the overhead left at the end of the period.
  *
  * They run once per file, on its overhead-rate block, so they see the book
  * and every job. Work in Process, Finished Goods and the overhead applied
- * are reconciled as a subsidiary ledger is, at the period end (proposed
- * decision 330, which supersedes the plan's rule of reporting the first
- * date that differs): a book that posts its job costs in month-end summaries
+ * are reconciled as a subsidiary ledger is, at the period end rather than
+ * on the first date that differs: a book that posts its job costs in month-end summaries
  * agrees there and draws nothing. When the end differs, the finding sits on
  * the checkpoint (the opening, a date with a job line, or the last day)
  * from which the difference stays what it is at the end, so one missing
  * entry gives one squiggle, on the date it was missed. A fix adds that
  * date's implied entries for the account when the book has none posting to
- * it that day (for applied overhead, none crediting it): proposed decision
- * 287. Nothing is compared while a job or the rate has a line that can't be
- * read, or when the book has no entries (proposed decision 283).
+ * it that day (for applied overhead, none crediting it). Nothing is compared while a job or the rate has a line that can't be
+ * read, or when the book has no entries.
  */
 import { formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, EntrypadSettings, Model, ModelSubject, Rule, RuleFinding, SourceRange } from "@entrypad/core";
@@ -80,8 +77,7 @@ interface Point {
 }
 
 /**
- * Where a control account and its jobs part company (proposed decision
- * 330). They are reconciled at the period end: when the book agrees with
+ * Where a control account and its jobs part company. They are reconciled at the period end: when the book agrees with
  * the jobs there, nothing is reported, however the book spread its entries
  * over the period. When it doesn't, the finding goes on the earliest
  * checkpoint from which the difference is the end's difference at every
@@ -233,7 +229,7 @@ function reconcile({ model, book, models }: ModelSubject, settings: EntrypadSett
     }
   }
 
-  // The overhead left at the end, unless the applied overhead itself doesn't reconcile (proposed decision 286).
+  // The overhead left at the end, unless the applied overhead itself doesn't reconcile.
   const s = jobSettings(settings);
   const left = balanceAt(book, accounts.overhead, costs.end);
   if (left !== 0 && !out["job-applied-mismatch"].length) {
@@ -297,8 +293,7 @@ const noRate: Rule<ModelSubject> = {
 
 /**
  * `job-no-hours`: a labor line without hours under a rate per labor hour
- * applies no overhead, as section 7 has it, which is rarely what was meant
- * (proposed decision 333). A hint on the line.
+ * applies no overhead, which is rarely what was meant. A hint on the line.
  */
 const noHours: Rule<ModelSubject> = {
   code: "job-no-hours",

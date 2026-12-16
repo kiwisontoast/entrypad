@@ -29,7 +29,7 @@ export function writeJobDate(iso: string, period: Book["period"], settings: Entr
 }
 
 /**
- * The date a job moved on by the visual takes (proposed decision 288): the
+ * The date a job moved on by the visual takes: the
  * book's latest entry date, or, in a book without entries, its period's
  * last day; never before the job's own last line, so its lines stay in
  * date order, and never outside the period.
@@ -59,8 +59,8 @@ export function moveJob(job: JobInputs, stage: JobStatus, date: string): JobInpu
  * The rate moved by a number of steps (`job.rateStep` cents an hour, or
  * `job.percentStep` of labor cost), never below zero. A rate written as
  * estimated overhead over an estimated base keeps its base: the estimated
- * overhead moves by the step times the base, rounded to the cent (proposed
- * decision 289). Undefined when the rate can't move that way.
+ * overhead moves by the step times the base, rounded to the cent.
+ * Undefined when the rate can't move that way.
  */
 export function nudgeRate(rate: OverheadRateInputs, steps: number, s: Pick<JobSettings, "rateStep" | "percentStep">): OverheadRateInputs | undefined {
   // The step in the rate's own terms: cents per hour, or a share of labor cost.

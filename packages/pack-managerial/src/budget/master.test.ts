@@ -12,7 +12,7 @@ import { budgetSettings } from "./settings.js";
 registerPack(managerialPack);
 afterAll(() => unregisterPack(managerialPack.id));
 
-/** The plan's case 1: Hilltop Trainers 2027, by quarter. */
+/** Case 1: Hilltop Trainers 2027, by quarter. */
 const HILLTOP = [
   'budget "Hilltop Trainers 2027" 2027 by quarter',
   "  sales 1,000 1,200 1,800 1,400 next 1,100",
@@ -47,7 +47,7 @@ const row = (b: MasterBudget, id: string) => shownLine(budgetLines(b).get(id)!, 
 const figure = (b: MasterBudget, id: string) => b.statements.figures[id];
 const $ = (dollars: number) => Math.round(dollars * 100);
 
-describe("the master budget: the plan's case 1, Hilltop Trainers 2027", () => {
+describe("the master budget: case 1, Hilltop Trainers 2027", () => {
   const { budget: b } = work(HILLTOP);
 
   it("works out the operating schedules", () => {
@@ -114,7 +114,7 @@ describe("the master budget: the plan's case 1, Hilltop Trainers 2027", () => {
   });
 });
 
-describe("the master budget: the plan's case 2, variable costing", () => {
+describe("the master budget: case 2, variable costing", () => {
   const { budget: b } = work(HILLTOP, { "budget.costing": "variable" });
 
   it("budgets a contribution margin of 280,800 and net income of 129,240", () => {
@@ -132,7 +132,7 @@ describe("the master budget: the plan's case 2, variable costing", () => {
   });
 });
 
-describe("the master budget: the plan's case 3, interest paid with each repayment", () => {
+describe("the master budget: case 3, interest paid with each repayment", () => {
   const { budget: b } = work(HILLTOP, { "budget.interest": "with-repayment" });
 
   it("borrows 7,000 in Q2 and repays it with 420 of interest in Q3", () => {
@@ -149,8 +149,8 @@ describe("the master budget: the plan's case 3, interest paid with each repaymen
   });
 });
 
-describe("the auditor's findings", () => {
-  it("collects each period's sales to the dollar, the last instalment taking what is left (M3)", () => {
+describe("edge cases", () => {
+  it("collects each period's sales to the dollar, the last instalment taking what is left", () => {
     const { budget: b } = work(['budget "Even" 2027 by quarter', "  sales 1,001 1,000 1,000 1,000", "  price 1", "  collections 50% 50%"].join("\n"));
     expect(row(b, "collections.from.0")).toEqual(["501", "500", "0", "0", "1,001"]);
     expect(row(b, "collections.from.3")).toEqual(["0", "0", "0", "500", "500"]);

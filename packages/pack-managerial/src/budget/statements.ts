@@ -1,6 +1,6 @@
 /**
- * The budgeted income statement and balance sheet for the year (steps 12
- * and 13 of the plan's master budget). Every figure comes in already
+ * The budgeted income statement and balance sheet for the year, the last
+ * steps of the master budget. Every figure comes in already
  * rounded to the budget's unit, as the schedules carry it, and each derived
  * line is the difference of carried figures, so the statements add up as
  * printed and the balance sheet balances by construction.

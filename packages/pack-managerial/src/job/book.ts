@@ -5,9 +5,8 @@
  * the file.
  *
  * The disposal of under- or overapplied overhead is left out wherever the
- * book is compared with the jobs, since the jobs don't carry it (proposed
- * decision 284); `isDisposal` says which entry that is (proposed decision
- * 332).
+ * book is compared with the jobs, since the jobs don't carry it;
+ * `isDisposal` says which entry that is.
  */
 import { OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Entry } from "@entrypad/core";
@@ -16,8 +15,8 @@ import type { JobAccounts } from "./rate.js";
 const disposalCache = new WeakMap<Book, Map<string, Set<Entry>>>();
 
 /**
- * The entries that close or prorate under- or overapplied overhead
- * (proposed decision 332). Each posts to the overhead account and otherwise
+ * The entries that close or prorate under- or overapplied overhead.
+ * Each posts to the overhead account and otherwise
  * only to Work in Process, Finished Goods or Cost of Goods Sold, and either
  * touches Finished Goods or Cost of Goods Sold, which applying overhead
  * never does, or is dated the last day and clears the overhead account: its
