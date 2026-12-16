@@ -27,7 +27,7 @@ import { writeFileSync } from "node:fs";
 
 type Base = "labor-hours" | "machine-hours" | "units";
 
-interface CaseSpec {
+export interface CaseSpec {
   name: string;
   file: "variances.entrypad" | "variances-signed.entrypad";
   note: string;
@@ -185,7 +185,8 @@ export interface ExpectedCase {
   note: string;
 }
 
-function expectedFor(spec: CaseSpec): ExpectedCase {
+/** A block's figures, worked out here; exported so a test can check a block after a change. */
+export function expectedFor(spec: CaseSpec): ExpectedCase {
   const style = spec.settings.style;
   const Q = decimal(spec.output);
 
@@ -429,6 +430,13 @@ export function varianceShorthand(file: CaseSpec["file"]): string {
       ? "# Standard costs and variances for the managerial pack, with the default settings."
       : "# Standard costs and variances with the materials price variance at use and signed variances.\nset variance.materialsPrice use\nset variance.style signed";
   return `${head}\n\n${cases.map(shorthand).join("\n\n")}\n`;
+}
+
+/** A case by its block's name, as `expectedFor` takes it. */
+export function varianceCase(name: string): CaseSpec {
+  const c = CASES.find((x) => x.name === name);
+  if (!c) throw new Error(`No standard cost case named ${name}`);
+  return c;
 }
 
 export interface VarianceSample {

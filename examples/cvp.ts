@@ -25,7 +25,7 @@ interface ProductSpec {
   mix: string;
 }
 
-interface CvpCase {
+export interface CvpCase {
   name: string;
   /** The file it is written to, without `.entrypad`. */
   file: "cvp" | "cvp-sales-mix";
@@ -212,7 +212,8 @@ export interface ExpectedCvp {
   spreadsheet: { breakEvenUnits: string; breakEvenSales: string };
 }
 
-function expectedFor(c: CvpCase): ExpectedCvp {
+/** A block's figures, worked out here; exported so a test can check a block after a change. */
+export function expectedFor(c: CvpCase): ExpectedCvp {
   const basis: ExpectedCvp["basis"] = c.single ? "single" : c.file === "cvp-sales-mix" ? "sales" : "units";
   const products: Product[] = c.single
     ? [{ name: c.name, p: tenThousandths(c.single.price), v: tenThousandths(c.single.variableCost), w: [1n, 1n] }]
@@ -436,6 +437,13 @@ function expectedFor(c: CvpCase): ExpectedCvp {
     findings,
     spreadsheet,
   };
+}
+
+/** A case by its business's name, as `expectedFor` takes it. */
+export function cvpCase(name: string): CvpCase {
+  const c = CASES.find((x) => x.name === name);
+  if (!c) throw new Error(`No cvp case named ${name}`);
+  return c;
 }
 
 /** One case as shorthand: the block and `show cvp`. */

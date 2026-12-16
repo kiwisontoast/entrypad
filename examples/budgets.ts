@@ -903,6 +903,15 @@ export interface BudgetSample {
   expected: { budgets: ExpectedBudget[]; flexible: ExpectedFlexible[] };
 }
 
+/**
+ * Hilltop's 2027 budget with the default settings (case 1) and the assembly
+ * line's flexible budget, as `workBudget` and `workFlexible` take them, so a
+ * test can work out what they become when a value changes.
+ */
+export function hilltopCases(): { budget: BudgetCase; flexible: FlexibleSpec } {
+  return { budget: CASES[0]!, flexible: ASSEMBLY };
+}
+
 /** The master and flexible budgets with their expected figures. */
 export function budgetSamples(): BudgetSample[] {
   const specs = [HILLTOP, MONTHLY];

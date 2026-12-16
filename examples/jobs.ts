@@ -54,7 +54,7 @@ interface Other {
   cr: [string, string][];
 }
 
-interface Case {
+export interface Case {
   slug: string;
   business: string;
   year: number;
@@ -578,6 +578,16 @@ function shorthand(k: Case, implied: ExpectedEntry[]): string {
   out.push("show job-costs");
   return out.join("\n") + "\n";
 }
+
+/** A job shop by its slug, as `workJobs` takes it. */
+export function jobCase(slug: string): Case {
+  const k = CASES.find((c) => c.slug === slug);
+  if (!k) throw new Error(`No job shop ${slug}`);
+  return k;
+}
+
+/** A job shop's figures, worked out here; exported so a test can check the jobs after one of them changes. */
+export const workJobs = (k: Case): ExpectedJobCase => expectedFor(k).expected;
 
 export interface JobSample {
   slug: string;
