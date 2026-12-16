@@ -49,8 +49,11 @@ const OBLIGATION = 'obligation "Gantry" ';
 
 async function openCopperline(page: Page): Promise<void> {
   await page.goto("/editor/?example=copperline-2027");
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
+  // A phone shows one pane at a time: the visuals have a tab of their own.
+  if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
   for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("svg").first()).toBeVisible();
 }
 

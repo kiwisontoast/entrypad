@@ -66,8 +66,11 @@ const handle = (page: Page, name: string) => page.locator(`#dcf [data-entrypad-h
 
 async function openYear(page: Page): Promise<void> {
   await page.goto("/editor/?example=bakery-2026");
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
+  // A phone shows one pane at a time: the visuals have a tab of their own.
+  if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
   await expect(page.locator("#loan")).toContainText("Bank loan: loan schedule");
 }
 
