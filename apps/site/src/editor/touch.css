@@ -356,3 +356,66 @@
   height: 24px !important;
   min-height: 24px;
 }
+
+/* The entries list's month picker, as on the entry cards. */
+.entries-months {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+
+.entries-months select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.entries-months button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A dot for an entry's worst finding; its text is for screen readers. */
+.entry-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  vertical-align: middle;
+}
+
+.entry-dot[data-severity="error"] {
+  background: var(--error);
+}
+
+.entry-dot[data-severity="warning"] {
+  background: #b26a00;
+}
+
+.entry-dot[data-severity="hint"] {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--muted);
+  background: transparent;
+}
+
+.touch-head #status {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.touch-head #status.has-errors {
+  color: var(--error);
+}

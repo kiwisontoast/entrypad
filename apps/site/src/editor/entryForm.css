@@ -499,3 +499,119 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* The Problems sheet: every finding, with its fixes. */
+.problems {
+  padding: 0;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font: 16px/1.45 var(--font-text);
+  box-shadow: 0 12px 40px rgb(31 35 40 / 0.18);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.problems::backdrop {
+  background: rgb(31 35 40 / 0.28);
+}
+
+.problems[data-sheet="center"] {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  border-radius: 8px;
+}
+
+.problems[data-sheet="bottom"] {
+  width: 100%;
+  max-width: none;
+  max-height: calc(var(--visual-height, 100dvh) - 48px);
+  margin: auto 0 var(--keyboard-inset, 0px);
+  border-radius: 12px 12px 0 0;
+}
+
+.problems[data-sheet="side"] {
+  width: min(460px, 100vw);
+  max-width: none;
+  height: var(--visual-height, 100dvh);
+  max-height: none;
+  margin: var(--visual-top, 0px) 0 0 auto;
+  border-radius: 0;
+}
+
+.problems-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+
+.problems h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.problems button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.problems-empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--muted);
+}
+
+.problems-list {
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  list-style: none;
+}
+
+.problems-list li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.problems-list li[data-severity="error"] {
+  border-left-color: var(--error);
+}
+
+.problems-list li[data-severity="warning"] {
+  border-left-color: #b26a00;
+}
+
+.problems .problem-go {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+
+.problem-place {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.problem-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

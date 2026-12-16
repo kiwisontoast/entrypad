@@ -121,13 +121,17 @@ export function decimalCommaHint(text: string): string | undefined {
   return `Amounts use a period for cents. Did you mean ${m[1]}.${m[2]}?`;
 }
 
-/** The problems that keep a line from being written: no account, or an amount that can't be read. */
+/**
+ * The problems that keep a line from being written: an amount with no
+ * account, or an amount that can't be read. A row left untouched (no
+ * account and no amount) is simply left out.
+ */
 export function lineProblems(draft: Draft, settings: EntrypadSettings): Map<number, { account?: string; amount?: string }> {
   const out = new Map<number, { account?: string; amount?: string }>();
   for (const l of draft.lines) {
     const amount = readAmount(l.amount, settings);
     const p: { account?: string; amount?: string } = {};
-    if (!l.account.trim()) p.account = "Choose an account, or remove this line.";
+    if (!l.account.trim() && l.amount.trim()) p.account = "Choose an account, or remove this line.";
     if ("problem" in amount) p.amount = `${amount.problem}. Enter an amount like 1,200 or 10k, or leave it blank.`;
     if (p.account || p.amount) out.set(l.key, p);
   }

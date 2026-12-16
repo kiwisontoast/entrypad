@@ -35,6 +35,7 @@ import type { ExampleId, VisualName } from "../metrics.js";
 import { EntriesList } from "./entriesList.js";
 import { EntryForm } from "./entryForm.js";
 import type { FormRequest } from "./entryForm.js";
+import { Problems } from "./problems.js";
 import { Toast } from "./toast.js";
 import type { ToastMessage } from "./toast.js";
 import { useKeyboardInset } from "./keyboardInset.js";
@@ -341,7 +342,9 @@ function App() {
   // The entry form (entryForm.tsx) and the note it leaves after a save.
   const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(undefined);
   const [toast, setToast] = useState<ToastMessage | undefined>(undefined);
-
+  const [problems, setProblems] = useState(false);
+  // The entries list follows the month of the entry last saved.
+  const [savedMonth, setSavedMonth] = useState<string | undefined>(undefined);
   const openForm = (request: FormRequest = {}) => {
     more.setOpen(false);
     setForm({ ...request, n: Date.now() });
@@ -427,7 +430,7 @@ function App() {
   // Alt+N opens a new entry anywhere; Alt+E opens the entry under the cursor in the text (decision 110).
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {});
   shortcuts.current = (e: KeyboardEvent) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || form || importRequest) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || form || importRequest || problems) return;
     const view = viewRef.current;
     if (e.code === "KeyN") {
       e.preventDefault();
@@ -714,9 +717,9 @@ function App() {
         <h1>{book.name ?? "Untitled book"}</h1>
         {touch && (
           <div className="touch-head">
-            <span id="status" role="status" className={errors ? "has-errors" : ""}>
+            <button type="button" id="status" className={errors ? "has-errors" : ""} aria-haspopup="dialog" onClick={() => setProblems(true)}>
               {statusText}
-            </span>
+            </button>
             {more.button}
           </div>
         )}
@@ -835,7 +838,12 @@ function App() {
       <main className="workspace">
         {touch && (
           <section className="entries-pane" id="pane-entries" role="tabpanel" aria-labelledby="tab-entries">
-            <EntriesList book={book} onOpen={(entryId) => openForm({ entryId })} />
+            <EntriesList
+              book={book}
+              findings={display.showDiagnostics ? findings : []}
+              follow={savedMonth}
+              onOpen={(entryId) => openForm({ entryId })}
+            />
           </section>
         )}
         <div className="editor" ref={editorEl} {...(touch && { id: "pane-text", role: "tabpanel", "aria-labelledby": "tab-text" })} />
@@ -1046,7 +1054,8 @@ function App() {
           settings={settings}
           layout={touch}
           onClose={() => setForm(undefined)}
-          onSaved={(note) => {
+          onSaved={(note, date) => {
+            if (date) setSavedMonth(date.slice(0, 7));
             setToast({
               id: Date.now(),
               text: note,
@@ -1055,7 +1064,22 @@ function App() {
           }}
         />
       )}
-
+      {problems && viewRef.current && (
+        <Problems
+          analysis={analysis}
+          settings={settings}
+          view={viewRef.current}
+          layout={touch}
+          onClose={() => setProblems(false)}
+          onEntry={(entryId) => openForm({ entryId })}
+          onText={(from, to) => {
+            const view = viewRef.current;
+            if (!view) return;
+            setTab("text");
+            view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+          }}
+        />
+      )}
       {importRequest && viewRef.current && (
         <ImportDialog
           request={importRequest}
