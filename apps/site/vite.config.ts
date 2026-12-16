@@ -10,7 +10,7 @@ const root = import.meta.dirname;
 // tests use it; normal builds don't.
 const profile = process.env.ENTRYPAD_PROFILE === "1";
 
-// Development pages (the drag spike, the font test, the visuals page and the Markdown test) are for the team only.
+// Development pages (the drag spike, the font test, the visuals page, the Markdown test and the touch probe) are for the team only.
 // `vite dev` serves them as usual; production builds leave them out unless
 // ENTRYPAD_INTERNAL=1. The e2e build (ENTRYPAD_PROFILE=1) includes them.
 const internal = profile || process.env.ENTRYPAD_INTERNAL === "1";
@@ -50,6 +50,7 @@ export default defineConfig({
           visuals: resolve(root, "visuals/index.html"),
           dev: resolve(root, "dev/index.html"),
           markdown: resolve(root, "markdown/index.html"),
+          touchProbe: resolve(root, "touch-probe/index.html"),
         }),
       },
     },

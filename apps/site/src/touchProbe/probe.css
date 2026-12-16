@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light;
+  --ink: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --canvas: #f6f7f9;
+  --accent: #0b5cad;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 16px/1.5 var(--font-text);
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  /* Room for the key bar, which sits above the keyboard. */
+  padding: 16px 16px calc(80px + var(--keyboard-inset, 0px));
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, auto));
+  overflow-x: auto;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures dt {
+  grid-row: 1;
+  color: var(--muted);
+}
+
+.figures dd {
+  grid-row: 2;
+  margin: 0;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.field span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+input.small {
+  font-size: 14px;
+}
+
+textarea {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+
+.probe-editor {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.report [role="status"] {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.log {
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.probe-keybar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--keyboard-inset, 0px);
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+.probe-keybar button {
+  flex: 1 0 auto;
+  min-width: 44px;
+  padding: 6px 8px;
+}
