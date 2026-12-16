@@ -1,0 +1,42 @@
+book "My company" period 2026-01-01..2026-01-31
+
+Jan 1  Owner invests
+  Cash              20,000
+      Common Stock          20,000
+
+Jan 2  Pay rent
+  Rent Expense  1,500
+      Cash             1,500
+
+Jan 3  Buy an oven, part on a note   [investing]
+  Equipment          9,000
+      Cash                  4,000
+      Notes Payable         5,000
+
+Jan 5  Supplies on account
+  Equipment             800
+      Accounts Payable       800
+
+Jan 7  Cash sales
+  Cash               2,600
+      Sales Revenue         2,600
+
+Jan 10 Bill a catering client
+  Accounts Receivable  1,200
+      Sales Revenue
+
+Jan 15 Pay wages
+  Wages Expense  1,900
+      Cash              1,900
+
+Jan 20 Pay the supplier
+  Accounts Payable  500
+      Cash               500
+
+Jan 25 Collect from the catering client
+  Cash                     1,200
+      Accounts Receivable         1,200
+
+Jan 31 Supplies used   [adjusting]
+  Supplies Expense  350
+      Supplies           350
