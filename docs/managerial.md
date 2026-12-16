@@ -491,6 +491,15 @@ At the end of the period, `job-overhead-open` flags a balance left in Manufactur
 
 Two `overhead-rate` blocks in one file, or jobs with none, are flagged `job-no-rate`.
 
+### `show job-costs`
+
+`show job-costs` draws the `JobCostFlow` visual (from `@entrypad/pack-managerial/react`) at the book's last day. Raw Materials, Work in Process, Finished Goods and Cost of Goods Sold each show the jobs' total beside the book's balance, with the difference when they disagree, and each job is a card in the account it sits in, showing its cost; Enter or a click opens its cost sheet. Manufacturing Overhead is drawn as actual against applied overhead, with what is under- or overapplied and how it is disposed of.
+
+- Dragging a card from Work in Process to Finished Goods adds a `finished` line to the job, and from Finished Goods to Cost of Goods Sold a `sold` line; dragging it back removes the line. A new line is dated the book's latest entry, or the period's last day in a book with no entries, and never before the job's own last line. With a card focused, the right and left arrow keys move it a stage, and Home and End move it back to Work in Process or on to Cost of Goods Sold.
+- The handle on the applied bar changes the rate: dragging it, or the arrow keys, move it by `job.rateStep` dollars an hour or `job.percentStep` of labor cost, ten steps with Shift. A rate written as estimated overhead over an estimated base keeps its base, and the estimated overhead moves instead.
+
+Only the changed line or value is written back to the text. Screen readers get the figures as tables, and the visual fits a phone, where the columns are named WIP, Finished Goods and COGS.
+
 ## Standard costs and variances
 
 ## Settings

@@ -23,6 +23,7 @@ import "../typography.js";
 import "./visuals.css";
 import "./managerial-cvp.js";
 import "./managerial-budget.js";
+import "./managerial-job.js";
 
 /**
  * A development page for the core visuals, with the bakery sample book.

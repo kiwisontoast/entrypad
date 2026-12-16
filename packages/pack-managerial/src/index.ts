@@ -48,6 +48,7 @@ export type { BudgetStatements, StatementLine } from "./budget/statements.js";
 export { actualOverhead, bookApplied, controlBalance, isDisposal } from "./job/book.js";
 export { appliedOn, controlTotals, disposeOf, jobAt, jobCosts, jobSheet } from "./job/costs.js";
 export type { AppliedLine, ControlTotals, JobAt, JobCosts, JobSheet, JobStatus, OverheadDisposal } from "./job/costs.js";
+export { jobChanges, moveJob, nudgeRate, statusDate, writeJobDate } from "./job/edit.js";
 export { disposalEntry, jobEntries, jobEntryKinds } from "./job/entries.js";
 export type { JobEntry, JobEntryKind } from "./job/entries.js";
 export { baseUnit, defaultJobAccounts, formatRate, jobAccountKeys, overheadRateReader } from "./job/rate.js";
