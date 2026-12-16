@@ -3,9 +3,11 @@ import { defaultSettings, diagnoseModels, parse, registerPack, setSetting } from
 import type { Model } from "@entrypad/core";
 import { describe, expect, it } from "vitest";
 import { budgetSamples } from "../../../../examples/budgets.ts";
-import type { BudgetSample, ExpectedBudget } from "../../../../examples/budgets.ts";
+import type { BudgetSample, ExpectedBudget, ExpectedFlexible } from "../../../../examples/budgets.ts";
 import { managerialPack } from "../index.js";
 import { formatMoney, formatUnitAmount } from "../quantity.js";
+import { flexibleBudget } from "./flexible.js";
+import type { FlexibleInputs } from "./flexible-read.js";
 import { budgetLines, masterBudget, shownLine } from "./master.js";
 import type { UnitCost } from "./master.js";
 import type { BudgetInputs } from "./read.js";
@@ -64,5 +66,29 @@ describe("the budget goldens in examples/budgets.entrypad", () => {
       const own = diagnoseModels(r.models, r.book, r.resolved).filter((d) => d.target.source && d.target.source.from >= model.source.from && d.target.source.to <= model.source.to);
       expect(own.map((d) => d.code)).toEqual(g.findings);
     });
+  });
+});
+
+describe.each(golden.flexible.map((g) => [g.name, g] as [string, ExpectedFlexible]))("the flexible budget golden %s", (_, g) => {
+  const r = parse(text);
+  const model = r.models.find((m): m is Model<FlexibleInputs> => m.kind === "flexible-budget" && m.name === g.name)!;
+  const f = flexibleBudget(model.data, budgetSettings(r.resolved), model.name);
+  const money = (c: number | undefined) => (c === undefined ? "" : formatMoney(c, f.decimals));
+
+  it("has the same rows and the same figures at every level", () => {
+    expect(f.rows.map((row) => row.id)).toEqual(Object.keys(g.levels));
+    for (const row of f.rows) expect(f.levels.map((c) => money(c.figures[row.id])), row.id).toEqual(g.levels[row.id]);
+  });
+
+  it(g.report ? "has the same performance report" : "has no performance report", () => {
+    if (!g.report) return expect(f.report).toBeUndefined();
+    const rep = f.report!;
+    const variance = (v: { amount: number; label: string } | undefined) => (v ? `${formatMoney(v.amount, f.decimals)}${v.label ? ` ${v.label}` : ""}` : "");
+    for (const row of f.rows) {
+      expect(
+        [money(rep.planning.figures[row.id]), variance(rep.activity[row.id]), money(rep.flexible.figures[row.id]), variance(rep.spending[row.id]), money(rep.actual.figures[row.id])],
+        row.id,
+      ).toEqual(g.report[row.id]);
+    }
   });
 });

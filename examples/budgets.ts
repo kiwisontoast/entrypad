@@ -25,8 +25,9 @@
  * on its own, from the plan's words.
  *
  * Cases 1 to 3 are the plan's (section 10), worked there by hand; case 4
- * is a monthly budget whose figures exist only here. The flexible budget
- * golden is in `flexibleSamples`, below.
+ * is a monthly budget whose figures exist only here. The flexible budgets,
+ * below, are the plan's golden and a second whose columns have to be
+ * footed.
  *
  * To cross-check a case in a spreadsheet, round with ROUND(x, 0) (or 2) at
  * each schedule figure and carry the rounded figure; where a column has
@@ -744,15 +745,146 @@ export function workBudget(c: BudgetCase): ExpectedBudget {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Flexible budgets.
+
+export interface FlexibleSpec {
+  name: string;
+  levels: number[];
+  price: string;
+  /** In the order written: an amount per unit, a fixed amount, or both, and an actual amount. */
+  costs: { name: string; perUnit?: string; fixed?: string; actual?: string }[];
+  planned?: number;
+  actual?: { units: number; revenue?: string };
+  note: string;
+}
+
+/** The plan's flexible budget golden, with its performance report. */
+const ASSEMBLY: FlexibleSpec = {
+  name: "Hilltop assembly, March 2027",
+  levels: [9000, 10000, 11000],
+  price: "70",
+  costs: [
+    { name: "Direct materials", perUnit: "18", actual: "189,000" },
+    { name: "Direct labor", perUnit: "12", actual: "123,500" },
+    { name: "Variable overhead", perUnit: "4.50", actual: "47,900" },
+    { name: "Selling, variable", perUnit: "2.50", actual: "25,400" },
+    { name: "Fixed overhead", fixed: "60,000", actual: "61,000" },
+    { name: "Fixed selling and administrative", fixed: "40,000", actual: "39,500" },
+  ],
+  planned: 10000,
+  actual: { units: 10400, revenue: "724,880" },
+  note: "The plan's flexible budget: three activity levels and a performance report at 10,400 units.",
+};
+
+/**
+ * Levels only, with amounts per unit in fractions of a cent, a cost with a
+ * per-unit part and a fixed part, and a fixed amount with cents that rounds
+ * to the dollar: every column has to be footed.
+ */
+const PACKING: FlexibleSpec = {
+  name: "Hilltop packing line, June 2027",
+  levels: [4850, 5333, 6017],
+  price: "12.35",
+  costs: [
+    { name: "Cartons", perUnit: "0.4125" },
+    { name: "Packing labor", perUnit: "2.155" },
+    { name: "Tape and labels", perUnit: "0.0875" },
+    { name: "Utilities", perUnit: "0.0625", fixed: "1,150" },
+    { name: "Line supervision", fixed: "9,400" },
+    { name: "Equipment lease", fixed: "2,725.50" },
+  ],
+  note: "A flexible budget at three levels, with amounts per unit in fractions of a cent and a mixed cost.",
+};
+
+export function flexibleShorthand(f: FlexibleSpec): string {
+  const lines = [`flexible-budget "${f.name}"`, `levels ${f.levels.map((n) => group(String(n))).join(" ")}`, `revenue ${f.price} per unit`];
+  for (const c of f.costs) lines.push([`cost "${c.name}"`, c.perUnit && `${c.perUnit} per unit`, c.fixed && `fixed ${c.fixed}`].filter(Boolean).join(" "));
+  if (f.planned !== undefined) lines.push(`planned ${group(String(f.planned))}`);
+  if (f.actual) lines.push(`actual ${group(String(f.actual.units))}${f.actual.revenue ? ` revenue ${f.actual.revenue}` : ""}`);
+  for (const c of f.costs) if (c.actual) lines.push(`actual "${c.name}" ${c.actual}`);
+  return [`# ${f.note}`, lines[0], ...lines.slice(1).map((l) => `  ${l}`), "show flexible-budget"].join("\n");
+}
+
+export interface ExpectedFlexible {
+  name: string;
+  /** Row ids in order, each with its figures at every level. */
+  levels: Record<string, string[]>;
+  /** With a performance report: each row's planning, activity variance, flexible, spending variance and actual figures. */
+  report?: Record<string, [string, string, string, string, string]>;
+}
+
+/** Works a flexible budget out: each column's contribution margin and operating income rounded once, the lines footed to them. */
+export function workFlexible(f: FlexibleSpec, decimals: 0 | 2 = 0): ExpectedFlexible {
+  const U = decimals === 2 ? 1n : 100n;
+  const r = (x: Q) => roundUnit(x, U);
+  const variable = f.costs.map((c, i) => ({ c, i })).filter(({ c }) => c.perUnit);
+  const fixed = f.costs.map((c, i) => ({ c, i })).filter(({ c }) => c.fixed);
+  const ids = ["revenue", ...variable.map(({ i }) => `variable.${i}`), "variableTotal", "contributionMargin", ...fixed.map(({ i }) => `fixed.${i}`), "fixedTotal", "operatingIncome"];
+  const fixedAmounts = fixed.map(({ c }) => r(centsOf(c.fixed!)));
+  const fixedSum = fixedAmounts.reduce((a, b) => a + b, 0n);
+  const column = (units: number): Record<string, bigint> => {
+    const n = q(units);
+    const revenue = times(n, centsOf(f.price));
+    const costs = variable.map(({ c }) => times(n, centsOf(c.perUnit!)));
+    const cmExact = minus(revenue, total(costs));
+    const cm = r(cmExact);
+    const oi = r(minus(cmExact, q(fixedSum)));
+    const top = foot([revenue, ...costs.map((x) => minus(Z, x))], U, cm);
+    const bottom = foot(fixedAmounts.map((a) => q(-a)), U, oi - cm);
+    const out: Record<string, bigint> = { revenue: top.parts[0]!, contributionMargin: cm, operatingIncome: oi };
+    variable.forEach(({ i }, k) => (out[`variable.${i}`] = -top.parts[k + 1]!));
+    fixed.forEach(({ i }, k) => (out[`fixed.${i}`] = -bottom.parts[k]!));
+    out.variableTotal = variable.reduce((a, { i }) => a + out[`variable.${i}`]!, 0n);
+    out.fixedTotal = fixed.reduce((a, { i }) => a + out[`fixed.${i}`]!, 0n);
+    if (out.revenue! - out.variableTotal! !== cm || cm - out.fixedTotal! !== oi) throw new Error(`${f.name}: a column doesn't foot`);
+    return out;
+  };
+  const levels: Record<string, string[]> = {};
+  const columns = f.levels.map(column);
+  for (const id of ids) levels[id] = columns.map((c) => money(c[id]!, decimals));
+  if (f.planned === undefined || !f.actual) return { name: f.name, levels };
+
+  const planning = column(f.planned);
+  const flexible = column(f.actual.units);
+  const actual: Record<string, bigint> = { revenue: r(centsOf(f.actual.revenue!)) };
+  variable.forEach(({ c, i }) => (actual[`variable.${i}`] = r(centsOf(c.actual!))));
+  fixed.forEach(({ c, i }) => (actual[`fixed.${i}`] = r(centsOf(c.actual!))));
+  actual.variableTotal = variable.reduce((a, { i }) => a + actual[`variable.${i}`]!, 0n);
+  actual.fixedTotal = fixed.reduce((a, { i }) => a + actual[`fixed.${i}`]!, 0n);
+  actual.contributionMargin = actual.revenue! - actual.variableTotal!;
+  actual.operatingIncome = actual.contributionMargin - actual.fixedTotal!;
+  const isCost = (id: string) => id.startsWith("variable") || id.startsWith("fixed");
+  /** A variance from one figure to another, labelled F when it raises operating income. */
+  const variance = (id: string, from: bigint, to: bigint) => {
+    const d = to - from;
+    if (d === 0n) return money(0n, decimals);
+    const raises = isCost(id) ? d < 0n : d > 0n;
+    return `${money(d < 0n ? -d : d, decimals)} ${raises ? "F" : "U"}`;
+  };
+  const report: Record<string, [string, string, string, string, string]> = {};
+  for (const id of ids) {
+    report[id] = [
+      money(planning[id]!, decimals),
+      variance(id, planning[id]!, flexible[id]!),
+      money(flexible[id]!, decimals),
+      variance(id, flexible[id]!, actual[id]!),
+      money(actual[id]!, decimals),
+    ];
+  }
+  return { name: f.name, levels, report };
+}
+
 export interface BudgetSample {
   slug: string;
   text: string;
-  expected: { budgets: ExpectedBudget[] };
+  expected: { budgets: ExpectedBudget[]; flexible: ExpectedFlexible[] };
 }
 
-/** The master budgets with their expected figures. */
+/** The master and flexible budgets with their expected figures. */
 export function budgetSamples(): BudgetSample[] {
   const specs = [HILLTOP, MONTHLY];
-  const text = `# Master budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for the plan's cases 2 and 3.\n\n${specs.map(budgetShorthand).join("\n\n")}\n`;
-  return [{ slug: "budgets", text, expected: { budgets: CASES.map(workBudget) } }];
+  const flexible = [ASSEMBLY, PACKING];
+  const text = `# Master and flexible budgets for the managerial pack. Read case 1 with set budget.costing variable or set budget.interest with-repayment for the plan's cases 2 and 3.\n\n${[...specs.map(budgetShorthand), ...flexible.map(flexibleShorthand)].join("\n\n")}\n`;
+  return [{ slug: "budgets", text, expected: { budgets: CASES.map(workBudget), flexible: flexible.map((f) => workFlexible(f)) } }];
 }
