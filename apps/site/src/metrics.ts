@@ -31,7 +31,7 @@
  */
 
 /** The GoatCounter site the counts go to: https://<code>.goatcounter.com. The site uses no other copy of it; netlify.toml's connect-src names the same address, and the headers test checks the two agree. */
-export const GOATCOUNTER_CODE = "entrypad";
+export const GOATCOUNTER_CODE = "kiwisontoast";
 export const GOATCOUNTER_ORIGIN = `https://${GOATCOUNTER_CODE}.goatcounter.com`;
 /** The only host that counts. */
 export const LIVE_HOST = "entrypad.devshroff.com";
