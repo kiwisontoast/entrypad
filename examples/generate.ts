@@ -18,6 +18,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { budgetSamples } from "./budgets.ts";
 import { cvpSamples } from "./cvp.ts";
+import { writeJobSamples } from "./jobs.ts";
 import { projectSamples } from "./projects.ts";
 import { leaseSamples } from "./leases.ts";
 import { copperlineSample } from "./copperline.ts";
@@ -1050,4 +1051,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     writeFileSync(new URL(`${s.slug}.expected.json`, dir), JSON.stringify(s.expected, null, 2) + "\n");
     console.log(`Wrote ${s.slug}: ${s.expected.budgets.length} budgets`);
   }
+  writeJobSamples(dir);
 }

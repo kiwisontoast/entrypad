@@ -1,0 +1,108 @@
+# Brightwater Signs, April 2027
+# Overhead at 150% of labor cost; one job brought forward with its March cost; overapplied overhead closed to cost of goods sold.
+book "Brightwater Signs" period 2027-04-01..2027-04-30
+
+open Cash 30,000
+open Work in Process 4,000
+open Equipment 90,000
+open Common Stock 124,000
+
+Apr 1  Vinyl, aluminum and acrylic on account
+  Raw Materials            8,000
+      Accounts Payable                   8,000
+
+Apr 1  Shop rent for April   [operating]
+  Manufacturing Overhead         2,500
+      Cash                                     2,500
+
+Apr 2  Requisition materials for S-11
+  Work in Process           600
+      Raw Materials                       600
+
+Apr 5  Requisition materials for S-12
+  Work in Process         3,500
+      Raw Materials                     3,500
+
+Apr 6  Direct labor on S-11
+  Work in Process         2,000
+      Wages Payable                     2,000
+
+Apr 6  Apply overhead to S-11
+  Work in Process                3,000
+      Manufacturing Overhead                   3,000
+
+Apr 9  Indirect materials: adhesives and inks
+  Manufacturing Overhead           650
+      Raw Materials                              650
+
+Apr 12 S-11 finished
+  Finished Goods          9,600
+      Work in Process                   9,600
+
+Apr 15 Cost of S-11
+  Cost of Goods Sold         9,600
+      Finished Goods                       9,600
+
+Apr 15 Sell S-11 on account
+  Accounts Receivable        18,000
+      Sales Revenue                        18,000
+
+Apr 19 Direct labor on S-12
+  Work in Process         4,000
+      Wages Payable                     4,000
+
+Apr 19 Apply overhead to S-12
+  Work in Process                6,000
+      Manufacturing Overhead                   6,000
+
+Apr 22 Requisition materials for S-13
+  Work in Process         1,200
+      Raw Materials                     1,200
+
+Apr 26 S-12 finished
+  Finished Goods         13,500
+      Work in Process                  13,500
+
+Apr 28 Direct labor on S-13
+  Work in Process           800
+      Wages Payable                       800
+
+Apr 28 Apply overhead to S-13
+  Work in Process                1,200
+      Manufacturing Overhead                   1,200
+
+Apr 30 Indirect labor: shop supervisor
+  Manufacturing Overhead         2,400
+      Wages Payable                            2,400
+
+Apr 30 Shop utilities for April
+  Manufacturing Overhead         1,100
+      Utilities Payable                        1,100
+
+Apr 30 Depreciation of the router and printers
+  Manufacturing Overhead                      3,000
+      Accumulated Depreciation, Equipment                   3,000
+
+Apr 30 Overapplied overhead closed to cost of goods sold   [adjusting]
+  Manufacturing Overhead           550
+      Cost of Goods Sold                         550
+
+overhead-rate "Sign shop, 2027" estimated 270,000 over 180,000 labor-cost
+
+job "S-11" "Storefront sign, Harbor Bakery"
+  Apr 1   opening materials 1,500 labor 1,000 overhead 1,500
+  Apr 2   materials 600
+  Apr 6   labor 2,000
+  Apr 12  finished
+  Apr 15  sold for 18,000
+
+job "S-12" "Wayfinding signs, Lakeside Clinic"
+  Apr 5   materials 3,500
+  Apr 19  labor 4,000
+  Apr 26  finished
+
+job "S-13" "Menu boards"
+  Apr 22  materials 1,200
+  Apr 28  labor 800
+
+show job-costs

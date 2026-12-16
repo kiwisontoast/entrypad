@@ -1,0 +1,108 @@
+# Millrace Machine Works, May 2027
+# Machine-hour rate of $33.333... (250,000 over 7,500 hours), so each job's overhead rounds; overapplied overhead prorated on the overhead applied in each ending balance.
+book "Millrace Machine Works" period 2027-05-01..2027-05-31
+set job.disposal prorate
+
+open Cash 40,000
+open Equipment 150,000
+open Common Stock 190,000
+
+May 1  Bar stock and castings on account
+  Raw Materials           10,000
+      Accounts Payable                  10,000
+
+May 3  Requisition materials for M-1
+  Work in Process         4,000
+      Raw Materials                     4,000
+
+May 6  Direct labor on M-1
+  Work in Process         2,200
+      Wages Payable                     2,200
+
+May 7  Apply overhead to M-1
+  Work in Process             1,566.67
+      Manufacturing Overhead                1,566.67
+
+May 10 Requisition materials for M-2
+  Work in Process         2,600
+      Raw Materials                     2,600
+
+May 12 Indirect materials: cutting fluid and inserts
+  Manufacturing Overhead           300
+      Raw Materials                              300
+
+May 14 M-1 finished
+  Finished Goods       7,766.67
+      Work in Process                7,766.67
+
+May 17 Direct labor on M-2
+  Work in Process         1,500
+      Wages Payable                     1,500
+
+May 17 Apply overhead to M-2
+  Work in Process               933.33
+      Manufacturing Overhead                  933.33
+
+May 18 Cost of M-1
+  Cost of Goods Sold      7,766.67
+      Finished Goods                    7,766.67
+
+May 18 Sell M-1 on account
+  Accounts Receivable        14,500
+      Sales Revenue                        14,500
+
+May 20 Requisition materials for M-3
+  Work in Process         1,900
+      Raw Materials                     1,900
+
+May 24 M-2 finished
+  Finished Goods       5,033.33
+      Work in Process                5,033.33
+
+May 26 Direct labor on M-3
+  Work in Process           900
+      Wages Payable                       900
+
+May 27 Apply overhead to M-3
+  Work in Process               633.33
+      Manufacturing Overhead                  633.33
+
+May 31 Indirect labor: setup and maintenance
+  Manufacturing Overhead           900
+      Wages Payable                              900
+
+May 31 Shop power for May
+  Manufacturing Overhead           650
+      Utilities Payable                          650
+
+May 31 Depreciation of the machining centers
+  Manufacturing Overhead                      1,250
+      Accumulated Depreciation, Equipment                   1,250
+
+May 31 Overapplied overhead prorated   [adjusting]
+  Manufacturing Overhead         33.33
+      Work in Process                           6.74
+      Finished Goods                            9.93
+      Cost of Goods Sold                       16.66
+
+overhead-rate "Machine shop, 2027" estimated 250,000 over 7,500 machine-hours
+
+job "M-1" "Pump housings"
+  May 3   materials 4,000
+  May 6   labor 2,200
+  May 7   machine-hours 47
+  May 14  finished
+  May 18  sold for 14,500
+
+job "M-2" "Gear blanks"
+  May 10  materials 2,600
+  May 17  labor 1,500
+  May 17  machine-hours 28
+  May 24  finished
+
+job "M-3" "Valve bodies"
+  May 20  materials 1,900
+  May 26  labor 900
+  May 27  machine-hours 19
+
+show job-costs

@@ -303,6 +303,168 @@ The activity variance on operating income is the 400 extra units at a contributi
 
 ## Job costing
 
+Job costing keeps a cost sheet for each job alongside the book. An `overhead-rate` block sets the plant-wide predetermined overhead rate, and each `job` block is one job's cost sheet: the materials requisitioned for it, its direct labor, and the dates it was finished and sold. The pack works out the overhead applied to each job, what each job has cost, and which account it sits in on any date. The book keeps the control accounts, Work in Process, Finished Goods and Manufacturing Overhead, and the job cost sheets are the subsidiary record behind them.
+
+```entrypad
+book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31
+
+overhead-rate "Plant, 2027" estimated 480,000 over 16,000 labor-hours
+
+job "J-301" "Kitchen, Alder Street"
+  Mar 3   materials 8,000
+  Mar 10  materials 2,500
+  Mar 13  labor 6,000 hours 240
+  Mar 20  finished
+  Mar 25  sold for 40,000
+
+job "J-302" "Vanities, Ridge Road"
+  Mar 10  materials 5,200
+  Mar 27  labor 4,400 hours 176
+  Mar 28  finished
+
+job "J-303" "Library shelving"
+  Mar 24  materials 3,100
+  Mar 27  labor 1,500 hours 60
+
+show job-costs
+```
+
+The rate is $480,000 over 16,000 labor hours, $30.00 an hour, so each job's labor line applies $30.00 for each of its hours:
+
+| Job | Materials | Labor | Applied overhead | Cost | At 31 March |
+| --- | --- | --- | --- | --- | --- |
+| J-301 | 10,500.00 | 6,000.00 | 7,200.00 | 23,700.00 | Sold |
+| J-302 | 5,200.00 | 4,400.00 | 5,280.00 | 14,880.00 | Finished |
+| J-303 | 3,100.00 | 1,500.00 | 1,800.00 | 6,400.00 | In process |
+
+At the end of March, Work in Process is $6,400.00 (J-303), Finished Goods $14,880.00 (J-302) and the cost of jobs sold $23,700.00 (J-301), and $14,280.00 of overhead has been applied. The pack adds Raw Materials, Work in Process, Finished Goods and Manufacturing Overhead to the default chart, so a book needs no `account` lines for them. The full month, with every entry, is `examples/cedar-and-pine-cabinetry.entrypad`.
+
+### The overhead rate
+
+One `overhead-rate` block per file sets the rate every job uses. Its name is in double quotes, and the rest of its line takes one of three forms:
+
+| Form | Example | The rate |
+| --- | --- | --- |
+| `<amount> per labor-hour` or `per machine-hour` | `overhead-rate "Shop" 33.50 per machine-hour` | An amount per hour, to four decimal places at most, with or without `$` |
+| `<rate> of labor-cost` | `overhead-rate "Signs" 150% of labor-cost` | A share of direct labor cost, to a hundredth of a percent |
+| `estimated <amount> over <quantity> labor-hours`, `machine-hours`, or `over <amount> labor-cost` | `overhead-rate "Plant" estimated 250,000 over 7,500 machine-hours` | Estimated overhead over the estimated base |
+
+An estimated rate is kept as the exact fraction, so $250,000 over 7,500 machine hours is $33.333... an hour, not $33.33, and is shown to the cent per hour ($33.33). A rate on labor cost is shown to a hundredth of a percent.
+
+The implied entries (below) post to the pack's accounts and core's: Raw Materials, Wages Payable, Work in Process, Manufacturing Overhead, Finished Goods, Cost of Goods Sold, Accounts Receivable and Sales Revenue. Lines under the `overhead-rate` line can name others, each once:
+
+```entrypad
+book "Brightwater Signs" period 2027-04-01..2027-04-30
+
+overhead-rate "Sign shop, 2027" 150% of labor-cost
+  overhead "Factory Overhead"
+  raw-materials "Materials Inventory"
+```
+
+The lines are `raw-materials`, `work-in-process`, `finished-goods`, `overhead`, `cost-of-goods-sold`, `wages`, `receivables` and `sales`, each followed by an account name, in double quotes or not. A name the chart doesn't have is kept as written and flagged `unknown-account`, as in a posting.
+
+### Job cost sheets
+
+A `job` line gives the job's number in double quotes and, optionally, a description in double quotes. Each line below it starts with a date, written as an entry's date is (`Mar 3`, `3/3` or `2027-03-03`), with the year taken from the book's period when it is left out. Then one of:
+
+| Line | What it records |
+| --- | --- |
+| `<date> materials <amount>` | Direct materials requisitioned for the job. |
+| `<date> labor <amount> [hours <quantity>]` | Direct labor. The hours are needed when the rate is per labor hour. |
+| `<date> machine-hours <quantity>` | Machine time, for a rate per machine hour. |
+| `<date> finished` | The job is finished and moves to Finished Goods. |
+| `<date> sold [for <amount>]` | The job is sold and its cost moves to Cost of Goods Sold. `for` gives the sale price, which adds the sale to the implied entries. |
+| `<date> opening materials <amount> labor <amount> overhead <amount>` | Cost brought forward from an earlier period, on the job's first line only. Any of the three parts can be left out. |
+
+The lines are in date order. A job's costs come before its `finished` line, and a job is sold only once it is finished, so `sold` needs a `finished` line above it. With a book period, an `opening` line is dated on or before the period's first day and every other line inside the period. Amounts and hours must be more than zero; hours can have up to four decimal places.
+
+A line that can't be read is flagged, and while any line of a job or of the rate is flagged, nothing is worked out from them, so no figure is drawn from a guess.
+
+A job brought forward from March, on a rate of 150% of labor cost:
+
+```entrypad
+book "Brightwater Signs" period 2027-04-01..2027-04-30
+
+overhead-rate "Sign shop, 2027" estimated 270,000 over 180,000 labor-cost
+
+job "S-11" "Storefront sign, Harbor Bakery"
+  Apr 1   opening materials 1,500 labor 1,000 overhead 1,500
+  Apr 2   materials 600
+  Apr 6   labor 2,000
+  Apr 12  finished
+  Apr 15  sold for 18,000
+```
+
+S-11 cost $4,000.00 in March, and April adds $600.00 of materials, $2,000.00 of labor and $3,000.00 of overhead (150% of $2,000.00), so it is sold at a cost of $9,600.00. Only the $3,000.00 was applied in April.
+
+### Applied overhead and the control totals
+
+Overhead is applied on each line that carries the rate's base: a labor line with hours for a rate per labor hour, a `machine-hours` line for a rate per machine hour, and every labor line for a rate on labor cost. It is the exact rate times the hours (or the labor cost), rounded half up to the cent on that line, since each is a posting. A line without the base applies nothing. Everything else is a sum of those postings, so it is exact in cents.
+
+On any date a job is in process until its `finished` line, then finished until its `sold` line, then sold. Its cost is its opening cost, plus the materials, labor and overhead on its lines up to that date. The control totals on a date are:
+
+- **Work in Process:** the cost of the jobs in process.
+- **Finished Goods:** the cost of the finished jobs not yet sold.
+- **Cost of goods sold:** the cost of the jobs sold, before any disposal of overhead.
+- **Applied overhead:** the overhead applied on job lines up to that date, opening overhead aside.
+
+With a rate that repeats, each line rounds on its own:
+
+```entrypad
+book "Millrace Machine Works" period 2027-05-01..2027-05-31
+set job.disposal prorate
+
+overhead-rate "Machine shop, 2027" estimated 250,000 over 7,500 machine-hours
+
+job "M-1" "Pump housings"
+  May 3   materials 4,000
+  May 6   labor 2,200
+  May 7   machine-hours 47
+  May 14  finished
+  May 18  sold for 14,500
+
+job "M-2" "Gear blanks"
+  May 10  materials 2,600
+  May 17  labor 1,500
+  May 17  machine-hours 28
+  May 24  finished
+
+job "M-3" "Valve bodies"
+  May 20  materials 1,900
+  May 26  labor 900
+  May 27  machine-hours 19
+```
+
+M-1's 47 hours apply $1,566.67 (1,566.666... rounded up), M-2's 28 hours $933.33 and M-3's 19 hours $633.33: $3,133.33 in all, which is also 94 hours at the exact rate, rounded.
+
+### Under- or overapplied overhead
+
+Actual overhead is what the book debits to Manufacturing Overhead during its period: indirect materials, indirect labor, utilities, depreciation and the like. Entries tagged `[closing]` and the disposal entry are left out. Actual less applied is underapplied overhead when positive (a debit balance left in the account) and overapplied when negative.
+
+What is left is disposed of at the end of the period, on the book's last day, in an entry tagged `[adjusting]`. The `job.disposal` setting chooses how:
+
+- **`cogs` (the default):** all of it to Cost of Goods Sold. Cedar & Pine's actual overhead for March is $15,000.00 against $14,280.00 applied, so $720.00 is underapplied and cost of goods sold becomes $24,420.00.
+- **`prorate`:** shared among Work in Process, Finished Goods and Cost of Goods Sold. Each share is the amount times its weight over the sum of the weights, rounded to the cent, and the shares are footed to the amount by largest remainder: the cent goes to, or comes from, the share whose rounding went furthest the other way, the larger share first on a tie, then the earlier. The `job.prorateBasis` setting chooses the weights:
+  - **`applied-overhead` (the default):** the overhead applied during the period in each ending balance: each job's applied overhead counts in the account the job ends the period in. Cedar & Pine's $720.00 is shared on $1,800.00, $5,280.00 and $7,200.00 of $14,280.00. The exact shares are 90.7563, 266.2185 and 363.0252, which round to 720.01, so Cost of Goods Sold, rounded up furthest, gives back the cent: $90.76, $266.22 and $363.02.
+  - **`ending-balances`:** the three ending balances before disposal, $6,400.00, $14,880.00 and $23,700.00. The shares round from 102.4455, 238.1859 and 379.3686 to 720.01, so Work in Process gives back the cent: $102.44, $238.19 and $379.37.
+
+When nothing has been applied to weigh, the whole amount goes to Cost of Goods Sold. Millrace, above, applied $3,133.33 against actual overhead of $3,100.00, so $33.33 is overapplied; prorated on applied overhead, the credits are $6.74 to Work in Process, $9.93 to Finished Goods and $16.66 to Cost of Goods Sold.
+
+### The entries the jobs imply
+
+The jobs imply the journal entries the book should record. On each date there is one summary entry for each kind, as companies post them, with several jobs on one date sharing an entry whose amount is their sum:
+
+| Kind | Debit | Credit |
+| --- | --- | --- |
+| Materials | Work in Process | Raw Materials |
+| Labor | Work in Process | Wages Payable |
+| Applied overhead | Work in Process | Manufacturing Overhead |
+| Finished | Finished Goods | Work in Process |
+| Sold | Cost of Goods Sold | Finished Goods |
+| Sale (with `for`) | Accounts Receivable | Sales Revenue |
+
+The disposal entry follows on the last day. Cedar & Pine's 27 March has one labor entry of $5,900.00 for J-302 and J-303 together, and one overhead entry of $7,080.00. `jobEntries` in `@entrypad/pack-managerial` lists them.
+
 ## Standard costs and variances
 
 ## Settings
@@ -325,6 +487,11 @@ These settings can be written in a file with `set`, like the core settings in th
 | `budget.repayInMultiples` | `on` | Repays the line of credit in multiples of the borrow line's `multiple`; `off` repays any amount the cash above the minimum allows. The whole balance can always be repaid. |
 | `budget.unitStep` | `10` | How many units a period's sales bar, or a flexible budget's actual activity, moves for each arrow key press: `1`, `10`, `50` or `100`. |
 | `budget.cashStep` | `1,000` | How many dollars the minimum cash line moves for each arrow key press: `100`, `500`, `1,000` or `5,000`. |
+| `job.disposal` | `cogs` | How under- or overapplied overhead is disposed of at the end of the period: `cogs` closes it to Cost of Goods Sold; `prorate` shares it among Work in Process, Finished Goods and Cost of Goods Sold. |
+| `job.prorateBasis` | `applied-overhead` | What prorated overhead is shared in proportion to: `applied-overhead`, the overhead applied during the period in each ending balance; or `ending-balances`, the balances themselves. |
+| `job.materialShare` | `5%` | While overhead is closed to cost of goods sold, a hint suggests prorating when the amount is more than this share of the overhead applied: `1%`, `2%`, `5%` or `10%`. |
+| `job.rateStep` | `0.25` | How far an overhead rate per hour moves, in dollars, for each arrow key press or drag step: `0.01`, `0.05`, `0.10`, `0.25`, `0.50` or `1.00`. |
+| `job.percentStep` | `5%` | How far an overhead rate on labor cost moves for each arrow key press or drag step: `1%`, `5%` or `10%`. |
 
 ## Checks
 

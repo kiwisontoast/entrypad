@@ -1,0 +1,99 @@
+# Cedar & Pine Cabinetry, March 2027
+# Labor-hour rate of $30.00 from estimates; three jobs ending the month sold, finished and in process; underapplied overhead closed to cost of goods sold.
+book "Cedar & Pine Cabinetry" period 2027-03-01..2027-03-31
+
+open Cash 60,000
+open Equipment 120,000
+open Common Stock 180,000
+
+Mar 1  Materials purchased on account
+  Raw Materials           20,000
+      Accounts Payable                  20,000
+
+Mar 1  Factory rent for March   [operating]
+  Manufacturing Overhead         3,400
+      Cash                                     3,400
+
+Mar 3  Requisition materials for J-301
+  Work in Process         8,000
+      Raw Materials                     8,000
+
+Mar 10 Requisition materials for J-301, J-302
+  Work in Process         7,700
+      Raw Materials                     7,700
+
+Mar 13 Direct labor on J-301
+  Work in Process         6,000
+      Wages Payable                     6,000
+
+Mar 13 Apply overhead to J-301
+  Work in Process                7,200
+      Manufacturing Overhead                   7,200
+
+Mar 15 Indirect materials: glue, fasteners and sandpaper
+  Manufacturing Overhead         1,200
+      Raw Materials                            1,200
+
+Mar 20 J-301 finished
+  Finished Goods         23,700
+      Work in Process                  23,700
+
+Mar 24 Requisition materials for J-303
+  Work in Process         3,100
+      Raw Materials                     3,100
+
+Mar 25 Cost of J-301
+  Cost of Goods Sold        23,700
+      Finished Goods                      23,700
+
+Mar 25 Sell J-301 on account
+  Accounts Receivable        40,000
+      Sales Revenue                        40,000
+
+Mar 27 Indirect labor: supervision and cleanup
+  Manufacturing Overhead         3,800
+      Wages Payable                            3,800
+
+Mar 27 Direct labor on J-302, J-303
+  Work in Process         5,900
+      Wages Payable                     5,900
+
+Mar 27 Apply overhead to J-302, J-303
+  Work in Process                7,080
+      Manufacturing Overhead                   7,080
+
+Mar 28 J-302 finished
+  Finished Goods         14,880
+      Work in Process                  14,880
+
+Mar 31 Factory utilities for March
+  Manufacturing Overhead         2,100
+      Utilities Payable                        2,100
+
+Mar 31 Depreciation of shop equipment
+  Manufacturing Overhead                      4,500
+      Accumulated Depreciation, Equipment                   4,500
+
+Mar 31 Underapplied overhead closed to cost of goods sold   [adjusting]
+  Cost of Goods Sold               720
+      Manufacturing Overhead                     720
+
+overhead-rate "Plant, 2027" estimated 480,000 over 16,000 labor-hours
+
+job "J-301" "Kitchen, Alder Street"
+  Mar 3   materials 8,000
+  Mar 10  materials 2,500
+  Mar 13  labor 6,000 hours 240
+  Mar 20  finished
+  Mar 25  sold for 40,000
+
+job "J-302" "Vanities, Ridge Road"
+  Mar 10  materials 5,200
+  Mar 27  labor 4,400 hours 176
+  Mar 28  finished
+
+job "J-303" "Library shelving"
+  Mar 24  materials 3,100
+  Mar 27  labor 1,500 hours 60
+
+show job-costs

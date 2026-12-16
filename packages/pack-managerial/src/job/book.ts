@@ -1,0 +1,99 @@
+/**
+ * What job costing reads from the book: control account balances by date,
+ * actual overhead, and the overhead the book has applied. A thin layer over
+ * the book's entries, which are summed by date rather than by their place in
+ * the file.
+ *
+ * The disposal of under- or overapplied overhead is left out wherever the
+ * book is compared with the jobs, since the jobs don't carry it (proposed
+ * decision 284). A disposal entry is one tagged `[adjusting]` that posts to
+ * the overhead account and otherwise only to Cost of Goods Sold, Work in
+ * Process or Finished Goods.
+ */
+import { OPENING_ENTRY_ID } from "@entrypad/core";
+import type { Book, Entry } from "@entrypad/core";
+import type { JobAccounts } from "./rate.js";
+
+/** True for the entry that closes or prorates under- or overapplied overhead. */
+export function isDisposal(entry: Entry, accounts: JobAccounts): boolean {
+  if (!entry.tags?.includes("adjusting")) return false;
+  const others = new Set([accounts["cost-of-goods-sold"], accounts["work-in-process"], accounts["finished-goods"]]);
+  return entry.lines.some((l) => l.account === accounts.overhead) && entry.lines.every((l) => l.account === accounts.overhead || others.has(l.account));
+}
+
+/** The book's dated entries within its period (or all of them without one), opening balances and closing entries left out. */
+export function periodEntries(book: Book): Entry[] {
+  const p = book.period;
+  return book.entries.filter(
+    (e) => e.id !== OPENING_ENTRY_ID && e.date !== undefined && !e.tags?.includes("closing") && (!p || (e.date >= p.start && e.date <= p.end)),
+  );
+}
+
+/** The last day job costing looks at: the book's period end, or else its latest entry date. Undefined for a book with neither. */
+export function bookEnd(book: Book): string | undefined {
+  if (book.period) return book.period.end;
+  const dates = book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.date !== undefined).map((e) => e.date!);
+  return dates.length ? dates.sort()[dates.length - 1] : undefined;
+}
+
+/** The latest date of any dated entry in the book (opening balances aside). */
+export function latestEntryDate(book: Book): string | undefined {
+  let latest: string | undefined;
+  for (const e of book.entries) if (e.id !== OPENING_ENTRY_ID && e.date !== undefined && (!latest || e.date > latest)) latest = e.date;
+  return latest;
+}
+
+/** An account's balance on its normal side, from the given entries. */
+function balanceOf(book: Book, entries: Iterable<Entry>, account: string): number {
+  const normal = book.chart.find((a) => a.id === account)?.normal ?? "debit";
+  let total = 0;
+  for (const e of entries) {
+    for (const l of e.lines) {
+      if (l.account !== account) continue;
+      total += (l.side === "dr") === (normal === "debit") ? l.amount : -l.amount;
+    }
+  }
+  return total;
+}
+
+/**
+ * A control account's balance after the entries of a date: opening
+ * balances, then every entry dated on or before it, the disposal entry
+ * left out. `before` gives the balance before the date's entries instead.
+ */
+export function controlBalance(book: Book, account: string, accounts: JobAccounts, date: string, before = false): number {
+  const kept = book.entries.filter(
+    (e) => e.id === OPENING_ENTRY_ID || (e.date !== undefined && (before ? e.date < date : e.date <= date) && !isDisposal(e, accounts)),
+  );
+  return balanceOf(book, kept, account);
+}
+
+/** An account's balance at the end of a date, every entry included. */
+export function balanceAt(book: Book, account: string, date: string): number {
+  return balanceOf(
+    book,
+    book.entries.filter((e) => e.id === OPENING_ENTRY_ID || (e.date !== undefined && e.date <= date)),
+    account,
+  );
+}
+
+/** Debits (actual overhead) or credits (applied overhead) to the overhead account in the period up to a date, the disposal left out. */
+function overheadSide(book: Book, accounts: JobAccounts, side: "dr" | "cr", upTo?: string): number {
+  let total = 0;
+  for (const e of periodEntries(book)) {
+    if ((upTo && e.date! > upTo) || isDisposal(e, accounts)) continue;
+    for (const l of e.lines) if (l.account === accounts.overhead && l.side === side) total += l.amount;
+  }
+  return total;
+}
+
+/** Actual overhead for the period: debits to the overhead account, the disposal and closing entries left out. */
+export const actualOverhead = (book: Book, accounts: JobAccounts) => overheadSide(book, accounts, "dr");
+
+/** Overhead the book has applied up to a date: credits to the overhead account in the period, the disposal left out. */
+export const bookApplied = (book: Book, accounts: JobAccounts, upTo: string) => overheadSide(book, accounts, "cr", upTo);
+
+/** True when the book has an entry on the date posting to the account (the disposal aside). */
+export function postsOn(book: Book, account: string, accounts: JobAccounts, date: string): boolean {
+  return book.entries.some((e) => e.date === date && e.id !== OPENING_ENTRY_ID && !isDisposal(e, accounts) && e.lines.some((l) => l.account === account));
+}
