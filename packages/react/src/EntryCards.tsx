@@ -204,7 +204,7 @@ function makeDraggable(
           })}
         >
           {/* A <title>, not aria-label: Dragology can't blend two different strings between states. */}
-          <title>{`${name}, ${side}${amount ? ` ${amount}` : ""}${editable ? `. Click it or press Enter to make it a ${other}.` : ""}`}</title>
+          <title>{`${name}, ${side}${amount ? ` ${amount}` : ""}${editable ? `. Press Enter to make it a ${other}.` : ""}`}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next line, which covers it there. */}
           {/* With touch-sized rows the area is the whole row, so neighbours touch but never overlap. */}
           {editable && (layout.rowH === ROW_H ? hitArea(6, -14, cardW - 12, TARGET) : hitArea(6, -4 - layout.rowH / 2, cardW - 12, layout.rowH))}
@@ -467,11 +467,11 @@ export function EntryCards(props: EntryCardsProps) {
     apply(flipSide(view, el.getAttribute("data-entrypad-entry")!, Number(el.getAttribute("data-entrypad-line"))));
     return true;
   };
-  // Clicks and keys are handled on the container, from the line's data attributes (see entryAttrs).
-  // A click is the single-pointer way to do what the drag across columns does (WCAG 2.5.7).
+  // Keys are handled on the container, from the line's data attributes (see entryAttrs). A click
+  // doesn't flip a line: a stray click silently reversing a debit is too risky (owner, 13 December).
+  // A host page offers the single-pointer way through onSelect, as the editor's tap action bar does.
   const handlers = {
     ...highlightHandlers(store),
-    ...(editable && { onClick: (e: { target: EventTarget | null }) => void flipAt(e.target) }),
     onKeyDown: (e: KeyboardEvent) => {
       const by = MONTH_KEYS[e.key];
       if (by && months.length && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {

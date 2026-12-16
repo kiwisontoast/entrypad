@@ -60,7 +60,7 @@ A grid of T-accounts with every posting, a running total and the balance.
 
 ## EntryCards
 
-Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or click it, or focus it and press Enter.
+Each journal entry as a card: date, memo and tags, then its debit and credit lines. Drag a line across to the other column to move it to the other side, or focus it and press Enter. A click doesn't flip a line, so a stray click can't reverse a debit; a page that wants a pointer way to flip one gives `onSelect` and offers it there, as the editor's touch layout does.
 
 When the book spans more than one month, the cards show one month at a time, with a month picker above them. The left and right arrow keys, or Page Up and Page Down, move to the previous or next month while a card or the picker has focus. A year of cards drawn at once runs to thousands of elements, which makes every change slow. A book within a single month shows all its cards, with no picker.
 

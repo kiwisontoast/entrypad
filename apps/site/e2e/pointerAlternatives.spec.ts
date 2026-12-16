@@ -4,7 +4,10 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * WCAG 2.2 SC 2.5.7 (Dragging Movements): everything a drag does can be
  * done with single pointer clicks, without dragging and without the
- * keyboard. Each test here uses only mouse clicks.
+ * keyboard. Each test here uses only mouse clicks. The one exception is
+ * flipping an entry card line: on a desktop a click no longer does it
+ * (owner, 13 December), so it's left to the keyboard and, on touch
+ * screens, the tap action bar.
  */
 
 async function openVisuals(page: Page): Promise<void> {
@@ -27,10 +30,16 @@ const stepper = (page: Page, section: string) => page.locator(`${section} [data-
 test.describe("single-pointer alternatives to every drag", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
-  test("a click flips an entry card line to the other side", async ({ page }) => {
+  test("a click on an entry card line doesn't flip it, and Enter on it does", async ({ page }) => {
+    // The owner's decision (13 December): a stray click silently reversing a debit is too risky.
+    // On touch screens the tap action bar flips a line; with a keyboard, Enter or Space.
     await openVisuals(page);
     expect((await line(page, "e1", 1))!.side).toBe("cr");
     await click(page.locator("#cl-e1-1"));
+    await page.waitForTimeout(300);
+    expect((await line(page, "e1", 1))!.side).toBe("cr");
+    await page.locator("#cl-e1-1").focus();
+    await page.keyboard.press("Enter");
     await expect.poll(() => line(page, "e1", 1).then((l) => l?.side)).toBe("dr");
   });
 
