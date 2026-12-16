@@ -124,6 +124,9 @@ export const MIN_TARGET = 24;
 /** The spacing of touch-sized rows: the target size asked for, and never under 24 or the desktop spacing. */
 export const touchRow = (desktop: number, targetSize: number | undefined) => (targetSize ? Math.max(desktop, MIN_TARGET, targetSize) : desktop);
 
+/** The touch area of a handle, in pixels, across and down: 24 (WCAG 2.5.8), or the larger target asked for (`touch.handleSize`). */
+export const handleArea = (targetSize: number | undefined) => Math.max(MIN_TARGET, targetSize ?? MIN_TARGET);
+
 /** The book as it stood after the first `at` entries. */
 export function viewBook(book: Book, at?: number): Book {
   return at === undefined || at >= book.entries.length ? book : { ...book, entries: book.entries.slice(0, Math.max(0, at)) };
@@ -539,11 +542,49 @@ const TAP_SLOP = 10;
  */
 export const STEPS = { "data-entrypad-steps": "" };
 
-/** Where the stepper sits, under the handle it steps, in the container's coordinates. */
+/**
+ * STEPS with buttons named for what they change. `y` names the Decrease and
+ * Increase pair (the down and up arrow keys); `x` adds a pair that presses
+ * the left and right arrow keys, for a handle that moves two ways (a date
+ * and an amount) or only sideways (`y: false`). The names stay the same
+ * for the life of the handle, as Dragology needs of every attribute.
+ */
+export function namedSteps(names: { x?: readonly [string, string]; y?: readonly [string, string] | false }): Record<string, string> {
+  return {
+    "data-entrypad-steps": names.y === false ? "x" : "",
+    ...(names.x && { "data-entrypad-steps-x": names.x.join("|") }),
+    ...(names.y && { "data-entrypad-steps-y": names.y.join("|") }),
+  };
+}
+
+/** One of the stepper's buttons: its name, its symbol and the arrow key it presses. */
+interface StepButton {
+  name: string;
+  symbol: string;
+  key: string;
+}
+
+/** Where the stepper sits, under the handle it steps, in the container's coordinates, and its buttons. */
 interface StepperAt {
   id: string;
   x: number;
   y: number;
+  buttons: StepButton[];
+}
+
+/** The buttons a handle's stepper shows, from its attributes (see namedSteps). */
+function stepButtons(handle: Element): StepButton[] {
+  const pair = (name: string, fallback?: [string, string]) => {
+    const value = handle.getAttribute(name)?.split("|");
+    return value?.length === 2 ? (value as [string, string]) : fallback;
+  };
+  const y = handle.getAttribute("data-entrypad-steps") === "x" ? undefined : pair("data-entrypad-steps-y", ["Decrease", "Increase"]);
+  const x = pair("data-entrypad-steps-x");
+  return [
+    ...(x ? [{ name: x[0], symbol: "\u2190", key: "ArrowLeft" }] : []),
+    ...(y ? [{ name: y[0], symbol: "\u2212", key: "ArrowDown" }, { name: y[1], symbol: "+", key: "ArrowUp" }] : []),
+    ...(x ? [{ name: x[1], symbol: "\u2192", key: "ArrowRight" }] : []),
+  ];
 }
 
 /** The stepper's look: two small buttons in the visual's own colours. */
@@ -597,11 +638,32 @@ export function VisualShell(props: ShellProps) {
       const box = container.current?.getBoundingClientRect();
       if (!box || !handle.id) return null;
       const r = handle.getBoundingClientRect();
-      const width = 2 * stepSize + 12;
+      const buttons = stepButtons(handle);
+      const width = buttons.length * (stepSize + 4) + 4;
       const x = Math.max(0, Math.min(box.width - width, r.left - box.left + r.width / 2 - width / 2));
-      return { id: handle.id, x, y: r.bottom - box.top + 4 };
+      return { id: handle.id, x, y: r.bottom - box.top + 4, buttons };
     },
     [container, stepSize],
+  );
+  /**
+   * Puts the shown stepper under its handle again, wherever it now is, or
+   * hides it if the handle has gone. After a step, when the visual moved
+   * the focus to another steppable handle (a new retirement takes the add
+   * marker's change), the stepper goes with it.
+   */
+  const follow = useCallback(
+    (id: string, focus: boolean) => {
+      setStepper((was) => {
+        if (was?.id !== id) return was;
+        const active = document.activeElement;
+        const to =
+          focus && active && active.id && active.hasAttribute("data-entrypad-steps") && container.current?.contains(active)
+            ? active
+            : container.current?.querySelector(`[id="${CSS.escape(id)}"]`);
+        return to ? place(to) : null;
+      });
+    },
+    [container, place],
   );
 
   // Both listen in the capture phase on the container, which sits outside
@@ -633,6 +695,8 @@ export function VisualShell(props: ShellProps) {
       // A tap on a steppable handle shows its stepper, and a second tap hides it; anywhere else hides it.
       const handle = closestWith(e.target, "entrypad-steps");
       setStepper((was) => (handle && was?.id !== handle.id ? place(handle) : null));
+      // The click may also change the handle's size (a job card opens); the stepper follows it once it has redrawn.
+      if (handle) for (const wait of [0, 300]) setTimeout(() => follow(handle.id, false), wait);
     };
     const opts = { capture: true } as const;
     el.addEventListener("pointerdown", onDown, opts);
@@ -641,20 +705,17 @@ export function VisualShell(props: ShellProps) {
       el.removeEventListener("pointerdown", onDown, opts);
       el.removeEventListener("click", onClick, opts);
     };
-  }, [container, fingerDrags, place]);
+  }, [container, fingerDrags, place, follow]);
 
   /** Presses an arrow key on the handle, so each visual's own keyboard handling (and its focus keeping) makes the change. */
-  const step = (by: 1 | -1) => {
+  const step = (key: string) => {
     if (!stepper) return;
-    const find = () => container.current?.querySelector(`[id="${CSS.escape(stepper.id)}"]`);
-    const handle = find();
+    const handle = container.current?.querySelector(`[id="${CSS.escape(stepper.id)}"]`);
     if (!handle) return setStepper(null);
-    handle.dispatchEvent(new KeyboardEvent("keydown", { key: by > 0 ? "ArrowUp" : "ArrowDown", bubbles: true, cancelable: true }));
-    // The handle may move as its value changes (a slider); follow it once it has redrawn.
-    requestAnimationFrame(() => {
-      const moved = find();
-      setStepper(moved ? place(moved) : null);
-    });
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    // The handle may move as its value changes (a slider, a card moved a stage); follow it once it has redrawn.
+    requestAnimationFrame(() => follow(stepper.id, true));
+    setTimeout(() => follow(stepper.id, true), 300);
   };
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
   const st = stepperStyle(theme, stepSize);
@@ -675,12 +736,11 @@ export function VisualShell(props: ShellProps) {
       {children(epoch)}
       {stepper && (
         <div data-entrypad-stepper="" role="group" aria-label="Change the value" style={{ ...st.box, left: stepper.x, top: stepper.y }}>
-          <button type="button" tabIndex={-1} aria-label="Decrease" title="Decrease" style={st.button} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => step(-1)}>
-            {"\u2212"}
-          </button>
-          <button type="button" tabIndex={-1} aria-label="Increase" title="Increase" style={st.button} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => step(1)}>
-            +
-          </button>
+          {stepper.buttons.map((b) => (
+            <button key={b.key} type="button" tabIndex={-1} aria-label={b.name} title={b.name} style={st.button} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => step(b.key)}>
+              {b.symbol}
+            </button>
+          ))}
         </div>
       )}
       {/* Hidden from sight on a wrapper: a table ignores a 1px width and would widen the page. */}

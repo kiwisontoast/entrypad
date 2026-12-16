@@ -7,6 +7,7 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  handleArea,
   hitArea,
   KEEP_CLICKS,
   outOfTabOrder,
@@ -205,8 +206,6 @@ function dragHandle(d: DragSpecBuilder<LState>, state: LState, loan: Loan, handl
 
 const POINTS = 96;
 
-/** The touch area of a handle, in pixels: 24 (WCAG 2.5.8), or the larger target asked for (`touch.handleSize`). */
-const handleArea = (targetSize: number | undefined) => Math.max(24, targetSize ?? 24);
 
 function makeDraggable(maxWidth: number, at: number | undefined, findings: readonly Diagnostic[], theme: Theme, frames: boolean, editable: boolean, targetSize?: number): Draggable<LState> {
   const hs = handleArea(targetSize);
