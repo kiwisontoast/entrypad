@@ -58,7 +58,7 @@ describe("VarianceAnalysis, drawn statically", () => {
 
   it("shows cents when a figure has them, and foots the half-cent variance", () => {
     const html = renderToStaticMarkup(<VarianceAnalysis model={lakeview!} staticRender />);
-    for (const text of ["Quantity 123.90 U", "40.63 U", "91.80 U", "22,509.30", "22,736.87", "Underapplied overhead 282.43", "12.68"]) expect(html).toContain(text);
+    for (const text of ["Quantity 123.90 U", "40.62 U", "91.80 U", "22,509.30", "22,736.88", "22,226.88", "Underapplied overhead 282.42", "12.68"]) expect(html).toContain(text);
   });
 
   it("follows the settings: price at use, signed, and three-way overhead", () => {

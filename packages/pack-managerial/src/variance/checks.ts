@@ -16,25 +16,33 @@ import type { Variance, VarianceFigures } from "./variances.js";
 
 export const isStandardCost = (m: Model): m is Model<StandardCostInputs> => m.kind === "standard-cost";
 
-/** Each variance shown, with the standard cost it is measured against, what it is about and where its squiggle goes. */
-export function flaggable(figures: VarianceFigures, inputs: StandardCostInputs): { variance: Variance; of?: string; standardCost: Fraction; source: SourceRange }[] {
-  const out: { variance: Variance; of?: string; standardCost: Fraction; source: SourceRange }[] = [];
+/** What a variance is measured against: the standard cost allowed, or for the fixed overhead budget variance the budget itself. */
+export type FlagBasis = "standard cost allowed" | "budgeted fixed overhead";
+
+/** Each variance shown, with the amount it is measured against, what it is about and where its squiggle goes. */
+export function flaggable(
+  figures: VarianceFigures,
+  inputs: StandardCostInputs,
+): { variance: Variance; of?: string; standardCost: Fraction; basis: FlagBasis; source: SourceRange }[] {
+  const out: { variance: Variance; of?: string; standardCost: Fraction; basis: FlagBasis; source: SourceRange }[] = [];
+  const allowed = "standard cost allowed" as const;
   for (const m of figures.materials) {
-    for (const v of [m.price, m.quantity]) if (v) out.push({ variance: v, of: m.standard.name, standardCost: m.standardCost, source: m.actual.sources.line });
+    for (const v of [m.price, m.quantity]) if (v) out.push({ variance: v, of: m.standard.name, standardCost: m.standardCost, basis: allowed, source: m.actual.sources.line });
   }
   for (const l of figures.labor) {
-    for (const v of [l.rate, l.efficiency]) out.push({ variance: v, of: l.standard.name, standardCost: l.standardCost, source: l.actual.sources.line });
+    for (const v of [l.rate, l.efficiency]) out.push({ variance: v, of: l.standard.name, standardCost: l.standardCost, basis: allowed, source: l.actual.sources.line });
   }
   const o = figures.overhead;
   if (o) {
     const variableLine = inputs.actual.variableOverhead?.sources.line;
     const fixedLine = inputs.actual.fixedOverhead?.sources.line;
     for (const v of o.shown) {
-      if (v.kind.startsWith("variable-overhead")) out.push({ variance: v, standardCost: o.variable!.standardCost, source: variableLine! });
-      else if (v.kind === "fixed-overhead-budget") out.push({ variance: v, standardCost: o.fixed!.applied, source: fixedLine! });
-      else if (v.kind === "fixed-overhead-volume") out.push({ variance: v, standardCost: o.fixed!.applied, source: inputs.fixedOverhead!.sources.line });
+      if (v.kind.startsWith("variable-overhead")) out.push({ variance: v, standardCost: o.variable!.standardCost, basis: allowed, source: variableLine! });
+      // A spending variance against the budget it departs from.
+      else if (v.kind === "fixed-overhead-budget") out.push({ variance: v, standardCost: fraction(o.fixed!.standard.budget), basis: "budgeted fixed overhead", source: fixedLine! });
+      else if (v.kind === "fixed-overhead-volume") out.push({ variance: v, standardCost: o.fixed!.applied, basis: allowed, source: inputs.fixedOverhead!.sources.line });
       // A combined variance is measured against all of overhead.
-      else out.push({ variance: v, standardCost: o.standardCost, source: (v.kind === "overhead-volume" ? inputs.fixedOverhead?.sources.line : (variableLine ?? fixedLine))! });
+      else out.push({ variance: v, standardCost: o.standardCost, basis: allowed, source: (v.kind === "overhead-volume" ? inputs.fixedOverhead?.sources.line : (variableLine ?? fixedLine))! });
     }
   }
   return out;
@@ -77,7 +85,7 @@ export const varianceRules: readonly Rule<ModelSubject>[] = [
         const label = VARIANCE_LABELS[f.variance.kind];
         const allowed = formatCents(roundHalfUp(abs(f.standardCost)), decimals);
         out.push({
-          message: `The ${label.toLowerCase()}${f.of ? ` for ${f.of}` : ""}, ${formatVariance(f.variance, s.style, decimals)}, is ${percentOf(f.variance.cents, f.standardCost)} of the standard cost allowed (${allowed}), more than ${share}`,
+          message: `The ${label.toLowerCase()}${f.of ? ` for ${f.of}` : ""}, ${formatVariance(f.variance, s.style, decimals)}, is ${percentOf(f.variance.cents, f.standardCost)} of the ${f.basis} (${allowed}), more than ${share}`,
           target: { source: f.source },
         });
       }

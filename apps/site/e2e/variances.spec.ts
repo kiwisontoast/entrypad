@@ -104,7 +104,7 @@ test.describe("variance analysis", () => {
     await page.evaluate(() => window.__variances.setText(window.__variances.text().replace("set variance.style signed", "set variance.style letters")));
     await expect(gap(page, "materials-0", "price")).toHaveText("Price 1,680 U");
     await page.locator("#variance-pick").selectOption("Lakeview Pottery, mugs");
-    await expect(page.locator("#var-overhead-gap-1")).toContainText("40.63 U");
+    await expect(page.locator("#var-overhead-gap-1")).toContainText("40.62 U");
     expect(errors).toEqual([]);
   });
 

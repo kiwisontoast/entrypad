@@ -128,6 +128,25 @@ describe("variances", () => {
     expect(figures.labor).toHaveLength(1);
   });
 
+  it("post overhead applied once and share it between variable and fixed overhead by largest remainder", () => {
+    const { figures } = read(
+      lines(
+        'standard-cost "Washers" output 1',
+        '  materials "Steel" 1 each at 0.10',
+        "  variable-overhead 0.005 per unit",
+        "  fixed-overhead 0.01 over 2 units",
+        '  actual materials "Steel" used 1 at 0.10',
+        "  actual variable-overhead 0.01",
+        "  actual fixed-overhead 0.01",
+      ),
+    );
+    const o = figures.overhead!;
+    // Half a cent each: one cent applied, and on the tie the earlier share, variable overhead's, gives the cent back.
+    expect([o.columns.applied, o.variable!.posted, o.fixed!.posted]).toEqual([1, 0, 1]);
+    expect([o.variable!.total.cents, o.fixed!.total.cents, o.total.cents]).toEqual([1, 0, 1]);
+    expect(o.shown.reduce((t, v) => t + v.cents, 0)).toBe(o.total.cents);
+  });
+
   it("show money in whole dollars only when every figure is whole dollars", () => {
     const summit = read(lines('standard-cost "A" output 10', '  labor "L" 1 hour at 20', '  actual labor "L" 11 hours for 230'));
     expect(wholeDollars(summit.figures)).toBe(true);
@@ -181,12 +200,20 @@ describe("the variance checks", () => {
   it("flag a variance larger than the share of its element's standard cost, on its actual line", () => {
     const { r } = read(SUMMIT, { "variance.flagShare": "2%" });
     const findings = diagnoseModels(r.models, r.book, resolveSettings(r.resolved, { "variance.flagShare": "2%" }).settings);
-    // In text order: the volume variance sits on the fixed-overhead line, the others on their actual lines.
+    // In text order: the volume variance sits on the fixed-overhead line, the others on their actual lines. The budget
+    // variance, 1,200 of a 60,000 budget, is exactly 2%, so it isn't flagged.
     expect(findings.map((d) => [d.code, d.severity, d.message, SUMMIT.slice(d.target.source!.from, d.target.source!.to).split(" ").slice(0, 3).join(" ")])).toEqual([
       ["variance-large", "hint", "The fixed overhead volume variance, 3,000 U, is 5.26% of the standard cost allowed (57,000), more than 2%", "fixed-overhead 60,000 over"],
       ["variance-large", "hint", "The variable overhead spending variance, 1,740 U, is 3.05% of the standard cost allowed (57,000), more than 2%", "actual variable-overhead 59,740"],
-      ["variance-large", "hint", "The fixed overhead budget variance, 1,200 U, is 2.11% of the standard cost allowed (57,000), more than 2%", "actual fixed-overhead 61,200"],
     ]);
+  });
+
+  it("measure the fixed overhead budget variance against the budget, not overhead applied", () => {
+    const text = SUMMIT.replace("actual fixed-overhead 61,200", "actual fixed-overhead 61,300");
+    const set = { "variance.flagShare": "2%" };
+    const { r } = read(text, set);
+    const findings = diagnoseModels(r.models, r.book, resolveSettings(r.resolved, set).settings);
+    expect(findings.map((d) => d.message)).toContain("The fixed overhead budget variance, 1,300 U, is 2.17% of the budgeted fixed overhead (60,000), more than 2%");
   });
 
   it("measure a three-way variance against all of overhead", () => {
@@ -227,6 +254,32 @@ describe("the variance checks", () => {
 });
 
 describe("the standard cost entries", () => {
+  it("post overhead applied rounded once, so Work in Process is charged the standard cost of the output (the auditor's case)", () => {
+    const { figures } = read(
+      lines(
+        'standard-cost "Lakeview Pottery, mugs" output 5,830',
+        '  materials "Clay" 1.75 lb at 0.84',
+        '  labor "Throwing" 0.4 hours at 18.50',
+        "  machine 0.25 hours",
+        "  variable-overhead 3.25 per machine-hour",
+        "  fixed-overhead 18,000 over 1,500 machine-hours",
+        '  actual materials "Clay" bought 11,000 for 8,800 used 10,350',
+        '  actual labor "Throwing" 2,390 hours for 43,515',
+        "  actual machine 1,470 hours",
+        "  actual variable-overhead 4,869.30",
+        "  actual fixed-overhead 17,640",
+      ),
+    );
+    // 1,457.5 standard machine hours at 15.25 is 22,226.875, posted once as 22,226.88.
+    expect(figures.overhead!.columns.applied).toBe(2_222_688);
+    const wip = standardCostEntries(figures)
+      .flatMap((e) => e.lines)
+      .filter((l) => l.account === "work-in-process" && l.side === "dr")
+      .reduce((t, l) => t + l.amount, 0);
+    expect(figures.standardCostOfOutput).toBe(7_393_898);
+    expect(wip).toBe(figures.standardCostOfOutput);
+  });
+
   it("post into a book that balances, with Manufacturing Overhead cleared once actual overhead is in, and no findings", () => {
     const { r, figures, settings } = read(SUMMIT);
     const entries = standardCostShorthand(standardCostEntries(figures), settings);

@@ -11,9 +11,14 @@
  * layout (actual quantity at actual price, actual quantity at standard
  * price, standard quantity at standard price; for overhead, actual, the
  * flexible budget at the actual base, at the standard base, and applied)
- * rather than a formula of its own. Rounding is half up on the absolute
- * value, and footing by largest remainder (on a tie, the larger part, then
- * the earlier), written out again here.
+ * rather than a formula of its own. Every amount the standard cost entries
+ * post (what was paid, materials at standard, the standard cost allowed,
+ * overhead applied) is rounded once, and each variance is worked from
+ * those postings: a difference of two postings, or for an element whose
+ * two variances make one total, its share of the actual posting less the
+ * standard posting, footed. Rounding is half up on the absolute value, and
+ * footing by largest remainder (on a tie, the larger part, then the
+ * earlier), written out again here.
  *
  * Each case carries what it exercises; the plan's section 10 works case 1
  * by hand, and the owner cross-checks one case in a spreadsheet.
@@ -212,20 +217,24 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
     const AQb = decimal(b.quantity);
     const purchaseCost = b.for !== undefined ? dollarsOf(b.for) : times(AQb, dollarsOf(b.at!));
     const AP = m.usedAt !== undefined ? dollarsOf(m.usedAt) : over(purchaseCost, AQb);
-    // At purchase: purchases (AQb at AP, AQb at SP) and usage (AQu at SP, SQ at SP), each variance rounded on its own.
+    // The postings, each rounded once: Accounts Payable (AQb at AP), Raw Materials at standard (AQb at SP when bought,
+    // AQu at SP when issued), Work in Process (SQ at SP), and at use Raw Materials at actual cost (AQu at AP).
     const pCol1 = purchaseCost;
     const pCol2 = times(AQb, SP);
     const uCol1 = times(AQu, SP);
     const uCol2 = times(SQ, SP);
-    const pPrice = round(minus(pCol1, pCol2));
-    const pQuantity = round(minus(uCol1, uCol2));
-    const purchaseShown = round(pCol1);
-    const usedStandardShown = round(uCol1);
-    // At use: AQu at AP, AQu at SP, SQ at SP; the total rounded once and the two footed to it.
     const col1 = times(AQu, AP);
-    const total = round(minus(col1, uCol2));
-    const [uPrice, uQuantity] = foot([minus(col1, uCol1), minus(uCol1, uCol2)], total) as [bigint, bigint];
+    const purchaseShown = round(pCol1);
+    const purchaseStandard = round(pCol2);
+    const usedStandardShown = round(uCol1);
+    const wip = round(uCol2);
     const col1Shown = round(col1);
+    // At purchase each variance is the difference of its two postings.
+    const pPrice = purchaseShown - purchaseStandard;
+    const pQuantity = usedStandardShown - wip;
+    // At use the two make one total, the actual cost posted less the standard cost posted, and are footed to it.
+    const total = col1Shown - wip;
+    const [uPrice, uQuantity] = foot([minus(col1, uCol1), minus(uCol1, uCol2)], total) as [bigint, bigint];
     return {
       name: m.name,
       allowed: quantity(SQ),
@@ -233,17 +242,17 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
         price: v(pPrice, style),
         quantity: v(pQuantity, style),
         columns: {
-          purchase: [dollars(purchaseShown), dollars(purchaseShown - pPrice)] as [string, string],
-          usage: [dollars(usedStandardShown), dollars(usedStandardShown - pQuantity)] as [string, string],
+          purchase: [dollars(purchaseShown), dollars(purchaseStandard)] as [string, string],
+          usage: [dollars(usedStandardShown), dollars(wip)] as [string, string],
         },
       },
       atUse: {
         price: v(uPrice, style),
         quantity: v(uQuantity, style),
         total: v(total, style),
-        columns: [dollars(col1Shown), dollars(col1Shown - uPrice), dollars(col1Shown - uPrice - uQuantity)] as [string, string, string],
+        columns: [dollars(col1Shown), dollars(col1Shown - uPrice), dollars(wip)] as [string, string, string],
       },
-      cents: { pPrice, pQuantity, uPrice, uQuantity, purchaseShown, usedStandardShown, col1Shown },
+      cents: { pPrice, pQuantity, uPrice, uQuantity, purchaseShown, purchaseStandard, usedStandardShown, wip, col1Shown },
     };
   });
 
@@ -255,17 +264,19 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
     const col1 = l.for !== undefined ? dollarsOf(l.for) : times(AH, dollarsOf(l.at!));
     const col2 = times(AH, SR);
     const col3 = times(SH, SR);
-    const totalCents = round(minus(col1, col3));
-    const [rate, efficiency] = foot([minus(col1, col2), minus(col2, col3)], totalCents) as [bigint, bigint];
+    // Wages Payable gets the pay and Work in Process SH at SR, each rounded once; the two variances foot to the difference.
     const pay = round(col1);
+    const wip = round(col3);
+    const totalCents = pay - wip;
+    const [rate, efficiency] = foot([minus(col1, col2), minus(col2, col3)], totalCents) as [bigint, bigint];
     return {
       name: l.name,
       allowed: quantity(SH),
       rate: v(rate, style),
       efficiency: v(efficiency, style),
       total: v(totalCents, style),
-      columns: [dollars(pay), dollars(pay - rate), dollars(pay - rate - efficiency)] as [string, string, string],
-      cents: { rate, efficiency, pay },
+      columns: [dollars(pay), dollars(pay - rate), dollars(wip)] as [string, string, string],
+      cents: { rate, efficiency, pay, wip },
       AH,
     };
   });
@@ -278,17 +289,18 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
   const vActual = dollarsOf(spec.variable!.actual);
   const vCol2 = times(actualBase(variableBase!), VR);
   const vCol3 = times(allowedBase(variableBase!), VR);
-  const vTotal = round(minus(vActual, vCol3));
-  const [vSpending, vEfficiency] = foot([minus(vActual, vCol2), minus(vCol2, vCol3)], vTotal) as [bigint, bigint];
   const fActual = dollarsOf(spec.fixed!.actual);
   const fBudget = dollarsOf(spec.fixed!.budget);
   const fApplied = times(allowedBase(spec.fixed!.base), fixedRate!);
-  const fTotal = round(minus(fActual, fApplied));
-  const [fBudgetVar, fVolume] = foot([minus(fActual, fBudget), minus(fBudget, fApplied)], fTotal) as [bigint, bigint];
+  // Overhead applied is one posting, rounded once, and shared between variable and fixed overhead by largest remainder.
+  const applied = round(plus(vCol3, fApplied));
+  const [vShare, fShare] = foot([vCol3, fApplied], applied) as [bigint, bigint];
+  const [vSpending, vEfficiency] = foot([minus(vActual, vCol2), minus(vCol2, vCol3)], round(vActual) - vShare) as [bigint, bigint];
+  const [fBudgetVar, fVolume] = foot([minus(fActual, fBudget), minus(fBudget, fApplied)], round(fActual) - fShare) as [bigint, bigint];
   const ohActual = round(plus(vActual, fActual));
   const flexibleActual = ohActual - vSpending - fBudgetVar;
   const flexibleAllowed = flexibleActual - vEfficiency;
-  const applied = flexibleAllowed - fVolume;
+  if (flexibleAllowed - fVolume !== applied) throw new Error(`${spec.name}: the overhead columns don't reach overhead applied`);
 
   const fourWay = [vSpending, vEfficiency, fBudgetVar, fVolume];
   const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
@@ -313,7 +325,7 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
       entries.push({
         memo: `Issue ${m.name} to production`,
         lines: ordered([
-          ...post("Work in Process", c.col1Shown - c.uPrice - c.uQuantity, "debit"),
+          ...post("Work in Process", c.wip, "debit"),
           ...post("Materials Price Variance", c.uPrice, "debit"),
           ...post("Materials Quantity Variance", c.uQuantity, "debit"),
           ...post("Raw Materials", c.col1Shown, "credit"),
@@ -323,7 +335,7 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
       entries.push({
         memo: `Buy ${m.name} at standard price`,
         lines: ordered([
-          ...post("Raw Materials", c.purchaseShown - c.pPrice, "debit"),
+          ...post("Raw Materials", c.purchaseStandard, "debit"),
           ...post("Materials Price Variance", c.pPrice, "debit"),
           ...post("Accounts Payable", c.purchaseShown, "credit"),
         ]),
@@ -331,7 +343,7 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
       entries.push({
         memo: `Issue ${m.name} to production`,
         lines: ordered([
-          ...post("Work in Process", c.usedStandardShown - c.pQuantity, "debit"),
+          ...post("Work in Process", c.wip, "debit"),
           ...post("Materials Quantity Variance", c.pQuantity, "debit"),
           ...post("Raw Materials", c.usedStandardShown, "credit"),
         ]),
@@ -343,7 +355,7 @@ function expectedFor(spec: CaseSpec): ExpectedCase {
     entries.push({
       memo: `Record ${l.name} labor`,
       lines: ordered([
-        ...post("Work in Process", l.cents.pay - l.cents.rate - l.cents.efficiency, "debit"),
+        ...post("Work in Process", l.cents.wip, "debit"),
         ...post("Labor Rate Variance", l.cents.rate, "debit"),
         ...post("Labor Efficiency Variance", l.cents.efficiency, "debit"),
         ...post("Wages Payable", l.cents.pay, "credit"),

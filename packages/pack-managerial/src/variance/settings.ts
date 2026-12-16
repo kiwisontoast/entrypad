@@ -91,7 +91,7 @@ export const varianceSettingSpecs: readonly PackSetting[] = [
 ];
 
 export const varianceChecks: readonly PackCheck[] = [
-  { code: "variance-large", severity: "hint", label: "A variance is larger than the set share of the standard cost allowed for its cost element" },
+  { code: "variance-large", severity: "hint", label: "A variance is larger than the set share of its cost element's standard cost allowed, or of the fixed overhead budget" },
   { code: "variance-missing-actual", severity: "hint", label: "A standard cost line has no actual line, so its variances aren't shown" },
 ];
 

@@ -85,14 +85,23 @@ describe("docs/managerial.md: standard costs and variances", () => {
     expect(diagnoseModels(r.models, r.book, r.resolved)).toEqual([]);
     const f = figuresOf(r);
     expect(wholeDollars(f)).toBe(false);
-    expect(shown(f)).toEqual(["440.00 F", "123.90 U", "700.00 F", "1,073.00 U", "91.80 U", "40.63 U", "360.00 F", "510.00 U"]);
-    expect(f.overhead!.variable!.total.cents).toBe(13_243);
+    expect(shown(f)).toEqual(["440.00 F", "123.90 U", "700.00 F", "1,073.00 U", "91.80 U", "40.62 U", "360.00 F", "510.00 U"]);
+    // Overhead applied is posted once, 22,226.88, of which 4,736.88 is variable.
+    expect([f.overhead!.columns.applied, f.overhead!.variable!.posted, f.overhead!.variable!.total.cents, f.overhead!.total.cents]).toEqual([2_222_688, 473_688, 13_242, 28_242]);
+    expect(section).toContain("posted as 22,226.88: 4,736.88 of variable overhead and 17,490.00 of fixed");
+    expect(section).toContain("so efficiency is shown as 40.62 U and the two add up. Overhead is underapplied by 282.42.");
+    const wip = standardCostEntries(f)
+      .flatMap((e) => e.lines)
+      .filter((l) => l.account === "work-in-process" && l.side === "dr");
+    expect(wip.map((l) => l.amount)).toEqual([857_010, 4_314_200, 2_222_688]);
     expect(f.card.lines.map((l) => l.cents)).toEqual([147, 740, 81, 300]);
     expect([f.card.cents, f.standardCostOfOutput]).toEqual([1_268, 7_393_898]);
     expect(section).toContain(
       "The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U",
     );
-    expect(section).toContain("The standard cost of 5,830 mugs is 73,938.98");
+    expect(section).toContain(
+      "The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labor and 22,226.88 of overhead",
+    );
   });
 
   it("gives Summit Trail Packs' entries as the text writes them, and they read into a book with no findings", () => {

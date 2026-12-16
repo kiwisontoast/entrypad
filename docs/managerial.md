@@ -614,9 +614,9 @@ The visual sets overhead out in four columns: actual overhead (120,940), the fle
 
 ### Rounding
 
-Each variance is worked out exactly and rounded once, to the cent, half up. Each cost element's total variance (a labor line's actual pay less its standard cost, say) is rounded once, and its two variances are footed to it by largest remainder. With the price variance at purchase the two materials variances don't make one total, so each is rounded on its own. The column figures in the visual start from the actual cost, and each column to its right is the one before less the variance between them as shown, so the columns and variances agree to the cent.
+Each variance is worked out exactly, and the figures shown follow the standard cost entries. Every amount an entry posts is rounded once, to the cent, half up: the actual cost, materials at standard, the standard cost allowed for the output, and overhead applied. A cost element's total variance (a labor line's actual pay less its standard cost allowed, say) is the difference between those two postings, and its two variances are footed to it by largest remainder. With the price variance at purchase the two materials variances don't make one total, so each is the difference between its own two postings: what was paid less the purchase at standard, and the materials used at standard less the standard quantity allowed. In the visual's columns, the middle figure is the actual cost less the first variance as shown, so the columns and variances agree to the cent.
 
-For overhead, the variable and fixed overhead totals are each rounded once with their parts footed to them. A three-way or two-way variance is the sum of the four-way variances it combines, as shown, so every analysis gives the same under- or overapplied overhead and the same columns. In this block, variable overhead efficiency is 12.5 machine hours at 3.25, which is 40.625:
+Overhead applied is one posting: the standard base allowed times the rates, rounded once, and shared between variable and fixed overhead by largest remainder. Each one's total variance is its actual cost less its share, and its two variances are footed to that. A three-way or two-way variance is the sum of the four-way variances it combines, as shown, so every analysis gives the same under- or overapplied overhead and the same columns. In this block, variable overhead efficiency is 12.5 machine hours at 3.25, which is 40.625:
 
 ```entrypad
 standard-cost "Lakeview Pottery, mugs" output 5,830
@@ -633,11 +633,11 @@ standard-cost "Lakeview Pottery, mugs" output 5,830
 show variances
 ```
 
-Variable overhead's total variance is 4,869.30 less 1,457.5 standard machine hours at 3.25, or 132.425, which rounds to 132.43. Spending is exactly 91.80 U (4,869.30 less 1,470 hours at 3.25), so efficiency is shown as 40.63 U and the two add up. The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U. The card is 1.47, 7.40, 0.81 and 3.00, or 12.68 a mug: the total is 12.6825 rounded once, and the lines are footed to it. The standard cost of 5,830 mugs is 73,938.98.
+Overhead applied is 1,457.5 standard machine hours at 15.25 (3.25 variable and 12.00 fixed), or 22,226.875, posted as 22,226.88: 4,736.88 of variable overhead and 17,490.00 of fixed. Variable overhead's total variance is 4,869.30 less 4,736.88, or 132.42. Spending is exactly 91.80 U (4,869.30 less 1,470 hours at 3.25), so efficiency is shown as 40.62 U and the two add up. Overhead is underapplied by 282.42. The other variances are clay price 440.00 F, clay quantity 123.90 U, labor rate 700.00 F, labor efficiency 1,073.00 U, fixed overhead budget 360.00 F and fixed overhead volume 510.00 U. The card is 1.47, 7.40, 0.81 and 3.00, or 12.68 a mug: the total is 12.6825 rounded once, and the lines are footed to it. The standard cost of 5,830 mugs is 73,938.98, which is also what the entries charge to Work in Process: 8,570.10 for clay, 43,142.00 for labor and 22,226.88 of overhead.
 
 ### Standard cost entries
 
-The visual can show the journal entries a standard cost system records for the period, and copy them as shorthand to paste into a book. They are worked out from the variances and are not checked against the book. Each variance goes to its own account, a debit when unfavourable and a credit when favourable. With the price variance at purchase, materials are carried at standard cost. With the price variance at use, they are carried at actual cost until they are used.
+The visual can show the journal entries a standard cost system records for the period, and copy them as shorthand to paste into a book. They are worked out from the variances and are not checked against the book. Each amount is rounded once. The Work in Process debits therefore add up to the standard cost of the output, unless rounding each element on its own leaves them a cent or so from the output times the exact cost per unit, rounded once. Each variance goes to its own account, a debit when unfavourable and a credit when favourable. With the price variance at purchase, materials are carried at standard cost. With the price variance at use, they are carried at actual cost until they are used.
 
 For Summit Trail Packs:
 
@@ -674,7 +674,7 @@ The last entry closes Manufacturing Overhead to the four overhead variance accou
 
 ### Checks and the visual
 
-A `variance-large` hint flags a variance larger than `variance.flagShare` (10%) of the standard cost allowed for its cost element: SQ × SP for a material, SH × SR for labor, the standard base allowed times the rate for variable overhead, and overhead applied for fixed overhead. A three-way or two-way variance is measured against all overhead applied. A `variance-missing-actual` hint flags a standard line with no actual line in a block that has an output, since its variances can't be worked out. Overhead is analysed only when every overhead line has its actual figures, including the hours its rate is charged on.
+A `variance-large` hint flags a variance larger than `variance.flagShare` (10%) of what it is measured against: the standard cost allowed for its cost element (SQ × SP for a material, SH × SR for labor, the standard base allowed times the rate for variable overhead, and fixed overhead applied for the volume variance), or for the fixed overhead budget variance the budgeted fixed overhead. A three-way or two-way variance is measured against all overhead applied. A `variance-missing-actual` hint flags a standard line with no actual line in a block that has an output, since its variances can't be worked out. Overhead is analysed only when every overhead line has its actual figures, including the hours its rate is charged on.
 
 `show variances` draws the `VarianceAnalysis` visual for the block above it, or for the block its option names, as in `show variances: Lakeview Pottery, mugs`. For each material and labor line it draws the price and quantity diagram: the standard cost (SP by SQ) inside the actual one (AP by AQ), with the price and quantity variances as the strips between them, and the column layout underneath. Drag the corner of the actual rectangle, or focus it and use the arrow keys, to change the actual quantity (Left and Right, by `variance.quantityStep`) and the actual price or rate (Up and Down, by `variance.priceStep`); Shift moves ten steps. A drag rewrites only the values it changes in the block's text. Below the lines come overhead in columns and the standard cost card, and a button under the drawing lists the standard cost entries and copies them as shorthand.
 
@@ -731,7 +731,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `job-misapplied-share` | hint | Under- or overapplied overhead is more than `job.materialShare` of the overhead applied while it is closed to cost of goods sold, so prorating may state inventory more fairly. |
 | `job-no-rate` | error | A file has jobs but no `overhead-rate` block, or more than one `overhead-rate` block. |
 | `job-no-hours` | hint | A labor line has no hours while the rate is per labor hour, so it applies no overhead. |
-| `variance-large` | hint | A variance larger than `variance.flagShare` of the standard cost allowed for its cost element |
+| `variance-large` | hint | A variance larger than `variance.flagShare` of the standard cost allowed for its cost element, or for the fixed overhead budget variance of budgeted fixed overhead |
 | `variance-missing-actual` | hint | A standard line with no actual line, so its variances aren't shown |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

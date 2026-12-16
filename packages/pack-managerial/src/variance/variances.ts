@@ -4,24 +4,28 @@
  * the Phase 5 plan, decisions 140 to 144).
  *
  * Every variance is worked out exactly, as cost less standard, so a
- * positive variance is unfavorable, and rounded once, half up, to the cent:
+ * positive variance is unfavorable. What is shown follows the postings of
+ * the standard cost entries (decision 340):
  *
- * - Each cost element's total variance is rounded once and its two parts
- *   are footed to it by largest remainder (rule 3 of the plan's rounding
- *   section). With the materials price variance at purchase the two
- *   materials variances are on different quantities and don't add up to
- *   one total, so each is rounded on its own.
- * - The figures of the classic column layout (actual quantity at actual
- *   price, actual quantity at standard price, standard quantity at standard
- *   price) start from the actual cost, rounded once, and each column to its
- *   right is the one before less the variance between them as shown, so
- *   the columns subtract to the variances as printed (rule 5: a figure that
- *   feeds another is carried as rounded).
- * - Overhead is a grid of the four variances by element: variable spending
- *   and efficiency foot to the variable overhead total, fixed budget and
- *   volume to the fixed overhead total. The three-way and two-way
- *   variances are sums of those footed figures (rule 4), so every analysis
- *   gives the same under- or overapplied overhead and the same columns.
+ * - Each figure that is posted is rounded once, half up, to the cent: the
+ *   actual cost (what was paid, or the materials used at actual cost), the
+ *   standard cost allowed for the output (SQ x SP, SH x SR), materials at
+ *   standard (AQ x SP), and overhead applied (the standard base allowed
+ *   times the rates, one posting, split between variable and fixed
+ *   overhead by largest remainder).
+ * - Each cost element's total variance is its actual cost less its
+ *   standard cost as posted, and its two variances are footed to that total
+ *   by largest remainder. With the materials price variance at purchase the
+ *   two materials variances are on different quantities, and each is the
+ *   difference between its own two postings.
+ * - The column between the actual and the standard column is the actual
+ *   cost less the first variance as shown, so the columns subtract to the
+ *   variances as printed (rule 5: a figure that feeds another is carried as
+ *   rounded).
+ * - Overhead is a grid of the four variances by element. The three-way and
+ *   two-way variances are sums of the four-way figures as shown (rule 4),
+ *   so every analysis gives the same under- or overapplied overhead and the
+ *   same columns.
  *
  * F and U come from the figure as shown, so a variance that rounds to zero
  * has no letter.
@@ -181,6 +185,8 @@ export interface VariableOverheadVariances {
   total: ElementTotal;
   /** Allowed base x rate, exact: the standard cost allowed (the overhead applied). */
   standardCost: Fraction;
+  /** Variable overhead's share of overhead applied as posted, integer cents. */
+  posted: number;
 }
 
 export interface FixedOverheadVariances {
@@ -194,6 +200,8 @@ export interface FixedOverheadVariances {
   budget: Variance;
   volume: Variance;
   total: ElementTotal;
+  /** Fixed overhead's share of overhead applied as posted, integer cents. */
+  posted: number;
 }
 
 /** Overhead: each element's variances, the analysis asked for, and the four columns. */
@@ -292,10 +300,12 @@ export function standardCostCard(inputs: StandardCostInputs): StandardCostCard {
   return { lines: lines.map((l, i) => ({ ...l, cents: footed.parts[i]! })), exact: sum(lines.map((l) => l.exact)), cents: footed.total };
 }
 
-/** Rounds a total once and foots its parts to it. */
-function footed(parts: readonly Fraction[]): { parts: number[]; total: number; exact: Fraction } {
-  const f = footTo(parts, "cent");
-  return { ...f, exact: sum(parts) };
+/**
+ * An element's variances, footed to its total: the actual cost less the
+ * standard cost, each as posted (integer cents). Returns each part's cents.
+ */
+function footedTo(parts: readonly Fraction[], actual: number, standard: number): number[] {
+  return footTo(parts, "cent", actual - standard).parts;
 }
 
 function materialVariances(standard: MaterialStandard, actual: MaterialActual, output: Fraction, basis: "purchase" | "use"): MaterialVariances {
@@ -309,37 +319,42 @@ function materialVariances(standard: MaterialStandard, actual: MaterialActual, o
   const usedPrice = actual.usedPrice ?? boughtPrice!;
   const purchaseCents = purchaseCost ? roundHalfUp(purchaseCost) : undefined;
   const standardCost = mul(SQ, SP);
+  // SQ x SP is what Work in Process is charged, so it is posted rounded once.
+  const allowedStandard = roundHalfUp(standardCost);
   const quantityExact = mul(sub(AQu, SQ), SP);
 
   if (basis === "use") {
     const usedCost = mul(AQu, usedPrice);
     const priceExact = mul(AQu, sub(usedPrice, SP));
-    const f = footed([priceExact, quantityExact]);
+    // Raw Materials is credited with the actual cost of what was used, rounded once.
     const usedActual = roundHalfUp(usedCost);
-    const usedStandard = usedActual - f.parts[0]!;
+    const [price, quantity] = footedTo([priceExact, quantityExact], usedActual, allowedStandard) as [number, number];
     return {
       standard,
       actual,
       allowed: SQ,
       basis,
       actualPrice: usedPrice,
-      price: variance("materials-price", priceExact, f.parts[0]!),
-      quantity: variance("materials-quantity", quantityExact, f.parts[1]!),
-      total: total(f.exact, f.total),
+      price: variance("materials-price", priceExact, price),
+      quantity: variance("materials-quantity", quantityExact, quantity),
+      total: total(sub(usedCost, standardCost), usedActual - allowedStandard),
       ...(purchaseCents !== undefined && { purchaseCost: purchaseCents }),
-      columns: { usedActual, usedStandard, allowedStandard: usedStandard - f.parts[1]! },
+      columns: { usedActual, usedStandard: usedActual - price, allowedStandard },
       standardCost,
     };
   }
 
-  const quantity = variance("materials-quantity", quantityExact, roundHalfUp(quantityExact));
+  // At purchase each variance is the difference between its two postings: what was paid and the purchase at standard,
+  // and the materials used at standard and the standard quantity allowed.
   const usedStandard = roundHalfUp(mul(AQu, SP));
-  const columns: MaterialVariances["columns"] = { usedStandard, allowedStandard: usedStandard - quantity.cents };
+  const quantity = variance("materials-quantity", quantityExact, usedStandard - allowedStandard);
+  const columns: MaterialVariances["columns"] = { usedStandard, allowedStandard };
   let price: Variance | undefined;
   if (b) {
-    const priceExact = sub(purchaseCost!, mul(b.quantity, SP));
-    price = variance("materials-price", priceExact, roundHalfUp(priceExact));
-    columns.purchase = { actual: purchaseCents!, standard: purchaseCents! - price.cents };
+    const atStandard = mul(b.quantity, SP);
+    const purchaseStandard = roundHalfUp(atStandard);
+    price = variance("materials-price", sub(purchaseCost!, atStandard), purchaseCents! - purchaseStandard);
+    columns.purchase = { actual: purchaseCents!, standard: purchaseStandard };
   }
   return {
     standard,
@@ -364,61 +379,71 @@ function laborVariances(standard: LaborStandard, actual: LaborActual, output: Fr
   const AR = actual.rate ?? div(pay, AH);
   const rateExact = sub(pay, mul(AH, SR));
   const efficiencyExact = mul(sub(AH, SH), SR);
-  const f = footed([rateExact, efficiencyExact]);
+  // Wages Payable is credited with the pay and Work in Process charged SH x SR, each rounded once.
   const actualPay = roundHalfUp(pay);
-  const actualHours = actualPay - f.parts[0]!;
+  const standardCost = mul(SH, SR);
+  const allowed = roundHalfUp(standardCost);
+  const [rate, efficiency] = footedTo([rateExact, efficiencyExact], actualPay, allowed) as [number, number];
   return {
     standard,
     actual,
     allowed: SH,
     actualRate: AR,
-    rate: variance("labor-rate", rateExact, f.parts[0]!),
-    efficiency: variance("labor-efficiency", efficiencyExact, f.parts[1]!),
-    total: total(f.exact, f.total),
-    columns: { actual: actualPay, actualHours, allowed: actualHours - f.parts[1]! },
-    standardCost: mul(SH, SR),
+    rate: variance("labor-rate", rateExact, rate),
+    efficiency: variance("labor-efficiency", efficiencyExact, efficiency),
+    total: total(sub(pay, standardCost), actualPay - allowed),
+    columns: { actual: actualPay, actualHours: actualPay - rate, allowed },
+    standardCost,
   };
 }
 
-function variableOverheadVariances(inputs: StandardCostInputs, v: VariableOverheadStandard, actual: number, output: Fraction): VariableOverheadVariances | undefined {
+/** The variable overhead variances, given its share of overhead applied as posted. */
+function variableOverheadVariances(inputs: StandardCostInputs, v: VariableOverheadStandard, actual: number, output: Fraction, posted: number): VariableOverheadVariances | undefined {
   const AB = actualBaseOf(inputs, v.base, output);
   if (!AB) return undefined;
   const SB = allowedFor(output, basePerUnit(inputs, v.base));
+  const standardCost = mul(SB, v.rate);
   const spendingExact = sub(c(actual), mul(AB, v.rate));
+  const totalVariance = total(sub(c(actual), standardCost), actual - posted);
   if (v.base === "units") {
-    const spending = variance("variable-overhead-spending", spendingExact, roundHalfUp(spendingExact));
-    return { standard: v, actual, actualBase: AB, allowedBase: SB, spending, total: total(spendingExact, spending.cents), standardCost: mul(SB, v.rate) };
+    // The actual base is the output, so all of it is spending.
+    const spending = variance("variable-overhead-spending", spendingExact, actual - posted);
+    return { standard: v, actual, actualBase: AB, allowedBase: SB, spending, total: totalVariance, standardCost, posted };
   }
   const efficiencyExact = mul(sub(AB, SB), v.rate);
-  const f = footed([spendingExact, efficiencyExact]);
+  const [spending, efficiency] = footedTo([spendingExact, efficiencyExact], actual, posted) as [number, number];
   return {
     standard: v,
     actual,
     actualBase: AB,
     allowedBase: SB,
-    spending: variance("variable-overhead-spending", spendingExact, f.parts[0]!),
-    efficiency: variance("variable-overhead-efficiency", efficiencyExact, f.parts[1]!),
-    total: total(f.exact, f.total),
-    standardCost: mul(SB, v.rate),
+    spending: variance("variable-overhead-spending", spendingExact, spending),
+    efficiency: variance("variable-overhead-efficiency", efficiencyExact, efficiency),
+    total: totalVariance,
+    standardCost,
+    posted,
   };
 }
 
-function fixedOverheadVariances(inputs: StandardCostInputs, f: FixedOverheadStandard, actual: number, output: Fraction): FixedOverheadVariances {
-  const rate = fixedRate(f);
-  const SB = allowedFor(output, basePerUnit(inputs, f.base));
-  const applied = mul(SB, rate);
+/** Fixed overhead applied for the output: the standard base allowed at the fixed rate, exact. */
+const fixedApplied = (inputs: StandardCostInputs, f: FixedOverheadStandard, output: Fraction) => mul(allowedFor(output, basePerUnit(inputs, f.base)), fixedRate(f));
+
+/** The fixed overhead variances, given its share of overhead applied as posted. */
+function fixedOverheadVariances(inputs: StandardCostInputs, f: FixedOverheadStandard, actual: number, output: Fraction, posted: number): FixedOverheadVariances {
+  const applied = fixedApplied(inputs, f, output);
   const budgetExact = c(actual - f.budget);
   const volumeExact = sub(c(f.budget), applied);
-  const t = footed([budgetExact, volumeExact]);
+  const [budget, volume] = footedTo([budgetExact, volumeExact], actual, posted) as [number, number];
   return {
     standard: f,
     actual,
-    rate,
-    allowedBase: SB,
+    rate: fixedRate(f),
+    allowedBase: allowedFor(output, basePerUnit(inputs, f.base)),
     applied,
-    budget: variance("fixed-overhead-budget", budgetExact, t.parts[0]!),
-    volume: variance("fixed-overhead-volume", volumeExact, t.parts[1]!),
-    total: total(t.exact, t.total),
+    budget: variance("fixed-overhead-budget", budgetExact, budget),
+    volume: variance("fixed-overhead-volume", volumeExact, volume),
+    total: total(sub(c(actual), applied), actual - posted),
+    posted,
   };
 }
 
@@ -449,6 +474,7 @@ function overheadVariances(variable: VariableOverheadVariances | undefined, fixe
   const actual = (variable?.actual ?? 0) + (fixed?.actual ?? 0);
   const flexibleActual = actual - cents(vs) - cents(fb);
   const flexibleAllowed = flexibleActual - cents(ve);
+  // The variances add up to actual less applied as posted, so this is the posting.
   const applied = flexibleAllowed - cents(fv);
   const exact = add(variable?.total.exact ?? ZERO, fixed?.total.exact ?? ZERO);
   return {
@@ -495,8 +521,16 @@ export function variances(inputs: StandardCostInputs, settings: VarianceSettings
   if (f && !inputs.actual.fixedOverhead) missing.push({ line: "fixed-overhead", source: f.sources.line });
 
   let overhead: OverheadVariances | undefined;
-  const variable = v && inputs.actual.variableOverhead ? variableOverheadVariances(inputs, v, inputs.actual.variableOverhead.value, output) : undefined;
-  const fixed = f && inputs.actual.fixedOverhead ? fixedOverheadVariances(inputs, f, inputs.actual.fixedOverhead.value, output) : undefined;
+  // Overhead applied is one posting, rounded once, split between variable and fixed overhead by largest remainder.
+  const appliedExact = [v ? mul(allowedFor(output, basePerUnit(inputs, v.base)), v.rate) : undefined, f ? fixedApplied(inputs, f, output) : undefined];
+  const shares = footTo(
+    appliedExact.filter((x): x is Fraction => x !== undefined),
+    "cent",
+  ).parts;
+  const variablePosted = v ? shares[0]! : 0;
+  const fixedPosted = f ? shares[v ? 1 : 0]! : 0;
+  const variable = v && inputs.actual.variableOverhead ? variableOverheadVariances(inputs, v, inputs.actual.variableOverhead.value, output, variablePosted) : undefined;
+  const fixed = f && inputs.actual.fixedOverhead ? fixedOverheadVariances(inputs, f, inputs.actual.fixedOverhead.value, output, fixedPosted) : undefined;
   // Overhead is analysed as a whole, so only when every overhead line present can be.
   if ((v || f) && (!v || variable) && (!f || fixed)) overhead = overheadVariances(variable, fixed, settings.overheadAnalysis);
 

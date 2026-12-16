@@ -361,8 +361,8 @@
             "shown": "91.80 U"
           },
           "variableEfficiency": {
-            "amount": "40.63",
-            "shown": "40.63 U"
+            "amount": "40.62",
+            "shown": "40.62 U"
           },
           "fixedBudget": {
             "amount": "-360.00",
@@ -379,8 +379,8 @@
             "shown": "268.20 F"
           },
           "efficiency": {
-            "amount": "40.63",
-            "shown": "40.63 U"
+            "amount": "40.62",
+            "shown": "40.62 U"
           },
           "volume": {
             "amount": "510.00",
@@ -389,8 +389,8 @@
         },
         "twoWay": {
           "controllable": {
-            "amount": "-227.57",
-            "shown": "227.57 F"
+            "amount": "-227.58",
+            "shown": "227.58 F"
           },
           "volume": {
             "amount": "510.00",
@@ -400,19 +400,19 @@
         "columns": {
           "actual": "22,509.30",
           "flexibleActual": "22,777.50",
-          "flexibleAllowed": "22,736.87",
-          "applied": "22,226.87"
+          "flexibleAllowed": "22,736.88",
+          "applied": "22,226.88"
         },
-        "total": "282.43"
+        "total": "282.42"
       },
       "net": {
         "atPurchase": {
-          "amount": "339.33",
-          "shown": "339.33 U"
+          "amount": "339.32",
+          "shown": "339.32 U"
         },
         "atUse": {
-          "amount": "365.33",
-          "shown": "365.33 U"
+          "amount": "365.32",
+          "shown": "365.32 U"
         }
       },
       "entries": [
@@ -476,11 +476,11 @@
           "lines": [
             {
               "account": "Work in Process",
-              "debit": "22,226.87"
+              "debit": "22,226.88"
             },
             {
               "account": "Manufacturing Overhead",
-              "credit": "22,226.87"
+              "credit": "22,226.88"
             }
           ]
         },
@@ -493,7 +493,7 @@
             },
             {
               "account": "Variable Overhead Efficiency Variance",
-              "debit": "40.63"
+              "debit": "40.62"
             },
             {
               "account": "Fixed Overhead Volume Variance",
@@ -505,7 +505,7 @@
             },
             {
               "account": "Manufacturing Overhead",
-              "credit": "282.43"
+              "credit": "282.42"
             }
           ]
         }
