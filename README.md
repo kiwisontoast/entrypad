@@ -39,6 +39,11 @@ export function Books() {
 
 The [shorthand reference](docs/shorthand.md) covers the format and the [component reference](docs/components.md) the visuals. The packages are `entrypad` (core, react and export in one install), [`@entrypad/core`](packages/core), [`@entrypad/react`](packages/react), [`@entrypad/export`](packages/export) and [`@entrypad/markdown`](packages/markdown).
 
+Two packs add to the shorthand. Register a pack once with core's `registerPack`, before reading any text. A pack's calculations install and run without React, and its visuals, in the pack's `/react` entry, need `@entrypad/react`.
+
+- [`@entrypad/pack-finance`](packages/pack-finance): corporate finance, with discounted cash flow valuations, NPV, IRR and payback for single projects, and loan schedules.
+- [`@entrypad/pack-intermediate`](packages/pack-intermediate): intermediate accounting, with leases, bonds, deferred tax and revenue from contracts with customers.
+
 ## A quick look at the format
 
 ```
@@ -59,9 +64,10 @@ show equation
 
 1. Core: the parser, the ledger model, T-accounts, the accounting equation, and an editor that flags mistakes as you type. Done.
 2. First release, 0.1: the full set of statements, schedules, export, embedding, and this website with live demos. Done.
-3. Corporate finance: a DCF template where you drag the discount rate and growth assumptions and watch the valuation change, tied back to the cash flow statement.
-4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition.
-5. Managerial accounting: cost-volume-profit, budgets, job costing and variances.
+3. Corporate finance: discounted cash flow valuations with a sensitivity grid, NPV, IRR and payback for single projects, and loan schedules, each with a visual you can drag. Released as `@entrypad/pack-finance`.
+4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition, each with a schedule the books are checked against and a visual you can drag. Released as `@entrypad/pack-intermediate`.
+5. Managerial accounting: cost-volume-profit, budgets, job costing and variances. Next.
+6. Editing on phones and tablets.
 
 ## Development
 
