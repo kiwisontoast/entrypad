@@ -1,7 +1,7 @@
 /**
- * The journal entries the job cost sheets imply: for each date, one summary entry per kind, as companies post
- * them, then the disposal of under- or overapplied overhead on the last
- * day. Several jobs with the same kind on one date share one entry whose
+ * The journal entries the job cost sheets imply: for each date, one summary
+ * entry per kind, then the disposal of under- or overapplied overhead on the
+ * last day. Several jobs with the same kind on one date share one entry whose
  * amount is their sum.
  *
  * A view: these are what the book should record. The reconciliation's fixes

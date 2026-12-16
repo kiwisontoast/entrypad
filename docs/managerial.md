@@ -176,7 +176,7 @@ Cash above the minimum repays the line at the end of a period, the oldest borrow
 
 `budget.interest` sets how interest is charged:
 
-- `each-period` (the default): the annual rate, divided by the number of periods in the year, on the balance outstanding during the period, paid that period, as a line of credit charges it.
+- `each-period` (the default): the annual rate, divided by the number of periods in the year, on the balance outstanding during the period, paid that period.
 - `with-repayment`: simple interest on each repayment, from the start of the period it was borrowed to the end of the period it is repaid, paid with it. Interest still owed at the end of the year is accrued as interest payable. Under this setting Hilltop borrows 7,000 in Q2 (no interest is due that period) and repays it in Q3 with 7,000 x 12% x 2 / 4 = 420 of interest.
 
 An opening `loan` is treated as drawn at the start of the year, and needs a borrow line for its rate. Without `minimum-cash` nothing is borrowed or repaid, though interest on an opening loan is still charged.
@@ -475,7 +475,7 @@ When nothing has been applied to weigh, the whole amount goes to Cost of Goods S
 
 ### The entries the jobs imply
 
-The jobs imply the journal entries the book should record. On each date there is one summary entry for each kind, as companies post them, with several jobs on one date sharing an entry whose amount is their sum:
+The jobs imply the journal entries the book should record. On each date there is one summary entry for each kind, and several jobs on one date share an entry whose amount is their sum:
 
 | Kind | Debit | Credit |
 | --- | --- | --- |

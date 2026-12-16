@@ -74,8 +74,7 @@ interface Case {
   findings: string[];
   /**
    * How the book records the jobs' costs: an entry per kind on each day
-   * (the default), or one summary entry per kind on the month's last day,
-   * as many companies post them.
+   * (the default), or one summary entry per kind on the month's last day.
    */
   posting?: "daily" | "month-end";
 }
@@ -254,7 +253,7 @@ const CASES: Case[] = [
   },
 ];
 
-// The Cedar & Pine month again, posted the way many companies post job costs: once a month, in summary entries.
+// The Cedar & Pine month again, with its job costs posted once a month, in summary entries.
 CASES.push({
   ...CASES[0]!,
   slug: "cedar-and-pine-month-end",
