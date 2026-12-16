@@ -27,6 +27,7 @@ import type { JobCosts } from "./costs.js";
 import { addDays, longDate } from "./date.js";
 import { disposalEntry, jobEntries, jobList } from "./entries.js";
 import type { JobEntryKind } from "./entries.js";
+import { formatRate } from "./rate.js";
 import type { JobAccountKey } from "./rate.js";
 import { jobSettings } from "./settings.js";
 import { isComplete, isJob, isOverheadRate, jobSetOf } from "./show.js";
@@ -294,8 +295,30 @@ const noRate: Rule<ModelSubject> = {
   },
 };
 
+/**
+ * `job-no-hours`: a labor line without hours under a rate per labor hour
+ * applies no overhead, as section 7 has it, which is rarely what was meant
+ * (proposed decision 333). A hint on the line.
+ */
+const noHours: Rule<ModelSubject> = {
+  code: "job-no-hours",
+  severity: "hint",
+  check({ model, models }) {
+    if (!isJob(model)) return [];
+    const rate = models.find(isOverheadRate)?.data;
+    if (!rate?.complete || rate.base !== "labor-hours") return [];
+    return model.data.lines
+      .filter((l) => l.kind === "labor" && l.hours === undefined)
+      .map((l) => ({
+        message: `This labor line has no hours, so it applies no overhead at ${formatRate(rate)}. Write its hours after the amount, e.g. labor 6,000 hours 240.`,
+        target: { source: l.sources.line },
+      }));
+  },
+};
+
 export const jobRules: readonly Rule<ModelSubject>[] = [
   noRate,
+  noHours,
   rule("job-wip-mismatch", "warning"),
   rule("job-finished-goods-mismatch", "warning"),
   rule("job-applied-mismatch", "warning"),

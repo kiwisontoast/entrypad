@@ -370,7 +370,7 @@ A `job` line gives the job's number in double quotes and, optionally, a descript
 | Line | What it records |
 | --- | --- |
 | `<date> materials <amount>` | Direct materials requisitioned for the job. |
-| `<date> labor <amount> [hours <quantity>]` | Direct labor. The hours are needed when the rate is per labor hour. |
+| `<date> labor <amount> [hours <quantity>]` | Direct labor. The hours are needed when the rate is per labor hour: without them the line applies no overhead, and the `job-no-hours` hint says so. |
 | `<date> machine-hours <quantity>` | Machine time, for a rate per machine hour. |
 | `<date> finished` | The job is finished and moves to Finished Goods. |
 | `<date> sold [for <amount>]` | The job is sold and its cost moves to Cost of Goods Sold. `for` gives the sale price, which adds the sale to the implied entries. |
@@ -569,5 +569,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | `job-overhead-open` | hint | Manufacturing Overhead has a balance at the end of the book's period. The fix adds the disposal entry. |
 | `job-misapplied-share` | hint | Under- or overapplied overhead is more than `job.materialShare` of the overhead applied while it is closed to cost of goods sold, so prorating may state inventory more fairly. |
 | `job-no-rate` | error | A file has jobs but no `overhead-rate` block, or more than one `overhead-rate` block. |
+| `job-no-hours` | hint | A labor line has no hours while the rate is per labor hour, so it applies no overhead. |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

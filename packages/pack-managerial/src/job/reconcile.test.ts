@@ -12,7 +12,7 @@ const cedar = example("cedar-and-pine-cabinetry");
 const brightwater = example("brightwater-signs");
 const millrace = example("millrace-machine-works");
 
-const JOB_CODES = ["job-wip-mismatch", "job-finished-goods-mismatch", "job-applied-mismatch", "job-overhead-open", "job-misapplied-share", "job-no-rate"];
+const JOB_CODES = ["job-wip-mismatch", "job-finished-goods-mismatch", "job-applied-mismatch", "job-overhead-open", "job-misapplied-share", "job-no-rate", "job-no-hours"];
 /** The job costing findings for a file. */
 const found = (r: ParseResult): Diagnostic[] => diagnoseModels(r.models, r.book, r.resolved).filter((d) => JOB_CODES.includes(d.code));
 const codesOf = (text: string) => found(parse(text)).map((d) => d.code);
@@ -317,6 +317,25 @@ describe("a job finished in an earlier period and sold in this one", () => {
     expect(ds.map((d) => d.code)).toEqual(["job-finished-goods-mismatch"]);
     expect(ds[0]!.message).toBe("Finished Goods in the book opens at $3,500.00, but the finished jobs brought forward (S-10) come to $4,000.00");
     expect(under(text, ds[0]!)).toBe("Mar 31  opening materials 1,500 labor 1,000 overhead 1,500");
+  });
+});
+
+describe("job-no-hours", () => {
+  const shop = (rate: string, labor: string) => ['book "Shop" period 2027-03-01..2027-03-31', "", rate, "", 'job "A"', "  Mar 2  materials 1,000", `  Mar 3  ${labor}`].join("\n");
+
+  it("hints that a labor line without hours applies no overhead at a rate per labor hour", () => {
+    const text = shop('overhead-rate "Plant" 30 per labor-hour', "labor 500");
+    const ds = found(parse(text));
+    expect(ds.map((d) => [d.code, d.severity])).toEqual([["job-no-hours", "hint"]]);
+    expect(ds[0]!.message).toBe("This labor line has no hours, so it applies no overhead at $30.00 per labor hour. Write its hours after the amount, e.g. labor 6,000 hours 240.");
+    expect(under(text, ds[0]!)).toBe("Mar 3  labor 500");
+  });
+
+  it("is quiet when the line has its hours, or the rate isn't per labor hour, or can't be read", () => {
+    expect(found(parse(shop('overhead-rate "Plant" 30 per labor-hour', "labor 500 hours 20")))).toEqual([]);
+    expect(found(parse(shop('overhead-rate "Plant" 150% of labor-cost', "labor 500")))).toEqual([]);
+    expect(found(parse(shop('overhead-rate "Plant" 30 per machine-hour', "labor 500")))).toEqual([]);
+    expect(found(parse(shop('overhead-rate "Plant" 30 per hour', "labor 500")))).toEqual([]);
   });
 });
 

@@ -80,6 +80,7 @@ export const jobChecks: readonly PackCheck[] = [
   { code: "job-overhead-open", severity: "hint", label: "Manufacturing Overhead has a balance at the end of the period" },
   { code: "job-misapplied-share", severity: "hint", label: "Under- or overapplied overhead is large enough that prorating may state inventory more fairly" },
   { code: "job-no-rate", severity: "error", label: "A file has jobs but no overhead-rate block, or more than one" },
+  { code: "job-no-hours", severity: "hint", label: "A labor line has no hours under a rate per labor hour, so it applies no overhead" },
 ];
 
 /** The job costing settings, read into what the arithmetic needs. */
