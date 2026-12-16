@@ -30,7 +30,7 @@ import { bookUrl, decodeBook, shareableText } from "../share.js";
 import { linkTooLarge, tooLarge } from "../limits.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
-import { SECOND_OVEN } from "../samples.js";
+import { RIDGELINE, SECOND_OVEN } from "../samples.js";
 import { isExampleId, startMetrics, track } from "../metrics.js";
 import type { ExampleId, VisualName } from "../metrics.js";
 import { ActionBar } from "./actionBar.js";
@@ -65,6 +65,7 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
   advisory: { label: "Northfield Advisory (April)", text: advisory },
   "copperline-2027": { label: "Copperline Fabrication (2027)", text: copperline },
   "second-oven": { label: "Second oven (NPV)", text: SECOND_OVEN },
+  ridgeline: { label: "Ridgeline Snowshoes (CVP)", text: RIDGELINE },
   blank: { label: "Blank book", text: 'book "My company" period 2026-01-01..2026-01-31\n\n' },
 } satisfies Record<ExampleId, { label: string; text: string }>;
 

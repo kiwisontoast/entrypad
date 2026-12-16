@@ -41,7 +41,7 @@ export const COUNT_SCRIPT = "/vendor/goatcounter-count.js";
 export const COUNT_SCRIPT_SHA256 = "792b7abd26c1fb6ae62906833e09a301251e2641816e69e4f95aba518f3fe3f0";
 
 /** The editor's examples, by the keys its picker uses. */
-export const EXAMPLE_IDS = ["bakery", "bakery-2026", "bikes", "advisory", "copperline-2027", "second-oven", "blank"] as const;
+export const EXAMPLE_IDS = ["bakery", "bakery-2026", "bikes", "advisory", "copperline-2027", "second-oven", "ridgeline", "blank"] as const;
 /** Every visual, by its show name: the core ones, then the finance, intermediate and managerial packs'. The landing page's gallery cards use the same names. */
 export const VISUAL_NAMES = [
   "t-accounts",
