@@ -59,18 +59,20 @@ describe("the job shop samples", () => {
 describe.each(expected.map((c) => [c.business, c] as const))("%s", (_name, want) => {
   const r = parse(read(`${want.slug}.entrypad`));
 
-  it("reads without findings, and its book draws none of core's but one", () => {
+  it("reads without findings, and its book draws none of core's", () => {
     expect(r.diagnostics).toEqual([]);
     expect(r.book.period).toEqual(want.period);
-    // Closing or prorating overapplied overhead credits Cost of Goods Sold, which core's
-    // odd-side check flags outside closing entries. Core would have to leave the disposal alone.
-    const over = cents(want.underapplied) < 0;
-    const found = diagnose(r.book);
-    expect(found.map((d) => d.code)).toEqual(over ? ["odd-side"] : []);
-    if (over) {
-      const entry = r.book.entries.find((e) => e.id === found[0]!.target.entry)!;
-      expect(entry.tags).toEqual(["adjusting"]);
-      expect(entry.lines[found[0]!.target.line!]).toMatchObject({ account: "cost-of-goods-sold", side: "cr" });
+    // Closing or prorating overapplied overhead credits Cost of Goods Sold outside a closing
+    // entry. Core's odd-side check leaves it alone, since the same entry debits Manufacturing
+    // Overhead, which can fall on either side.
+    expect(diagnose(r.book).map((d) => d.code)).toEqual([]);
+    if (cents(want.underapplied) < 0) {
+      const disposals = r.book.entries.filter(
+        (e) =>
+          e.lines.some((l) => l.account === "cost-of-goods-sold" && l.side === "cr") &&
+          e.lines.some((l) => l.account === "manufacturing-overhead" && l.side === "dr"),
+      );
+      expect(disposals.map((e) => e.tags)).toEqual([["adjusting"]]);
     }
   });
 
