@@ -1,0 +1,2 @@
+# Vendored files stay byte for byte as published, so their pinned hashes hold on every checkout.
+apps/site/public/vendor/** -text

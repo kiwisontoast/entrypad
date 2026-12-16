@@ -28,8 +28,9 @@ export default defineConfig({
   resolve: {
     alias: profile ? [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] : [],
   },
-  // The e2e build lets the browser tests make a part of a page fail on purpose (src/faults.ts).
-  define: { __ENTRYPAD_FAULTS__: JSON.stringify(profile) },
+  // The e2e build lets the browser tests make a part of a page fail on purpose (src/faults.ts),
+  // and turn the usage counts on away from the live site (src/metrics.ts).
+  define: { __ENTRYPAD_FAULTS__: JSON.stringify(profile), __ENTRYPAD_E2E__: JSON.stringify(profile) },
   build: {
     outDir: profile ? "dist-profile" : "dist",
     rollupOptions: {
