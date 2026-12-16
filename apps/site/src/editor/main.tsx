@@ -426,6 +426,8 @@ function App() {
 
   // Entry ids are positional, so the action bar closes on any change to the text.
   useEffect(() => setTapped(undefined), [text, touch]);
+  // The note's Undo undoes the save it reports, so it goes as soon as anything else changes the text.
+  useEffect(() => setToast((t) => (t?.after !== undefined && t.after !== text ? undefined : t)), [text]);
 
   // When the text's pane shrinks (the on-screen keyboard or the key bar coming up), keep the cursor in view.
   useEffect(() => {
@@ -454,10 +456,12 @@ function App() {
   shortcuts.current = (e: KeyboardEvent) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || form || importRequest || problems) return;
     const view = viewRef.current;
-    if (e.code === "KeyN") {
+    // The key, not just its place: on a Mac, Option+N and Option+E are dead keys that start an accent.
+    const key = e.key.toLowerCase();
+    if (e.code === "KeyN" && key === "n") {
       e.preventDefault();
       openForm();
-    } else if (e.code === "KeyE" && view?.hasFocus) {
+    } else if (e.code === "KeyE" && key === "e" && view?.hasFocus) {
       const at = view.state.selection.main.head;
       const entry = book.entries.find((x) => x.source && (x.lines.some((l) => l.source && l.source.line.from <= at && at <= l.source.line.to) || (x.source.from <= at && at <= x.source.to)));
       if (!entry) return;
@@ -1113,7 +1117,7 @@ function App() {
             setToast({
               id: Date.now(),
               text: note,
-              ...(note !== "No changes" && { undo: () => viewRef.current && undo(viewRef.current) }),
+              ...(note !== "No changes" && viewRef.current && { after: viewRef.current.state.doc.toString(), undo: () => viewRef.current && undo(viewRef.current) }),
             });
           }}
         />

@@ -1,7 +1,7 @@
 import { isolateHistory } from "@codemirror/commands";
 import { ChangeSet } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { accountChanges, applyChanges, entryChanges, formatAmount, lineSideChange, matchAccount, parse } from "@entrypad/core";
+import { accountChanges, applyChanges, entryChanges, formatAmount, lineSideChange, matchAccount, OPENING_ENTRY_ID, parse } from "@entrypad/core";
 import type { EntrypadSettings } from "@entrypad/core";
 import { reclassify, useHighlight } from "@entrypad/react";
 import type { TapTarget } from "@entrypad/react";
@@ -96,9 +96,12 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit }:
         </button>
         {line && (
           <>
-            <button type="button" id="action-flip" onClick={flip}>
-              Flip side
-            </button>
+            {/* An opening balance's side is its account's normal one unless the open line names the other; it isn't flipped here. */}
+            {entry.id !== OPENING_ENTRY_ID && (
+              <button type="button" id="action-flip" onClick={flip}>
+                Flip side
+              </button>
+            )}
             <button type="button" id="action-move" onClick={() => setMoving(true)}>
               Move to account
             </button>

@@ -11,6 +11,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   undo?: () => void;
+  /** The book's text just after the change the note reports; the editor drops the note once the text moves on. */
+  after?: string;
 }
 
 interface Props {

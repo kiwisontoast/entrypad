@@ -447,19 +447,27 @@
   background: #fff;
 }
 
+/* Seven keys across a 360px phone: Indent, Outdent and Undo are drawn, the others are short words. */
 .key-row {
   display: flex;
-  gap: 4px;
-  padding: 4px 6px;
+  gap: 2px;
+  justify-content: space-between;
+  padding: 4px;
   overflow-x: auto;
   overscroll-behavior: contain;
 }
 
 .app:not([data-layout="desktop"]) .key-row button {
-  flex: none;
-  padding: 6px 10px;
+  flex: 1 0 auto;
+  padding: 6px 8px;
   font-size: 15px;
   white-space: nowrap;
+}
+
+.app:not([data-layout="desktop"]) .key-row .icon {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
 }
 
 .key-finding {

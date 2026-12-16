@@ -48,7 +48,13 @@ export function Problems({ analysis, settings, view, layout, onClose, onEntry, o
     dialog.current?.close();
     onClose();
   };
-  const findings = analysis.findings;
+  // Squiggles off (display.showDiagnostics) hides the findings here too, as it does in the text.
+  const findings = settings.display.showDiagnostics ? analysis.findings : [];
+  /** Applies a fix, then keeps the focus in the sheet: on the next finding, or on Close when none are left. */
+  const fixAndStay = (apply: () => void) => {
+    apply();
+    requestAnimationFrame(() => (dialog.current?.querySelector<HTMLElement>(".problem-go") ?? dialog.current?.querySelector<HTMLElement>("#problems-close"))?.focus());
+  };
   const go = (f: Diagnostic) => {
     const entry = f.target.entry ? analysis.book.entries.find((e) => e.id === f.target.entry) : undefined;
     close();
@@ -75,7 +81,7 @@ export function Problems({ analysis, settings, view, layout, onClose, onEntry, o
         </button>
       </div>
       {findings.length === 0 ? (
-        <p className="problems-empty">No problems.</p>
+        <p className="problems-empty">{settings.display.showDiagnostics ? "No problems." : "Problems are hidden, because Show squiggles is off in the settings."}</p>
       ) : (
         <ul className="problems-list">
           {findings.map((f, i) => (
@@ -89,7 +95,7 @@ export function Problems({ analysis, settings, view, layout, onClose, onEntry, o
               {f.fixes?.length ? (
                 <div className="problem-fixes">
                   {f.fixes.map((fix) => (
-                    <button key={fix.label} type="button" className="problem-fix" onClick={() => writeBook(view, analysis, fix.apply(analysis.book), settings)}>
+                    <button key={fix.label} type="button" className="problem-fix" onClick={() => fixAndStay(() => writeBook(view, analysis, fix.apply(analysis.book), settings))}>
                       {fix.label}
                     </button>
                   ))}

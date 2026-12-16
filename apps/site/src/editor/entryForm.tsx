@@ -12,6 +12,7 @@ import {
   blankDraft,
   chartWith,
   decimalCommaHint,
+  negativeHint,
   draftFromEntry,
   draftToEntry,
   inferredAmount,
@@ -169,8 +170,10 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
   const tidyAmount = (line: DraftLine) => {
     const read = readAmount(line.amount, rs);
     if (!("cents" in read)) return;
+    // A minus is kept, so the line says what the text would flag (parsing.negativeAmounts), unless that setting moves the line to the other side.
     const flip = read.negative && rs.parsing.negativeAmounts === "other-side";
-    setLine(line.key, { amount: formatAmount(read.cents), ...(flip && { side: line.side === "dr" ? "cr" : "dr" }) });
+    const sign = read.negative && !flip ? "-" : "";
+    setLine(line.key, { amount: sign + formatAmount(read.cents), ...(flip && { side: line.side === "dr" ? "cr" : "dr" }) });
   };
 
   /** Puts the difference on the focused line (or the last one), so the entry balances. */
@@ -397,7 +400,8 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
         <div className="form-lines">
           {draft.lines.map((line, index) => {
             const problem = showProblems ? problems.get(line.key) : undefined;
-            const hint = decimalCommaHint(line.amount);
+            const hint = decimalCommaHint(line.amount) ?? negativeHint(line.amount, line.side, rs);
+            const describedBy = problem?.account || problem?.amount || hint ? `line-problem-${line.key}` : undefined;
             const blank = !line.amount.trim();
             const placeholder = blank && inferred !== undefined && entry.lines.filter((l) => l.blank).length === 1 ? formatAmount(inferred) : "Amount";
             const n = index + 1;
@@ -407,8 +411,10 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
                 <button
                   type="button"
                   className="line-account"
-                  aria-label={`Account, line ${n}: ${line.account || "none chosen"}`}
+                  // The visible text starts the name (WCAG 2.5.3).
+                  aria-label={`${line.account || "Choose account"}, account for line ${n}`}
                   aria-invalid={!!problem?.account}
+                  aria-describedby={problem?.account ? describedBy : undefined}
                   onClick={() => setPicking(line.key)}
                   onFocus={() => setFocusedLine(line.key)}
                 >
@@ -426,6 +432,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
                   spellCheck={false}
                   aria-label={`Amount, line ${n}`}
                   aria-invalid={!!problem?.amount}
+                  aria-describedby={describedBy}
                   value={line.amount}
                   placeholder={placeholder}
                   onChange={(e) => setLine(line.key, { amount: e.target.value })}
@@ -456,7 +463,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
                   </div>
                 )}
                 {(problem?.account || problem?.amount || hint) && (
-                  <p className="line-problem">
+                  <p className="line-problem" id={describedBy}>
                     {[problem?.account, problem?.amount, hint].filter(Boolean).join(" ")}
                   </p>
                 )}

@@ -50,15 +50,23 @@ function findingsAt(view: EditorView): CmDiagnostic[] {
 }
 
 /**
- * Inserts a date line for a new entry after the entry the cursor is in (or
- * at the cursor's line otherwise), dated as `entryForm.newEntryDate` says,
- * and puts the cursor after it, ready for the memo.
+ * Inserts a date line for a new entry after the entry the cursor is in, or
+ * otherwise after the block of lines the cursor is in (a `project`, `loan`
+ * or `model` block, say, which a date line would split), dated as
+ * `entryForm.newEntryDate` says, and puts the cursor after it, ready for
+ * the memo.
  */
 function insertEntry(view: EditorView, book: Book, settings: EntrypadSettings): void {
   const state = view.state;
   const head = state.selection.main.head;
   const entry = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source && e.source.from <= head && head <= e.source.to);
-  const at = entry ? entry.source!.to : state.doc.lineAt(head).to;
+  let at = entry ? entry.source!.to : state.doc.lineAt(head).to;
+  if (!entry) {
+    // To the end of the run of lines the cursor is in: a block ends at a blank line.
+    let n = state.doc.lineAt(head).number;
+    while (n < state.doc.lines && state.doc.line(n + 1).text.trim()) n++;
+    at = state.doc.line(n).to;
+  }
   const iso = newEntryDate(book, settings.entryForm.newEntryDate);
   const above = book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.date && e.source && e.source.to <= at);
   const date = formatDate(iso, {
@@ -78,6 +86,15 @@ function insertEntry(view: EditorView, book: Book, settings: EntrypadSettings): 
     scrollIntoView: true,
     userEvent: "input.keybar",
   });
+}
+
+/** A small line drawing for a key, in the text colour. */
+function KeyIcon({ d }: { d: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 export function KeyBar({ view, book, settings }: Props) {
@@ -115,17 +132,18 @@ export function KeyBar({ view, book, settings }: Props) {
         <button type="button" id="key-cr" {...keepFocus} onClick={() => setSide("cr")}>
           Cr
         </button>
-        <button type="button" id="key-indent" {...keepFocus} onClick={() => indentMore(view)}>
-          Indent
+        <button type="button" id="key-indent" className="icon" aria-label="Indent" title="Indent" {...keepFocus} onClick={() => indentMore(view)}>
+          <KeyIcon d="M3 5h14M9 10h8M3 15h14M3 8l3 2-3 2" />
         </button>
-        <button type="button" id="key-outdent" {...keepFocus} onClick={() => indentLess(view)}>
-          Outdent
+        <button type="button" id="key-outdent" className="icon" aria-label="Outdent" title="Outdent" {...keepFocus} onClick={() => indentLess(view)}>
+          <KeyIcon d="M3 5h14M9 10h8M3 15h14M6 8l-3 2 3 2" />
         </button>
-        <button type="button" id="key-new-entry" {...keepFocus} onClick={() => insertEntry(view, book, settings)}>
-          New entry
+        {/* "New" on the key, "New entry" to a screen reader: the visible word starts the name (WCAG 2.5.3). */}
+        <button type="button" id="key-new-entry" aria-label="New entry" title="New entry" {...keepFocus} onClick={() => insertEntry(view, book, settings)}>
+          New
         </button>
-        <button type="button" id="key-undo" {...keepFocus} onClick={() => undo(view)}>
-          Undo
+        <button type="button" id="key-undo" className="icon" aria-label="Undo" title="Undo" {...keepFocus} onClick={() => undo(view)}>
+          <KeyIcon d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H8" />
         </button>
         <button type="button" id="key-done" {...keepFocus} onClick={() => view.contentDOM.blur()}>
           Done

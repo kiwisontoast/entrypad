@@ -142,6 +142,21 @@ export function decimalCommaHint(text: string): string | undefined {
 }
 
 /**
+ * A hint for an amount typed with a minus: amounts are always positive and
+ * the side switch sets the side, so the text reads it as `parsing.negativeAmounts`
+ * says and flags it. The form says so before it is saved.
+ */
+export function negativeHint(text: string, side: Side, settings: EntrypadSettings): string | undefined {
+  const read = readAmount(text, settings);
+  if (!("cents" in read) || !read.negative) return undefined;
+  const shown = formatAmount(read.cents);
+  const mode = settings.parsing.negativeAmounts;
+  const lands = mode === "other-side" ? (side === "dr" ? "credit" : "debit") : side === "dr" ? "debit" : "credit";
+  if (mode === "invalid") return `Amounts are always positive. Use the Dr and Cr switch for the side, and write ${shown}.`;
+  return `Amounts are always positive, so this is read as ${shown} on the ${lands} side. The Dr and Cr switch sets the side.`;
+}
+
+/**
  * The problems that keep a line from being written: an amount with no
  * account, or an amount that can't be read. A row left untouched (no
  * account and no amount) is simply left out.
@@ -153,6 +168,7 @@ export function lineProblems(draft: Draft, settings: EntrypadSettings): Map<numb
     const p: { account?: string; amount?: string } = {};
     if (!l.account.trim() && l.amount.trim()) p.account = "Choose an account, or remove this line.";
     if ("problem" in amount) p.amount = `${amount.problem}. Enter an amount like 1,200 or 10k, or leave it blank.`;
+    else if ("cents" in amount && amount.negative && settings.parsing.negativeAmounts === "invalid") p.amount = "Amounts are always positive. Use the Dr and Cr switch for the side.";
     if (p.account || p.amount) out.set(l.key, p);
   }
   return out;
@@ -254,17 +270,21 @@ export function orderedAccounts(chart: readonly Account[], order: EntrypadSettin
 /**
  * The accounts that answer a search, best first: an exact match on a name,
  * alias or id (as the parser would match it), then names and aliases that
- * contain what was typed, then near misses (`suggestAccounts`). O(n) in the
+ * start with what was typed, then those that contain it, then near misses
+ * (`suggestAccounts`). Enter in the picker takes the first. O(n) in the
  * chart's size.
  */
 export function searchAccounts(query: string, ordered: readonly Account[], chart: readonly Account[], settings: EntrypadSettings): { matches: Account[]; exact: Account | undefined } {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (!q) return { matches: [...ordered], exact: undefined };
   const exact = matchAccount(query, chart, settings);
-  const contains = ordered.filter((a) => [a.name, ...(a.aliases ?? [])].some((n) => n.toLowerCase().includes(q)));
+  const names = (a: Account) => [a.name, ...(a.aliases ?? [])].map((n) => n.toLowerCase().replace(/\s+/g, " "));
+  // A name that starts with what was typed ("Rent" for Rent Expense) beats one that only contains it (Prepaid Rent).
+  const starts = ordered.filter((a) => names(a).some((n) => n.startsWith(q)));
+  const contains = ordered.filter((a) => names(a).some((n) => n.includes(q)));
   const near = suggestAccounts(query, chart, 5);
   const matches: Account[] = [];
-  for (const a of [...(exact ? [exact] : []), ...contains, ...near]) if (!matches.includes(a)) matches.push(a);
+  for (const a of [...(exact ? [exact] : []), ...starts, ...contains, ...near]) if (!matches.includes(a)) matches.push(a);
   return { matches, exact };
 }
 

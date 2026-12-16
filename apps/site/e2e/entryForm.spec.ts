@@ -81,7 +81,8 @@ for (const [name, use, touch] of [
       const e4 = /Jan 4 {2}Flour, sugar and boxes on account\n(?:[ \t]+[^\n]*\n)*/;
       expect(after.replace(e4, "")).toBe(before.replace(e4, ""));
       // The header is kept exactly as written.
-      expect(after).toMatch(/Jan 4 {2}Flour, sugar and boxes on account\n {2}Supplies Expense +2,400\n {6}Accounts Payable +2,400\n/);
+      // Only what changed is rewritten: the credit keeps its alias, A/P, and its column.
+      expect(after).toMatch(/Jan 4 {2}Flour, sugar and boxes on account\n {2}Supplies Expense +2,400\n {6}A\/P +2,400\n/);
       expect((await entries(page)).find((e) => e.id === "e4")!.lines).toEqual(["supplies-expense dr 240000", "accounts-payable cr 240000"]);
     });
 
