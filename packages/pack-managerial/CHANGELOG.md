@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.
+First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2.1 (or a later 0.2 release) and React 19, which are optional peers, so the calculations install without React.
 
 - `cvp` blocks give one product's, or a sales mix's, contribution margin, break-even in units and sales dollars, the sales a target profit needs before or after tax, the contribution format statement at a sales level, the margin of safety and operating leverage (`cvpFigures`). A mix is read as a composite unit or as shares of sales dollars (`cvp.mixBasis`), and break-even units are shown as the first whole unit to reach them unless `cvp.unitRounding` says otherwise.
 - `budget` blocks work out a master budget for a calendar year by quarter or by month (`masterBudget`): sales, production, materials, labour, overhead and selling expenses, collections and payments, and a cash budget that draws on a line of credit and repays it, with interest each period or with each repayment (`budget.interest`). The budgeted income statement and balance sheet follow, by absorption or variable costing (`budget.costing`), and every schedule adds up as shown.

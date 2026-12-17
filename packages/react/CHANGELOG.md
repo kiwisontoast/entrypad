@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1
+
+Works with `@entrypad/core` 0.2.
+
+### Changed
+
+- Clicking an entry card line no longer flips it between debit and credit, because a stray click could reverse a line without anyone noticing. Enter still flips the focused line, and a page can offer a tap or click alternative through `onSelect`.
+
+### Added
+
+- `targetSize` on `InteractionProps` sets the touch area of each line, posting and handle that can be dragged: at least that many pixels, and never under 24. Lines and postings are spaced that far apart.
+- `fingerDrags: false` lets a finger on a visual scroll the page instead of starting a drag. The mouse and taps work as before.
+- `onSelect` reports the entry and line that was tapped or clicked (a `TapTarget`) in place of the visual's own click behaviour, so a page can offer each drag's change by tap.
+- Clicking or tapping an amount or slider in `TAccount`, `StatementFlow` or `Schedule` shows a small stepper with Decrease and Increase buttons, so it can be changed without dragging.
+- `STEPS` and `namedSteps` in `@entrypad/react/pack-kit` give a pack visual's handles the same stepper, and `handleArea` gives the size of a handle's touch area. Like the rest of the pack kit, they may change in any 0.x release.
+
 ## 0.2.0
 
 Needs `@entrypad/core` 0.2. Its changes to the statements show in these visuals: see its changelog.
