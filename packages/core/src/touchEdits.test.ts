@@ -164,6 +164,46 @@ describe("lineSideChange on the sample books", () => {
   }
 });
 
+describe("memos with non-breaking spaces, as pasted from a web page", () => {
+  const text = 'book "B" period 2026-01-01..2026-12-31\n\nJan 2 Sale\n  Cash 100\n      Service Revenue 100\n';
+  const nbsp = (memo: string) => memo.replace(/ /g, " ");
+  const added = (memo: string): Entry => ({
+    id: "new-entry",
+    date: "2026-01-05",
+    memo,
+    lines: [
+      { account: "cash", side: "dr", amount: 50000 },
+      { account: "service-revenue", side: "cr", amount: 50000 },
+    ],
+  });
+
+  it("are quoted when the parser would read them as the one-line form or a tag, so a new entry from the form keeps its lines", () => {
+    for (const memo of ["Transfer: checking / savings", "Rent [March]", "Pay: Cash 5 / Bank 5"]) {
+      const out = editEntry(text, "new-entry", added(nbsp(memo)), undefined, { today, position: "date-order" });
+      const back = parse(out, defaultSettings(), { today });
+      const entry = back.book.entries[1]!;
+      expect(out, memo).toContain(`Jan 5  "${nbsp(memo)}"\n`);
+      expect([entry.memo, entry.tags, entry.lines.length], memo).toEqual([memo, undefined, 2]);
+      expect(back.diagnostics, memo).toEqual([]);
+    }
+  });
+
+  it("are quoted when an existing entry's memo changes, and only the memo is rewritten", () => {
+    const sale = read(text).entries[0]!;
+    const out = editEntry(text, sale.id, { ...sale, memo: nbsp("Rent [March]") }, undefined, { today });
+    expect(out).toBe(`book "B" period 2026-01-01..2026-12-31\n\nJan 2 "${nbsp("Rent [March]")}"\n  Cash 100\n      Service Revenue 100\n`);
+    const back = parse(out, defaultSettings(), { today });
+    expect([back.book.entries[0]!.memo, back.book.entries[0]!.tags]).toEqual(["Rent [March]", undefined]);
+    expect(back.diagnostics).toEqual([]);
+  });
+
+  it("an ordinary memo with one is written as it is", () => {
+    const out = editEntry(text, "new-entry", added(nbsp("Paid rent")), undefined, { today, position: "date-order" });
+    expect(out).toContain(`Jan 5  ${nbsp("Paid rent")}\n`);
+    expect(read(out).entries[1]!.memo).toBe("Paid rent");
+  });
+});
+
 describe("keepYears: text inserted above an entry leaves its year alone", () => {
   const book = "Dec 1, 2025 A\n  Cash 1\n      Service Revenue 1\n\nDec 15 B\n  Cash 1\n      Service Revenue 1\n";
   const entry2024 = "Mar 1, 2024 x\n  Cash 1\n      Service Revenue 1\n\n";

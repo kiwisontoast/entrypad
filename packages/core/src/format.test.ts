@@ -63,6 +63,13 @@ describe("quoteName", () => {
     expect(quoteName("A#B", { endOfLineComments: true })).toBe("A#B");
   });
 
+  it("counts a non-breaking space as a space, as the parser reads it", () => {
+    expect(quoteName("Supplies, Office", { inList: true })).toBe('"Supplies, Office"');
+    expect(quoteName("Loan #2", { endOfLineComments: true })).toBe('"Loan #2"');
+    expect(quoteName("Cash ")).toBe('"Cash "');
+    expect(quoteName("Petty Cash")).toBe("Petty Cash");
+  });
+
   it("writes a book with end-of-line comments on so that it reads back", () => {
     const settings = setSetting(defaultSettings(), "parsing.endOfLineComments", true);
     const chart = [...usGaapIntroChart, { id: "loan-2", name: "Loan #2", type: "liability" as const, normal: "credit" as const }];

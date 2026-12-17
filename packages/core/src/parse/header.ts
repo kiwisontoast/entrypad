@@ -1,5 +1,5 @@
 import type { EntrypadSettings } from "../settings.js";
-import { isSpace } from "./text.js";
+import { isSpace, normalizeSpaces } from "./text.js";
 import { closingQuote } from "./tokens.js";
 import type { Span } from "./tokens.js";
 
@@ -78,9 +78,13 @@ export function splitHeader(text: string, from: number, to: number, settings: Pi
  * starts with a comma or a space, ends in what reads as a tag group, would
  * start the one-line form, holds a comment mark with end-of-line comments
  * on, or is itself in double quotes. Such a memo is written in double quotes.
+ * It is judged as the parser will read it: with `parsing.normalizeSpaces`
+ * on, a non-breaking space counts as an ordinary one, so a memo that only
+ * has one before "[March]" still ends in a tag group.
  */
-export function memoNeedsQuotes(memo: string, settings: Pick<EntrypadSettings, "parsing">): boolean {
+export function memoNeedsQuotes(written: string, settings: Pick<EntrypadSettings, "parsing">): boolean {
   const p = settings.parsing;
+  const memo = p.normalizeSpaces ? normalizeSpaces(written) : written;
   if (!memo || !p.quotedMemos || /[\r\n]/.test(memo)) return false;
   if (memo !== memo.trim() || memo.startsWith(",")) return true;
   if (/(^|[ \t])\[[^[]*\]$/.test(memo)) return true;

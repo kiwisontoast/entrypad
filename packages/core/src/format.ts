@@ -4,8 +4,9 @@ import { groupThousands } from "./money.js";
 import { looksLikeAmount } from "./parse/amount.js";
 import { assetKeywords } from "./parse/asset.js";
 import { inferYear } from "./parse/date.js";
-import { formatMemo } from "./parse/header.js";
+import { formatMemo, quoteMemo } from "./parse/header.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
+import { normalizeSpaces } from "./parse/text.js";
 import type { Show } from "./parse/parse.js";
 import { defaultSettings, fileSettingLines } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -48,21 +49,24 @@ export function formatAmount(cents: number): string {
  * the name; `inList` for a posting in the one-line form, where a comma can
  * end one posting and start the next. With `endOfLineComments` (the
  * `parsing.endOfLineComments` setting) a `#` or `;` after a space would
- * start a comment, so a name holding one is quoted too.
+ * start a comment, so a name holding one is quoted too. A non-breaking
+ * space counts as an ordinary one, as the parser reads it with
+ * `parsing.normalizeSpaces` on (with it off, the quotes are harmless).
  */
 export function quoteName(name: string, { sideWordLast = false, inList = false, endOfLineComments = false } = {}): string {
-  const words = name.split(/\s+/);
+  const plain = normalizeSpaces(name);
+  const words = plain.split(/\s+/);
   const last = words[words.length - 1] ?? "";
   const risky =
     looksLikeAmount(last) ||
-    /^(dr|cr)\s/i.test(name) ||
+    /^(dr|cr)\s/i.test(plain) ||
     (sideWordLast && words.length > 1 && /^(dr|cr)$/i.test(last)) ||
-    (inList && /,[ \t]/.test(name)) ||
-    (endOfLineComments && /[ \t][#;]/.test(name)) ||
-    /^[#;"]/.test(name) ||
+    (inList && /,[ \t]/.test(plain)) ||
+    (endOfLineComments && /[ \t][#;]/.test(plain)) ||
+    /^[#;"]/.test(plain) ||
     // A name is read without the spaces and tabs around it. A carriage return ends the line, so a name ending
     // in one can't read back; quoted, it leaves an unclosed quote that is flagged, not an amount read from the name.
-    /^[ \t]|[ \t\r]$/.test(name);
+    /^[ \t]|[ \t\r]$/.test(plain);
   return risky ? quoted(name) : name;
 }
 
@@ -93,10 +97,14 @@ export function formatDate(iso: string, ctx: EntryContext): string {
   return inferred === year ? short : `${short}, ${year}`;
 }
 
-/** Writes an entry's header line: its date, memo and tags. */
-export function formatHeader(entry: Entry, ctx: EntryContext): string {
+/**
+ * Writes an entry's header line: its date, memo and tags. The memo is in
+ * double quotes when it needs them, or always with `quotedMemo`.
+ */
+export function formatHeader(entry: Entry, ctx: EntryContext, { quotedMemo = false } = {}): string {
   const date = entry.date ? formatDate(entry.date, ctx) : "-";
-  let header = date.padEnd(6) + " " + formatMemo(entry.memo ?? "", ctx.settings);
+  const memo = entry.memo ?? "";
+  let header = date.padEnd(6) + " " + (quotedMemo && memo ? quoteMemo(memo) : formatMemo(memo, ctx.settings));
   if (entry.tags?.length) header += `${entry.memo ? "   " : ""}[${entry.tags.join(", ")}]`;
   return header.trimEnd();
 }

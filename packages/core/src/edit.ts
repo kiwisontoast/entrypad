@@ -89,9 +89,15 @@ function meaning(entry: Entry): string {
   });
 }
 
-/** What an entry says, for checking that rewritten text reads back as intended. */
-const readBackKey = (entry: Entry) =>
-  JSON.stringify([entry.date ?? null, entry.memo ?? "", entry.tags ?? [], entry.lines.map((l) => lineKey(normalised(l)))]);
+/**
+ * What an entry says, for checking that rewritten text reads back as
+ * intended. With `parsing.normalizeSpaces` on, the parser reads a
+ * non-breaking space in a memo as an ordinary one, so the two count as the same.
+ */
+const readBackKey = (entry: Entry, settings: EntrypadSettings) => {
+  const memo = entry.memo ?? "";
+  return JSON.stringify([entry.date ?? null, settings.parsing.normalizeSpaces ? normalizeSpaces(memo) : memo, entry.tags ?? [], entry.lines.map((l) => lineKey(normalised(l)))]);
+};
 
 /** The text as read once, with its lines classified as the parser classifies them. */
 interface Reading {
@@ -591,14 +597,50 @@ function wholeEntry(e: EntryEdit): TextChange[] {
     if (line.kind === "comment" || (line.kind === "posting" && !used)) keep.push(r.text.slice(line.from, line.to));
   }
   const sameHeader = existing.date === entry.date && (existing.memo ?? "") === (entry.memo ?? "") && (existing.tags ?? []).join() === (entry.tags ?? []).join();
+  const postings = formatPostings(lines);
   const header =
     sameHeader && shape.parts.colon === undefined
       ? r.text.slice(h.from, h.to)
       : sameHeader
         ? r.text.slice(h.from, h.from + backSpaces(h.text, shape.parts.colon!, shape.parts.bodyFrom))
-        : formatHeader(entry, ctx);
-  const body = [header, ...formatPostings(lines), ...keep].join(r.nl);
+        : headerFor(r, entry, ctx, postings);
+  const body = [header, ...postings, ...keep].join(r.nl);
   return [{ from: h.from, to: lineEnd(r.text, existing.source!.to), insert: body }];
+}
+
+/**
+ * An entry's text read on its own, with the book's chart, settings and
+ * period, and the year of the entry above it: the entry it gives (undefined
+ * unless it gives exactly one) and how many problems the parser reports.
+ */
+function readAlone(r: Reading, text: string, ctx: EntryContext): { entry: Entry | undefined; problems: number } {
+  const prefix =
+    (r.book.period ? `book "" period ${r.book.period.start}..${r.book.period.end}\n` : "") +
+    (ctx.previousYear !== undefined ? `${String(ctx.previousYear).padStart(4, "0")}-01-01\n` : "");
+  const read = parse(prefix + text, r.resolved, { ...r.options, chart: r.book.chart });
+  const entries = read.book.entries.filter((x) => x.id !== OPENING_ENTRY_ID);
+  const expected = ctx.previousYear !== undefined ? 2 : 1;
+  return { entry: entries.length === expected ? entries[expected - 1] : undefined, problems: read.diagnostics.length };
+}
+
+/** True when an entry's text, read on its own (see `readAlone`), gives `entry`. */
+function readsAs(r: Reading, text: string, entry: Entry, ctx: EntryContext): boolean {
+  const read = readAlone(r, text, ctx).entry;
+  return read !== undefined && readBackKey(read, r.resolved) === readBackKey(entry, r.resolved);
+}
+
+/**
+ * The header for an entry written afresh above its posting lines: as the
+ * formatter writes it, or with the memo in double quotes when only that
+ * makes the entry read back as asked. `memoNeedsQuotes` knows every memo
+ * that needs them; this keeps a memo it misjudges from turning into tags
+ * or the one-line form's postings.
+ */
+function headerFor(r: Reading, entry: Entry, ctx: EntryContext, postings: readonly string[]): string {
+  const header = formatHeader(entry, ctx);
+  if (!entry.memo || !r.resolved.parsing.quotedMemos || readsAs(r, [header, ...postings].join(r.nl), entry, ctx)) return header;
+  const quoted = formatHeader(entry, ctx, { quotedMemo: true });
+  return readsAs(r, [quoted, ...postings].join(r.nl), entry, ctx) ? quoted : header;
 }
 
 /**
@@ -614,15 +656,9 @@ function readsBack(e: EntryEdit, changes: readonly TextChange[]): boolean {
     region,
     changes.map((c) => ({ from: c.from - shape.from, to: c.to - shape.from, insert: c.insert })),
   );
-  const prefix =
-    (r.book.period ? `book "" period ${r.book.period.start}..${r.book.period.end}\n` : "") +
-    (ctx.previousYear !== undefined ? `${String(ctx.previousYear).padStart(4, "0")}-01-01\n` : "");
-  const read = (text: string) => parse(prefix + text, r.resolved, { ...r.options, chart: r.book.chart });
-  const after = read(edited);
-  const entries = after.book.entries.filter((x) => x.id !== OPENING_ENTRY_ID);
-  const expected = ctx.previousYear !== undefined ? 2 : 1;
-  if (entries.length !== expected || readBackKey(entries[expected - 1]!) !== readBackKey(entry)) return false;
-  return after.diagnostics.length <= read(region).diagnostics.length;
+  const after = readAlone(r, edited, ctx);
+  if (!after.entry || readBackKey(after.entry, r.resolved) !== readBackKey(entry, r.resolved)) return false;
+  return after.problems <= readAlone(r, region, ctx).problems;
 }
 
 /**
@@ -801,8 +837,10 @@ function addedEntries(r: Reading, entries: readonly Entry[], inText: ReadonlyMap
     const block = list
       .slice(start, i)
       .map((e) => {
-        const ctx = contextFor(r, entries, entries.indexOf(e));
-        return formatEntry(e, forceYear.has(e.id) ? withYear(ctx) : ctx, nl);
+        const near = contextFor(r, entries, entries.indexOf(e));
+        const ctx = forceYear.has(e.id) ? withYear(near) : near;
+        const postings = formatPostings(e.lines.map((l) => postingText(l, ctx)));
+        return [headerFor(r, e, ctx, postings), ...postings].join(nl);
       })
       .join(nl + nl);
     const before = start > 0 ? inText.get(list[start - 1]!.id) : undefined;

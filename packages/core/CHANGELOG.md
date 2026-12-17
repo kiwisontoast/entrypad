@@ -14,6 +14,7 @@
 
 - Depreciation charged to manufacturing overhead, work in process or another current balance is a noncash operating item. The indirect method adds it back as depreciation, and it is no longer listed as a noncash investing and financing activity.
 - Cash against an account a pack's own line claims is operating, whatever the account's statement group. `CashFlowClassGroup.alongside` names accounts whose cash joins the line in an entry that also posts to the line's accounts.
+- A memo or account name holding a non-breaking space is quoted whenever the parser, which reads that space as an ordinary one, would read it differently. A memo such as "Transfer: checking / savings" pasted from a web page was written as it was and read back as a one-line entry with two extra postings. An entry that `bookChanges` or `entryChanges` writes afresh is also read back first, and its memo goes in double quotes if that is what it takes to read as asked.
 - `exportHledger` writes a memo that starts with `(`, `*` or `!` after an empty code, `()`, so hledger reads all of it as the description. Before, hledger took text in parentheses at the start of a memo as the transaction code, and a leading `*` or `!` as a status mark, so a memo such as "(To record depreciation for January)" was lost. `importHledger` reads that form back to the same memo and, as hledger does, counts a code only when a space comes before it.
 
 ### Breaking changes
