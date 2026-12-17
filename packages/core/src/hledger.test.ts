@@ -77,6 +77,23 @@ describe("importHledger", () => {
     expect(summary(r.book.entries[1]!.lines)).toEqual(["dr cash 300", "cr service-revenue 300"]);
   });
 
+  it("reads a status mark and a code as hledger does: a code only after a space, and an empty one as none", () => {
+    const memos = (journal: string) => importHledger(journal, s(), { today }).book.entries.map((e) => e.memo);
+    const txn = (header: string) => `${header}\n    assets:cash  $1\n    equity:common stock\n`;
+    expect(
+      memos(
+        [
+          txn("2026-01-07 (A-12) Invoice"),
+          txn("2026-01-08 ! (A-13) Invoice ; note"),
+          txn("2026-01-09 *(77) Paid"),
+          txn("2026-01-10 () (To record wages)"),
+          txn("2026-01-11 () * Starred"),
+          txn("2026-01-12 (unclosed"),
+        ].join("\n"),
+      ),
+    ).toEqual(["Invoice", "Invoice", "(77) Paid", "(To record wages)", "* Starred", "(unclosed"]);
+  });
+
   it("fills a posting with no amount from what balances the transaction, on whichever side that is", () => {
     const r = importHledger("2026-01-15 Bill\n    assets:receivable   $3,000\n    revenues:service\n", s(), { today });
     expect(r.book.entries[0]!.lines[1]).toMatchObject({ account: "service-revenue", side: "cr", amount: 300_000, inferred: true });
@@ -257,6 +274,54 @@ Jan 15 Bill a catering client
     const back = importHledger(journal, s(), { today }).book.entries[0]!;
     expect(back.memo).toBe("Rent, March, note: paid late");
     expect(back.tags).toEqual(["adjusting"]);
+  });
+
+  describe("a memo that starts with ( or a status mark", () => {
+    const book = parse(
+      [
+        "Jan 31 (To record depreciation for January)   [adjusting]",
+        "  Depreciation Expense 200",
+        "      Accumulated Depreciation, Equipment 200",
+        "",
+        "Feb 1 * Year-end check",
+        "  Cash 1",
+        "      Common Stock 1",
+        "",
+        "Feb 2 !Pending",
+        "  Cash 1",
+        "      Common Stock 1",
+        "",
+        "Feb 3 Paid (late)",
+        "  Cash 1",
+        "      Common Stock 1",
+        "",
+      ].join("\n"),
+      s(),
+      { today },
+    ).book;
+
+    it("is written after an empty code, which hledger reads as no code, and an ordinary memo as it is", () => {
+      const headers = exportHledger(book, s(), { today })
+        .split("\n")
+        .filter((l) => /^\d/.test(l));
+      expect(headers).toEqual([
+        "2026-01-31 () (To record depreciation for January)  ; adjusting:",
+        "2026-02-01 () * Year-end check",
+        "2026-02-02 () !Pending",
+        "2026-02-03 Paid (late)",
+      ]);
+    });
+
+    it("reads back as the same memo", () => {
+      const back = importHledger(exportHledger(book, s(), { today }), s(), { today });
+      expect(back.diagnostics).toEqual([]);
+      expect(back.book.entries.map((e) => [e.memo, e.tags])).toEqual([
+        ["(To record depreciation for January)", ["adjusting"]],
+        ["* Year-end check", undefined],
+        ["!Pending", undefined],
+        ["Paid (late)", undefined],
+      ]);
+    });
   });
 
   it("reads back as the same book", () => {

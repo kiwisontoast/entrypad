@@ -253,11 +253,15 @@ export function importHledger(
     }
     let rest = line.text.slice(m[0].length);
     rest = rest.replace(/^=\S+/, ""); // a secondary date
+    // As hledger reads them (statusp and codep in hledger-lib's Hledger/Read/Common.hs): a status
+    // mark after any spaces, then a code in parentheses after at least one space. The code can be
+    // empty, as `()` is when the export puts one before a memo that starts with ( or a mark.
+    rest = rest.replace(/^[ \t]*[*!]/, "").replace(/^[ \t]+\([^)]*\)/, "");
     const semicolon = rest.indexOf(";");
     const comment = semicolon >= 0 ? rest.slice(semicolon + 1) : "";
     if (semicolon >= 0) rest = rest.slice(0, semicolon);
-    rest = rest.trim().replace(/^[*!]\s*/, "").replace(/^\([^)]*\)\s*/, "");
-    if (rest) entry.memo = rest.trim();
+    rest = rest.trim();
+    if (rest) entry.memo = rest;
     const tags = [...comment.matchAll(/([A-Za-z][\w-]*):/g)].map((t) => t[1]!.toLowerCase()).filter((t): t is EntryTag => entryTags.includes(t as EntryTag));
     if (tags.length) entry.tags = [...new Set(tags)];
   }
@@ -337,6 +341,17 @@ function exportAmount(cents: number, settings: EntrypadSettings): string {
 const today = (d: Date) => isoDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
 
 /**
+ * A memo as a transaction's description. hledger reads a `*` or `!` at the
+ * start of the text after the date as a status mark, and text in
+ * parentheses there as a transaction code (statusp and codep in
+ * hledger-lib's Hledger/Read/Common.hs), so a memo such as "(To record
+ * depreciation)" would lose itself to the code. Such a memo goes after an
+ * empty code, `()`, which hledger reads as no code, and everything after it
+ * as the description. Any other memo is written as it is.
+ */
+const description = (memo: string) => (/^[ \t]*[*!(]/.test(memo) ? `() ${memo}` : memo);
+
+/**
  * Writes a book as an hledger journal, which ledger also reads. Debits are
  * positive and credits negative. Every transaction needs a date, so an
  * undated entry takes the date of the nearest dated entry above it, then
@@ -361,7 +376,7 @@ export function exportHledger(book: Book, settings: EntrypadSettings = defaultSe
     // ending in a colon as tags. It has no way to escape one, so a memo's semicolons are written as commas.
     const memo = (entry.memo ?? (entry.id === OPENING_ENTRY_ID ? "Opening balances" : "")).replace(/;/g, ",");
     const comment = [note, ...(entry.tags ?? []).map((t) => `${t}:`)].filter(Boolean).join(", ");
-    out.push(`${date}${memo ? ` ${memo}` : ""}${comment ? `  ; ${comment}` : ""}`);
+    out.push(`${date}${memo ? ` ${description(memo)}` : ""}${comment ? `  ; ${comment}` : ""}`);
 
     const names = entry.lines.map((l) => exportName(l.account, book.chart, settings));
     const width = Math.max(...names.map((n) => n.length), 0) + 2;
