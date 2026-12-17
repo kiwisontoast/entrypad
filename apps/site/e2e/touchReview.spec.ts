@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center } from "./helpers.js";
+import { center, waitForSettled } from "./helpers.js";
 import { fakeKeyboard, touchViewports } from "./keyboard.js";
 
 /**
@@ -191,9 +191,19 @@ test.describe("touch editing review, tablet", () => {
     const saved = await text(page);
     expect(saved).toContain("Toast check");
     // Within the toast's six seconds, flip a card line with a tap (the tablet shows the visuals beside the list).
-    await page.locator("#cl-e3-1").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    // The save redraws the cards, so wait for the line to be drawn, then scroll to it until it stays on screen.
+    const line = page.locator("#cl-e3-1");
+    await expect(line).toBeVisible();
+    await expect
+      .poll(async () => {
+        await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await waitForSettled(line);
+        const box = await line.boundingBox();
+        return box !== null && box.y >= 0 && box.y + box.height <= page.viewportSize()!.height;
+      })
+      .toBe(true);
     const finger = await Finger.on(page);
-    await finger.down(await center(page.locator("#cl-e3-1")));
+    await finger.down(await center(line));
     await finger.up();
     await page.locator("#action-flip").tap();
     await expect.poll(() => text(page)).not.toBe(saved);
