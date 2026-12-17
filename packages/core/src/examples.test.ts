@@ -12,6 +12,7 @@ import { equation, ledger } from "./views.js";
 // The full-year bakery has a loan line, which the finance pack reads. A test-only import: core never depends on the pack.
 import { financePack } from "../../pack-finance/src/index.ts";
 import { registerPack } from "./register.js";
+import { defaultSettings, setSetting } from "./settings.js";
 
 registerPack(financePack);
 
@@ -154,6 +155,27 @@ describe.each(samples().map((s) => [s.slug, s] as const))("sample book %s", (slu
     expect(cf.nonCashActivities.map((a) => ({ date: a.date, memo: a.memo, amount: a.amount }))).toEqual(
       want.nonCash.map((a) => ({ ...a, amount: cents(a.amount) })),
     );
+  });
+
+  it("has the expected classes of operating cash by the direct method, with suppliers and employees together or apart", () => {
+    const want = expected.cashFlow.direct;
+    const byClass = (flow: ReturnType<typeof cashFlow>) =>
+      flow.method === "direct" ? flow.operating.classes.map((c) => [c.class, c.total, c.items.length]) : [];
+    const fromWant = (entries: [string, { amount: string; entries: number }][]) => entries.map(([c, v]) => [c, cents(v.amount), v.entries]);
+    expect(byClass(cashFlow(book, "direct"))).toEqual(fromWant(Object.entries(want.classes)));
+    const apart = cashFlow(book, "direct", undefined, setSetting(defaultSettings(), "cashFlow.suppliersAndEmployees", "separate"));
+    const parts = Object.entries(want.classes).flatMap(([c, v]): [string, { amount: string; entries: number }][] =>
+      c !== "suppliers-and-employees"
+        ? [[c, v]]
+        : ([["suppliers", want.suppliers], ["employees", want.employees]] as [string, { amount: string; entries: number }][]).filter(([, p]) => p.entries > 0),
+    );
+    expect(byClass(apart)).toEqual(fromWant(parts));
+  });
+
+  it("carries the indirect method's operating section as the direct method's reconciliation", () => {
+    const direct = cashFlow(book, "direct");
+    expect(direct.reconciliation).toBe(cashFlow(book, "indirect").operating);
+    expect(direct.reconciliation.total).toBe(cents(expected.cashFlow.indirect.operating));
   });
 
   it("has the expected cash flow statement by the indirect method", () => {

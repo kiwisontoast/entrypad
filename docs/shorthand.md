@@ -371,7 +371,42 @@ The 4 March entry has no tag, so its 6,000 of cash is shown under investing acti
 
 Each untagged entry gets an `inferred-cash-section` hint that says where its cash went and why, with fixes that add a tag. With `cashFlow.splitEntries` off, all of an untagged entry's cash goes to the section with the largest share. With `cashFlow.traceBalances` off, paying or collecting a current balance is operating. With `cashFlow.inferSections` off, untagged entries are operating.
 
-The direct method lists each entry's cash under its section, with a line in each section for an entry whose cash is split. The indirect method builds the operating section from net income instead:
+The direct method lists the investing and financing cash entry by entry, with a line in each section for an entry whose cash is split. Operating activities are shown as classes of cash received and paid, the ones US GAAP asks a statement by the direct method to show at a minimum (ASC 230-10-45-25), in this order:
+
+| Class | Its cash comes from or goes to |
+| --- | --- |
+| Cash received from customers | Revenue in the `revenue` group; receivables, unbilled work and contract assets; unearned or deferred revenue, contract liabilities and customer deposits |
+| Interest and dividends received | Revenue, or a current asset, named for interest or dividends |
+| Other operating cash received | Revenue in the `other-revenue` group, a gain, and any other account |
+| Cash paid to suppliers and employees | Expenses in the `cost-of-sales` and `operating-expenses` groups; inventory, supplies, prepaid amounts and other current assets; payables and other current liabilities |
+| Interest paid | An expense or current account named for interest, and the amortisation of a discount or premium on debt that goes with the interest in its entry |
+| Income taxes paid | Expenses in the `income-taxes` group, and accounts named for income taxes |
+| Other operating cash paid | Expenses in the `other-expenses` group, a loss, taxes other than income taxes, and any other account |
+
+The last column applies to cash coming in or going out alike: a refund to a customer reduces the cash received from customers, and a current asset named for interest gives interest received when it brings cash in and interest paid when it takes cash out. With `cashFlow.suppliersAndEmployees` set to `separate`, cash paid to suppliers and cash paid to employees are two lines, a further breakdown US GAAP encourages. An expense or current account named for wages, salaries, payroll, compensation, withholding or employees is then paid to employees, and the rest to suppliers.
+
+Each class is one line with its total. It opens to list the entries in it, each with its date, memo and amount, set to the left of the class total they add up to. A class with no cash in it is left out.
+
+An entry's class comes from the accounts on its other side. Revenue and expenses decide it by themselves. Paying a payable or collecting a receivable takes the class of the revenue or expense that created the balance, just as it takes that entry's section: wages owed in Accrued Liabilities and paid later are cash paid to employees. A balance with no entry behind it, such as an opening balance, takes the class its account suggests, and so does every balance when `cashFlow.traceBalances` is off. Amounts in one entry that move no cash are set against each other first, of the same class where they can be, so a cash sale that also records its cost of goods sold is all cash received from customers, and a fee taken out of a collection is netted against the cash received. An entry whose operating cash went to more than one class has a line in each.
+
+```
+account "Accrued Liabilities" liability
+
+Mar 15 Wages, part owed
+  Wages Expense          2,400
+      Cash                        2,000
+      Accrued Liabilities           400
+
+Mar 25 Pay the wages owed: Accrued Liabilities 400 / Cash 400
+```
+
+Both entries are cash paid to employees: 2,000 on 15 March and 400 on 25 March.
+
+A tag chooses only the section. An entry tagged `operating` is in operating activities, in the class its other lines give; when they give none, as with a loan tagged `operating`, its cash is other operating cash received or paid. To put an entry in another class, post it to an account that names that class, such as Interest Payable rather than Accounts Payable.
+
+Beneath a statement by the direct method comes the reconciliation of net income to net cash from operating activities, which US GAAP requires in a separate schedule when the direct method is used (ASC 230-10-45-30). It is the indirect method's operating section, described next, and reaches the same total. `cashFlow.reconciliation` hides it.
+
+The indirect method builds the operating section from net income instead:
 
 - Net income, from the income statement.
 - Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off.

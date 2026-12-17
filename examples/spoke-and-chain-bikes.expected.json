@@ -145,7 +145,31 @@
       },
       "operating": "1,054.57"
     },
-    "nonCash": []
+    "nonCash": [],
+    "direct": {
+      "classes": {
+        "customers": {
+          "amount": "15,864.97",
+          "entries": 7
+        },
+        "suppliers-and-employees": {
+          "amount": "-14,785.40",
+          "entries": 5
+        },
+        "interest-paid": {
+          "amount": "-25.00",
+          "entries": 1
+        }
+      },
+      "suppliers": {
+        "amount": "-9,585.40",
+        "entries": 3
+      },
+      "employees": {
+        "amount": "-5,200.00",
+        "entries": 2
+      }
+    }
   },
   "schedules": [
     {

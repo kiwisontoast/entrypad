@@ -162,7 +162,31 @@
         "memo": "Buy ovens, half cash, half note",
         "amount": "6,000.00"
       }
-    ]
+    ],
+    "direct": {
+      "classes": {
+        "customers": {
+          "amount": "199,391.89",
+          "entries": 60
+        },
+        "suppliers-and-employees": {
+          "amount": "-135,364.72",
+          "entries": 65
+        },
+        "interest-paid": {
+          "amount": "-287.43",
+          "entries": 11
+        }
+      },
+      "suppliers": {
+        "amount": "-54,964.72",
+        "entries": 41
+      },
+      "employees": {
+        "amount": "-80,400.00",
+        "entries": 24
+      }
+    }
   },
   "schedules": [
     {

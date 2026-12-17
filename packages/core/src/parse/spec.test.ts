@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cashSections } from "../cashflow.js";
+import { cashFlow, cashSections } from "../cashflow.js";
 import { effectiveGroup } from "../groups.js";
+import { defaultSettings, setSetting } from "../settings.js";
 import type { Line } from "../types.js";
 import { parse } from "./parse.js";
 import type { ParseResult } from "./parse.js";
@@ -129,6 +130,11 @@ const expectations: (((r: ParseResult) => void) | { skip: string })[] = [
       ["e1", "investing", true, "Equipment"],
       ["e2", "operating", false, undefined],
     ]),
+  // Classes by the direct method: wages owed, and paying them later, are both cash paid to employees
+  (r) => {
+    const separate = setSetting(defaultSettings(), "cashFlow.suppliersAndEmployees", "separate");
+    expect(cashFlow(r.book, "direct", undefined, separate).operating.classes.map((c) => [c.class, c.items.map((i) => i.amount / 100)])).toEqual([["employees", [-2_000, -400]]]);
+  },
   { skip: "the grammar, in EBNF" },
   { skip: "hledger and shorthand side by side; the hledger half is tested with the importer" },
 ];
