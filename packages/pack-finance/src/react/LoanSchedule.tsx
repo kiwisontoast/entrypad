@@ -71,6 +71,8 @@ const monthLabel = (i: number) => `${MONTHS[i % 12]} ${Math.floor(i / 12)}`;
 const shortDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
 /** Loan figures always show cents: a payment is made to the cent, even in a whole-dollar book. */
 const money = (cents: number) => formatCents(cents, 2);
+/** A figure as a screen reader should say it: "negative 1,200.00" rather than "(1,200.00)". */
+const spoken = (cents: number) => (cents < 0 ? `negative ${money(-cents)}` : money(cents));
 
 /** The smallest of 1, 2, 2.5 or 5 times a power of ten that is at least `n`. */
 function niceCeil(n: number): number {
@@ -467,6 +469,62 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
 }
 
 /**
+ * The schedule as a table for screen readers, with the drawing's rows and
+ * figures (all five columns, whatever the width), like the lease's and the
+ * bond's, and the loan's terms and portions above it. O(payments).
+ */
+function ScreenReaderTable({ loan, grain, date }: { loan: Loan; grain: LoanGrain; date: string | undefined }) {
+  const schedule = loanSchedule(loan, date);
+  const first = schedule.rows[0]?.date ?? loan.from;
+  // Given from the day the loan is taken out, as the drawing does.
+  const portions = schedule.portions && date !== undefined && date >= loan.from ? schedule.portions : undefined;
+  const rows =
+    grain === "year"
+      ? loanYears(schedule).map((y) => ({ key: y.year, label: String(y.year), values: [y.opening, y.payments, y.interest, y.principal, y.closing] }))
+      : // The payment's full date, where the drawing has room only for its month.
+        schedule.rows.map((r) => ({ key: r.number, label: shortDate(r.date), values: [r.opening, r.payment, r.interest, r.principal, r.closing] }));
+  return (
+    <>
+      <p>
+        {`${caption(loan, schedule.payment, schedule.periods, first)}.`}
+        {portions && ` At ${shortDate(portions.asOf)}: balance ${spoken(portions.balance)}, current portion ${spoken(portions.current)}, long-term portion ${spoken(portions.longTerm)}.`}
+      </p>
+      <table>
+        <caption>{`${loan.name}: loan schedule by ${grain === "year" ? "year" : "payment"}`}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{grain === "year" ? "Year" : "Payment date"}</th>
+            <th scope="col">Opening balance</th>
+            <th scope="col">Payment</th>
+            <th scope="col">Interest</th>
+            <th scope="col">Principal</th>
+            <th scope="col">Closing balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row">{r.label}</th>
+              {r.values.map((v, i) => (
+                <td key={i}>{spoken(v)}</td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">Total</th>
+            <td />
+            <td>{spoken(schedule.totalPayments)}</td>
+            <td>{spoken(schedule.totalInterest)}</td>
+            <td>{spoken(loan.principal)}</td>
+            <td />
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/**
  * A loan's schedule: the balance owed over the term as a line chart, and
  * the payments as a table by calendar year or by payment, with their
  * interest and principal. Drag the handles to change the principal, the
@@ -572,6 +630,7 @@ export function LoanSchedule(props: LoanScheduleProps) {
       stepSize={props.targetSize}
       onAbort={() => report("idle")}
       handlers={handlers}
+      screenReader={<ScreenReaderTable loan={loan} grain={grain} date={bookDate(book, at)} />}
     >
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%" }}>

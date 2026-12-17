@@ -161,6 +161,13 @@ function geometry(maxWidth: number, m: number): Geometry {
   };
 }
 
+/**
+ * A figure as a screen reader should say it: a negative one, drawn in
+ * parentheses, as "negative 8,240", since screen readers skip the
+ * parentheses or read them as punctuation. Anything else as it is drawn.
+ */
+const spokenFigure = (shown: string) => (shown.startsWith("(") && shown.endsWith(")") ? `negative ${shown.slice(1, -1)}` : shown);
+
 /** What each schedule shows: its lines, all of them or its key lines. */
 function shownLines(schedule: BudgetSchedule, expanded: readonly string[]): BudgetLine[] {
   return expanded.includes(schedule.id) ? schedule.lines : schedule.lines.filter((l) => keyLine(schedule.id, l.id));
@@ -879,7 +886,7 @@ export function MasterBudget(props: MasterBudgetProps) {
                     <tr key={line.id}>
                       <th scope="row">{line.label}</th>
                       {shownLine(line, budget.decimals).map((v, i) => (
-                        <td key={i}>{v}</td>
+                        <td key={i}>{spokenFigure(v)}</td>
                       ))}
                     </tr>
                   ))}
@@ -896,7 +903,7 @@ export function MasterBudget(props: MasterBudgetProps) {
                   {t.lines.map((line) => (
                     <tr key={line.id}>
                       <th scope="row">{line.label}</th>
-                      <td>{money(line.cents)}</td>
+                      <td>{spokenFigure(money(line.cents))}</td>
                     </tr>
                   ))}
                 </tbody>

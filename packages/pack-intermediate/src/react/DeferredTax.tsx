@@ -910,19 +910,19 @@ function ScreenReaderTable({ result, name }: { result: DeferredTaxResult; name: 
           {result.years.map((y) => (
             <tr key={y.year}>
               <th scope="row">{y.year}</th>
-              <td>{money(y.pretax)}</td>
-              <td>{money(y.taxableIncome)}</td>
-              <td>{money(y.lossUsed)}</td>
-              <td>{money(y.lossCarryforward)}</td>
+              <td>{spoken(y.pretax)}</td>
+              <td>{spoken(y.taxableIncome)}</td>
+              <td>{spoken(y.lossUsed)}</td>
+              <td>{spoken(y.lossCarryforward)}</td>
               <td>{formatPercent(y.rate)}</td>
-              <td>{money(y.current)}</td>
-              <td>{money(y.liability)}</td>
-              <td>{money(y.asset)}</td>
-              <td>{money(y.allowance)}</td>
-              <td>{money(y.net)}</td>
-              <td>{money(y.deferred)}</td>
-              <td>{money(y.rateChange)}</td>
-              <td>{money(y.total)}</td>
+              <td>{spoken(y.current)}</td>
+              <td>{spoken(y.liability)}</td>
+              <td>{spoken(y.asset)}</td>
+              <td>{spoken(y.allowance)}</td>
+              <td>{spoken(y.net)}</td>
+              <td>{spoken(y.deferred)}</td>
+              <td>{spoken(y.rateChange)}</td>
+              <td>{spoken(y.total)}</td>
               <td>{formatRatio(effectiveRate(y))}</td>
             </tr>
           ))}

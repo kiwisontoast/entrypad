@@ -411,6 +411,55 @@ test.describe("screen readers", () => {
     await expect(page.locator("#project table")).toHaveCount(2);
   });
 
+  test("the loan schedule gives screen readers a table with the drawing's rows and figures, by year or by payment", async ({ page }) => {
+    await openEditor(page, "?example=blank");
+    await page.evaluate((t) => window.__editor.setText(t), financeFile);
+    const loan = page.locator("#loan");
+    await loan.locator("svg").first().waitFor();
+    const table = loan.locator("table");
+    await expect(table).toHaveCount(1);
+    await expect(table.locator("caption")).toHaveText("Bank loan: loan schedule by year");
+    await expect(table.locator("thead th")).toHaveText(["Year", "Opening balance", "Payment", "Interest", "Principal", "Closing balance"]);
+    /** The drawn rows: each row's label, then its five figures (the figures have ids of their own). */
+    const drawn = () =>
+      loan.evaluate((el) =>
+        [...el.querySelectorAll("g[id^='loan-row-']")]
+          .filter((g) => /^loan-row-\d+$/.test(g.id))
+          .map((g) => [g.querySelector("text")!.textContent, ...[0, 1, 2, 3, 4].map((j) => el.querySelector(`#${g.id}-${j}`)?.textContent ?? "")]),
+      );
+    const tabled = () => table.locator("tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
+    const rows = await drawn();
+    expect(rows.length).toBe(4);
+    const cells = await tabled();
+    expect(cells.slice(0, -1)).toEqual(rows);
+    const totals = await loan.evaluate((el) => [0, 1, 2].map((i) => el.querySelector(`#loan-total-${i}`)!.textContent));
+    expect(cells.at(-1)).toEqual(["Total", "", ...totals, ""]);
+    await loan.locator('[data-entrypad-grain="payment"]').click();
+    await expect(table.locator("caption")).toHaveText("Bank loan: loan schedule by payment");
+    await expect(table.locator("thead th").first()).toHaveText("Payment date");
+    await expect.poll(async () => (await tabled()).length).toBe(37);
+    // Each payment's figures as drawn, under its full date where the drawing shows only the month.
+    const byPayment = await tabled();
+    const drawnByPayment = await drawn();
+    expect(byPayment.slice(0, -1).map((r) => r.slice(1))).toEqual(drawnByPayment.map((r) => r.slice(1)));
+    byPayment.slice(0, -1).forEach((r, i) => expect(r[0]!.replace(/ \d+,/, "")).toBe(drawnByPayment[i]![0]));
+  });
+
+  test("the master budget's and the deferred tax tables say a negative figure as negative, not in parentheses", async ({ page }) => {
+    await openEditor(page, "?example=blank");
+    const cells = (section: string) => page.locator(`${section} td`).evaluateAll((els) => els.map((e) => e.textContent ?? ""));
+    await page.evaluate((t) => window.__editor.setText(t), example("budgets.entrypad"));
+    await page.locator("#budget table").first().waitFor({ state: "attached" });
+    const budget = await cells("#budget");
+    expect(budget.filter((c) => /\(.*\)/.test(c))).toEqual([]);
+    expect(budget).toEqual(expect.arrayContaining(["negative 8,240", "negative 480"]));
+    await page.evaluate((t) => window.__editor.setText(t), example("copperline-fabrication-2027.entrypad"));
+    await page.locator("#deferred-tax table").first().waitFor({ state: "attached" });
+    const tax = await cells("#deferred-tax");
+    expect(tax.filter((c) => /\(.*\)/.test(c))).toEqual([]);
+    expect(tax).toEqual(expect.arrayContaining(["negative 316.77", "negative 944.74"]));
+  });
+
   test("a project's NPV is announced when a cash flow is nudged", async ({ page }) => {
     await page.goto("/visuals/");
     await page.locator("#project svg").waitFor();
