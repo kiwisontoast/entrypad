@@ -480,6 +480,8 @@ function compute(book: Book, at: At, o: Options): Analysis {
   // What the registered packs say operating cash against their accounts is for (`Pack.cashFlowClasses`); the first to claim an account takes it.
   const claimed = new Map<string, Nature>();
   const lines = new Map<string, CashFlowLine>();
+  /** Accounts whose cash goes on a line in an entry that posts to one of the line's own accounts (`CashFlowClassGroup.alongside`). */
+  const alongside = new Map<string, Nature>();
   for (const group of registeredPacks().flatMap((p) => p.cashFlowClasses ?? [])) {
     const line = group.line && !(operatingCashClasses as readonly string[]).includes(group.line.id) ? group.line : undefined;
     // A line named like one of US GAAP's classes is ignored, and so is the rest of its group.
@@ -487,8 +489,10 @@ function compute(book: Book, at: At, o: Options): Analysis {
     if (line && !lines.has(line.id)) lines.set(line.id, line);
     const nature: Nature | undefined = line ? `line:${line.id}` : group.nature;
     if (nature) for (const id of group.accounts(book)) if (!claimed.has(id)) claimed.set(id, nature);
+    if (line) for (const id of group.alongside?.(book) ?? []) if (!alongside.has(id)) alongside.set(id, `line:${line.id}`);
   }
-
+  /** The accounts of the packs' own lines, whose cash is operating whatever their statement group. */
+  const onLine = (i: AccountInfo) => claimed.get(i.account.id)?.startsWith("line:") === true;
   // The statement's order: US GAAP's classes, with the packs' own lines just before other operating cash paid.
   const order = [...operatingCashClasses.filter((c) => c !== "other-payments"), ...lines.keys(), "other-payments"];
   const labelOf = (c: string) => lines.get(c)?.label ?? operatingCashClassLabels[c as OperatingCashClass];
@@ -676,7 +680,8 @@ function compute(book: Book, at: At, o: Options): Analysis {
       note(y, "operating", a);
     });
 
-    const home = (p: Part): CashFlowSection => (p.flexible ? "operating" : p.section);
+    // Cash against a pack line's account is operating, whatever the account's statement group.
+    const home = (p: Part): CashFlowSection => (p.flexible || onLine(p.info) ? "operating" : p.section);
     // Cash that no line accounts for, in an entry that doesn't balance or
     // names an account outside the chart, is operating.
     const unexplained = cash - total(parts.map((p) => ({ amount: p.left })));
@@ -706,17 +711,23 @@ function compute(book: Book, at: At, o: Options): Analysis {
           ? p.n
           : 0
         : p.paired.reduce((sum, c) => (c.section === "operating" ? sum + c.amount : sum), 0) + (home(p) === "operating" ? p.left : 0);
+    // The lines whose own accounts the entry posts to, which take the cash of their `alongside` accounts in it.
+    const touched = new Set(parts.map((p) => natureFor(p.info)).filter((n) => n.startsWith("line:")));
+    const natureIn = (i: AccountInfo): Nature => {
+      const along = alongside.get(i.account.id);
+      return claimed.get(i.account.id) ?? (along && touched.has(along) ? along : i.nature);
+    };
     const pieces: Piece[] = [];
     const accrued = new Map<Part, Piece[]>();
     for (const p of parts) {
       const amount = operatingAmount(p);
-      if (amount && !p.flexible) pieces.push({ nature: p.nature ?? natureFor(p.info), left: amount, income: p.info.role === "income" });
+      if (amount && !p.flexible) pieces.push({ nature: p.nature ?? natureIn(p.info), left: amount, income: p.info.role === "income" });
     }
     const goesWith = pieces.filter((x) => x.income).map((x) => ({ ...x }));
     for (const p of parts) {
       const amount = operatingAmount(p);
       if (!amount || !p.flexible) continue;
-      const own = natureFor(p.info);
+      const own = natureIn(p.info);
       const chunks: Piece[] = [];
       let left = amount;
       for (const same of [true, false]) {

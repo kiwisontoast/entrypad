@@ -1038,6 +1038,52 @@ Feb 1 Pay the shop's rent   [operating]: Shop Lease Liability 1,000 / Cash 1,000
     expect(flow.operating.total).toBe(cashFlow(rent, "indirect").operating.total);
   });
 
+  it("puts untagged cash against a line's account under operating activities, whatever its statement group", () => {
+    const untagged = read(`account "Shop Lease Liability" liability group long-term-liabilities
+open Cash 5,000
+open Shop Lease Liability 4,000
+open Common Stock 1,000
+
+Feb 1 Pay the shop's rent: Shop Lease Liability 1,000 / Cash 1,000
+`);
+    expect(sections(cashFlow(untagged, "direct"))).toEqual([0, 0, -1_000_00]);
+    registerPack(shop);
+    expect(sections(cashFlow(untagged, "direct"))).toEqual([-1_000_00, 0, 0]);
+    expect(byClass(untagged)).toEqual([["shop-leases", -1_000_00, ["e1"]]]);
+    expect(cashFlow(untagged, "indirect").operating.total).toBe(-1_000_00);
+    expect(cashSections(untagged).get("e1")).toMatchObject({ section: "operating", inferred: true });
+  });
+
+  it("puts the cash of a line's alongside accounts on the line only in an entry that posts to the line's own accounts", () => {
+    const cost = read(`account "Shop Lease Liability" liability group long-term-liabilities
+account "Shop Right of Use" asset group other-assets
+account "Shop Rent" expense
+open Cash 5,000
+open Shop Right of Use 4,000
+open Shop Lease Liability 4,000
+open Common Stock 5,000
+
+Feb 1 The shop's cost and rent for the month
+  Shop Rent              1,000
+  Shop Lease Liability     800
+      Cash                         1,000
+      Shop Right of Use              800
+
+Feb 9 A storage unit for a week: Shop Rent 300 / Cash 300
+`);
+    const along: Pack = { id: "shop-along", cashFlowClasses: [{ ...shop.cashFlowClasses![0]!, alongside: () => ["shop-rent"] }] };
+    registerPack(along);
+    try {
+      expect(byClass(cost)).toEqual([
+        ["suppliers-and-employees", -300_00, ["e2"]],
+        ["shop-leases", -1_000_00, ["e1"]],
+      ]);
+      expect(sections(cashFlow(cost, "direct"))).toEqual([-1_300_00, 0, 0]);
+    } finally {
+      unregisterPack(along.id);
+    }
+  });
+
   it("ignores a line named like one of US GAAP's classes, and the nature that goes with it", () => {
     registerPack(clash);
     expect(byClass(rent)).toEqual([

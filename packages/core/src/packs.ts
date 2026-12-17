@@ -216,9 +216,17 @@ export type CashFlowNature = "customers" | "interest-and-dividends" | "income-ta
  */
 export interface CashFlowClassGroup {
   nature?: CashFlowNature;
+  /** A line of the pack's own. Its accounts are operating: cash paid or received against one is an operating activity, whatever its statement group. */
   line?: CashFlowLine;
   /** The ids of the accounts, for a book. */
   accounts: (book: Book) => readonly string[];
+  /**
+   * With a line: accounts whose operating cash goes on the line too in an
+   * entry that also posts to one of `accounts`, such as an operating lease's
+   * cost in an entry that reduces its liability. In other entries they keep
+   * their own class.
+   */
+  alongside?: (book: Book) => readonly string[];
 }
 
 /**

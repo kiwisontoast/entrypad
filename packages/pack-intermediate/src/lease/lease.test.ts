@@ -562,6 +562,11 @@ lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 f
     const cf = cashFlow(book, "direct");
     expect(cf.financing.items).toEqual([]);
     expect(cf.operating.items.filter((i) => i.memo !== "Counter sales").map((i) => i.amount)).toEqual([-50_000, -50_000]);
+    // Both payments, the one at commencement and the one the period's entry records with the cost, are on the lease line.
+    expect(cf.operating.classes.map((c) => [c.class, c.total, c.items.map((i) => i.memo)])).toEqual([
+      ["customers", 90_000, ["Counter sales"]],
+      ["operating-leases", -100_000, ["Commence the Company car lease", "Record the Company car lease cost"]],
+    ]);
   });
 
   it("counts as the lease's interest only what entries posting to the lease liability record, so a loan's interest is left alone", () => {
@@ -742,6 +747,83 @@ describe("the indirect cash flow statement", () => {
 });
 
 describe("the direct cash flow statement", () => {
+  const lines = (text: string) => {
+    const cf = cashFlow(read(text).book, "direct");
+    return {
+      sections: [cf.operating.total, cf.investing.total, cf.financing.total],
+      classes: cf.operating.classes.map((c) => [c.class, c.total, c.items.map((i) => i.memo)]),
+    };
+  };
+
+  it("puts an untagged payment of an operating lease's liability under operating activities, on the lease line", () => {
+    const t1 = `book "T1" period 2026-01-01..2026-12-31
+lease "Car" payment 500 monthly in advance term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
+
+Jan 1  Owners invest
+  Cash  50,000
+      Common Stock   50,000
+
+Feb 1 Pay February lease
+  Operating Lease Liability  500
+      Cash    500
+
+Mar 1 Pay interest and principal on note
+  Interest Expense  100
+  Notes Payable 900
+      Cash 1,000
+`;
+    expect(lines(t1)).toEqual({
+      // The lease's 500 and the note's 100 of interest are operating; the 900 of principal and the owners' 50,000 are financing.
+      sections: [-600_00, 0, 50_000_00 - 900_00],
+      classes: [
+        ["interest-paid", -100_00, ["Pay interest and principal on note"]],
+        ["operating-leases", -500_00, ["Pay February lease"]],
+      ],
+    });
+  });
+
+  it("puts the payment an entry records with the period's cost on the lease line, tagged or not", () => {
+    // The example in docs/intermediate.md, whose February entry records the cost and the payment together.
+    const car = (tag: string) => `book "Copperline Fabrication" period 2026-01-01..2026-12-31
+lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
+
+Jan 1  Company car lease commences
+  Operating Lease Right-of-Use Asset  16,517.69
+    Operating Lease Liability         16,017.69
+    Cash                                 500
+
+Feb 1  Company car lease${tag}
+  Operating Lease Cost                   500
+  Operating Lease Liability              419.91
+    Cash                                 500
+    Operating Lease Right-of-Use Asset   419.91
+
+Feb 20 Counter sales
+  Cash                                   900
+    Sales Revenue
+`;
+    for (const tag of ["   [operating]", ""]) {
+      expect(lines(car(tag)), tag || "untagged").toEqual({
+        sections: [-100_00, 0, 0],
+        classes: [
+          ["customers", 900_00, ["Counter sales"]],
+          ["operating-leases", -1_000_00, ["Company car lease commences", "Company car lease"]],
+        ],
+      });
+    }
+  });
+
+  it("leaves a short-term lease's cost, paid without touching the liability or the right-of-use asset, with suppliers", () => {
+    const short = `book "T" period 2026-01-01..2026-12-31
+lease "Company car" payment 500 monthly term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating
+open Cash 1,000
+open Common Stock 1,000
+
+Mar 3 Hire a van for a week: Operating Lease Cost 300 / Cash 300
+`;
+    expect(lines(short).classes).toEqual([["suppliers-and-employees", -300_00, ["Hire a van for a week"]]]);
+  });
+
   it("names each finance lease's liability for the interest paid on it, and no operating lease's", () => {
     const group = intermediatePack.cashFlowClasses!.find((g) => g.nature === "interest-and-dividends")!;
     const truck = 'lease "Truck" payment 900 monthly term 48 months rate 6% from 2026-01-01 type finance account "Truck Lease Liability" asset "Truck Right of Use"';

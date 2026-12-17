@@ -26,7 +26,10 @@ export const leasePart: PackPart = {
   // further breakdown of other operating cash payments.
   cashFlowClasses: [
     { nature: "interest-and-dividends", accounts: financeLeaseLiabilities },
-    { line: { id: "operating-leases", label: "Cash paid for operating leases" }, accounts: operatingLeasePayments },
+    // Cash against the liability or the right-of-use asset is operating whatever their statement groups (core
+    // reads a line's accounts so), and so is the cost in the same entry, as when one entry records the period's
+    // cost and its payment. Cost paid on its own, such as a short-term or variable payment, keeps its class.
+    { line: { id: "operating-leases", label: "Cash paid for operating leases" }, accounts: operatingLeasePayments, alongside: operatingLeaseCosts },
   ],
   // What the next 12 months' payments repay, under current liabilities.
   balanceSheetParts: leaseBalanceSheetParts,
@@ -60,6 +63,14 @@ function operatingLeasePayments(book: Book): string[] {
       const ids = leaseAccountIds(l, "operating");
       return [ids.liability, ids.asset];
     });
+}
+
+/** The cost accounts of the book's operating leases. */
+function operatingLeaseCosts(book: Book): string[] {
+  return leasesOf(book)
+    .filter(fitsLease)
+    .filter((l) => typeOf(l) === "operating")
+    .map((l) => leaseAccountIds(l, "operating").expense);
 }
 
 /**
