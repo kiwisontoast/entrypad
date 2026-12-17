@@ -690,6 +690,72 @@ Mar 9 Sales: Cash 8,000, Cost of Goods Sold 5,000 / Sales Revenue 8,000, Invento
   });
 });
 
+describe("depreciation charged to a current balance", () => {
+  const head = `book "Shop" period 2027-03-01..2027-03-31
+account "Manufacturing Overhead" asset
+account "Work in Process" asset
+open Cash 10,000
+open Equipment 120,000
+open Common Stock 130,000
+`;
+  const adjusted = (b: Book) => cashFlow(b, "indirect").operating.adjustments.map((l) => [l.account.id, l.label, l.amount]);
+  const changes = (b: Book) => amounts(cashFlow(b, "indirect").operating.currentAssets);
+
+  it("is a noncash operating item, not an asset bought on credit, and the indirect method adds it back", () => {
+    const book = read(`${head}
+Mar 31 Depreciation of shop equipment
+  Manufacturing Overhead  1,000
+      Accumulated Depreciation, Equipment  1,000
+
+Mar 31 Apply overhead
+  Work in Process  1,000
+      Manufacturing Overhead  1,000
+`);
+    expect(cashFlow(book, "direct").nonCashActivities).toEqual([]);
+    expect(adjusted(book)).toEqual([["accumulated-depreciation-equipment", "Depreciation, Equipment", 1_000_00]]);
+    // Overhead is back at nothing, so only work in process changed.
+    expect(changes(book)).toEqual([["work-in-process", -1_000_00]]);
+    expect(cashFlow(book, "indirect").operating.total).toBe(0);
+  });
+
+  it("does the same when the depreciation settles overhead already applied, or is part expensed", () => {
+    const applied = read(`${head}
+Mar 20 Apply overhead
+  Work in Process  1,000
+      Manufacturing Overhead  1,000
+
+Mar 31 Depreciation of shop equipment
+  Manufacturing Overhead  1,000
+      Accumulated Depreciation, Equipment  1,000
+`);
+    expect(cashFlow(applied, "direct").nonCashActivities).toEqual([]);
+    expect(adjusted(applied)).toEqual([["accumulated-depreciation-equipment", "Depreciation, Equipment", 1_000_00]]);
+    expect(changes(applied)).toEqual([["work-in-process", -1_000_00]]);
+
+    const split = read(`${head}
+Mar 31 Depreciation, the office's share expensed
+  Depreciation Expense    300
+  Manufacturing Overhead  700
+      Accumulated Depreciation, Equipment  1,000
+`);
+    expect(cashFlow(split, "direct").nonCashActivities).toEqual([]);
+    // In chart order: the accumulated depreciation comes before the expense.
+    expect(adjusted(split)).toEqual([
+      ["accumulated-depreciation-equipment", "Depreciation, Equipment", 700_00],
+      ["depreciation-expense", undefined, 300_00],
+    ]);
+    expect(changes(split)).toEqual([["manufacturing-overhead", -700_00]]);
+    expect(cashFlow(split, "indirect").operating.total).toBe(0);
+  });
+
+  it("leaves equipment bought on account as a noncash investing activity", () => {
+    const bought = read(`${head}
+Mar 5 Drill press on account: Equipment 2,000 / Accounts Payable 2,000
+`);
+    expect(cashFlow(bought, "direct").nonCashActivities.map((a) => a.amount)).toEqual([2_000_00]);
+  });
+});
+
 describe("noncash investing and financing activities", () => {
   const noncash = (text: string, at?: number) => cashFlow(read(text), "direct", at).nonCashActivities.map((a) => [a.memo, a.amount]);
 

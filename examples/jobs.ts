@@ -395,8 +395,115 @@ export interface ExpectedJobCase {
   prorated: Record<"appliedOverhead" | "endingBalances", { shares: Record<"workInProcess" | "finishedGoods" | "costOfGoodsSold", string>; after: Record<"workInProcess" | "finishedGoods" | "costOfGoodsSold", string> }>;
   /** Every journal entry the jobs imply, then the disposal the case's settings ask for. */
   entries: ExpectedEntry[];
+  /** The month's statement of cash flows. */
+  cashFlow: ExpectedCashFlow;
   findings: string[];
   note: string;
+}
+
+/**
+ * The statement of cash flows, worked out from the book's postings with
+ * plain sums. Every cash payment in these shops is an operating one, such as
+ * the factory rent. By the indirect method, depreciation is added back
+ * whichever account it was charged to (here manufacturing overhead, from
+ * which it goes into the jobs' cost), and each current account shows the
+ * change in its balance over the month.
+ */
+interface ExpectedCashFlow {
+  operating: string;
+  investing: string;
+  financing: string;
+  beginningCash: string;
+  endingCash: string;
+  indirect: {
+    netIncome: string;
+    depreciation: string;
+    /** The change in each current asset with a different balance at the end, as its effect on cash. */
+    currentAssets: Record<string, string>;
+    /** The change in each current liability with a different balance at the end, as its effect on cash. */
+    currentLiabilities: Record<string, string>;
+    operating: string;
+  };
+  /** Investing and financing activities settled without cash: none in these shops. */
+  nonCash: { memo: string; amount: string }[];
+}
+
+/**
+ * Where each account the job shops use goes on the statement of cash flows,
+ * as an accountant would place it. Manufacturing Overhead gathers the month's
+ * actual overhead until it is applied to the jobs, so it is a current asset.
+ */
+const PLACES: Record<string, "cash" | "current-asset" | "current-liability" | "equipment" | "accumulated-depreciation" | "equity" | "revenue" | "expense"> = {
+  Cash: "cash",
+  "Accounts Receivable": "current-asset",
+  "Raw Materials": "current-asset",
+  "Work in Process": "current-asset",
+  "Finished Goods": "current-asset",
+  "Manufacturing Overhead": "current-asset",
+  Equipment: "equipment",
+  "Accumulated Depreciation, Equipment": "accumulated-depreciation",
+  "Accounts Payable": "current-liability",
+  "Wages Payable": "current-liability",
+  "Utilities Payable": "current-liability",
+  "Common Stock": "equity",
+  "Sales Revenue": "revenue",
+  "Cost of Goods Sold": "expense",
+};
+
+function cashFlowOf(k: Case, entries: ExpectedEntry[]): ExpectedCashFlow {
+  const place = (account: string) => {
+    const p = PLACES[account];
+    if (!p) throw new Error(`${k.slug}: ${account} has no place on the statement of cash flows`);
+    return p;
+  };
+  // The month's postings, debits positive: the other entries, then the jobs' own.
+  const moved = new Map<string, bigint>();
+  const post = (account: string, c: bigint) => moved.set(account, (moved.get(account) ?? 0n) + c);
+  for (const o of k.others) {
+    const cash = [...o.dr, ...o.cr].some(([a]) => place(a) === "cash");
+    if (cash && o.tags !== "operating") throw new Error(`${k.slug}, ${o.memo}: every cash payment here is operating, and is tagged so`);
+    for (const [a, d] of o.dr) post(a, cents(d));
+    for (const [a, d] of o.cr) post(a, -cents(d));
+  }
+  for (const e of entries) {
+    for (const [a, d] of e.debits) post(a, cents(d));
+    for (const [a, d] of e.credits) post(a, -cents(d));
+  }
+  if (entries.some((e) => [...e.debits, ...e.credits].some(([a]) => place(a) === "cash"))) throw new Error(`${k.slug}: the jobs' own entries move no cash`);
+  const of = (p: ReturnType<typeof place>) => [...moved].filter(([a]) => place(a) === p);
+  const sum = (rows: [string, bigint][]) => rows.reduce((t, [, c]) => t + c, 0n);
+  const operating = sum(of("cash"));
+  const beginning = k.open.filter(([a]) => place(a) === "cash").reduce((t, [, d]) => t + cents(d), 0n);
+  // Revenue is credited and expenses debited: net income is minus their sum.
+  const netIncome = -(sum(of("revenue")) + sum(of("expense")));
+  const depreciation = -sum(of("accumulated-depreciation"));
+  const effects = (p: "current-asset" | "current-liability") =>
+    Object.fromEntries(
+      of(p)
+        .filter(([, c]) => c !== 0n)
+        .map(([a, c]) => [a, -c] as const),
+    );
+  const currentAssets = effects("current-asset");
+  const currentLiabilities = effects("current-liability");
+  const indirect = netIncome + depreciation + Object.values({ ...currentAssets, ...currentLiabilities }).reduce((t, c) => t + c, 0n);
+  if (indirect !== operating) throw new Error(`${k.slug}: the indirect method reaches ${indirect}, not the ${operating} of cash paid and received`);
+  if (sum(of("equipment")) !== 0n || sum(of("equity")) !== 0n) throw new Error(`${k.slug}: no investing or financing in the month`);
+  const shown = (r: Record<string, bigint>) => Object.fromEntries(Object.entries(r).map(([a, c]) => [a, dollars(c)]));
+  return {
+    operating: dollars(operating),
+    investing: dollars(0n),
+    financing: dollars(0n),
+    beginningCash: dollars(beginning),
+    endingCash: dollars(beginning + operating),
+    indirect: {
+      netIncome: dollars(netIncome),
+      depreciation: dollars(depreciation),
+      currentAssets: shown(currentAssets),
+      currentLiabilities: shown(currentLiabilities),
+      operating: dollars(indirect),
+    },
+    nonCash: [],
+  };
 }
 
 const KIND_ORDER = ["materials", "labor", "overhead", "finished", "sold", "sale", "disposal"];
@@ -492,6 +599,7 @@ function expectedFor(k: Case): { text: string; expected: ExpectedJobCase } {
       endingBalances: { shares: named(byBalances), after: after(byBalances) },
     },
     entries,
+    cashFlow: cashFlowOf(k, entries),
     findings: k.findings,
     note: k.note,
   };

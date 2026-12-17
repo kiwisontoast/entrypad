@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { diagnose, diagnoseModels, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
+import { cashFlow, diagnose, diagnoseModels, ledger, parse, registerPack, resolveSettings, unregisterPack } from "@entrypad/core";
 import type { Book, Entry, ParseResult } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { jobSamples } from "../../../../examples/jobs.ts";
@@ -73,6 +73,31 @@ describe.each(expected.map((c) => [c.business, c] as const))("%s", (_name, want)
           e.lines.some((l) => l.account === "manufacturing-overhead" && l.side === "dr"),
       );
       expect(disposals.map((e) => e.tags)).toEqual([["adjusting"]]);
+    }
+  });
+
+  it("has the expected statement of cash flows, with the depreciation charged to overhead added back and nothing noncash", () => {
+    const want$ = want.cashFlow;
+    const direct = cashFlow(r.book, "direct");
+    const indirect = cashFlow(r.book, "indirect").operating;
+    expect([direct.operating.total, direct.investing.total, direct.financing.total, direct.beginningCash, direct.endingCash]).toEqual(
+      [want$.operating, want$.investing, want$.financing, want$.beginningCash, want$.endingCash].map(cents),
+    );
+    expect(direct.nonCashActivities).toEqual([]);
+    expect(indirect.netIncome).toBe(cents(want$.indirect.netIncome));
+    expect(indirect.adjustments.map((l) => [l.account.name, l.label, l.amount])).toEqual([
+      ["Accumulated Depreciation, Equipment", "Depreciation, Equipment", cents(want$.indirect.depreciation)],
+    ]);
+    const byName = (lines: typeof indirect.currentAssets) => Object.fromEntries(lines.map((l) => [l.account.name, l.amount]));
+    const allCents = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, cents(v)]));
+    expect(byName(indirect.currentAssets)).toEqual(allCents(want$.indirect.currentAssets));
+    expect(byName(indirect.currentLiabilities)).toEqual(allCents(want$.indirect.currentLiabilities));
+    expect(indirect.total).toBe(cents(want$.indirect.operating));
+    // Both methods agree after every entry, and reach the cash in the ledger.
+    for (let at = 0; at <= r.book.entries.length; at++) {
+      expect(cashFlow(r.book, "indirect", at).operating.total, `after ${at}`).toBe(cashFlow(r.book, "direct", at).operating.total);
+      expect(cashFlow(r.book, "direct", at).endingCash, `after ${at}`).toBe(ledger(r.book, at).get("cash")!.balance);
+      expect(cashFlow(r.book, "direct", at).nonCashActivities, `after ${at}`).toEqual([]);
     }
   });
 

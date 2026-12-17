@@ -298,6 +298,8 @@ interface AccountInfo {
   gainOrLoss: boolean;
   /** A financing liability that is a discount or premium on debt, whose amortisation goes with the interest in its entry. */
   discountOrPremium: boolean;
+  /** A contra account of property, plant and equipment or of an intangible asset: accumulated depreciation or amortisation. */
+  accumulated: boolean;
   /** For a current account, the section of a balance with no entry behind it, such as an opening balance. */
   fallback: CashFlowSection;
   /** What its operating cash is for, from its name and group, unless a pack says or it is traced to the entry that created a balance. */
@@ -316,11 +318,13 @@ function accountInfo(chart: readonly Account[]): Map<string, AccountInfo> {
     const base = account.contraOf === undefined ? undefined : chart.find((a) => a.id === account.contraOf);
     const gainOrLoss = income && GAIN_OR_LOSS.test(account.name);
     const discountOrPremium = role === "financing" && account.type === "liability" && (base?.type === "liability" || DISCOUNT_OR_PREMIUM.test(account.name));
+    const group = groupOf.get(account.id);
     out.set(account.id, {
       account,
       role,
       gainOrLoss,
       discountOrPremium,
+      accumulated: account.type === "asset" && base?.type === "asset" && (group === "property-plant-equipment" || group === "intangible-assets"),
       fallback: role === "current" && account.type === "liability" && DIVIDENDS.test(account.name) ? "financing" : "operating",
       nature: natureOf(account, role, groupOf.get(account.id), gainOrLoss, discountOrPremium, base),
     });
@@ -413,6 +417,14 @@ function adder(book: Book) {
 const total = (lines: { amount: number }[]) => lines.reduce((sum, l) => sum + l.amount, 0);
 
 /**
+ * The indirect method's name for depreciation or amortisation added back
+ * under its accumulated account, as when it was charged to manufacturing
+ * overhead rather than an expense: "Depreciation, Equipment" for
+ * "Accumulated Depreciation, Equipment".
+ */
+const chargedLabel = (account: Account) => account.name.replace(/^accumulated\s+(\S)/i, (_, c: string) => c.toUpperCase());
+
+/**
  * The indirect method's adjustments with each registered pack's groups
  * (`Pack.cashFlowAdjustments`) netted into one line with the group's label,
  * in the place of its first account. The first group to claim an account
@@ -476,6 +488,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const nature: Nature | undefined = line ? `line:${line.id}` : group.nature;
     if (nature) for (const id of group.accounts(book)) if (!claimed.has(id)) claimed.set(id, nature);
   }
+
   // The statement's order: US GAAP's classes, with the packs' own lines just before other operating cash paid.
   const order = [...operatingCashClasses.filter((c) => c !== "other-payments"), ...lines.keys(), "other-payments"];
   const labelOf = (c: string) => lines.get(c)?.label ?? operatingCashClassLabels[c as OperatingCashClass];
@@ -616,21 +629,32 @@ function compute(book: Book, at: At, o: Options): Analysis {
     // equipment bought on account, a dividend declared, wages owed. A current
     // asset doesn't come from financing: see below.
     const owed = flexible.filter((p) => p.info.account.type !== "asset");
+    // Depreciation or amortisation charged: a credit to accumulated depreciation or amortisation.
+    const charge = (p: Part) => p.info.accumulated && p.n > 0;
     for (const s of ["investing", "financing", "operating"] as const) {
-      pairUp(s === "financing" ? owed : flexible, anchored(s), (x, y, a) => {
+      pairUp(s === "financing" ? owed : flexible, anchored(s).filter((p) => !charge(p)), (x, y, a) => {
         note(x, s, a, y.basis);
         note(y, s, a);
       });
     }
+    // Depreciation charged to a current balance, such as manufacturing
+    // overhead or work in process, is a noncash operating item: the balance
+    // grows without cash, and the indirect method adds the depreciation back.
+    pairUp(flexible, anchored("investing").filter(charge), (x, y, a) => {
+      note(x, "operating", a);
+      note(y, "operating", a);
+    });
     // Other operating lines with investing or financing lines go with them:
     // depreciation with the accumulated depreciation, a selling cost with the sale.
     // Revenue and expenses set against them are non-cash charges or credits;
     // anything else, such as a payable settled with a note, is an exchange.
     for (const s of ["investing", "financing"] as const) {
       pairUp(anchored("operating"), anchored(s), (x, y, a) => {
-        note(x, s, a);
-        note(y, s, a);
-        if (x.info.role !== "income") exchanged += a;
+        // Depreciation charged to a current balance that settles part of it, as above.
+        const charged = charge(y) && x.info.role !== "income";
+        note(x, charged ? "operating" : s, a);
+        note(y, charged ? "operating" : s, a);
+        if (!charged && x.info.role !== "income") exchanged += a;
       });
     }
     // Debt settled with stock, or stock with debt: bonds converted to stock.
@@ -825,7 +849,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const { netIncome } = incomeStatement(book, at);
   const indirect: IndirectOperating = {
     netIncome,
-    adjustments: named(book, adjustments.lines()),
+    adjustments: named(book, adjustments.lines().map((l) => (info.get(l.account.id)?.accumulated ? { ...l, label: chargedLabel(l.account) } : l))),
     currentAssets: currentAssets.lines(),
     currentLiabilities: currentLiabilities.lines(),
     total: 0,

@@ -9,6 +9,10 @@
 - Settings `cashFlow.suppliersAndEmployees` (`combined` or `separate`) and `cashFlow.reconciliation`.
 - `Pack.cashFlowClasses` (with `CashFlowClassGroup`, `CashFlowNature` and `CashFlowLine`): a pack can say what the operating cash against its accounts is for, by the direct method, when their names don't, or give that cash a line of its own just before other operating cash paid. Each `CashClass` has a `label`, and its `class` can be a pack line's id.
 
+### Fixed
+
+- Depreciation charged to manufacturing overhead, work in process or another current balance is a noncash operating item. The indirect method adds it back as depreciation, and it is no longer listed as a noncash investing and financing activity.
+
 ### Breaking changes
 
 These affect only code that builds these objects itself, or counts operating items.

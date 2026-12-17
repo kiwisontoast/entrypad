@@ -409,7 +409,7 @@ Beneath a statement by the direct method comes the reconciliation of net income 
 The indirect method builds the operating section from net income instead:
 
 - Net income, from the income statement.
-- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off.
+- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off. Depreciation charged to a current balance rather than an expense, such as a factory's depreciation in manufacturing overhead or work in process, is added back under its accumulated depreciation account and named as depreciation ("Depreciation, Equipment"). The balance it was charged to shows only its change over the period, like any other current asset.
 - Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
 
 Both methods give the same operating total, and so the same net change in cash. Investing and financing activities settled without cash are listed separately as noncash investing and financing activities, each with the amount involved:
@@ -418,7 +418,7 @@ Both methods give the same operating total, and so the same net change in cash. 
 - Debt settled with stock, such as bonds converted to stock, and a current balance settled with an investing or financing item, such as a supplier paid with a note.
 - An investing or financing activity left owing in a current account, such as equipment bought on account or a dividend declared, for the part still owed at the end of the period. A payment within the period is shown in its section instead.
 
-Moving an amount within one section isn't listed: reclassifying the current portion of a long-term note, scrapping a fully depreciated asset, a stock dividend, or trading in one asset for another. A balance sheet that shows part of an account in another section (see [Balance sheet](#balance-sheet)) changes nothing here: it is not an entry.
+Moving an amount within one section isn't listed: reclassifying the current portion of a long-term note, scrapping a fully depreciated asset, a stock dividend, or trading in one asset for another. Depreciation isn't listed either, whatever account it is charged to, since it is a noncash operating item. A balance sheet that shows part of an account in another section (see [Balance sheet](#balance-sheet)) changes nothing here: it is not an entry.
 
 ## Depreciation schedules
 

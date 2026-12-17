@@ -265,6 +265,29 @@
           ]
         }
       ],
+      "cashFlow": {
+        "operating": "-3,400.00",
+        "investing": "0.00",
+        "financing": "0.00",
+        "beginningCash": "60,000.00",
+        "endingCash": "56,600.00",
+        "indirect": {
+          "netIncome": "15,580.00",
+          "depreciation": "4,500.00",
+          "currentAssets": {
+            "Work in Process": "-6,400.00",
+            "Finished Goods": "-14,880.00",
+            "Accounts Receivable": "-40,000.00"
+          },
+          "currentLiabilities": {
+            "Accounts Payable": "20,000.00",
+            "Wages Payable": "15,700.00",
+            "Utilities Payable": "2,100.00"
+          },
+          "operating": "-3,400.00"
+        },
+        "nonCash": []
+      },
       "findings": [
         "job-misapplied-share"
       ],
@@ -567,6 +590,30 @@
           ]
         }
       ],
+      "cashFlow": {
+        "operating": "-2,500.00",
+        "investing": "0.00",
+        "financing": "0.00",
+        "beginningCash": "30,000.00",
+        "endingCash": "27,500.00",
+        "indirect": {
+          "netIncome": "8,950.00",
+          "depreciation": "3,000.00",
+          "currentAssets": {
+            "Raw Materials": "-2,050.00",
+            "Work in Process": "800.00",
+            "Finished Goods": "-13,500.00",
+            "Accounts Receivable": "-18,000.00"
+          },
+          "currentLiabilities": {
+            "Accounts Payable": "8,000.00",
+            "Wages Payable": "9,200.00",
+            "Utilities Payable": "1,100.00"
+          },
+          "operating": "-2,500.00"
+        },
+        "nonCash": []
+      },
       "findings": [
         "job-misapplied-share"
       ],
@@ -877,6 +924,30 @@
           ]
         }
       ],
+      "cashFlow": {
+        "operating": "0.00",
+        "investing": "0.00",
+        "financing": "0.00",
+        "beginningCash": "40,000.00",
+        "endingCash": "40,000.00",
+        "indirect": {
+          "netIncome": "6,749.99",
+          "depreciation": "1,250.00",
+          "currentAssets": {
+            "Raw Materials": "-1,200.00",
+            "Work in Process": "-3,426.59",
+            "Finished Goods": "-5,023.40",
+            "Accounts Receivable": "-14,500.00"
+          },
+          "currentLiabilities": {
+            "Accounts Payable": "10,000.00",
+            "Wages Payable": "5,500.00",
+            "Utilities Payable": "650.00"
+          },
+          "operating": "0.00"
+        },
+        "nonCash": []
+      },
       "findings": [],
       "note": "Machine-hour rate of $33.333... (250,000 over 7,500 hours), so each job's overhead rounds; overapplied overhead prorated on the overhead applied in each ending balance."
     },
@@ -1145,6 +1216,29 @@
           ]
         }
       ],
+      "cashFlow": {
+        "operating": "-3,400.00",
+        "investing": "0.00",
+        "financing": "0.00",
+        "beginningCash": "60,000.00",
+        "endingCash": "56,600.00",
+        "indirect": {
+          "netIncome": "15,580.00",
+          "depreciation": "4,500.00",
+          "currentAssets": {
+            "Work in Process": "-6,400.00",
+            "Finished Goods": "-14,880.00",
+            "Accounts Receivable": "-40,000.00"
+          },
+          "currentLiabilities": {
+            "Accounts Payable": "20,000.00",
+            "Wages Payable": "15,700.00",
+            "Utilities Payable": "2,100.00"
+          },
+          "operating": "-3,400.00"
+        },
+        "nonCash": []
+      },
       "findings": [
         "job-misapplied-share"
       ],
