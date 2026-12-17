@@ -64,8 +64,8 @@ export const VISUAL_NAMES = [
   "job-costs",
   "variances",
 ] as const;
-/** What the editor's Export menus make. */
-export const EXPORT_KINDS = ["png", "svg", "gif", "clipboard"] as const;
+/** What the editor exports: images from its Export menus, and `hledger`, the book as an hledger journal from Save hledger journal. */
+export const EXPORT_KINDS = ["png", "svg", "gif", "clipboard", "hledger"] as const;
 /** What the editor's action bar does to a line it was opened on. */
 export const ACTION_BAR_ACTIONS = ["flip", "move", "amount", "edit"] as const;
 /** The editor's touch layouts, as counted: a phone on its side counts as a phone. */

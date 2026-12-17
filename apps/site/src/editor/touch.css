@@ -138,6 +138,11 @@
   gap: 8px;
 }
 
+/* The journal takes a row of its own, so the two files and the two links stay in pairs. */
+.app:not([data-layout="desktop"]) .controls[data-open] #save-journal {
+  grid-column: 1 / -1;
+}
+
 .app:not([data-layout="desktop"]) .controls[data-open] #share-status:empty {
   display: none;
 }

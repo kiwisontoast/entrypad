@@ -131,6 +131,16 @@ test.describe("usage counts", () => {
     expectNothingFromTheBook(counts, ["example", "bikes"]);
   });
 
+  test("count a saved hledger journal by the export's fixed name alone", async ({ page }) => {
+    await countHere(page);
+    const counts = await catchCounts(page);
+    await openEditor(page, `/editor/${hash}`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#save-journal").click()]);
+    expect(download.suggestedFilename()).toBe("quillfeather-private-ledger.journal");
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/editor/", "export:hledger"]);
+    expectNothingFromTheBook(counts, ["quillfeather", "journal"]);
+  });
+
   test("count a journal opened with the Open file button, and a copied embed link", async ({ page }) => {
     await countHere(page);
     const counts = await catchCounts(page);

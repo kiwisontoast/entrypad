@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
+import { touchViewports } from "./keyboard.js";
 
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/editor/");
@@ -189,6 +190,92 @@ test.describe("editor export", () => {
     await download;
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.activeElement?.className)).toBe("export-svg");
+  });
+});
+
+/** Saves the book with Save hledger journal, by a click unless `press` is given, and returns what it downloaded. */
+async function saveJournal(page: Page, press: () => Promise<void> = () => page.locator("#save-journal").click()): Promise<{ name: string; text: string }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
+  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), "utf8") };
+}
+
+test.describe("Save hledger journal", () => {
+  test.use({ viewport: { width: 1440, height: 1100 } });
+
+  test("saves the whole book as an hledger journal named after it, by click or by keyboard, leaving the focus on the button", async ({ page }) => {
+    await openEditor(page);
+    const count = await page.evaluate(() => window.__editor.book().entries.length);
+    const { name, text: journal } = await saveJournal(page);
+    expect(name).toBe("sunrise-bakery.journal");
+    expect(journal.startsWith("; Sunrise Bakery\n; Period 2026-01-01 to 2026-01-31\n\n")).toBe(true);
+    expect(journal).toMatch(/^ {4}assets:cash +\$/m);
+    // One dated transaction per entry, every posting with an amount and each balancing to the cent, as hledger requires.
+    const transactions = journal.split("\n\n").filter((t) => /^\d{4}-\d{2}-\d{2} /.test(t));
+    expect(transactions).toHaveLength(count);
+    for (const t of transactions) {
+      const cents = [...t.matchAll(/\$(-?[\d,]+\.\d{2})$/gm)].map((m) => Math.round(Number(m[1]!.replace(/,/g, "")) * 100));
+      expect(cents.length, t).toBe(t.split("\n").filter((l) => l.startsWith("    ")).length);
+      expect(cents.reduce((a, b) => a + b, 0), t).toBe(0);
+    }
+    await expect(page.locator("#share-status")).toHaveText("Journal saved");
+
+    await page.locator("#save-journal").focus();
+    expect(await saveJournal(page, () => page.keyboard.press("Enter"))).toEqual({ name, text: journal });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("save-journal");
+  });
+
+  test("saves a book with errors as it stands, with the book's own hledger settings, and says hledger may read it differently", async ({ page }) => {
+    await openEditor(page);
+    const book = 'book "Corner Shop" period 2026-01-01..2026-01-31\nset hledger.exportAccountNames plain\n\nJan 2  Owner invests\n  Cash 500\n      Common Stock 400\n';
+    await page.evaluate((text) => window.__editor.setText(text), book);
+    await expect(page.locator("#status")).toHaveText(/^1 error,/);
+    const { name, text: journal } = await saveJournal(page);
+    expect(name).toBe("corner-shop.journal");
+    // Written as exportHledger writes it: unbalanced, and with the chart's names, as the set line asks.
+    expect(journal).toContain("2026-01-02 Owner invests\n");
+    expect(journal).toMatch(/^ {4}Cash +\$500\.00$/m);
+    expect(journal).toMatch(/^ {4}Common Stock +\$-400\.00$/m);
+    await expect(page.locator("#share-status")).toHaveText("Journal saved, but the book has 1 error, so hledger may reject it or read it differently.");
+
+    await page.evaluate((text) => window.__editor.setText(text), `${book}\nJan 3  Buy supplies\n  Supplies 80\n      Cash 60\n`);
+    await expect(page.locator("#status")).toHaveText(/^2 errors,/);
+    await saveJournal(page);
+    await expect(page.locator("#share-status")).toHaveText("Journal saved, but the book has 2 errors, so hledger may reject it or read it differently.");
+  });
+
+  test("says when the book has no entries yet, as in a file with only a project", async ({ page }) => {
+    await page.goto("/editor/?example=second-oven");
+    await page.locator(".cm-content").waitFor();
+    await page.waitForFunction(() => window.__editor !== undefined);
+    expect(await saveJournal(page)).toEqual({ name: "second-oven.journal", text: "; Second oven\n" });
+    await expect(page.locator("#share-status")).toHaveText("Journal saved. The book has no entries yet.");
+  });
+});
+
+test.describe("Save hledger journal on a phone", () => {
+  test.use({ viewport: touchViewports.phone, hasTouch: true, isMobile: true });
+
+  test("sits after Save file in the More sheet, and saves by tap with the sheet left open", async ({ page }) => {
+    await page.goto("/editor/");
+    await page.locator(".cm-content").waitFor({ state: "attached" });
+    await page.waitForFunction(() => window.__editor !== undefined);
+    await expect(page.locator("#save-journal")).toBeHidden();
+    await page.locator("#more").tap();
+    await expect(page.locator("#controls")).toBeVisible();
+    const buttons = await page.locator("#controls .share button").evaluateAll((els) => els.map((e) => e.id));
+    expect(buttons).toEqual(["open-file", "save-file", "save-journal", "copy-link", "copy-embed"]);
+    // A row of its own across the sheet, so the two files and the two links stay in pairs.
+    await page.locator("#controls").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const [open, save, journal, link, embed] = await Promise.all(buttons.map(async (id) => (await page.locator(`#${id}`).boundingBox())!));
+    expect([open!.y, link!.y]).toEqual([save!.y, embed!.y]);
+    expect(save!.y < journal!.y && journal!.y < link!.y).toBe(true);
+    expect(Math.abs(journal!.width - (embed!.x + embed!.width - link!.x))).toBeLessThan(1);
+    const { name, text } = await saveJournal(page, () => page.locator("#save-journal").tap());
+    expect(name).toBe("sunrise-bakery.journal");
+    expect(text.startsWith("; Sunrise Bakery\n")).toBe(true);
+    await expect(page.locator("#controls")).toBeVisible();
+    await expect(page.locator("#controls #share-status")).toHaveText("Journal saved");
   });
 });
 

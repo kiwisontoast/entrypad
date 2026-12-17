@@ -3,7 +3,7 @@ import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
-import { monthOfEntry, resolveSettings } from "@entrypad/core";
+import { exportHledger, monthOfEntry, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import type { TapTarget } from "@entrypad/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
@@ -151,6 +151,17 @@ function download(blob: Blob, name: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * What the header says once a journal is saved. The journal is written as
+ * exportHledger writes it, errors and all, as Save file saves a book with
+ * errors; the message says when hledger may not read it as Entrypad does
+ * (it refuses an unbalanced entry, say). The count is the status line's.
+ */
+function journalSaved(entries: number, errors: number): string {
+  if (errors > 0) return `Journal saved, but the book has ${errors} ${errors === 1 ? "error" : "errors"}, so hledger may reject it or read it differently.`;
+  return entries > 0 ? "Journal saved" : "Journal saved. The book has no entries yet.";
 }
 
 /** The visual an embed link shows, from the book's first show line it can draw. */
@@ -842,6 +853,18 @@ function App() {
               }}
             >
               Save file
+            </button>
+            <button
+              type="button"
+              id="save-journal"
+              onClick={() => {
+                track("export:hledger");
+                // With the settings the book was read with, so its own set lines for the hledger settings apply.
+                download(new Blob([exportHledger(book, analysis.resolved)], { type: "text/plain;charset=utf-8" }), `${fileBase}.journal`);
+                setShareStatus(journalSaved(count, errors));
+              }}
+            >
+              Save hledger journal
             </button>
             <button
               type="button"

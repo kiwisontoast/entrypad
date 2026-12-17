@@ -149,6 +149,7 @@ describe("what a count holds", () => {
       "drag:t-accounts",
       "drag:deferred-tax",
       "export:clipboard",
+      "export:hledger",
       "share-link",
       "embed-link",
       "file-open",

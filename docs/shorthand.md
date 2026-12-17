@@ -852,6 +852,8 @@ The journal is converted to shorthand text, which from then on is the book. A `.
 
 ### Export
 
+In the editor, Save hledger journal (beside Save file) saves the whole book as a `.journal` file named after it. A book with errors is saved as it stands, and the editor warns that hledger may reject the journal or read it differently.
+
 - Each entry is written as a dated hledger transaction. Debits are positive and credits negative, and amounts carry a `$` and always two decimal places (`$8,000.00`), so a reader can't mistake the comma for a decimal mark. Tags are written as hledger tags, e.g. `; adjusting:`.
 - Accounts are written as `<type>:<name>`, using hledger's top-level names: `assets`, `liabilities`, `equity`, `revenues`, `expenses`. The name is lowercased with spaces kept, e.g. `assets:accounts receivable`.
 - A semicolon in a memo is written as a comma. hledger reads a semicolon in a description as the start of a comment, and has no way to escape one.
