@@ -126,7 +126,7 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
   return async () => [...logged, ...(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations))];
 }
 
-const PAGES = ["/", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"];
+const PAGES = ["/", "/index.html", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"];
 
 test.describe("security headers", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
@@ -245,7 +245,7 @@ test.describe("security headers", () => {
     const embedded = page.frames().find((f) => f.url().startsWith(`${local}/embed/`))!;
     expect(await embedded.evaluate(() => window.__embed.book().entries.length)).toBe(1);
 
-    for (const path of ["/editor/", "/docs/", "/"]) {
+    for (const path of ["/editor/", "/docs/", "/", "/index.html"]) {
       const refused = page.waitForEvent("console", (m) => /frame-ancestors/.test(m.text()));
       await page.goto(`${other}/frame-host?src=${encodeURIComponent(`${local}${path}`)}`);
       await refused;
