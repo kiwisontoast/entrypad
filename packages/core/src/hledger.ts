@@ -1,4 +1,4 @@
-import { matchAccount } from "./accounts.js";
+import { matchAccount, normaliser } from "./accounts.js";
 import { joinBlocks } from "./blocks.js";
 import { readBack } from "./rows.js";
 import type { BlockLine } from "./blocks.js";
@@ -77,17 +77,74 @@ const wholeWords = (haystack: string, needle: string) =>
   new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(haystack);
 
 /**
+ * An account name as an hledger journal can hold it, so that hledger reads
+ * a posting to it as one posting to one account (see "Account names" in
+ * hledger's journal format). hledger takes single spaces in a name and ends
+ * the name at two spaces or a tab, reads a name in parentheses or brackets
+ * as a virtual posting, and refuses an empty part between colons; a
+ * semicolon starts a comment for ledger and for Entrypad's import. So runs
+ * of spaces and tabs become one space, a semicolon becomes a comma, a
+ * bracket the name starts with goes (with its closing one), and empty parts
+ * close up. Any other name comes back as it is.
+ */
+export function hledgerAccountName(name: string): string {
+  let out = name.replace(/\s+/g, " ").replace(/;/g, ",").trim();
+  for (let before = ""; out !== before; ) {
+    before = out;
+    if (out[0] === "(" || out[0] === "[") {
+      const close = out.indexOf(out[0] === "(" ? ")" : "]");
+      out = close === -1 ? out.slice(1) : out.slice(1, close) + out.slice(close + 1);
+    }
+    out = out
+      .split(":")
+      .filter((part) => part.trim())
+      .join(":")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  return out;
+}
+
+/** The chart's accounts by the name an export gives them (see `hledgerAccountName`), where that name is one account's alone. */
+const exportedCache = new WeakMap<readonly Account[], Map<string, Map<string, Account | null>>>();
+function byExportedName(chart: readonly Account[], settings: EntrypadSettings): Map<string, Account | null> {
+  const key = normaliser(settings.accounts);
+  const flags = `${+settings.accounts.ignoreCase}${+settings.accounts.collapseSpaces}`;
+  let perChart = exportedCache.get(chart);
+  if (!perChart) exportedCache.set(chart, (perChart = new Map()));
+  let names = perChart.get(flags);
+  if (!names) {
+    names = new Map();
+    for (const account of chart) {
+      const k = key(hledgerAccountName(account.name));
+      if (k) names.set(k, names.has(k) ? null : account);
+    }
+    perChart.set(flags, names);
+  }
+  return names;
+}
+
+/**
  * Finds the chart account an hledger name means. By the last part first
- * (`assets:cash` is Cash). Failing that, the one account of the right type
- * whose name contains that part, so `liabilities:notes` is Notes Payable.
+ * (`assets:cash` is Cash), then by longer runs of parts, since an account
+ * name can hold a colon; each by the name or by the name an export gives
+ * it, so a name exported with its spaces closed up still matches. Failing
+ * that, the one account of the right type whose name contains the last
+ * part, so `liabilities:notes` is Notes Payable.
  */
 export function matchHledgerAccount(name: string, chart: readonly Account[], settings: EntrypadSettings): Account | undefined {
-  if (settings.hledger.importMatch === "full-name") return matchAccount(name, chart, settings);
+  const exported = byExportedName(chart, settings);
+  const key = normaliser(settings.accounts);
+  const find = (text: string) => matchAccount(text, chart, settings) ?? exported.get(key(hledgerAccountName(text))) ?? undefined;
+  if (settings.hledger.importMatch === "full-name") return find(name);
   const parts = name.split(":");
   const last = parts[parts.length - 1]!.trim();
-  const direct = matchAccount(last, chart, settings);
-  if (direct || parts.length < 2) return direct;
-  const type = TOP_LEVEL.get(parts[0]!.trim().toLowerCase());
+  const type = parts.length > 1 ? TOP_LEVEL.get(parts[0]!.trim().toLowerCase()) : undefined;
+  for (let i = parts.length - 1; i >= (type ? 1 : 0); i--) {
+    const found = find(parts.slice(i).join(":").trim());
+    if (found) return found;
+  }
+  if (parts.length < 2) return undefined;
   const needle = last.toLowerCase().replace(/\s+/g, " ");
   const candidates = chart.filter((a) => (!type || a.type === type) && wholeWords(a.name.toLowerCase(), needle));
   return candidates.length === 1 ? candidates[0] : undefined;
@@ -323,11 +380,16 @@ export function importHledger(
   return { text: shorthand, book, diagnostics, textDiagnostics };
 }
 
-/** The name an exported posting uses, following `hledger.exportAccountNames`. */
+/**
+ * The name an exported posting uses, following `hledger.exportAccountNames`,
+ * written so hledger reads it as that one account (see `hledgerAccountName`).
+ * An account the chart doesn't have keeps its name as written, with no type.
+ */
 function exportName(accountId: string, chart: readonly Account[], settings: EntrypadSettings): string {
   const account = chart.find((a) => a.id === accountId);
-  if (!account) return accountId;
-  return settings.hledger.exportAccountNames === "plain" ? account.name : `${PREFIX[account.type]}:${account.name.toLowerCase()}`;
+  const name = hledgerAccountName(account?.name ?? accountId) || hledgerAccountName(accountId) || "unknown";
+  if (!account || settings.hledger.exportAccountNames === "plain") return name;
+  return `${PREFIX[account.type]}:${name.toLowerCase()}`;
 }
 
 function exportAmount(cents: number, settings: EntrypadSettings): string {

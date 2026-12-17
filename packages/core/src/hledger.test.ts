@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usGaapIntroChart } from "./charts/usGaapIntro.js";
 import { diagnose } from "./diagnose.js";
-import { exportHledger, importHledger, matchHledgerAccount } from "./hledger.js";
+import { exportHledger, hledgerAccountName, importHledger, matchHledgerAccount } from "./hledger.js";
 import { parse } from "./parse/parse.js";
 import { BYTE_ORDER_MARK } from "./parse/text.js";
 import { defaultSettings, setSetting } from "./settings.js";
@@ -329,6 +329,75 @@ Jan 15 Bill a catering client
     expect(back.diagnostics).toEqual([]);
     const meaning = (b: Book) => b.entries.map((e) => ({ memo: e.memo, tags: e.tags, lines: summary(e.lines) }));
     expect(meaning(back.book)).toEqual(meaning(bakery));
+  });
+});
+
+describe("exportHledger: account names hledger must read as written", () => {
+  it("closes up spaces and tabs, writes a semicolon as a comma, drops a leading bracket and closes up empty parts", () => {
+    expect(hledgerAccountName("Cash  $9,999,999.00")).toBe("Cash $9,999,999.00");
+    expect(hledgerAccountName("Tab\tName  Two ")).toBe("Tab Name Two");
+    expect(hledgerAccountName("Fees; old")).toBe("Fees, old");
+    expect(hledgerAccountName("(Suspense)")).toBe("Suspense");
+    expect(hledgerAccountName("[Clearing] account")).toBe("Clearing account");
+    expect(hledgerAccountName("((Odd")).toBe("Odd");
+    expect(hledgerAccountName("Odd::Name:")).toBe("Odd:Name");
+    expect(hledgerAccountName(":(x)")).toBe("x");
+    expect(hledgerAccountName("Loan: First Bank")).toBe("Loan: First Bank");
+    expect(hledgerAccountName("Accumulated Depreciation, Equipment")).toBe("Accumulated Depreciation, Equipment");
+  });
+
+  const book = parse(
+    [
+      'account "Cash  $9,999,999.00" asset',
+      'account "(Suspense)" asset',
+      'account "[Clearing]" liability',
+      'account "Fees; old" expense',
+      'account "Tab\tName" asset',
+      'account "Loan: First Bank" liability',
+      'account "Odd::Name:" asset',
+      "",
+      "Jan 5 Names",
+      '  "Cash  $9,999,999.00" 10',
+      '  "(Suspense)" 20',
+      '  "Fees; old" 30',
+      '  "Tab\tName" 40',
+      '  "Odd::Name:" 50',
+      '      "[Clearing]" 70',
+      '      "Loan: First Bank" 80',
+      "",
+    ].join("\n"),
+    s(),
+    { today },
+  ).book;
+  const postings = (journal: string) => journal.split("\n").filter((l) => l.startsWith("    "));
+
+  it("writes each posting so its name ends two spaces before its amount, and no name is a virtual posting", () => {
+    expect(postings(exportHledger(book, s(), { today }))).toEqual([
+      "    assets:cash $9,999,999.00     $10.00",
+      "    assets:suspense               $20.00",
+      "    expenses:fees, old            $30.00",
+      "    assets:tab name               $40.00",
+      "    assets:odd:name               $50.00",
+      "    liabilities:clearing          $-70.00",
+      "    liabilities:loan: first bank  $-80.00",
+    ]);
+    expect(postings(exportHledger(book, s("hledger.exportAccountNames", "plain"), { today }))).toEqual([
+      "    Cash $9,999,999.00  $10.00",
+      "    Suspense            $20.00",
+      "    Fees, old           $30.00",
+      "    Tab Name            $40.00",
+      "    Odd:Name            $50.00",
+      "    Clearing            $-70.00",
+      "    Loan: First Bank    $-80.00",
+    ]);
+  });
+
+  it("reads back to the same accounts and amounts, with either kind of name", () => {
+    for (const settings of [s(), s("hledger.exportAccountNames", "plain")]) {
+      const back = importHledger(exportHledger(book, settings, { today }), settings, { chart: book.chart, today });
+      expect(back.diagnostics).toEqual([]);
+      expect(summary(back.book.entries[0]!.lines)).toEqual(summary(book.entries[0]!.lines));
+    }
   });
 });
 
