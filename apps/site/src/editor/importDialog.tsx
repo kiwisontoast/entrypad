@@ -140,7 +140,7 @@ export function ImportDialog({ request, view, settings, onDone }: ImportDialogPr
     view.focus();
   };
   const insert = () => {
-    insertImport(view, request.from, request.to, result);
+    insertImport(view, request.from, request.to, result, settings);
     track(request.kind === "rows" ? "import-rows" : "import-journal");
     close(importedMessage(request, result));
   };

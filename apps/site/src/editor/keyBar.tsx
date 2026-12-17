@@ -1,9 +1,10 @@
 import { indentLess, indentMore, undo } from "@codemirror/commands";
 import { forEachDiagnostic } from "@codemirror/lint";
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
+import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { formatDate, lineSideChange, OPENING_ENTRY_ID } from "@entrypad/core";
-import type { Book, EntrypadSettings, Side } from "@entrypad/core";
+import { formatDate, keepYears, lineSideChange, OPENING_ENTRY_ID } from "@entrypad/core";
+import type { Book, EntrypadSettings, Side, TextChange } from "@entrypad/core";
 import { useEffect, useState } from "react";
 import { track } from "../metrics.js";
 import { newEntryDate } from "./entryDraft.js";
@@ -51,22 +52,22 @@ function findingsAt(view: EditorView): CmDiagnostic[] {
 }
 
 /**
- * Inserts a date line for a new entry after the entry the cursor is in, or
- * otherwise after the block of lines the cursor is in (a `project`, `loan`
- * or `model` block, say, which a date line would split), dated as
- * `entryForm.newEntryDate` says, and puts the cursor after it, ready for
- * the memo.
+ * The changes that insert a date line for a new entry after the entry the
+ * cursor is in, or otherwise after the block of lines the cursor is in (a
+ * `project`, `loan` or `model` block, say, which a date line would split),
+ * dated as `entryForm.newEntryDate` says, and where the cursor goes: after
+ * the date, ready for the memo. An entry below whose date has no year would
+ * take its year from the new date, so any such entry whose year would
+ * change gets it written out (core's `keepYears`).
  */
-function insertEntry(view: EditorView, book: Book, settings: EntrypadSettings): void {
-  const state = view.state;
-  const head = state.selection.main.head;
+export function newEntryChanges(doc: Text, head: number, book: Book, settings: EntrypadSettings): { changes: TextChange[]; cursor: number } {
   const entry = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source && e.source.from <= head && head <= e.source.to);
-  let at = entry ? entry.source!.to : state.doc.lineAt(head).to;
+  let at = entry ? entry.source!.to : doc.lineAt(head).to;
   if (!entry) {
     // To the end of the run of lines the cursor is in: a block ends at a blank line.
-    let n = state.doc.lineAt(head).number;
-    while (n < state.doc.lines && state.doc.line(n + 1).text.trim()) n++;
-    at = state.doc.line(n).to;
+    let n = doc.lineAt(head).number;
+    while (n < doc.lines && doc.line(n + 1).text.trim()) n++;
+    at = doc.line(n).to;
   }
   const iso = newEntryDate(book, settings.entryForm.newEntryDate);
   const above = book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.date && e.source && e.source.to <= at);
@@ -76,14 +77,21 @@ function insertEntry(view: EditorView, book: Book, settings: EntrypadSettings): 
     ...(book.period && { period: book.period }),
     ...(above.length && { previousYear: +above[above.length - 1]!.date!.slice(0, 4) }),
   });
-  const line = state.doc.lineAt(at);
-  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : undefined;
+  const line = doc.lineAt(at);
+  const next = line.number < doc.lines ? doc.line(line.number + 1) : undefined;
   const lead = line.text.trim() ? "\n\n" : "\n";
   const trail = next && next.text.trim() ? "\n" : "";
-  const insert = `${lead}${date} ${trail}`;
+  const change = { from: at, to: at, insert: `${lead}${date} ${trail}` };
+  // The years written below come after the new line, so the cursor's place in it holds.
+  return { changes: [change, ...keepYears(doc.toString(), [change], settings)], cursor: at + lead.length + date.length + 1 };
+}
+
+/** Inserts a new entry's date line (see `newEntryChanges`) and puts the cursor after it. */
+function insertEntry(view: EditorView, book: Book, settings: EntrypadSettings): void {
+  const { changes, cursor } = newEntryChanges(view.state.doc, view.state.selection.main.head, book, settings);
   view.dispatch({
-    changes: { from: at, insert },
-    selection: { anchor: at + lead.length + date.length + 1 },
+    changes,
+    selection: { anchor: cursor },
     scrollIntoView: true,
     userEvent: "input.keybar",
   });

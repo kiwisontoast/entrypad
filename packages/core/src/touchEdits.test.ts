@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { samples } from "../../../examples/generate.ts";
-import { applyChanges, editEntry, entryChanges, lineSideChange } from "./edit.js";
+import { applyChanges, editEntry, entryChanges, keepYears, lineSideChange } from "./edit.js";
+import type { TextChange } from "./edit.js";
+import { importHledger } from "./hledger.js";
 import { defaultSettings } from "./settings.js";
 import { OPENING_ENTRY_ID, parse } from "./parse/parse.js";
 import type { Entry, Side } from "./types.js";
@@ -160,4 +162,76 @@ describe("lineSideChange on the sample books", () => {
       }
     }, 60_000);
   }
+});
+
+describe("keepYears: text inserted above an entry leaves its year alone", () => {
+  const book = "Dec 1, 2025 A\n  Cash 1\n      Service Revenue 1\n\nDec 15 B\n  Cash 1\n      Service Revenue 1\n";
+  const entry2024 = "Mar 1, 2024 x\n  Cash 1\n      Service Revenue 1\n\n";
+  const dates = (text: string) => read(text).entries.map((e) => [e.memo, e.date]);
+  const insert = (at: number, what: string): TextChange[] => [{ from: at, to: at, insert: what }];
+  const made = (text: string, changes: TextChange[]) => applyChanges(text, [...changes, ...keepYears(text, changes, undefined, { today })]);
+
+  it("writes the year into the entry below an import from another year", () => {
+    const imported = importHledger("2024-03-01 Imported\n    assets:cash  $5\n    income:sales\n", undefined, { today }).text;
+    const at = book.indexOf("Dec 15");
+    const changes = insert(at, `${imported}\n`);
+    // Without it, B would be read in 2024.
+    expect(dates(applyChanges(book, changes))).toEqual([
+      ["A", "2025-12-01"],
+      ["Imported", "2024-03-01"],
+      ["B", "2024-12-15"],
+    ]);
+    expect(keepYears(book, changes, undefined, { today })).toEqual([{ from: at + "Dec 15".length, to: at + "Dec 15".length, insert: ", 2025" }]);
+    const out = made(book, changes);
+    expect(out).toContain("\nDec 15, 2025 B\n");
+    expect(dates(out)).toEqual([
+      ["A", "2025-12-01"],
+      ["Imported", "2024-03-01"],
+      ["B", "2025-12-15"],
+    ]);
+  });
+
+  it("writes the year into the entry below a new entry's date line, as the key bar inserts one", () => {
+    // The key bar's New with the cursor in A, a new entry dated today: a date line after A.
+    const changes = insert(book.indexOf("\n\nDec 15"), "\n\nDec 17, 2026 ");
+    expect(dates(applyChanges(book, changes))[2]).toEqual(["B", "2026-12-15"]);
+    expect(made(book, changes)).toBe("Dec 1, 2025 A\n  Cash 1\n      Service Revenue 1\n\nDec 17, 2026 \n\nDec 15, 2025 B\n  Cash 1\n      Service Revenue 1\n");
+  });
+
+  it("writes it only into the first entry that would change, since those below it then follow it", () => {
+    const three = `${book}\n12/20 C\n  Cash 1\n      Service Revenue 1\n`;
+    const changes = insert(three.indexOf("Dec 15"), entry2024);
+    expect(keepYears(three, changes, undefined, { today }).map((c) => c.insert)).toEqual([", 2025"]);
+    expect(dates(made(three, changes))).toEqual([
+      ["A", "2025-12-01"],
+      ["x", "2024-03-01"],
+      ["B", "2025-12-15"],
+      ["C", "2025-12-20"],
+    ]);
+  });
+
+  it("writes a slash date's year after a slash, and keeps CRLF", () => {
+    const crlf = book.replace("Dec 15", "12/15").replace(/\n/g, "\r\n");
+    const out = made(crlf, insert(crlf.indexOf("12/15"), entry2024.replace(/\n/g, "\r\n")));
+    expect(out).toContain("\r\n12/15/2025 B\r\n");
+    expect(dates(out)[2]).toEqual(["B", "2025-12-15"]);
+  });
+
+  it("changes nothing when the period decides the year, when the entry has its year, or when no year changes", () => {
+    const period = `book "B" period 2025-01-01..2025-12-31\n\n${book}`;
+    expect(keepYears(period, insert(period.indexOf("Dec 15"), entry2024), undefined, { today })).toEqual([]);
+    const written = book.replace("Dec 15", "Dec 15, 2025");
+    expect(keepYears(written, insert(written.indexOf("Dec 15"), entry2024), undefined, { today })).toEqual([]);
+    expect(keepYears(book, insert(book.indexOf("Dec 15"), "Dec 3 x\n  Cash 1\n      Service Revenue 1\n\n"), undefined, { today })).toEqual([]);
+  });
+
+  it("works when the text replaces a selection, and leaves alone an entry whose header the change rewrites", () => {
+    const replaced: TextChange[] = [{ from: 0, to: book.indexOf("\n\nDec 15"), insert: entry2024.trimEnd() }];
+    expect(dates(made(book, replaced))).toEqual([
+      ["x", "2024-03-01"],
+      ["B", "2025-12-15"],
+    ]);
+    const header = book.indexOf("B\n");
+    expect(keepYears(book, [...replaced, { from: header, to: header + 1, insert: "Renamed" }], undefined, { today })).toEqual([]);
+  });
 });

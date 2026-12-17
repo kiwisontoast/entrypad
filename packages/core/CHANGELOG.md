@@ -8,6 +8,7 @@
 - `DirectCashFlow.reconciliation`: the reconciliation of net income to net cash from operating activities that goes with the direct method, the indirect method's operating section.
 - Settings `cashFlow.suppliersAndEmployees` (`combined` or `separate`) and `cashFlow.reconciliation`.
 - `Pack.cashFlowClasses` (with `CashFlowClassGroup`, `CashFlowNature` and `CashFlowLine`): a pack can say what the operating cash against its accounts is for, by the direct method, when their names don't, or give that cash a line of its own just before other operating cash paid. Each `CashClass` has a `label`, and its `class` can be a pack line's id.
+- `keepYears`: the changes that keep each entry's year when text is inserted above it, such as an import or a new entry's date line. An entry whose date has no year, and whose year the insertion would change, gets the year written into its date.
 
 ### Fixed
 

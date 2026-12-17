@@ -686,7 +686,7 @@ Diagnostics from importing an hledger or ledger journal (see [Import](#import)):
 
 ## Spreadsheet paste
 
-Rows copied from Excel or Google Sheets can be pasted into the editor, and a `.csv`, `.tsv` or `.txt` file can be dropped on it or opened with Open file. The rows are turned into entries written in the shorthand, laid out as the formatter writes them, and inserted at the cursor (or after the entry the cursor is in, so no entry is split). The spreadsheet is only an input: once the rows are imported, the shorthand text is the book, and a single undo takes the import out again.
+Rows copied from Excel or Google Sheets can be pasted into the editor, and a `.csv`, `.tsv` or `.txt` file can be dropped on it or opened with Open file. The rows are turned into entries written in the shorthand, laid out as the formatter writes them, and inserted at the cursor (or after the entry the cursor is in, so no entry is split). An entry below the inserted rows keeps its year: if its date has no year and the new entries would change the year it is read in, the year is written into its date. The spreadsheet is only an input: once the rows are imported, the shorthand text is the book, and a single undo takes the import out again.
 
 The editor converts a paste only when it is clearly a copied range: the cells are separated by tabs, there are at least two rows, each with at least two cells, and the first row is a header naming at least two of the columns below. Anything else, shorthand included, is pasted as it is. The editor's `spreadsheet.pasteRows` setting can show the columns before every conversion instead, or turn conversion off. A dropped or opened file is always previewed before it is inserted, because its rows aren't visible otherwise. The editor refuses a paste, a file or the book in a shared link larger than 2 MB, so that a very large one can't freeze the page; its `sharing.sizeLimit` setting raises or lowers the limit.
 
@@ -842,7 +842,7 @@ Entrypad reads and writes the plain-text journal format used by [hledger](https:
 
 ### Import
 
-The journal is converted to shorthand text, which from then on is the book. A `.journal`, `.hledger` or `.ledger` file dropped on the editor or opened with Open file is previewed first, with its findings, and inserted into the book when confirmed.
+The journal is converted to shorthand text, which from then on is the book. A `.journal`, `.hledger` or `.ledger` file dropped on the editor or opened with Open file is previewed first, with its findings, and inserted into the book when confirmed. As with spreadsheet rows, an entry below the import keeps its year.
 
 - Dates in `2026-01-03`, `2026/01/03` or `2026.01.03` form become entry dates. Those inside the period of the book the journal goes into are written without a year. Status marks (`*`, `!`), codes in parentheses (an empty one, `()`, included) and secondary dates are dropped. As in hledger, a code counts only when a space comes before it.
 - A positive amount becomes a debit and a negative amount a credit. Amounts can be written `$8,000`, `$-4,000`, `-$4,000` or `100 USD`; other commodities are flagged `invalid-amount`. A posting with no amount is filled in by the same rule as the shorthand's blank amount, on whichever side balances the transaction.

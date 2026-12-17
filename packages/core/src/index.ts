@@ -41,7 +41,7 @@ export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
 export { entryTags, knownVisuals, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
 export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, formatTerm, quoteName } from "./format.js";
 export type { EntryContext, FormatOptions } from "./format.js";
-export { accountChanges, applyChanges, bookChanges, editEntry, entryChanges, lineSideChange } from "./edit.js";
+export { accountChanges, applyChanges, bookChanges, editEntry, entryChanges, keepYears, lineSideChange } from "./edit.js";
 export { allBookRules, bookRules, diagnose, diagnoseModels } from "./diagnose.js";
 export { exportHledger, importHledger, matchHledgerAccount } from "./hledger.js";
 export type { HledgerImport, HledgerOptions } from "./hledger.js";

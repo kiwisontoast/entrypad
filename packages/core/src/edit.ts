@@ -888,6 +888,62 @@ function entriesWithYears(r: Reading, before: Book, after: Book): TextChange[] {
   return changes;
 }
 
+/** Where the text at `at` ends up once `changes` are made, or undefined when a change replaces it. */
+function mapOffset(changes: readonly TextChange[], at: number): number | undefined {
+  let shift = 0;
+  for (const c of changes) {
+    if (c.from <= at && at < c.to) return undefined;
+    // An insertion at `at` goes in front of the text there, so it moves it too.
+    if (c.to <= at) shift += c.insert.length - (c.to - c.from);
+  }
+  return at + shift;
+}
+
+/**
+ * The changes that keep every entry's year when `changes` are made to the
+ * text: an import, say, or a new entry's date line inserted between two
+ * entries. A date written without a year takes the year of the entry above
+ * it when the period doesn't decide it, so text inserted above an entry can
+ * change the year that entry is read in. Each entry the changes leave in
+ * place whose date would read differently gets its year written into its
+ * date as written (`Dec 15` becomes `Dec 15, 2025`), as `bookChanges` does
+ * for an entry it adds, removes or redates. The changes returned don't
+ * overlap `changes`: make both at once, as changes to the original text.
+ *
+ * Reads the text once, then once more for each entry that needs its year,
+ * which is usually only the first entry below the insertion.
+ */
+export function keepYears(
+  text: string,
+  changes: readonly TextChange[],
+  settings: EntrypadSettings = defaultSettings(),
+  options: ParseOptions = {},
+): TextChange[] {
+  const r = reading(text, settings, options);
+  // An entry whose header line a change touches is the caller's to change.
+  const touched = (line: SourceLine) =>
+    changes.some((c) => (c.from < line.to && c.to > line.from) || (c.from === c.to && c.from > line.from && c.from < line.to));
+  const watched = r.book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.source && e.date && !touched(r.lines[lineIndex(r, e.source.from)]!));
+  const out: TextChange[] = [];
+  const done = new Set<string>();
+  for (let round = 0; round < watched.length; round++) {
+    const all = [...changes, ...out];
+    const after = parse(applyChanges(text, all), settings, options).book.entries;
+    const byStart = new Map(after.filter((e) => e.source).map((e) => [e.source!.from, e]));
+    const moved = watched.find((e) => {
+      if (done.has(e.id)) return false;
+      const at = mapOffset(all, e.source!.from);
+      const now = at === undefined ? undefined : byStart.get(at);
+      return now !== undefined && now.date !== e.date;
+    });
+    if (!moved) break;
+    done.add(moved.id);
+    const year = yearChange(classified(r, lineIndex(r, moved.source!.from)), moved.date);
+    if (year) out.push(year);
+  }
+  return out;
+}
+
 /** Where `entryChanges` puts an entry, on top of the options for reading the text. */
 export interface EntryPlacement extends ParseOptions {
   /**

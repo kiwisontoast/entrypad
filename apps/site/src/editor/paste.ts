@@ -1,5 +1,5 @@
-import { columnField, diagnose, importHledger, importRows, parse } from "@entrypad/core";
-import type { Diagnostic, EntrypadSettings, HledgerImport, RowImport, RowImportOptions } from "@entrypad/core";
+import { columnField, diagnose, importHledger, importRows, keepYears, parse } from "@entrypad/core";
+import type { Diagnostic, EntrypadSettings, HledgerImport, RowImport, RowImportOptions, TextChange } from "@entrypad/core";
 import type { Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import { isolateHistory } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
@@ -178,13 +178,26 @@ export function importedMessage(request: Pick<ImportRequest, "kind" | "name">, r
   return `${what}${check}. Press ${undoKey()} to undo.`;
 }
 
+/**
+ * The changes that put an import's shorthand in place of `from` to `to`,
+ * with a blank line on each side, and where the shorthand starts in the new
+ * text. An entry below whose date has no year would take its year from the
+ * last imported entry, so any such entry whose year would change gets it
+ * written out (core's `keepYears`).
+ */
+export function importChanges(doc: Text, from: number, to: number, result: Imported, settings: EntrypadSettings): { changes: TextChange[]; start: number } {
+  const { insert, offset } = spaced(doc, from, to, result.text);
+  const change = { from, to, insert };
+  return { changes: [change, ...keepYears(doc.toString(), [change], settings)], start: from + offset };
+}
+
 /** Inserts an import's shorthand as one change that a single undo reverts, and underlines its findings. */
-export function insertImport(view: EditorView, from: number, to: number, result: Imported): void {
+export function insertImport(view: EditorView, from: number, to: number, result: Imported, settings: EntrypadSettings): void {
   const doc = view.state.doc;
   from = Math.min(from, doc.length);
   to = Math.max(from, Math.min(to, doc.length));
-  const { insert, offset } = spaced(doc, from, to, result.text);
-  const start = from + offset;
+  // The years written below the import come after it, so they don't move the shorthand or its findings.
+  const { changes, start } = importChanges(doc, from, to, result, settings);
   const findings = result.textDiagnostics.map((d) => ({
     from: start + d.target.source!.from,
     to: start + d.target.source!.to,
@@ -193,7 +206,7 @@ export function insertImport(view: EditorView, from: number, to: number, result:
     message: d.message,
   }));
   view.dispatch({
-    changes: { from, to, insert },
+    changes,
     selection: { anchor: start + result.text.replace(/\n+$/, "").length },
     scrollIntoView: true,
     userEvent: "input.import",
@@ -259,7 +272,7 @@ export function importInput(hooks: ImportHooks): Extension {
         if (mode === "preview" || rows.ambiguous.length || !rows.book.entries.length) {
           hooks.request({ kind: "rows", text, from, to });
         } else {
-          insertImport(view, from, to, rows);
+          insertImport(view, from, to, rows, hooks.settings());
           track("import-rows");
           hooks.status(importedMessage({ kind: "rows" }, rows));
         }
