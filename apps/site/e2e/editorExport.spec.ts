@@ -95,8 +95,10 @@ test.describe("editor export", () => {
     const svgs = await recordSvgs(page);
     await exportFile(page, "cash-flow", "export-gif");
     const last = (await svgs()).at(-1)!;
-    expect(last).not.toContain("Adjustments to reconcile");
+    // Operating cash by class, with the reconciliation of net income beneath rather than in the operating section.
+    expect(last).toContain('id="cf-class-customers"');
     expect(last).not.toContain('id="cf-net-income"');
+    expect(last).toContain('id="cf-rec-net-income"');
   });
 
   test("the schedule GIF shows the asset and the rows chosen on screen", async ({ page }) => {

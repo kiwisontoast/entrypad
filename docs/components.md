@@ -92,6 +92,8 @@ The statement of cash flows: operating, investing and financing activities, with
 
 - `method` is `"indirect"` (the default) or `"direct"`: the method the statement opens with, which its switch can change. The component doesn't read the `display.cashFlowMethod` setting; the editor passes that setting, or a `show cash-flow` line's method, as `method`. The indirect method starts from net income, and a presenter can step through its adjustments one at a time with the buttons or the left and right arrow keys.
 - Drag a cash entry's line to another section to change its tag, which the editor writes into the entry's header. Or press Enter on the line and choose the section.
+- By the direct method, operating activities are shown by class of cash received and paid, such as cash received from customers and cash paid to suppliers and employees. Click a class, or press Enter on it, to list its entries, which drag to another section like any other line. A line moved into operating activities opens its class, so it stays in view.
+- Beneath a statement by the direct method comes the reconciliation of net income to net cash from operating activities, unless `cashFlow.reconciliation` is off in `settings`. With `cashFlow.suppliersAndEmployees` set to `separate`, cash paid to suppliers and cash paid to employees are two classes.
 - With `showDiagnostics`, a dotted underline marks an entry whose section was inferred from its accounts rather than tagged.
 - `controls={false}` hides the method switch and step buttons, for exports.
 - `onMethodChange` is called when the switch changes the method, so a page can export the method on screen.

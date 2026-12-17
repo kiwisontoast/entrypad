@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `CashFlow` by the direct method shows operating cash by class, each class opening to its entries, with the reconciliation of net income beneath (`cashFlow.reconciliation`).
+- `cashItemId` takes a class as its third argument, for an entry whose operating cash is in more than one class.
+
 ## 0.2.1
 
 Works with `@entrypad/core` 0.2.

@@ -25,6 +25,11 @@ async function openVisuals(page: Page): Promise<void> {
 
 const tags = (page: Page, entry: string) => page.evaluate((id) => window.__visuals.book().entries.find((e) => e.id === id)?.tags, entry);
 const direct = (page: Page) => page.locator("#cash-flow [data-entrypad-method=direct]").click();
+/** Opens a class of operating cash, by the direct method, to show its entries. */
+const openClass = async (page: Page, cashClass: string) => {
+  await page.locator(`#cf-class-${cashClass}`).click();
+  await expect(page.locator(`#cf-class-${cashClass}`)).toHaveAttribute("aria-expanded", "true");
+};
 const top = async (locator: Locator) => (await locator.boundingBox())!.y;
 
 test.describe("cash flow statement", () => {
@@ -60,25 +65,76 @@ test.describe("cash flow statement", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the direct method lists each entry's cash, with the same totals", async ({ page }) => {
+  test("the direct method shows operating cash by class, each opening to its entries, with the same totals", async ({ page }) => {
     await openVisuals(page);
     await direct(page);
     await expect(page.locator("#cf-net-income")).toHaveCount(0);
-    // Jan 2 rent, Jan 3 ovens (half in cash) and Jan 1 owner's investment.
-    await expect(page.locator("#cf-item-e2")).toContainText("Pay January rent");
-    await expect(page.locator("#cf-item-e2")).toContainText("(1,800)");
+    const classes = expected.cashFlow.direct.classes;
+    await expect(page.locator("[data-entrypad-cash-class]")).toHaveCount(Object.keys(classes).length);
+    await expect(page.locator("#cf-class-customers")).toContainText("Cash received from customers");
+    await expect(page.locator("#cf-class-customers")).toContainText(shown(classes.customers.amount));
+    await expect(page.locator("#cf-class-suppliers-and-employees")).toContainText("Cash paid to suppliers and employees");
+    await expect(page.locator("#cf-class-suppliers-and-employees")).toContainText(shown(classes["suppliers-and-employees"].amount));
+    await expect(page.locator("#cf-class-customers")).toHaveAttribute("aria-expanded", "false");
+    // Closed, the classes list no entries: only Jan 3's ovens (half in cash) and Jan 1's investment are listed.
+    await expect(page.locator("[data-entrypad-cash-item]")).toHaveCount(2);
     await expect(page.locator("#cf-item-e3")).toContainText("(6,000)");
     await expect(page.locator("#cf-item-e1")).toContainText("25,000");
-    await expect(page.locator("[data-entrypad-cash-item]")).toHaveCount(13);
+
+    // A click opens a class; Enter on it opens or closes it from the keyboard.
+    await openClass(page, "suppliers-and-employees");
+    await expect(page.locator("#cf-item-e2")).toContainText("Pay January rent");
+    await expect(page.locator("#cf-item-e2")).toContainText("(1,800)");
+    await expect(page.locator("[data-entrypad-cash-item]")).toHaveCount(2 + classes["suppliers-and-employees"].entries);
+    await page.locator("#cf-class-customers").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#cf-class-customers")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#cf-class-customers")).toBeFocused();
+    await expect(page.locator("[data-entrypad-cash-item]")).toHaveCount(2 + classes["suppliers-and-employees"].entries + classes.customers.entries);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-entrypad-cash-item]")).toHaveCount(2 + classes["suppliers-and-employees"].entries);
+    // Each entry is set to the left of the class it adds up to.
+    const right = async (id: string) => {
+      const box = (await page.locator(`#${id} > text[text-anchor=end]`).boundingBox())!;
+      return box.x + box.width;
+    };
+    expect(await right("cf-item-e2")).toBeLessThan((await right("cf-class-suppliers-and-employees")) - 50);
+
     await expect(page.locator("#cf-total-operating")).toContainText(shown(expected.cashFlow.operating));
     await expect(page.locator("#cf-ending")).toContainText(shown(expected.cashFlow.endingCash));
+    // The reconciliation of net income, beneath the statement.
+    await expect(page.locator("#cf-head-reconciliation")).toContainText("Reconciliation of net income to net cash provided by operating activities");
+    await expect(page.locator("#cf-rec-net-income")).toContainText(shown(expected.cashFlow.indirect.netIncome));
+    await expect(page.locator("#cf-rec-adj-depreciation-expense")).toContainText(shown(expected.cashFlow.indirect.depreciation));
+    await expect(page.locator("#cf-rec-total")).toContainText(shown(expected.cashFlow.operating));
+    expect(await top(page.locator("#cf-rec-total"))).toBeGreaterThan(await top(page.locator("#cf-ending")));
+
     await page.locator("#cash-flow [data-entrypad-method=indirect]").click();
     await expect(page.locator("#cf-net-income")).toBeVisible();
+    await expect(page.locator("#cf-rec-total")).toHaveCount(0);
+  });
+
+  test("a line moved into operating activities by the direct method opens its class, so it stays in view", async ({ page }) => {
+    await openVisuals(page);
+    await direct(page);
+    await page.locator("#cf-item-e3").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-entrypad-section="operating"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => tags(page, "e3")).toEqual(["operating"]);
+    // Cash paid for equipment, tagged operating, is other operating cash paid.
+    await expect(page.locator("#cf-class-other-payments")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#cf-item-e3")).toBeFocused();
+    expect(await top(page.locator("#cf-item-e3"))).toBeGreaterThan(await top(page.locator("#cf-class-other-payments")));
+    // Closing the class lets the line go.
+    await page.locator("#cf-class-other-payments").click();
+    await expect(page.locator("#cf-item-e3")).toHaveCount(0);
   });
 
   test("marks the sections that were inferred, only when diagnostics are shown", async ({ page }) => {
     await openVisuals(page);
     await direct(page);
+    await openClass(page, "suppliers-and-employees");
     // Jan 2 has no tag, so its section is inferred; Jan 1 is tagged [financing].
     await expect(page.locator("#dx-cf-e2")).toHaveAttribute("data-entrypad-layer", "diagnostics");
     await expect(page.locator("#dx-cf-e2 title")).toHaveText("This entry has no cash flow tag, so it's shown under operating activities");
@@ -120,6 +176,7 @@ test.describe("cash flow statement", () => {
   test("dragging an entry's line to another section tags the entry for it", async ({ page }) => {
     await openVisuals(page);
     await direct(page);
+    await openClass(page, "suppliers-and-employees");
     const rent = page.locator("#cf-item-e2");
     await mouseDrag(page, await center(rent), await center(page.locator("#cf-head-financing")));
     await expect.poll(() => tags(page, "e2")).toEqual(["financing"]);
@@ -132,6 +189,7 @@ test.describe("cash flow statement", () => {
   test("so does the keyboard: Enter on the line, then a section in the picker", async ({ page }) => {
     await openVisuals(page);
     await direct(page);
+    await openClass(page, "suppliers-and-employees");
     await page.locator("#cf-item-e2").focus();
     await page.keyboard.press("Enter");
     // The first section it isn't in.
@@ -147,6 +205,7 @@ test.describe("cash flow statement", () => {
   test("Escape closes the picker without a change, and a click on a line opens it", async ({ page }) => {
     await openVisuals(page);
     await direct(page);
+    await openClass(page, "suppliers-and-employees");
     await page.locator("#cf-item-e2").focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#cf-picker")).toBeVisible();
@@ -165,6 +224,7 @@ test.describe("cash flow statement", () => {
     await openVisuals(page);
     for (const method of ["indirect", "direct"]) {
       await page.locator(`#cash-flow [data-entrypad-method=${method}]`).click();
+      if (method === "direct") await openClass(page, "customers");
       const box = (await page.locator("#cash-flow svg").boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
@@ -204,6 +264,7 @@ test.describe("cash flow statement in the editor and the embed", () => {
     await openEditor(page);
     const before = await text(page);
     await page.locator("#cash-flow [data-entrypad-method=direct]").click();
+    await openClass(page, "suppliers-and-employees");
     await page.locator("#cf-item-e2").focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -236,6 +297,8 @@ show cash-flow: direct
 `;
     await page.evaluate((t) => window.__editor.setText(t), book);
     await page.locator("#cash-flow [data-entrypad-method=direct]").click();
+    await expect(page.locator("#cf-class-interest-paid")).toContainText("(100)");
+    await openClass(page, "interest-paid");
     await expect(page.locator("#cf-item-e1-operating")).toContainText("(100)");
     await expect(page.locator("#cf-item-e1-financing")).toContainText("(900)");
     await expect(page.locator("#cf-item-e2")).toContainText("(2,000)");

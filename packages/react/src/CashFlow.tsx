@@ -1,5 +1,17 @@
-import { cashFlow, cashFlowSections, defaultSettings } from "@entrypad/core";
-import type { Book, CashActivity, CashFlowItem, CashFlowMethod, CashFlowSection, Diagnostic, EntrypadSettings, EntryTag, FootNode, IndirectOperating } from "@entrypad/core";
+import { cashFlow, cashFlowSections, defaultSettings, operatingCashClassLabels } from "@entrypad/core";
+import type {
+  Book,
+  CashActivity,
+  CashFlowItem,
+  CashFlowMethod,
+  CashFlowSection,
+  Diagnostic,
+  EntrypadSettings,
+  EntryTag,
+  FootNode,
+  IndirectOperating,
+  OperatingCashClass,
+} from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -37,7 +49,12 @@ export interface CashFlowProps extends Omit<VisualProps, "accounts">, Interactio
   method?: CashFlowMethod;
   /** Called when the on-screen switch changes the method, so a page can keep track of what is shown (to export it, say). */
   onMethodChange?: (method: CashFlowMethod) => void;
-  /** Settings the statement follows (`cashFlow.inferSections`, and `display.footColumns` for rounding). Defaults to the default settings. */
+  /**
+   * Settings the statement follows (the `cashFlow` settings, such as
+   * `cashFlow.inferSections` and, by the direct method,
+   * `cashFlow.suppliersAndEmployees` and `cashFlow.reconciliation`; and
+   * `display.footColumns` for rounding). Defaults to the default settings.
+   */
   settings?: EntrypadSettings;
   /** Show the method switch and the step-through buttons above the statement. On by default; exports leave them out. */
   controls?: boolean;
@@ -50,6 +67,10 @@ interface CState {
   highlight: Highlight | null;
   /** The entry whose section picker is open. */
   picking: string | null;
+  /** By the direct method, the classes of operating cash opened to show their entries. */
+  open: readonly OperatingCashClass[];
+  /** An entry moved into operating activities, whose class is open so its line stays in view. */
+  reveal: string | null;
 }
 
 // Layout, in SVG user units.
@@ -62,6 +83,8 @@ const GAP = 10;
 const BASE = 14;
 const INDENT = 14;
 const DATE_W = 42;
+/** Room for the open or closed mark before a class of operating cash. */
+const MARK_W = 14;
 /** Average advance of a 12px character of the text face: generous for wrapping, closer for underlines. */
 const CH = 6.1;
 const CH_TIGHT = 5.5;
@@ -107,7 +130,7 @@ function wrap(text: string, max: number): string[] {
 const MAX_LINES = 3;
 const LINE_SLOTS = [0, 1, 2] as const;
 
-type Style = "heading" | "item" | "line" | "subhead" | "total" | "grand" | "note";
+type Style = "heading" | "item" | "class" | "line" | "subhead" | "total" | "grand" | "note";
 
 interface Row {
   id: string;
@@ -117,12 +140,19 @@ interface Row {
   label: string[];
   labelX: number;
   date?: string;
+  /** Where the date starts, when the line is indented under a class. */
+  dateX?: number;
   amount?: number;
-  column?: "inner" | "outer";
+  /** The column the amount is in: an entry under a class of operating cash is in the one to the left of the classes. */
+  column?: "detail" | "inner" | "outer";
   /** A draggable line: the entry it stands for, and where it sits. */
   entryId?: string;
   section?: CashFlowSection;
   inferred?: boolean;
+  /** A class of operating cash, or the class an entry's line is listed under. */
+  classId?: OperatingCashClass;
+  /** For a class, whether it is open to show its entries. */
+  expanded?: boolean;
   /** Its place in the indirect method's step-through. */
   step?: number;
   hidden?: boolean;
@@ -138,6 +168,8 @@ interface Geometry {
   width: number;
   outerRight: number;
   innerRight: number;
+  /** The right edge of the entries listed under a class of operating cash. */
+  detailRight: number;
   amountWidth: number;
 }
 
@@ -145,9 +177,11 @@ function geometry(maxWidth: number): Geometry {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const outerRight = width - PAD;
   // On a phone the totals share the one amount column, set apart by weight and rules.
-  if (width < 480) return { width, outerRight, innerRight: outerRight, amountWidth: 72 };
-  return { width, outerRight, innerRight: outerRight - 100, amountWidth: 100 };
+  if (width < 480) return { width, outerRight, innerRight: outerRight, detailRight: outerRight, amountWidth: 72 };
+  return { width, outerRight, innerRight: outerRight - 100, detailRight: outerRight - 200, amountWidth: 100 };
 }
+
+const rightOf = (g: Geometry, column: Row["column"]) => (column === "outer" ? g.outerRight : column === "detail" ? g.detailRight : g.innerRight);
 
 export interface CashFlowLayout {
   rows: Row[];
@@ -168,6 +202,10 @@ interface Options {
   geometry: Geometry;
   /** With touch-sized targets, each entry's row is at least this high, and never under 24 (WCAG 2.5.8). */
   targetSize?: number | undefined;
+  /** By the direct method, the classes open to show their entries. */
+  open: readonly OperatingCashClass[];
+  /** An entry whose class is open whatever `open` says. */
+  reveal: string | null;
 }
 
 const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total < 0 ? "used in" : "provided by"} ${section} activities`;
@@ -182,30 +220,48 @@ function indirectAdjustments(op: IndirectOperating) {
 }
 
 /**
+ * The indirect method's operating section as a tree of figures: net income
+ * (the income statement's, so fixed) plus total adjustments, with the
+ * adjustments under their total. `prefix` keeps the reconciliation's ids
+ * apart from the section's.
+ */
+function reconciliationTree(op: IndirectOperating, prefix: string): FootNode {
+  const adjustments = indirectAdjustments(op).map((a) => ({ id: prefix + a.id.slice(3), value: a.amount }));
+  const adjusted = adjustments.reduce((sum, a) => sum + a.value, 0);
+  return {
+    id: prefix === "cf-" ? "cf-total-operating" : `${prefix}total`,
+    value: op.netIncome + adjusted,
+    parts: [
+      { id: `${prefix}net-income`, value: op.netIncome, fixed: true },
+      ...(adjustments.length ? [{ id: `${prefix}total-adjustments`, value: adjusted, parts: adjustments }] : []),
+    ],
+  };
+}
+
+/**
  * The statement's figures as a tree keyed by row id, for footing: ending
  * cash over beginning cash and the net change, the net change over the
  * three sections, and each section over its lines. The indirect operating
  * section is net income plus total adjustments, with the adjustments under
- * their total. Ending cash (the balance sheet's cash) is the root and net
- * income (the income statement's) is fixed, so both keep their own rounding.
+ * their total; the direct one is its classes, each over its entries, and its
+ * total is fixed, since the reconciliation beneath carries it too. Ending
+ * cash (the balance sheet's cash) is the root and net income (the income
+ * statement's) is fixed, so both keep their own rounding.
  */
-function cashFlowTree(flow: ReturnType<typeof cashFlow>): FootNode {
+function cashFlowTree(flow: ReturnType<typeof cashFlow>, ids: ItemIds): FootNode {
   const sections = cashFlowSections.map((section): FootNode => {
-    if (flow.method === "indirect" && section === "operating") {
+    if (flow.method === "indirect" && section === "operating") return reconciliationTree(flow.operating, "cf-");
+    if (flow.method === "direct" && section === "operating") {
       const op = flow.operating;
-      const adjustments = indirectAdjustments(op).map((a) => ({ id: a.id, value: a.amount }));
-      const adjusted = adjustments.reduce((sum, a) => sum + a.value, 0);
       return {
         id: "cf-total-operating",
-        value: op.netIncome + adjusted,
-        parts: [
-          { id: "cf-net-income", value: op.netIncome, fixed: true },
-          ...(adjustments.length ? [{ id: "cf-total-adjustments", value: adjusted, parts: adjustments }] : []),
-        ],
+        value: op.total,
+        fixed: true,
+        parts: op.classes.map((c) => ({ id: classRowId(c.class), value: c.total, parts: c.items.map((item) => ({ id: ids(item), value: item.amount })) })),
       };
     }
     const activity = flow[section] as CashActivity;
-    return { id: `cf-total-${section}`, value: activity.total, parts: activity.items.map((item) => ({ id: itemId(item), value: item.amount })) };
+    return { id: `cf-total-${section}`, value: activity.total, parts: activity.items.map((item) => ({ id: ids(item), value: item.amount })) };
   });
   return {
     id: "cf-ending",
@@ -227,15 +283,21 @@ function layout(book: Book, o: Options): CashFlowLayout {
   let steps = 0;
   let stepping = false;
   const money$ = (cents: number) => money(cents, book);
+  const foot = o.settings.display?.footColumns !== false;
+  const ids = itemIds(flow);
   // Every figure as shown, by row id: footed so each column adds up, unless the setting is off.
-  const figures = shownFigures(cashFlowTree(flow), book, o.settings.display?.footColumns !== false);
+  const figures = shownFigures(cashFlowTree(flow, ids), book, foot);
+  const reconciled = flow.method === "direct" && o.settings.cashFlow?.reconciliation !== false ? flow.reconciliation : undefined;
+  // The reconciliation is footed on its own: its total is the operating total, fixed above, so it shows the same figure.
+  if (reconciled) for (const [id, value] of shownFigures(reconciliationTree(reconciled, "cf-rec-"), book, foot)) figures.set(id, value);
   const fig = (id: string, exact: number) => figures.get(id) ?? exact;
 
   const add = (row: Omit<Row, "y" | "h" | "label" | "title"> & { text: string; title?: string; lines?: string[] }) => {
-    const right = row.amount === undefined ? g.outerRight : (row.column === "outer" ? g.outerRight : g.innerRight) - g.amountWidth + 10;
+    const right = row.amount === undefined ? g.outerRight : rightOf(g, row.column) - g.amountWidth + 10;
     const max = Math.max(8, Math.floor((right - row.labelX) / (row.style === "heading" || row.style === "grand" ? CH + 0.5 : CH)));
     const label = row.lines ?? wrap(row.text, max);
-    const h = Math.max(Math.max(1, label.length) * ROW_H, row.entryId !== undefined && o.targetSize ? Math.max(MIN_TARGET, o.targetSize) : 0);
+    const pressable = row.entryId !== undefined || row.style === "class";
+    const h = Math.max(Math.max(1, label.length) * ROW_H, pressable && o.targetSize ? Math.max(MIN_TARGET, o.targetSize) : 0);
     const { text, title, lines: _lines, ...rest } = row;
     const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${spokenMoney(row.amount, book)}`) };
     rows.push(r);
@@ -293,23 +355,46 @@ function layout(book: Book, o: Options): CashFlowLayout {
     } else {
       const activity = flow[section] as CashActivity;
       if (!activity.items.length) add({ id: `cf-none-${section}`, style: "note", text: `No ${section} activities`, labelX: PAD + INDENT, ...(stepping && { dim: true }) });
-      for (const item of activity.items) {
-        const id = itemId(item);
+      const addItem = (item: CashFlowItem, under?: OperatingCashClass) => {
+        const id = ids(item);
+        const indent = under ? INDENT : 0;
         add({
           id,
           style: "item",
           text: item.memo ?? "No memo",
-          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(id, item.amount)))}, ${section} activities${item.inferred ? " (inferred)" : ""}`,
-          labelX: PAD + INDENT + DATE_W,
+          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(id, item.amount)))}, ${under ? `${operatingCashClassLabels[under].toLowerCase()}, ` : ""}${section} activities${item.inferred ? " (inferred)" : ""}`,
+          labelX: PAD + INDENT + indent + DATE_W,
+          ...(under && { dateX: PAD + INDENT + indent, classId: under }),
           date: shortDate(item.date),
           amount: fig(id, item.amount),
-          column: "inner",
+          column: under ? "detail" : "inner",
           entryId: item.entryId,
           section,
           ...(item.inferred && { inferred: true }),
           ...(stepping && { dim: true }),
         });
-      }
+      };
+      if (flow.method === "direct" && section === "operating") {
+        // The classes of operating cash, each opening to the entries in it.
+        for (const c of flow.operating.classes) {
+          const label = operatingCashClassLabels[c.class];
+          const amount = fig(classRowId(c.class), c.total);
+          const expanded = o.open.includes(c.class) || (o.reveal !== null && c.items.some((i) => i.entryId === o.reveal));
+          const entries = `${c.items.length} ${c.items.length === 1 ? "entry" : "entries"}`;
+          add({
+            id: classRowId(c.class),
+            style: "class",
+            text: label,
+            title: `${label}, ${spokenMoney(amount, book)}, ${entries}. Press Enter to ${expanded ? "hide" : "show"} them.`,
+            labelX: PAD + INDENT + MARK_W,
+            amount,
+            column: "inner",
+            classId: c.class,
+            ...(expanded && { expanded: true }),
+          });
+          if (expanded) for (const item of c.items) addItem(item, c.class);
+        }
+      } else for (const item of activity.items) addItem(item);
       if (activity.items.length) {
         add({
           id: `cf-total-${section}`,
@@ -331,6 +416,24 @@ function layout(book: Book, o: Options): CashFlowLayout {
   add({ id: "cf-net-change", style: "total", text: `Net ${flow.netChange < 0 ? "decrease" : "increase"} in cash`, labelX: PAD, amount: fig("cf-net-change", flow.netChange), column: "outer", ruleAbove: "outer", ...dim });
   add({ id: "cf-beginning", style: "line", text: "Cash at beginning of period", labelX: PAD, amount: fig("cf-beginning", flow.beginningCash), column: "outer", ...dim });
   add({ id: "cf-ending", style: "grand", text: "Cash at end of period", labelX: PAD, amount: fig("cf-ending", flow.endingCash), column: "outer", ruleAbove: "outer", doubleBelow: true, ...dim });
+
+  // By the direct method, the reconciliation of net income to net cash from operating activities, as a separate schedule.
+  if (reconciled) {
+    const total = fig("cf-rec-total", reconciled.total);
+    const direction = total < 0 ? "used in" : "provided by";
+    y += GAP + 4;
+    add({ id: "cf-head-reconciliation", style: "heading", text: `Reconciliation of net income to net cash ${direction} operating activities`, labelX: PAD });
+    y += HEAD_H - ROW_H;
+    add({ id: "cf-rec-net-income", style: "line", text: "Net income", labelX: PAD + INDENT, amount: fig("cf-rec-net-income", reconciled.netIncome), column: "outer" });
+    const adjustments = indirectAdjustments(reconciled).map((a) => ({ ...a, id: `cf-rec-${a.id.slice(3)}` }));
+    if (adjustments.length) {
+      add({ id: "cf-rec-adjustments", style: "subhead", text: `Adjustments to reconcile net income to net cash ${direction} operating activities:`, labelX: PAD + INDENT });
+      for (const a of adjustments) add({ id: a.id, style: "line", text: a.text, labelX: PAD + 2 * INDENT, amount: fig(a.id, a.amount), column: "inner" });
+      const adjusted = adjustments.reduce((sum, a) => sum + fig(a.id, a.amount), 0);
+      add({ id: "cf-rec-total-adjustments", style: "total", text: "Total adjustments", labelX: PAD + INDENT, amount: adjusted, column: "outer", ruleAbove: "inner" });
+    }
+    add({ id: "cf-rec-total", style: "total", text: netLabel("operating", total), labelX: PAD, amount: total, column: "outer", ruleAbove: "outer", doubleBelow: true });
+  }
 
   if (flow.nonCashActivities.length) {
     y += GAP + 4;
@@ -354,11 +457,24 @@ function layout(book: Book, o: Options): CashFlowLayout {
 
 /**
  * The id of an entry's line on the statement. An entry whose cash is split
- * between sections has a line in each, told apart by the section.
+ * between sections has a line in each, told apart by the section, and one
+ * whose operating cash is in more than one class (by the direct method) a
+ * line in each of those, told apart by the class.
  */
-export const cashItemId = (entryId: string, section?: CashFlowSection) => (section ? `cf-item-${entryId}-${section}` : `cf-item-${entryId}`);
+export const cashItemId = (entryId: string, section?: CashFlowSection, cashClass?: OperatingCashClass) =>
+  `cf-item-${entryId}${section ? `-${section}` : ""}${cashClass ? `-${cashClass}` : ""}`;
 
-const itemId = (item: CashFlowItem) => cashItemId(item.entryId, item.split ? item.section : undefined);
+/** The id of a class of operating cash's line. */
+const classRowId = (c: OperatingCashClass) => `cf-class-${c}`;
+
+type ItemIds = (item: CashFlowItem) => string;
+
+/** The ids of a statement's entry lines (see `cashItemId`). */
+function itemIds(flow: ReturnType<typeof cashFlow>): ItemIds {
+  const classes = new Map<string, number>();
+  if (flow.method === "direct") for (const i of flow.operating.items) classes.set(i.entryId, (classes.get(i.entryId) ?? 0) + 1);
+  return (item) => cashItemId(item.entryId, item.split ? item.section : undefined, item.class && (classes.get(item.entryId) ?? 0) > 1 ? item.class : undefined);
+}
 
 const isSection = (tag: EntryTag): tag is CashFlowSection => (cashFlowSections as readonly string[]).includes(tag);
 
@@ -403,7 +519,7 @@ const PICK_W = 318;
 const TARGET = 24;
 
 function makeDraggable(
-  options: Omit<Options, "geometry">,
+  options: Omit<Options, "geometry" | "open" | "reveal">,
   g: Geometry,
   findings: readonly Diagnostic[],
   theme: Theme,
@@ -413,7 +529,7 @@ function makeDraggable(
   const hints = new Map(findings.filter((f) => f.code === "inferred-cash-section" && f.target.entry).map((f) => [f.target.entry!, f]));
   return ({ state, d, draggedId }) => {
     const book = state.book;
-    const { rows, sections, height } = layout(book, { ...options, geometry: g });
+    const { rows, sections, height } = layout(book, { ...options, open: state.open, reveal: state.reveal, geometry: g });
     const width = g.width;
     const z = (id: string) => (draggedId === id ? "/1" : false);
 
@@ -422,17 +538,19 @@ function makeDraggable(
         .closest(
           cashFlowSections
             .filter((s) => s !== row.section)
-            .map((s) => lazyDropTarget(d as DragSpecBuilder<CState>, sections[s], { ...state, book: retag(book, row.entryId!, s), picking: null })),
+            // A line moved into operating activities keeps its class open, so it stays in view.
+            .map((s) => lazyDropTarget(d as DragSpecBuilder<CState>, sections[s], { ...state, book: retag(book, row.entryId!, s), picking: null, reveal: row.entryId! })),
         )
         .whenFar(state)
         .withFloating();
 
     const drawRow = (row: Row): Svgx => {
       const draggable = editable && row.entryId !== undefined;
+      const toggle = row.style === "class";
       const lit = (row.entryId !== undefined && state.highlight?.entry === row.entryId) || (state.highlight?.rows?.includes(row.id) ?? false);
       const picked = row.entryId !== undefined && state.picking === row.entryId;
       const strong = row.style === "heading" || row.style === "total" || row.style === "grand";
-      const amountRight = row.column === "outer" ? g.outerRight : g.innerRight;
+      const amountRight = rightOf(g, row.column);
       // Rows outside the current step are set back in the muted colour rather than faded, so they stay readable (4.5:1).
       const fill = row.style === "note" || row.dim ? theme.muted : theme.ink;
       const rule = row.dim ? theme.muted : theme.ink;
@@ -444,6 +562,13 @@ function makeDraggable(
           dragologyZIndex={z(row.id)}
           {...(row.hidden && { "aria-hidden": "true" })}
           {...(row.entryId !== undefined && entryAttrs(row.entryId))}
+          {...(toggle && {
+            "data-entrypad-cash-class": row.classId,
+            tabIndex: 0,
+            role: "button",
+            // "true" or "false", two strings, so it goes through a data attribute (see mirroredAria).
+            ...mirroredAria("expanded", row.expanded ? "true" : "false"),
+          })}
           {...(draggable && {
             ...DRAG_HANDLE,
             ...KEEP_CLICKS,
@@ -457,7 +582,7 @@ function makeDraggable(
         >
           <title>{draggable ? `${row.title}. Press Enter to move it to another section.` : row.title}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next row, which covers it there. */}
-          {draggable && hitArea(PAD - 8, 0, width - 2 * PAD + 16, Math.max(row.h, TARGET))}
+          {(draggable || toggle) && hitArea(PAD - 8, 0, width - 2 * PAD + 16, Math.max(row.h, TARGET))}
           <rect
             transform={translate(PAD - 8, 0)}
             width={width - 2 * PAD + 16}
@@ -466,8 +591,15 @@ function makeDraggable(
             fill={picked || lit || row.current || draggedId === row.id ? theme.accentSoft : "transparent"}
             stroke={picked ? theme.accent : "none"}
           />
+          {/* Closed and open marks, both always drawn, one shown: a path's shape can't change between states. */}
+          {toggle && (
+            <path transform={translate(PAD + INDENT + 2, BASE - 4)} d="M0 -4L5 0L0 4Z" fill={theme.muted} opacity={row.expanded ? 0 : 1} />
+          )}
+          {toggle && (
+            <path transform={translate(PAD + INDENT + 4.5, BASE - 4)} d="M-4 -2.5L4 -2.5L0 2.5Z" fill={theme.muted} opacity={row.expanded ? 1 : 0} />
+          )}
           {row.date !== undefined && (
-            <text transform={translate(PAD + INDENT, BASE)} fontSize={11.5} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <text transform={translate(row.dateX ?? PAD + INDENT, BASE)} fontSize={11.5} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
               {row.date}
             </text>
           )}
@@ -491,7 +623,7 @@ function makeDraggable(
               textAnchor="end"
               fontSize={12}
               fontWeight={strong ? 600 : 400}
-              fill={row.dim ? theme.muted : theme.ink}
+              fill={row.dim || row.column === "detail" ? theme.muted : theme.ink}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {money(row.amount, book)}
@@ -642,6 +774,9 @@ export function CashFlow(props: CashFlowProps) {
   const [pick, setPick] = useState<{ entryId: string; book: Book } | null>(null);
   const picking = pick?.book === book ? pick.entryId : null;
   const setPicking = (entryId: string | null) => setPick(entryId === null ? null : { entryId, book });
+  // By the direct method, the classes of operating cash opened to show their entries.
+  const [opened, setOpened] = useState<readonly OperatingCashClass[]>([]);
+  const [reveal, setReveal] = useState<string | null>(null);
   const findings = useFindings(book, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
@@ -653,7 +788,7 @@ export function CashFlow(props: CashFlowProps) {
   const g = geometry(maxWidth);
   const shownStep = method === "indirect" ? step : null;
   const options = { method, at, settings, step: shownStep, targetSize: props.targetSize };
-  const built = useMemo(() => layout(book, { ...options, geometry: g }), [book, method, at, settings, shownStep, g.width, props.targetSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useMemo(() => layout(book, { ...options, open: opened, reveal, geometry: g }), [book, method, at, settings, shownStep, g.width, props.targetSize, opened, reveal]); // eslint-disable-line react-hooks/exhaustive-deps
   const steps = built.steps;
 
   const placedSection = (entryId: string) => built.rows.find((r) => r.entryId === entryId);
@@ -684,7 +819,21 @@ export function CashFlow(props: CashFlowProps) {
     const next = listed ? row : (others.find((r) => r.y > row.y) ?? others.at(-1));
     focus(next ? itemSelector(next.entryId!) : '[data-entrypad-method="indirect"]');
     setAnnouncement(`Moved to ${section} activities.${listed ? "" : " The indirect method reports it within net income and its adjustments."}`);
+    // By the direct method its class opens, so the line stays in view.
+    if (listed) setReveal(id);
     onBookChange?.(retag(book, id, section));
+  };
+  /** Opens or closes a class of operating cash. The focus stays on its line. */
+  const toggle = (c: OperatingCashClass) => {
+    const row = built.rows.find((r) => r.style === "class" && r.classId === c);
+    if (!row) return;
+    setPicking(null);
+    if (row.expanded) {
+      setOpened(opened.filter((x) => x !== c));
+      // A line moved into this class no longer keeps it open.
+      if (built.rows.some((r) => r.entryId === reveal && r.classId === c)) setReveal(null);
+    } else setOpened([...opened, c]);
+    focus(`[data-entrypad-cash-class="${c}"]`);
   };
   const moveStep = (by: number) => {
     if (method !== "indirect" || !steps) return;
@@ -708,6 +857,8 @@ export function CashFlow(props: CashFlowProps) {
     onClick: (e: { target: EventTarget | null }) => {
       const section = closestWith(e.target, "entrypad-section")?.getAttribute("data-entrypad-section");
       if (section) return choose(section as CashFlowSection);
+      const cashClass = closestWith(e.target, "entrypad-cash-class")?.getAttribute("data-entrypad-cash-class");
+      if (cashClass) return toggle(cashClass as OperatingCashClass);
       const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
       if (item && editable) return open(item);
       if (picking) setPicking(null);
@@ -715,7 +866,9 @@ export function CashFlow(props: CashFlowProps) {
     onKeyDown: (e: KeyboardEvent) => {
       const chip = closestWith(e.target, "entrypad-section");
       const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
-      if (chip) {
+      const cashClass = closestWith(e.target, "entrypad-cash-class")?.getAttribute("data-entrypad-cash-class");
+      if (cashClass && isActivation(e)) toggle(cashClass as OperatingCashClass);
+      else if (chip) {
         const section = chip.getAttribute("data-entrypad-section") as CashFlowSection;
         if (isActivation(e)) choose(section);
         else if (e.key === "Escape") close();
@@ -739,7 +892,7 @@ export function CashFlow(props: CashFlowProps) {
     () => makeDraggable(options, g, findings, theme, staticPartsAsComponents, editable),
     [method, at, settings, shownStep, g.width, props.targetSize, findings, theme, staticPartsAsComponents, editable], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const state = useMemo<CState>(() => ({ book, highlight: store.value, picking }), [book, store.value, picking]);
+  const state = useMemo<CState>(() => ({ book, highlight: store.value, picking, open: opened, reveal }), [book, store.value, picking, opened, reveal]);
 
   const stepping = method === "indirect" && step !== null;
   const button = (pressed?: boolean, unavailable?: boolean): CSSProperties => ({
@@ -754,7 +907,9 @@ export function CashFlow(props: CashFlowProps) {
 
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((s: CState) => {
-    if (s.book !== book) onBookChange?.(s.book);
+    if (s.book === book) return;
+    setReveal(s.reveal);
+    onBookChange?.(s.book);
   });
   const status = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
   const redraw = useRedrawKey([book, at], animateChanges);

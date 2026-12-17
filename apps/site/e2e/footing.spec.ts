@@ -111,11 +111,11 @@ async function trialBalance(page: Page) {
 const cashFigures = (page: Page, selector: string) =>
   page.locator(`#cash-flow ${selector}`).evaluateAll((els) => els.map((el) => el.querySelector("text[text-anchor=end]")?.textContent ?? ""));
 
-/** The cash flow statement's rows that lie between two other rows, by position. */
-async function cashRowsBetween(page: Page, from: string, to: string): Promise<number[]> {
+/** The cash flow statement's rows of a kind (entries, or classes of operating cash) that lie between two other rows, by position. */
+async function cashRowsBetween(page: Page, from: string, to: string, kind = "data-entrypad-cash-item"): Promise<number[]> {
   const top = (await page.locator(`#${from}`).boundingBox())!.y;
   const bottom = (await page.locator(`#${to}`).boundingBox())!.y;
-  const items = page.locator("#cash-flow [data-entrypad-cash-item]");
+  const items = page.locator(`#cash-flow [${kind}]`);
   const out: number[] = [];
   for (let i = 0; i < (await items.count()); i++) {
     const item = items.nth(i);
@@ -140,6 +140,26 @@ async function expectCashFlowFoots(page: Page, method: "indirect" | "direct") {
       const totalAdjustments = await amountIn(page.locator("#cf-total-adjustments"));
       expect(add(adjustments), "adjustments to total adjustments").toBe(totalAdjustments);
       expect(netIncome + totalAdjustments, "net income plus adjustments to operating").toBe(total);
+    } else if (method === "direct" && s === "operating") {
+      // The classes add up to the total, and each class, opened, to its entries.
+      const ids = await page.locator("#cash-flow [data-entrypad-cash-class]").evaluateAll((els) => els.map((el) => el.id));
+      expect(ids.length, "classes").toBeGreaterThan(0);
+      expect(add(await cashRowsBetween(page, "cf-head-operating", "cf-total-operating", "data-entrypad-cash-class")), "classes to their total").toBe(total);
+      for (const [i, id] of ids.entries()) {
+        await page.locator(`#${id}`).click();
+        await expect(page.locator(`#${id}`)).toHaveAttribute("aria-expanded", "true");
+        const items = await cashRowsBetween(page, id, ids[i + 1] ?? "cf-total-operating");
+        expect(items.length, `${id} items`).toBeGreaterThan(0);
+        expect(add(items), `${id} items to the class`).toBe(await amountIn(page.locator(`#${id}`)));
+      }
+      // The reconciliation beneath: net income and its adjustments to the same total.
+      const adjustments = (await cashFigures(page, "[id^=cf-rec-adj-], [id^=cf-rec-ca-], [id^=cf-rec-cl-]")).map((t) => dollars(t)!);
+      const totalAdjustments = await amountIn(page.locator("#cf-rec-total-adjustments"));
+      expect(add(adjustments), "reconciling items to total adjustments").toBe(totalAdjustments);
+      expect((await amountIn(page.locator("#cf-rec-net-income"))) + totalAdjustments, "net income plus adjustments to the reconciliation's total").toBe(
+        await amountIn(page.locator("#cf-rec-total")),
+      );
+      expect(await amountIn(page.locator("#cf-rec-total")), "the reconciliation to the operating total").toBe(total);
     } else {
       const items = await cashRowsBetween(page, `cf-head-${s}`, `cf-total-${s}`);
       expect(items.length, `${s} items`).toBeGreaterThan(0);
