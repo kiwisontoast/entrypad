@@ -68,7 +68,7 @@ show equation
 3. Corporate finance: discounted cash flow valuations with a sensitivity grid, NPV, IRR and payback for single projects, and loan schedules, each with a visual you can drag. A valuation can take its base year from the book in the same file, with revenue from the income statement and working capital from the balance sheet. Released as `@entrypad/pack-finance`.
 4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition, each with a schedule the books are checked against and a visual you can drag. Released as `@entrypad/pack-intermediate`.
 5. Managerial accounting: cost-volume-profit, budgets, job costing and variances, each with a visual you can drag. The books are checked against the job cost sheets. Released as `@entrypad/pack-managerial`.
-6. Editing on phones and tablets. Next.
+6. Editing on phones and tablets: a layout for small screens, an entry form, and a tap or a step button for every drag. Done.
 
 ## Development
 

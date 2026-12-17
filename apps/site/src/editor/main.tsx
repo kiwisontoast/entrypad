@@ -758,7 +758,7 @@ function App() {
       {/* In a landmark of its own, so nothing on the page sits outside one. */}
       <aside aria-label="Development notice">
         <p className="dev-note" role="note">
-          Entrypad is in active development. Version 0.1 works today, and its features and the shorthand format may still
+          Entrypad is in active development. Version 0.2 works today, and its features and the shorthand format may still
           change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
         </p>
       </aside>

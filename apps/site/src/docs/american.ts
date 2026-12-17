@@ -11,6 +11,7 @@
 const WORDS: Record<string, string> = {
   centre: "center",
   centres: "centers",
+  centred: "centered",
   licence: "license",
   licences: "licenses",
   catalogue: "catalog",

@@ -1,6 +1,6 @@
 # The Entrypad shorthand
 
-This describes the format as of Entrypad 0.1. Entrypad is in active development, and the format may still change before version 1.0.
+This describes the format as of Entrypad 0.2. Entrypad is in active development, and the format may still change before version 1.0.
 
 An Entrypad book is a plain-text file with the `.entrypad` extension. It is laid out like a general journal on paper: a date and a memo, the debit lines, then the credit lines indented beneath them. Anyone who can journalise can write it with very little to learn.
 
