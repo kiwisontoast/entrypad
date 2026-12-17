@@ -43,6 +43,49 @@ export interface CashSection {
   shares: CashShare[];
 }
 
+/**
+ * A class of operating cash receipts or payments, as the direct method
+ * presents operating activities (ASC 230-10-45-25). Cash paid to suppliers
+ * and employees is one class, or two with `cashFlow.suppliersAndEmployees`
+ * set to `separate`.
+ */
+export type OperatingCashClass =
+  | "customers"
+  | "interest-and-dividends-received"
+  | "other-receipts"
+  | "suppliers-and-employees"
+  | "suppliers"
+  | "employees"
+  | "interest-paid"
+  | "income-taxes-paid"
+  | "other-payments";
+
+/** The classes in the order the statement lists them: receipts, then payments, in the order ASC 230-10-45-25 gives them. */
+export const operatingCashClasses: readonly OperatingCashClass[] = [
+  "customers",
+  "interest-and-dividends-received",
+  "other-receipts",
+  "suppliers-and-employees",
+  "suppliers",
+  "employees",
+  "interest-paid",
+  "income-taxes-paid",
+  "other-payments",
+];
+
+/** Each class's line on the statement. */
+export const operatingCashClassLabels: Record<OperatingCashClass, string> = {
+  customers: "Cash received from customers",
+  "interest-and-dividends-received": "Interest and dividends received",
+  "other-receipts": "Other operating cash received",
+  "suppliers-and-employees": "Cash paid to suppliers and employees",
+  suppliers: "Cash paid to suppliers",
+  employees: "Cash paid to employees",
+  "interest-paid": "Interest paid",
+  "income-taxes-paid": "Income taxes paid",
+  "other-payments": "Other operating cash paid",
+};
+
 /** One section's part of one entry's cash, as the direct method shows it. */
 export interface CashFlowItem extends CashShare {
   entryId: string;
@@ -52,11 +95,32 @@ export interface CashFlowItem extends CashShare {
   inferred: boolean;
   /** True when the entry's cash is split between sections, so the entry has an item in each. */
   split?: boolean;
+  /**
+   * For operating cash, the class it is in. An entry whose operating cash
+   * was for more than one class, such as wages and the interest on a loan
+   * paid together, has an item in each.
+   */
+  class?: OperatingCashClass;
 }
 
 export interface CashActivity {
   items: CashFlowItem[];
   total: number;
+}
+
+/** One class of operating cash on the direct method's statement, with the entries' cash in it. */
+export interface CashClass {
+  class: OperatingCashClass;
+  /** Integer cents: positive for cash received, negative for cash paid. */
+  total: number;
+  /** The entries' cash in this class, in the book's order. */
+  items: CashFlowItem[];
+}
+
+/** The operating section by the direct method: the entries' cash, and the same cash by class. */
+export interface DirectOperating extends CashActivity {
+  /** The classes with cash in them, in statement order (`operatingCashClasses`). Their totals add up to `total`. */
+  classes: CashClass[];
 }
 
 /** The operating section by the indirect method: net income adjusted to the cash it brought in. */
@@ -103,7 +167,13 @@ interface CashFlowBase {
 
 export interface DirectCashFlow extends CashFlowBase {
   method: "direct";
-  operating: CashActivity;
+  operating: DirectOperating;
+  /**
+   * The reconciliation of net income to net cash from operating activities,
+   * which US GAAP asks for with the direct method in a separate schedule
+   * (ASC 230-10-45-30): the indirect method's operating section.
+   */
+  reconciliation: IndirectOperating;
 }
 
 export interface IndirectCashFlow extends CashFlowBase {
@@ -138,6 +208,73 @@ const DISCOUNT_OR_PREMIUM = /\b(discounts?|premiums?)\b/i;
 /** Liabilities named for dividends, such as Dividends Payable. */
 const DIVIDENDS = /\bdividends?\b/i;
 
+/**
+ * What an account's operating cash is for, which decides its class on the
+ * direct method's statement: received from or paid to customers, interest
+ * and dividends, income taxes, employees, suppliers, or anything else.
+ */
+type Nature = "customers" | "interest" | "taxes" | "employees" | "suppliers" | "other";
+
+const INTEREST = /\binterest\b/i;
+const INTEREST_OR_DIVIDENDS = /\b(interest|dividends?)\b/i;
+const INCOME_TAX = /\bincome[ -]?tax(es)?\b/i;
+const TAX = /\btax(es)?\b/i;
+const EMPLOYEES = /\b(wages?|salar(y|ies)|payroll|employees?|compensation|withholdings?)\b/i;
+/** Current assets that customers owe. */
+const FROM_CUSTOMERS = /\b(receivables?|unbilled|contract assets?)\b/i;
+/** Current liabilities for cash customers paid ahead. */
+const TO_CUSTOMERS = /\b(unearned|deferred revenues?|customers?|contract liabilit(y|ies))\b/i;
+
+/**
+ * An account's nature from its role, its statement group and its name (or,
+ * for a contra account, its name and its base's). Revenue is from customers,
+ * apart from interest and dividends and other revenue; expenses are paid to
+ * suppliers, apart from interest, wages and salaries, income taxes, other
+ * taxes and other expenses. Receivables and customers' deposits are
+ * customers', payables and prepaid amounts suppliers', unless named for
+ * interest, wages or income taxes.
+ */
+function natureOf(account: Account, role: Role, group: AccountGroup | undefined, gainOrLoss: boolean, discountOrPremium: boolean, base?: Account): Nature {
+  const name = base ? `${account.name} ${base.name}` : account.name;
+  if (role === "income") {
+    if (gainOrLoss) return "other";
+    if (account.type === "revenue") return INTEREST_OR_DIVIDENDS.test(name) ? "interest" : group === "revenue" ? "customers" : "other";
+    if (INTEREST.test(name)) return "interest";
+    if (EMPLOYEES.test(name)) return "employees";
+    if (group === "income-taxes" || INCOME_TAX.test(name)) return "taxes";
+    if (TAX.test(name)) return "other";
+    return group === "other-expenses" ? "other" : "suppliers";
+  }
+  if (role === "current") {
+    const asset = account.type === "asset";
+    if ((asset ? INTEREST_OR_DIVIDENDS : INTEREST).test(name)) return "interest";
+    if (EMPLOYEES.test(name)) return "employees";
+    if (INCOME_TAX.test(name)) return "taxes";
+    if ((asset ? FROM_CUSTOMERS : TO_CUSTOMERS).test(name)) return "customers";
+    if (TAX.test(name) || DIVIDENDS.test(name)) return "other";
+    return "suppliers";
+  }
+  return discountOrPremium ? "interest" : "other";
+}
+
+/** The class of an amount of operating cash of this nature: received when positive, paid when negative. */
+function classOf(nature: Nature, amount: number, separate: boolean): OperatingCashClass {
+  switch (nature) {
+    case "customers":
+      return "customers";
+    case "interest":
+      return amount > 0 ? "interest-and-dividends-received" : "interest-paid";
+    case "taxes":
+      return "income-taxes-paid";
+    case "employees":
+      return separate ? "employees" : "suppliers-and-employees";
+    case "suppliers":
+      return separate ? "suppliers" : "suppliers-and-employees";
+    case "other":
+      return amount > 0 ? "other-receipts" : "other-payments";
+  }
+}
+
 interface AccountInfo {
   account: Account;
   role: Role;
@@ -147,6 +284,8 @@ interface AccountInfo {
   discountOrPremium: boolean;
   /** For a current account, the section of a balance with no entry behind it, such as an opening balance. */
   fallback: CashFlowSection;
+  /** What its operating cash is for, unless traced to the entry that created a balance. */
+  nature: Nature;
 }
 
 const infoCache = new WeakMap<readonly Account[], Map<string, AccountInfo>>();
@@ -159,13 +298,15 @@ function accountInfo(chart: readonly Account[]): Map<string, AccountInfo> {
     const income = account.type === "revenue" || account.type === "expense";
     const role: Role = income ? "income" : (ROLES[groupOf.get(account.id)!] ?? "other");
     const base = account.contraOf === undefined ? undefined : chart.find((a) => a.id === account.contraOf);
+    const gainOrLoss = income && GAIN_OR_LOSS.test(account.name);
+    const discountOrPremium = role === "financing" && account.type === "liability" && (base?.type === "liability" || DISCOUNT_OR_PREMIUM.test(account.name));
     out.set(account.id, {
       account,
       role,
-      gainOrLoss: income && GAIN_OR_LOSS.test(account.name),
-      discountOrPremium:
-        role === "financing" && account.type === "liability" && (base?.type === "liability" || DISCOUNT_OR_PREMIUM.test(account.name)),
+      gainOrLoss,
+      discountOrPremium,
       fallback: role === "current" && account.type === "liability" && DIVIDENDS.test(account.name) ? "financing" : "operating",
+      nature: natureOf(account, role, groupOf.get(account.id), gainOrLoss, discountOrPremium, base),
     });
   }
   infoCache.set(chart, out);
@@ -187,6 +328,8 @@ interface Lot {
   entryId: string;
   /** Part of an investing or financing activity, so disclosed as noncash while it stays unpaid. */
   noncash?: boolean;
+  /** For an operating lot, what it was for: wages owed in Accrued Liabilities, say. */
+  nature?: Nature;
 }
 
 /**
@@ -207,12 +350,25 @@ interface Part {
   left: number;
   /** The amounts paired with other parts, each in the section it ends up in. */
   paired: { section: CashFlowSection; amount: number; basis?: Account }[];
+  /** For a part that settles a balance, the nature of the amounts it settles. */
+  nature?: Nature;
+}
+
+/** Part of an entry's operating cash flows, for working out what its operating cash was for. */
+interface Piece {
+  nature: Nature;
+  /** Signed as a part's `n`, in integer cents. What is still to be paired. */
+  left: number;
+  /** Revenue or an expense. */
+  income: boolean;
 }
 
 interface Options {
   infer: boolean;
   split: boolean;
   trace: boolean;
+  /** Cash paid to suppliers and to employees as two classes. */
+  separate: boolean;
 }
 
 interface Analysis {
@@ -385,6 +541,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
         part(i, -side * amount, section, {
           ...(basis && { basis }),
           ...(basis && basis.id !== i.account.id && { via: i.account }),
+          ...(o.trace && lot.nature && { nature: lot.nature }),
         });
         lot.amount -= amount;
         rest -= amount;
@@ -482,6 +639,71 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const largest = natural.reduce<CashShare | undefined>((a, b) => (a && Math.abs(a.amount) >= Math.abs(b.amount) ? a : b), undefined);
     const forced: CashFlowSection | undefined =
       cash === 0 ? undefined : (tag ?? (!o.infer ? "operating" : !o.split && natural.length > 1 ? largest!.section : undefined));
+    // What the operating cash was for. Each part's operating amount has a
+    // nature; an addition to a current balance, such as wages owed, takes the
+    // nature of the revenue or expense it goes with, and remembers it for
+    // when the balance is paid. Then the amounts that go against the cash are
+    // set against those that go with it, of the same nature first, then
+    // current balances, then anything; what is left is the cash, by nature.
+    const operatingAmount = (p: Part): number =>
+      forced
+        ? forced === "operating"
+          ? p.n
+          : 0
+        : p.paired.reduce((sum, c) => (c.section === "operating" ? sum + c.amount : sum), 0) + (home(p) === "operating" ? p.left : 0);
+    const pieces: Piece[] = [];
+    const accrued = new Map<Part, Piece[]>();
+    for (const p of parts) {
+      const amount = operatingAmount(p);
+      if (amount && !p.flexible) pieces.push({ nature: p.nature ?? p.info.nature, left: amount, income: p.info.role === "income" });
+    }
+    const goesWith = pieces.filter((x) => x.income).map((x) => ({ ...x }));
+    for (const p of parts) {
+      const amount = operatingAmount(p);
+      if (!amount || !p.flexible) continue;
+      const own = p.info.nature;
+      const chunks: Piece[] = [];
+      let left = amount;
+      for (const same of [true, false]) {
+        for (const x of goesWith) {
+          if (left === 0) break;
+          if (x.left === 0 || Math.sign(x.left) === Math.sign(left) || (x.nature === own) !== same) continue;
+          const a = Math.min(Math.abs(x.left), Math.abs(left));
+          x.left -= Math.sign(x.left) * a;
+          left -= Math.sign(left) * a;
+          chunks.push({ nature: x.nature, left: Math.sign(amount) * a, income: false });
+        }
+      }
+      if (left) chunks.push({ nature: own, left, income: false });
+      accrued.set(p, chunks);
+      pieces.push(...chunks.map((c) => ({ ...c })));
+    }
+    if (unexplained && (forced === undefined || forced === "operating")) pieces.push({ nature: "other", left: unexplained, income: false });
+    const classes = new Map<OperatingCashClass, number>();
+    const operatingCash = total(pieces.map((x) => ({ amount: x.left })));
+    if (operatingCash !== 0) {
+      const sign = Math.sign(operatingCash);
+      const sources = pieces.filter((x) => Math.sign(x.left) === sign);
+      const against = pieces.filter((x) => x.left !== 0 && Math.sign(x.left) !== sign);
+      const tiers: ((x: Piece, y: Piece) => boolean)[] = [(x, y) => x.nature === y.nature, (_, y) => !y.income, () => true];
+      for (const fits of tiers) {
+        for (const x of against) {
+          for (const y of sources) {
+            if (x.left === 0) break;
+            if (y.left === 0 || !fits(x, y)) continue;
+            const a = Math.min(Math.abs(x.left), Math.abs(y.left));
+            x.left -= Math.sign(x.left) * a;
+            y.left -= Math.sign(y.left) * a;
+          }
+        }
+      }
+      for (const y of sources) {
+        if (y.left === 0) continue;
+        const c = classOf(y.nature, y.left, o.separate);
+        classes.set(c, (classes.get(c) ?? 0) + y.left);
+      }
+    }
+
     if (cash !== 0) {
       const shares: CashShare[] = !forced
         ? natural
@@ -494,7 +716,11 @@ function compute(book: Book, at: At, o: Options): Analysis {
         ...(primary.via && { via: primary.via }),
         shares,
       });
-      for (const share of shares) activities[share.section].push({ ...ref, ...share, inferred: !tag, ...(shares.length > 1 && { split: true }) });
+      for (const share of shares) {
+        const item = { ...ref, ...share, inferred: !tag, ...(shares.length > 1 && { split: true }) };
+        if (share.section !== "operating") activities[share.section].push(item);
+        else for (const c of operatingCashClasses) if (classes.has(c)) activities.operating.push({ ...item, amount: classes.get(c)!, class: c });
+      }
     }
 
     // The indirect method: each part's amounts, in the sections they end up in.
@@ -515,18 +741,28 @@ function compute(book: Book, at: At, o: Options): Analysis {
       if (p.flexible) {
         const side: 1 | -1 = p.n < 0 ? 1 : -1;
         const from = [...p.paired, { section: home(p), amount: p.left }];
+        // The natures of its operating amounts, in order.
+        const natures = (accrued.get(p) ?? []).map((c) => ({ nature: c.nature, amount: Math.abs(c.left) }));
         for (const c of from) {
           if (c.amount === 0) continue;
           const section = forced ?? c.section;
           const basis = "basis" in c && section === c.section ? c.basis : undefined;
-          addLot(id, {
-            amount: Math.abs(c.amount),
-            side,
-            section,
-            ...(basis && { basis }),
-            entryId: entry.id,
-            ...(c.section !== "operating" && { noncash: true }),
-          });
+          let rest = Math.abs(c.amount);
+          while (rest > 0) {
+            const head = section === "operating" ? natures[0] : undefined;
+            const amount = head ? Math.min(rest, head.amount) : rest;
+            addLot(id, {
+              amount,
+              side,
+              section,
+              ...(basis && { basis }),
+              entryId: entry.id,
+              ...(c.section !== "operating" && { noncash: true }),
+              ...(head && { nature: head.nature }),
+            });
+            rest -= amount;
+            if (head && (head.amount -= amount) === 0) natures.shift();
+          }
         }
       }
     }
@@ -543,7 +779,13 @@ function compute(book: Book, at: At, o: Options): Analysis {
   }
 
   const activity = (section: CashFlowSection): CashActivity => ({ items: activities[section], total: total(activities[section]) });
-  const operating = activity("operating");
+  const operating: DirectOperating = {
+    ...activity("operating"),
+    classes: operatingCashClasses.flatMap((c) => {
+      const items = activities.operating.filter((i) => i.class === c);
+      return items.length ? [{ class: c, total: total(items), items }] : [];
+    }),
+  };
   const investing = activity("investing");
   const financing = activity("financing");
   const netChange = operating.total + investing.total + financing.total;
@@ -558,7 +800,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
     total: 0,
   };
   indirect.total = netIncome + total(indirect.adjustments) + total(indirect.currentAssets) + total(indirect.currentLiabilities);
-  return { direct: { method: "direct", operating, ...base }, indirect: { method: "indirect", operating: indirect, ...base }, placed };
+  return { direct: { method: "direct", operating, reconciliation: indirect, ...base }, indirect: { method: "indirect", operating: indirect, ...base }, placed };
 }
 
 const analyses = new Map<string, (book: Book, at?: number) => Analysis>();
@@ -569,9 +811,10 @@ function analysed(book: Book, at: number | undefined, settings: EntrypadSettings
     infer: settings.cashFlow?.inferSections !== false,
     split: settings.cashFlow?.splitEntries !== false,
     trace: settings.cashFlow?.traceBalances !== false,
+    separate: settings.cashFlow?.suppliersAndEmployees === "separate",
   };
   // A pack registered or removed can rename the adjustments, so its version is part of the key.
-  const key = `${+o.infer}${+o.split}${+o.trace}:${packsVersion()}`;
+  const key = `${+o.infer}${+o.split}${+o.trace}${+o.separate}:${packsVersion()}`;
   let analyse = analyses.get(key);
   if (!analyse) analyses.set(key, (analyse = memo((b: Book, a: At) => compute(b, a, o))));
   return analyse(book, at);
@@ -595,10 +838,19 @@ export function cashSections(book: Book, settings: EntrypadSettings = defaultSet
 
 /**
  * The statement of cash flows after the first `at` entries, by the direct
- * method (each entry's cash, by section) or the indirect method (net
- * income adjusted for non-cash items and changes in working capital). Both
- * give the same operating total and net change in cash. Closing entries are
- * left out, and the opening balances give the beginning cash.
+ * method (operating cash by class of receipts and payments, each with the
+ * entries in it, and the investing and financing cash entry by entry) or
+ * the indirect method (net income adjusted for non-cash items and changes
+ * in working capital). Both give the same operating total and net change in
+ * cash, and the direct method carries the indirect method's operating
+ * section as its reconciliation. Closing entries are left out, and the
+ * opening balances give the beginning cash.
+ *
+ * An operating class comes from what the cash was for: the revenue or
+ * expense on the entry's other side, or, for a payment or collection of a
+ * current balance, the revenue or expense that created it (with
+ * `cashFlow.traceBalances` on), and otherwise the account's own name and
+ * group (see `docs/shorthand.md`).
  */
 export function cashFlow(book: Book, method: "direct", at?: number, settings?: EntrypadSettings): DirectCashFlow;
 export function cashFlow(book: Book, method: "indirect", at?: number, settings?: EntrypadSettings): IndirectCashFlow;

@@ -65,9 +65,10 @@ export type {
   TrialBalance,
   TrialBalanceRow,
 } from "./statements.js";
-export { cashFlow, cashFlowSections, cashSections } from "./cashflow.js";
+export { cashFlow, cashFlowSections, cashSections, operatingCashClasses, operatingCashClassLabels } from "./cashflow.js";
 export type {
   CashActivity,
+  CashClass,
   CashFlow,
   CashFlowItem,
   CashFlowMethod,
@@ -75,9 +76,11 @@ export type {
   CashSection,
   CashShare,
   DirectCashFlow,
+  DirectOperating,
   IndirectCashFlow,
   IndirectOperating,
   NonCashActivity,
+  OperatingCashClass,
 } from "./cashflow.js";
 export { accountGroups, defaultGroups, effectiveGroup, groupLabels, groupsFor, isGroupFor } from "./groups.js";
 export type { AccountGroup } from "./groups.js";

@@ -8,6 +8,7 @@ import type { Pack } from "./packs.js";
 import { unregisterPack } from "./packs.js";
 import { registerPack } from "./register.js";
 import { defaultSettings, setSetting } from "./settings.js";
+import type { DirectCashFlow } from "./cashflow.js";
 import type { Book } from "./types.js";
 import { ledger } from "./views.js";
 
@@ -131,6 +132,158 @@ describe("cashFlow, direct method", () => {
   });
 });
 
+describe("the direct method's classes of operating cash", () => {
+  // Each entry's class is worked out by hand in its memo.
+  const classesText = `book "Classes" period 2026-03-01..2026-03-31
+account "Accrued Liabilities" liability
+account "Dividend Revenue" revenue group other-revenue
+account "Gain on Insurance Settlement" revenue group other-revenue
+account "Lawsuit Settlement Expense" expense group other-expenses
+open Cash 20,000
+open Accounts Receivable 3,000
+open Inventory 2,000
+open Accounts Payable 1,500
+open Interest Payable 200
+open Income Taxes Payable 900
+open Notes Payable 10,000
+open Common Stock 12,400
+
+Mar 2 Cash sales, from customers: Cash 4,000 / Sales Revenue 4,000
+
+Mar 3 Sales on account, no cash: Accounts Receivable 2,500 / Sales Revenue 2,500
+
+Mar 5 Collect the opening receivables, from customers: Cash 3,000 / Accounts Receivable 3,000
+
+Mar 6 Stock on account, no cash: Inventory 1,800 / Accounts Payable 1,800
+
+Mar 8 Pay suppliers: Accounts Payable 2,000 / Cash 2,000
+
+Mar 10 Deposit from a customer: Cash 600 / Unearned Revenue 600
+
+Mar 12 Insurance paid ahead, to a supplier: Prepaid Insurance 1,200 / Cash 1,200
+
+Mar 15 Wages, part owed, to employees: Wages Expense 2,400 / Cash 2,000, Accrued Liabilities 400
+
+Mar 16 Interest received: Cash 50 / Interest Revenue 50
+
+Mar 17 Dividend received: Cash 120 / Dividend Revenue 120
+
+Mar 20 Last year's income tax: Income Taxes Payable 900 / Cash 900
+
+Mar 22 Loan payment, interest and principal: Notes Payable 500, Interest Payable 200, Interest Expense 50 / Cash 750
+
+Mar 25 The wages owed, to employees: Accrued Liabilities 400 / Cash 400
+
+Mar 26 Insurance proceeds, other cash received: Cash 700 / Gain on Insurance Settlement 700
+
+Mar 27 Settle a lawsuit, other cash paid: Lawsuit Settlement Expense 300 / Cash 300
+
+Mar 28 Borrowing tagged as operating, other cash received [operating]: Cash 1,000 / Notes Payable 1,000
+
+Mar 30 Cash sales with their cost, from customers: Cash 1,500, Cost of Goods Sold 900 / Sales Revenue 1,500, Inventory 900
+`;
+  const classes = read(classesText);
+  const separate = setSetting(defaultSettings(), "cashFlow.suppliersAndEmployees", "separate");
+  const lines = (flow: DirectCashFlow) => flow.operating.classes.map((c) => [c.class, c.total, c.items.map((i) => [i.entryId, i.amount])]);
+
+  it("reads the book without an error", () => {
+    expect(parse(classesText, undefined, { today }).diagnostics).toEqual([]);
+    expect(diagnose(classes).filter((d) => d.severity === "error")).toEqual([]);
+    // Seventeen entries and the opening balances.
+    expect(classes.entries).toHaveLength(18);
+  });
+
+  it("lists the operating cash by class, in the order US GAAP gives them, each with its entries", () => {
+    const flow = cashFlow(classes, "direct");
+    expect(lines(flow)).toEqual([
+      // 4,000 + 3,000 + 600 + 1,500: the sale's cost and the inventory it used move no cash.
+      ["customers", 9_100_00, [["e1", 4_000_00], ["e3", 3_000_00], ["e6", 600_00], ["e17", 1_500_00]]],
+      ["interest-and-dividends-received", 170_00, [["e9", 50_00], ["e10", 120_00]]],
+      ["other-receipts", 1_700_00, [["e14", 700_00], ["e16", 1_000_00]]],
+      // 2,000 to suppliers, 1,200 of insurance, 2,000 and then 400 of wages.
+      ["suppliers-and-employees", -5_600_00, [["e5", -2_000_00], ["e7", -1_200_00], ["e8", -2_000_00], ["e13", -400_00]]],
+      // The loan payment's 200 of interest owed and 50 more; its 500 of principal is financing.
+      ["interest-paid", -250_00, [["e12", -250_00]]],
+      ["income-taxes-paid", -900_00, [["e11", -900_00]]],
+      ["other-payments", -300_00, [["e15", -300_00]]],
+    ]);
+    expect(flow.operating.total).toBe(9_100_00 + 170_00 + 1_700_00 - 5_600_00 - 250_00 - 900_00 - 300_00);
+    expect(flow.financing.items.map((i) => [i.entryId, i.amount])).toEqual([["e12", -500_00]]);
+    // Every operating item, in entry order, names its class.
+    expect(flow.operating.items.map((i) => [i.entryId, i.class])).toEqual([
+      ["e1", "customers"],
+      ["e3", "customers"],
+      ["e5", "suppliers-and-employees"],
+      ["e6", "customers"],
+      ["e7", "suppliers-and-employees"],
+      ["e8", "suppliers-and-employees"],
+      ["e9", "interest-and-dividends-received"],
+      ["e10", "interest-and-dividends-received"],
+      ["e11", "income-taxes-paid"],
+      ["e12", "interest-paid"],
+      ["e13", "suppliers-and-employees"],
+      ["e14", "other-receipts"],
+      ["e15", "other-payments"],
+      ["e16", "other-receipts"],
+      ["e17", "customers"],
+    ]);
+  });
+
+  it("shows cash paid to suppliers and to employees on separate lines when the setting asks", () => {
+    const flow = cashFlow(classes, "direct", undefined, separate);
+    expect(flow.operating.classes.map((c) => c.class)).toEqual([
+      "customers",
+      "interest-and-dividends-received",
+      "other-receipts",
+      "suppliers",
+      "employees",
+      "interest-paid",
+      "income-taxes-paid",
+      "other-payments",
+    ]);
+    // The wages owed went to Accrued Liabilities, so paying them is traced back to the wages.
+    expect(lines(flow).filter(([c]) => c === "suppliers" || c === "employees")).toEqual([
+      ["suppliers", -3_200_00, [["e5", -2_000_00], ["e7", -1_200_00]]],
+      ["employees", -2_400_00, [["e8", -2_000_00], ["e13", -400_00]]],
+    ]);
+    expect(flow.operating.total).toBe(cashFlow(classes, "direct").operating.total);
+  });
+
+  it("classes a payment of a current balance by its account when tracing is off", () => {
+    const flow = cashFlow(classes, "direct", undefined, setSetting(separate, "cashFlow.traceBalances", false));
+    expect(lines(flow).filter(([c]) => c === "suppliers" || c === "employees")).toEqual([
+      ["suppliers", -3_600_00, [["e5", -2_000_00], ["e7", -1_200_00], ["e13", -400_00]]],
+      ["employees", -2_000_00, [["e8", -2_000_00]]],
+    ]);
+  });
+
+  it("puts an entry tagged for another section outside the classes, and an untagged borrowing under financing", () => {
+    const tagged = read("open Cash 1,000\n\nMar 2 Cash sales [financing]: Cash 400 / Sales Revenue 400\n\nMar 3 Borrow: Cash 1,000 / Notes Payable 1,000\n");
+    const flow = cashFlow(tagged, "direct");
+    expect(flow.operating.classes).toEqual([]);
+    expect(flow.financing.items.map((i) => [i.entryId, i.amount, i.class])).toEqual([
+      ["e1", 400_00, undefined],
+      ["e2", 1_000_00, undefined],
+    ]);
+  });
+
+  it("nets a fee taken out of a collection into the cash received, so every class has the entry's sign", () => {
+    const fee = read('account "Bank Fees" expense\nopen Cash 1,000\nopen Accounts Receivable 1,000\nopen Common Stock 2,000\n\nMar 2 Card payment less the fee: Cash 970, Bank Fees 30 / Accounts Receivable 1,000\n');
+    expect(lines(cashFlow(fee, "direct"))).toEqual([["customers", 970_00, [["e1", 970_00]]]]);
+  });
+
+  it("puts operating cash its lines don't account for under other cash received or paid", () => {
+    const loose = read("open Cash 1,000\nopen Common Stock 1,000\n\nMar 2 Half an entry\n  Cash 250\n");
+    expect(lines(cashFlow(loose, "direct"))).toEqual([["other-receipts", 250_00, [["e1", 250_00]]]]);
+  });
+
+  it("gives the reconciliation of net income to net cash from operating activities with it", () => {
+    const direct = cashFlow(classes, "direct");
+    expect(direct.reconciliation).toBe(cashFlow(classes, "indirect").operating);
+    expect(direct.reconciliation.total).toBe(direct.operating.total);
+  });
+});
+
 describe("long-term accounts", () => {
   const { book: longTerm, diagnostics } = parse(
     `book "B" period 2026-01-01..2026-12-31
@@ -242,10 +395,14 @@ const sections = (flow: { operating: { total: number }; investing: { total: numb
   flow.investing.total,
   flow.financing.total,
 ];
-const settingsWith = (changes: Record<string, boolean>) => Object.entries(changes).reduce((s, [k, v]) => setSetting(s, k, v), defaultSettings());
+const settingsWith = (changes: Record<string, boolean | string>) => Object.entries(changes).reduce((s, [k, v]) => setSetting(s, k, v), defaultSettings());
 const everySetting = [true, false].flatMap((infer) =>
   [true, false].flatMap((split) =>
-    [true, false].map((trace) => settingsWith({ "cashFlow.inferSections": infer, "cashFlow.splitEntries": split, "cashFlow.traceBalances": trace })),
+    [true, false].flatMap((trace) =>
+      ["combined", "separate"].map((payees) =>
+        settingsWith({ "cashFlow.inferSections": infer, "cashFlow.splitEntries": split, "cashFlow.traceBalances": trace, "cashFlow.suppliersAndEmployees": payees }),
+      ),
+    ),
   ),
 );
 const hintsFor = (b: Book, settings = defaultSettings()) =>
@@ -649,6 +806,17 @@ Jan 31 Wages: Wages Expense 2,000 / Cash 1,600, Wages Payable 400
         const indirect = cashFlow(mixed, "indirect", at, settings);
         expect(indirect.operating.total, `after ${at}`).toBe(direct.operating.total);
         expect(direct.endingCash, `after ${at}`).toBe(ledger(mixed, at).get("cash")!.balance);
+        expect(direct.reconciliation, `after ${at}`).toBe(indirect.operating);
+        // The classes add up to the operating total, and each class to its items, each with the class's sign.
+        expect(direct.operating.classes.reduce((s, c) => s + c.total, 0), `after ${at}`).toBe(direct.operating.total);
+        expect(direct.operating.classes.flatMap((c) => c.items)).toHaveLength(direct.operating.items.length);
+        for (const c of direct.operating.classes) {
+          expect(c.items.reduce((s, i) => s + i.amount, 0), c.class).toBe(c.total);
+          for (const i of c.items) expect(i.class, c.class).toBe(c.class);
+          if (c.class !== "customers" && c.class !== "suppliers-and-employees" && c.class !== "suppliers" && c.class !== "employees" && c.class !== "income-taxes-paid") {
+            for (const i of c.items) expect(Math.sign(i.amount), c.class).toBe(c.class.endsWith("received") || c.class === "other-receipts" ? 1 : -1);
+          }
+        }
         for (const [id, placed] of cashSections(mixed, settings, at)) {
           const entry = mixed.entries.find((e) => e.id === id)!;
           const cash = entry.lines.filter((l) => l.account === "cash").reduce((s, l) => s + (l.side === "dr" ? l.amount : -l.amount), 0);

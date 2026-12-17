@@ -103,6 +103,10 @@ export interface EntrypadSettings {
     splitEntries: boolean;
     /** A payment or collection of a current balance takes the section of the entry that created the balance, rather than operating. */
     traceBalances: boolean;
+    /** By the direct method, cash paid to suppliers and to employees as one class, or as two. */
+    suppliersAndEmployees: "combined" | "separate";
+    /** By the direct method, show the reconciliation of net income to net cash from operating activities beneath the statement. */
+    reconciliation: boolean;
   };
   spreadsheet: {
     /** How pasted rows are grouped into entries. */
@@ -267,7 +271,7 @@ function coreDefaults(): EntrypadSettings {
       exportCurrencySymbol: true,
     },
     balanceSheet: { overdrafts: "per-account", splitBalances: true },
-    cashFlow: { inferSections: true, splitEntries: true, traceBalances: true },
+    cashFlow: { inferSections: true, splitEntries: true, traceBalances: true, suppliersAndEmployees: "combined", reconciliation: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: {
       showDiagnostics: true,
@@ -626,6 +630,28 @@ export const settingsSpec: readonly SettingSpec[] = [
     label: "Classify payments of payables and receivables by where they came from",
     description:
       "Paying for equipment bought on account is an investing activity, and paying a declared dividend is a financing activity. When off, paying or collecting any current balance is an operating activity.",
+    scope: "file",
+    ...onOff,
+  },
+  {
+    key: "cashFlow.suppliersAndEmployees",
+    group: "Statements",
+    label: "Cash paid to suppliers and employees, by the direct method",
+    description:
+      "One line, as in the minimum classes US GAAP lists for the direct method, or a line for suppliers and a line for employees, a further breakdown it encourages.",
+    scope: "file",
+    type: "choice",
+    choices: [
+      { value: "combined", label: "One line for suppliers and employees" },
+      { value: "separate", label: "A line for suppliers and a line for employees" },
+    ],
+  },
+  {
+    key: "cashFlow.reconciliation",
+    group: "Statements",
+    label: "Show the reconciliation with the direct method",
+    description:
+      "Beneath a statement by the direct method, reconcile net income to net cash from operating activities, as US GAAP requires in a separate schedule. When off, the statement ends with the noncash activities.",
     scope: "file",
     ...onOff,
   },

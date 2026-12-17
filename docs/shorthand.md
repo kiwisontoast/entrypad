@@ -456,7 +456,9 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `balanceSheet.splitBalances` | `on` | Part of an account's balance that a pack places in another section, such as a loan's current and long-term portions, is shown there. When off, each account is shown whole in its own statement group. |
 | `cashFlow.inferSections` | `on` | An untagged entry that moves cash is placed in a cash flow section by its other lines. When off, it is operating. |
 | `cashFlow.splitEntries` | `on` | An untagged entry's cash is split between sections by its lines, so a loan payment's interest is operating and its principal financing. When off, all of it goes to the section with the largest share. |
-| `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance. When off, it is operating. |
+| `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance, and by the direct method its class. When off, it is operating, in the class its account suggests. |
+| `cashFlow.suppliersAndEmployees` | `combined` | By the direct method, cash paid to suppliers and employees is one class, or two (`separate`). |
+| `cashFlow.reconciliation` | `on` | By the direct method, the reconciliation of net income to net cash from operating activities is shown beneath the statement. |
 | `schedules.firstMonth` | `full-month` | The month an asset is placed in service is depreciated in full, or depreciation starts the month after (`next-month`). |
 | `schedules.fiscalYearStart` | `period` | The month each fiscal year starts in, by which depreciation is shared out between years and the yearly rows are drawn: the month the book's period starts in when the period covers whole years, and otherwise January, or a month such as `july`. |
 | `hledger.importMatch` | `last-segment` | Imported account names match by their last part, or by the `full-name`. |
