@@ -213,7 +213,25 @@
         "memo": "Commence the flatbed truck lease",
         "amount": "60,552.29"
       }
-    ]
+    ],
+    "direct": {
+      "customers": {
+        "amount": "712,273.00",
+        "entries": 16
+      },
+      "suppliers-and-employees": {
+        "amount": "-518,584.26",
+        "entries": 50
+      },
+      "interest-paid": {
+        "amount": "-8,945.52",
+        "entries": 10
+      },
+      "other-payments": {
+        "amount": "-54,000.00",
+        "entries": 12
+      }
+    }
   },
   "leases": [
     {

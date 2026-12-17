@@ -182,6 +182,15 @@ export interface Pack {
    * "Deferred income taxes", in the place of the first. Totals don't change.
    */
   cashFlowAdjustments?: readonly CashFlowAdjustmentGroup[];
+  /**
+   * What the operating cash against some accounts is for, by the direct
+   * method, where an account's name and group don't say: cash paid in
+   * operating activities against a finance lease liability is interest, for
+   * example. It decides the class of that cash, and of a balance on the
+   * accounts that a later entry pays or collects. The first group to claim
+   * an account takes it.
+   */
+  cashFlowClasses?: readonly CashFlowClassGroup[];
 }
 
 /** One named line of the indirect method's noncash adjustments (see `Pack.cashFlowAdjustments`). */
@@ -189,6 +198,21 @@ export interface CashFlowAdjustmentGroup {
   /** What the line is called, as a statement prints it. */
   label: string;
   /** The ids of the accounts whose adjustments the line nets together, for a book. An account no earlier group claims is this group's. */
+  accounts: (book: Book) => readonly string[];
+}
+
+/**
+ * What operating cash is for, which decides its class by the direct method:
+ * received from customers; interest and dividends (received, or interest
+ * paid); income taxes paid; paid to employees; paid to suppliers; or other
+ * operating cash (received or paid).
+ */
+export type CashFlowNature = "customers" | "interest-and-dividends" | "income-taxes" | "employees" | "suppliers" | "other";
+
+/** Accounts whose operating cash a pack classes by the direct method (see `Pack.cashFlowClasses`). */
+export interface CashFlowClassGroup {
+  nature: CashFlowNature;
+  /** The ids of the accounts, for a book. */
   accounts: (book: Book) => readonly string[];
 }
 

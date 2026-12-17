@@ -20,6 +20,8 @@ export type {
   BalanceSheetPart,
   BlockReader,
   CashFlowAdjustmentGroup,
+  CashFlowClassGroup,
+  CashFlowNature,
   DirectiveReader,
   KeywordReader,
   ModelSubject,

@@ -171,6 +171,15 @@ describe("the Copperline Fabrication year", () => {
     expect(cf.nonCashActivities.map((a) => ({ date: a.date, memo: a.memo, amount: a.amount }))).toEqual(want.nonCash.map((a) => ({ ...a, amount: cents(a.amount) })));
   });
 
+  it("has the expected classes of operating cash by the direct method, the finance lease's interest among the interest paid", () => {
+    const cf = cashFlow(parsed().book, "direct");
+    expect(cf.operating.classes.map((c) => [c.class, c.total, c.items.length])).toEqual(
+      Object.entries(expected.cashFlow.direct).map(([c, v]) => [c, cents(v.amount), v.entries]),
+    );
+    const interest = cf.operating.classes.find((c) => c.class === "interest-paid")!;
+    expect(interest.items.filter((i) => i.memo === "Pay interest on the truck lease")).toHaveLength(9);
+  });
+
   it("reaches the same operating cash by the indirect method, with deferred tax and the operating lease on lines of their own", () => {
     const { book } = parsed();
     const op = cashFlow(book, "indirect").operating;

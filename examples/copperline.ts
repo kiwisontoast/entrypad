@@ -53,6 +53,26 @@ type Place =
   | "other-expense"
   | "income-tax";
 type Section = "operating" | "investing" | "financing";
+/** The classes of operating cash receipts and payments US GAAP asks the direct method to show at a minimum (ASC 230-10-45-25), with cash paid to suppliers and to employees told apart. */
+type DirectClass =
+  | "customers"
+  | "interest-and-dividends-received"
+  | "other-receipts"
+  | "suppliers"
+  | "employees"
+  | "interest-paid"
+  | "income-taxes-paid"
+  | "other-payments";
+/** The order the statement lists them in, suppliers and employees together as one class. */
+const DIRECT_ORDER = [
+  "customers",
+  "interest-and-dividends-received",
+  "other-receipts",
+  "suppliers-and-employees",
+  "interest-paid",
+  "income-taxes-paid",
+  "other-payments",
+] as const;
 
 const ACCOUNTS: Record<string, { kind: Kind; normal: Normal; place: Place }> = {
   Cash: { kind: "asset", normal: "debit", place: "cash" },
@@ -101,6 +121,11 @@ interface Txn {
   tags?: string[];
   /** The cash flow section by the transaction's economic nature, for the expected statements. */
   activity: Section;
+  /**
+   * For a transaction with operating cash, its class on a statement of cash
+   * flows by the direct method, by what the cash was received or paid for.
+   */
+  direct?: DirectClass;
   dr: Posting[];
   cr: Posting[];
   /** A lease commencement: the lease liability taken on for the right-of-use asset, disclosed as a noncash activity. */
@@ -328,6 +353,8 @@ function build(): Built {
     memo: "Commence the workshop lease and pay January's rent",
     tags: ["operating"],
     activity: "operating",
+    // An operating lease's payments are operating activities (ASC 842-20-45-5(c)), in none of the classes ASC 230-10-45-25 names.
+    direct: "other-payments",
     noncash: cents(workshop.liability),
     dr: [["Operating Lease Right-of-Use Asset", cents(workshop.rightOfUse)]],
     cr: [
@@ -351,7 +378,7 @@ function build(): Built {
     });
     // The payment at the end of the period is next month's rent, paid on the 1st.
     if (m < 12) {
-      add({ month: m + 1, day: 1, memo: `Pay ${monthName(m + 1)}'s workshop rent`, tags: ["operating"], activity: "operating", dr: [["Operating Lease Liability", cents(row.payment)]], cr: [["Cash", cents(row.payment)]] });
+      add({ month: m + 1, day: 1, memo: `Pay ${monthName(m + 1)}'s workshop rent`, tags: ["operating"], activity: "operating", direct: "other-payments", dr: [["Operating Lease Liability", cents(row.payment)]], cr: [["Cash", cents(row.payment)]] });
     }
   }
 
@@ -376,7 +403,7 @@ function build(): Built {
     if (m < 12) {
       const interest = cents(row.interest);
       const principal = cents(row.payment) - interest;
-      add({ month: m + 1, day: 1, memo: "Pay interest on the truck lease", tags: ["operating"], activity: "operating", dr: [["Finance Lease Liability", interest]], cr: [["Cash", interest]] });
+      add({ month: m + 1, day: 1, memo: "Pay interest on the truck lease", tags: ["operating"], activity: "operating", direct: "interest-paid", dr: [["Finance Lease Liability", interest]], cr: [["Cash", interest]] });
       add({ month: m + 1, day: 1, memo: "Pay down the truck lease", tags: ["financing"], activity: "financing", dr: [["Finance Lease Liability", principal]], cr: [["Cash", principal]] });
     }
   }
@@ -389,6 +416,7 @@ function build(): Built {
     memo: "Pay the Series A coupon",
     tags: ["operating"],
     activity: "operating",
+    direct: "interest-paid",
     dr: [["Interest Expense", cents(first!.interest)]],
     cr: [
       ["Discount on Bonds Payable", cents(first!.amortization)],
@@ -428,13 +456,13 @@ function build(): Built {
   const at = (figures: typeof gantry, date: string) => figures.positions.find((p) => p.date === date)!;
   const alloc = gantry.obligations.map((o) => cents(o.allocated));
   add({ month: 2, day: 1, memo: "Bill the gantry deposit", activity: "operating", dr: [["Accounts Receivable", $(30_000)]], cr: [["Contract Liability", $(30_000)]] });
-  add({ month: 2, day: 10, memo: "Collect the gantry deposit", activity: "operating", dr: [["Cash", $(30_000)]], cr: [["Accounts Receivable", $(30_000)]] });
+  add({ month: 2, day: 10, memo: "Collect the gantry deposit", activity: "operating", direct: "customers", dr: [["Cash", $(30_000)]], cr: [["Accounts Receivable", $(30_000)]] });
   add({ month: 3, day: 10, memo: "Steel and parts for the gantry, on account", activity: "operating", dr: [["Inventory", $(36_000)]], cr: [["Accounts Payable", $(36_000)]] });
-  add({ month: 4, day: 10, memo: "Pay for the gantry steel", activity: "operating", dr: [["Accounts Payable", $(36_000)]], cr: [["Cash", $(36_000)]] });
+  add({ month: 4, day: 10, memo: "Pay for the gantry steel", activity: "operating", direct: "suppliers", dr: [["Accounts Payable", $(36_000)]], cr: [["Cash", $(36_000)]] });
   add({ month: 6, day: 30, memo: "Bill the gantry on delivery", activity: "operating", dr: [["Accounts Receivable", $(50_000)]], cr: [["Contract Liability", $(50_000)]] });
   add({ month: 6, day: 30, memo: "Deliver the gantry", activity: "operating", dr: [["Contract Liability", alloc[0]!]], cr: [["Contract Revenue", alloc[0]!]] });
   add({ month: 6, day: 30, memo: "Cost of the gantry", activity: "operating", dr: [["Cost of Goods Sold", $(36_000)]], cr: [["Inventory", $(36_000)]] });
-  add({ month: 7, day: 20, memo: "Collect the delivery bill", activity: "operating", dr: [["Cash", $(50_000)]], cr: [["Accounts Receivable", $(50_000)]] });
+  add({ month: 7, day: 20, memo: "Collect the delivery bill", activity: "operating", direct: "customers", dr: [["Cash", $(50_000)]], cr: [["Accounts Receivable", $(50_000)]] });
   add({ month: 7, day: 31, memo: "Gantry installed", tags: ["adjusting"], activity: "operating", dr: [["Contract Asset", alloc[1]!]], cr: [["Contract Revenue", alloc[1]!]] });
   add({
     month: 8,
@@ -447,7 +475,7 @@ function build(): Built {
       ["Contract Liability", $(16_000) - alloc[1]!],
     ],
   });
-  add({ month: 8, day: 25, memo: "Collect the maintenance bill", activity: "operating", dr: [["Cash", $(16_000)]], cr: [["Accounts Receivable", $(16_000)]] });
+  add({ month: 8, day: 25, memo: "Collect the maintenance bill", activity: "operating", direct: "customers", dr: [["Cash", $(16_000)]], cr: [["Accounts Receivable", $(16_000)]] });
   for (let m = 8; m <= 12; m++) {
     const done = cents(at(gantry, isoOf(m, lastDay(m))).byObligation[2]!) - (m === 8 ? 0 : cents(at(gantry, isoOf(m - 1, lastDay(m - 1))).byObligation[2]!));
     add({ month: m, day: lastDay(m), memo: `Gantry maintenance for ${monthName(m)}`, tags: ["adjusting"], activity: "operating", dr: [["Contract Liability", done]], cr: [["Service Revenue", done]] });
@@ -469,8 +497,8 @@ function build(): Built {
       ["Customer Deposits", $(19_000) - stairsTo(9)],
     ],
   });
-  add({ month: 10, day: 18, memo: "Pay for the stairs steel", activity: "operating", dr: [["Accounts Payable", $(14_000)]], cr: [["Cash", $(14_000)]] });
-  add({ month: 10, day: 20, memo: "Collect the first stairs bill", activity: "operating", dr: [["Cash", $(19_000)]], cr: [["Accounts Receivable", $(19_000)]] });
+  add({ month: 10, day: 18, memo: "Pay for the stairs steel", activity: "operating", direct: "suppliers", dr: [["Accounts Payable", $(14_000)]], cr: [["Cash", $(14_000)]] });
+  add({ month: 10, day: 20, memo: "Collect the first stairs bill", activity: "operating", direct: "customers", dr: [["Cash", $(19_000)]], cr: [["Accounts Receivable", $(19_000)]] });
   const october = stairsTo(10) - stairsTo(9);
   const deposit = $(19_000) - stairsTo(9);
   add({
@@ -491,7 +519,7 @@ function build(): Built {
 
   // The everyday job shop: steel on account, paid the next month; jobs billed twice a month and
   // collected within the month after; wages, utilities and insurance.
-  add({ month: 1, day: 4, memo: "Insure the shop for a year", activity: "operating", dr: [["Prepaid Insurance", $(7_200)]], cr: [["Cash", $(7_200)]] });
+  add({ month: 1, day: 4, memo: "Insure the shop for a year", activity: "operating", direct: "suppliers", dr: [["Prepaid Insurance", $(7_200)]], cr: [["Cash", $(7_200)]] });
   let steelOwed = 0;
   let lateBill = 0;
   let inventory = 0;
@@ -502,15 +530,15 @@ function build(): Built {
     const early = $(rand(21_000, 31_000));
     const late = $(rand(21_000, 31_000));
     add({ month: m, day: 8, memo: "Bill shop jobs", activity: "operating", dr: [["Accounts Receivable", early]], cr: [["Sales Revenue", early]] });
-    add({ month: m, day: 15, memo: "Pay wages for the first half", activity: "operating", dr: [["Wages Expense", $(9_800)]], cr: [["Cash", $(9_800)]] });
-    if (steelOwed) add({ month: m, day: 18, memo: `Pay ${monthName(m - 1)}'s steel bill`, activity: "operating", dr: [["Accounts Payable", steelOwed]], cr: [["Cash", steelOwed]] });
+    add({ month: m, day: 15, memo: "Pay wages for the first half", activity: "operating", direct: "employees", dr: [["Wages Expense", $(9_800)]], cr: [["Cash", $(9_800)]] });
+    if (steelOwed) add({ month: m, day: 18, memo: `Pay ${monthName(m - 1)}'s steel bill`, activity: "operating", direct: "suppliers", dr: [["Accounts Payable", steelOwed]], cr: [["Cash", steelOwed]] });
     steelOwed = steel;
-    add({ month: m, day: 20, memo: "Customers pay for jobs", activity: "operating", dr: [["Cash", lateBill + early]], cr: [["Accounts Receivable", lateBill + early]] });
+    add({ month: m, day: 20, memo: "Customers pay for jobs", activity: "operating", direct: "customers", dr: [["Cash", lateBill + early]], cr: [["Accounts Receivable", lateBill + early]] });
     add({ month: m, day: 22, memo: "Bill shop jobs", activity: "operating", dr: [["Accounts Receivable", late]], cr: [["Sales Revenue", late]] });
     lateBill = late;
     const power = rand(160_000, 260_000);
-    add({ month: m, day: 25, memo: "Pay the electricity and gas", activity: "operating", dr: [["Utilities Expense", power]], cr: [["Cash", power]] });
-    add({ month: m, day: lastDay(m) - 1, memo: "Pay wages for the second half", activity: "operating", dr: [["Wages Expense", $(9_800)]], cr: [["Cash", $(9_800)]] });
+    add({ month: m, day: 25, memo: "Pay the electricity and gas", activity: "operating", direct: "suppliers", dr: [["Utilities Expense", power]], cr: [["Cash", power]] });
+    add({ month: m, day: lastDay(m) - 1, memo: "Pay wages for the second half", activity: "operating", direct: "employees", dr: [["Wages Expense", $(9_800)]], cr: [["Cash", $(9_800)]] });
     const used = Math.min($(rand(13_000, 19_000)), inventory - $(2_000));
     inventory -= used;
     add({ month: m, day: lastDay(m), memo: `Steel and consumables used in ${monthName(m)}`, tags: ["adjusting"], activity: "operating", dr: [["Cost of Goods Sold", used]], cr: [["Inventory", used]] });
@@ -673,6 +701,12 @@ export interface CopperlineExpected {
     };
     /** Activities settled without cash: each lease commencement, at the lease liability. */
     nonCash: { date: string; memo: string; amount: string }[];
+    /**
+     * The operating section by the direct method: each class's cash and how
+     * many entries are in it, in statement order, with cash paid to
+     * suppliers and to employees as one class.
+     */
+    direct: Record<string, { amount: string; entries: number }>;
   };
   leases: {
     name: string;
@@ -766,6 +800,20 @@ function expectedFor(b: Built): CopperlineExpected {
   }
   const netChange = flows.operating + flows.investing + flows.financing;
   if (netChange !== at("cash")) throw new Error("The cash flows don't reach the cash balance");
+
+  // Direct method: each transaction's operating cash in the class written down with it.
+  const byClass = new Map<string, { cents: number; entries: number }>();
+  for (const t of b.txns) {
+    if (t.activity !== "operating" || cashOf(t) === 0) continue;
+    if (!t.direct) throw new Error(`${t.memo}: operating cash needs its direct method class`);
+    const received = t.direct === "customers" || t.direct === "interest-and-dividends-received" || t.direct === "other-receipts";
+    if (received !== cashOf(t) > 0) throw new Error(`${t.memo}: ${t.direct} doesn't fit cash ${cashOf(t) > 0 ? "received" : "paid"}`);
+    const line = t.direct === "suppliers" || t.direct === "employees" ? "suppliers-and-employees" : t.direct;
+    const was = byClass.get(line) ?? { cents: 0, entries: 0 };
+    byClass.set(line, { cents: was.cents + cashOf(t), entries: was.entries + 1 });
+  }
+  if ([...byClass.values()].reduce((sum, c) => sum + c.cents, 0) !== flows.operating) throw new Error("The direct method's classes don't add up to the operating total");
+  const direct = Object.fromEntries(DIRECT_ORDER.filter((c) => byClass.has(c)).map((c) => [c, { amount: dollars(byClass.get(c)!.cents), entries: byClass.get(c)!.entries }]));
 
   // Indirect: net income, the noncash items in it, and the change in each current account from operating activities.
   const change = new Map<string, number>();
@@ -900,6 +948,7 @@ function expectedFor(b: Built): CopperlineExpected {
         operating: dollars(indirectOperating),
       },
       nonCash: b.txns.filter((t) => t.noncash).map((t) => ({ date: isoOf(t.month, t.day), memo: t.memo, amount: dollars(t.noncash!) })),
+      direct,
     },
     leases: leases.map(({ current: _current, ...lease }) => lease),
     bond: {

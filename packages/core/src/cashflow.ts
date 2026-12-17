@@ -1,5 +1,6 @@
 import type { AccountGroup } from "./groups.js";
 import { packsVersion, registeredPacks } from "./packs.js";
+import type { CashFlowNature } from "./packs.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -213,7 +214,7 @@ const DIVIDENDS = /\bdividends?\b/i;
  * direct method's statement: received from or paid to customers, interest
  * and dividends, income taxes, employees, suppliers, or anything else.
  */
-type Nature = "customers" | "interest" | "taxes" | "employees" | "suppliers" | "other";
+type Nature = CashFlowNature;
 
 const INTEREST = /\binterest\b/i;
 const INTEREST_OR_DIVIDENDS = /\b(interest|dividends?)\b/i;
@@ -238,23 +239,26 @@ function natureOf(account: Account, role: Role, group: AccountGroup | undefined,
   const name = base ? `${account.name} ${base.name}` : account.name;
   if (role === "income") {
     if (gainOrLoss) return "other";
-    if (account.type === "revenue") return INTEREST_OR_DIVIDENDS.test(name) ? "interest" : group === "revenue" ? "customers" : "other";
-    if (INTEREST.test(name)) return "interest";
+    if (account.type === "revenue") {
+      if (INTEREST_OR_DIVIDENDS.test(name)) return "interest-and-dividends";
+      return group === "revenue" ? "customers" : "other";
+    }
+    if (INTEREST.test(name)) return "interest-and-dividends";
     if (EMPLOYEES.test(name)) return "employees";
-    if (group === "income-taxes" || INCOME_TAX.test(name)) return "taxes";
+    if (group === "income-taxes" || INCOME_TAX.test(name)) return "income-taxes";
     if (TAX.test(name)) return "other";
     return group === "other-expenses" ? "other" : "suppliers";
   }
   if (role === "current") {
     const asset = account.type === "asset";
-    if ((asset ? INTEREST_OR_DIVIDENDS : INTEREST).test(name)) return "interest";
+    if ((asset ? INTEREST_OR_DIVIDENDS : INTEREST).test(name)) return "interest-and-dividends";
     if (EMPLOYEES.test(name)) return "employees";
-    if (INCOME_TAX.test(name)) return "taxes";
+    if (INCOME_TAX.test(name)) return "income-taxes";
     if ((asset ? FROM_CUSTOMERS : TO_CUSTOMERS).test(name)) return "customers";
     if (TAX.test(name) || DIVIDENDS.test(name)) return "other";
     return "suppliers";
   }
-  return discountOrPremium ? "interest" : "other";
+  return discountOrPremium ? "interest-and-dividends" : "other";
 }
 
 /** The class of an amount of operating cash of this nature: received when positive, paid when negative. */
@@ -262,9 +266,9 @@ function classOf(nature: Nature, amount: number, separate: boolean): OperatingCa
   switch (nature) {
     case "customers":
       return "customers";
-    case "interest":
+    case "interest-and-dividends":
       return amount > 0 ? "interest-and-dividends-received" : "interest-paid";
-    case "taxes":
+    case "income-taxes":
       return "income-taxes-paid";
     case "employees":
       return separate ? "employees" : "suppliers-and-employees";
@@ -284,7 +288,7 @@ interface AccountInfo {
   discountOrPremium: boolean;
   /** For a current account, the section of a balance with no entry behind it, such as an opening balance. */
   fallback: CashFlowSection;
-  /** What its operating cash is for, unless traced to the entry that created a balance. */
+  /** What its operating cash is for, from its name and group, unless a pack says or it is traced to the entry that created a balance. */
   nature: Nature;
 }
 
@@ -449,6 +453,12 @@ function pairUp(xs: readonly Part[], ys: readonly Part[], record: (x: Part, y: P
 
 function compute(book: Book, at: At, o: Options): Analysis {
   const info = accountInfo(book.chart);
+  // What the registered packs say operating cash against their accounts is for (`Pack.cashFlowClasses`); the first to claim an account takes it.
+  const claimed = new Map<string, Nature>();
+  for (const group of registeredPacks().flatMap((p) => p.cashFlowClasses ?? [])) {
+    for (const id of group.accounts(book)) if (!claimed.has(id)) claimed.set(id, group.nature);
+  }
+  const natureFor = (i: AccountInfo): Nature => claimed.get(i.account.id) ?? i.nature;
   const activities: Record<CashFlowSection, CashFlowItem[]> = { operating: [], investing: [], financing: [] };
   const placed = new Map<string, CashSection>();
   const nonCashActivities: NonCashActivity[] = [];
@@ -655,13 +665,13 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const accrued = new Map<Part, Piece[]>();
     for (const p of parts) {
       const amount = operatingAmount(p);
-      if (amount && !p.flexible) pieces.push({ nature: p.nature ?? p.info.nature, left: amount, income: p.info.role === "income" });
+      if (amount && !p.flexible) pieces.push({ nature: p.nature ?? natureFor(p.info), left: amount, income: p.info.role === "income" });
     }
     const goesWith = pieces.filter((x) => x.income).map((x) => ({ ...x }));
     for (const p of parts) {
       const amount = operatingAmount(p);
       if (!amount || !p.flexible) continue;
-      const own = p.info.nature;
+      const own = natureFor(p.info);
       const chunks: Piece[] = [];
       let left = amount;
       for (const same of [true, false]) {

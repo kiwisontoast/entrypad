@@ -741,6 +741,34 @@ describe("the indirect cash flow statement", () => {
   });
 });
 
+describe("the direct cash flow statement", () => {
+  it("names each finance lease's liability for the interest paid on it, and no operating lease's", () => {
+    const group = intermediatePack.cashFlowClasses!.find((g) => g.nature === "interest-and-dividends")!;
+    const truck = 'lease "Truck" payment 900 monthly term 48 months rate 6% from 2026-01-01 type finance account "Truck Lease Liability" asset "Truck Right of Use"';
+    const book = read(`account "Truck Lease Liability" liability group long-term-liabilities\naccount "Truck Right of Use" asset group property-plant-equipment\n${VAN}\n${CAR}\n${truck}\n`).book;
+    // The van is a finance lease by the default thresholds; the car is an operating lease.
+    expect(group.accounts(book)).toEqual(["finance-lease-liability", "truck-lease-liability"]);
+    expect(group.accounts(read(`${CAR}\n`).book)).toEqual([]);
+  });
+
+  it("puts the interest paid on a finance lease under interest paid, and its principal under financing activities", () => {
+    const book = read(`account "Finance Lease Liability" liability group long-term-liabilities
+${VAN}
+open Cash 10,000
+open Common Stock 10,000
+
+2026-12-31 Interest on the van lease   [adjusting]: Interest Expense 260.82 / Finance Lease Liability 260.82
+
+2027-01-01 Pay interest on the van lease   [operating]: Finance Lease Liability 260.82 / Cash 260.82
+
+2027-01-01 Pay down the van lease   [financing]: Finance Lease Liability 839.18 / Cash 839.18
+`).book;
+    const cf = cashFlow(book, "direct");
+    expect(cf.operating.classes.map((c) => [c.class, c.total])).toEqual([["interest-paid", -260_82]]);
+    expect(cf.financing.total).toBe(-839_18);
+  });
+});
+
 describe("settings", () => {
   it("are read with their defaults", () => {
     expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, commencementPayment: "investing", graceDays: 7, rateStep: 25, grain: "year" });

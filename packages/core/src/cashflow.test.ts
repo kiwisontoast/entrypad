@@ -874,6 +874,46 @@ describe("inferred-cash-section", () => {
   });
 });
 
+describe("classes of operating cash a pack names", () => {
+  const lease = read(`account "Finance Lease Liability" liability group long-term-liabilities
+open Cash 5,000
+open Equipment 4,000
+open Finance Lease Liability 4,000
+open Common Stock 5,000
+
+Mar 31 Interest on the lease   [adjusting]: Interest Expense 30 / Finance Lease Liability 30
+
+Apr 1 Pay the lease's interest   [operating]: Finance Lease Liability 30 / Cash 30
+
+Apr 1 Pay down the lease   [financing]: Finance Lease Liability 300 / Cash 300
+`);
+  const byClass = (b: Book) => cashFlow(b, "direct").operating.classes.map((c) => [c.class, c.total, c.items.map((i) => i.entryId)]);
+  const named: Pack = { id: "named-classes", cashFlowClasses: [{ nature: "interest-and-dividends", accounts: () => ["finance-lease-liability"] }] };
+  const other: Pack = { id: "other-classes", cashFlowClasses: [{ nature: "suppliers", accounts: () => ["finance-lease-liability"] }] };
+  afterEach(() => {
+    unregisterPack(named.id);
+    unregisterPack(other.id);
+  });
+
+  it("puts operating cash against an account no rule names under other operating cash", () => {
+    expect(byClass(lease)).toEqual([["other-payments", -30_00, ["e2"]]]);
+  });
+
+  it("follows a pack that says what the cash against its accounts is for, changing no total", () => {
+    registerPack(named);
+    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e2"]]]);
+    expect(cashFlow(lease, "direct").operating.total).toBe(cashFlow(lease, "indirect").operating.total);
+    // The principal stays under financing activities, where its tag puts it.
+    expect(cashFlow(lease, "direct").financing.items.map((i) => [i.entryId, i.amount])).toEqual([["e3", -300_00]]);
+  });
+
+  it("lets the first pack to name an account decide", () => {
+    registerPack(named);
+    registerPack(other);
+    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e2"]]]);
+  });
+});
+
 describe("noncash adjustments a pack names", () => {
   const book = read(`account "Discount on Bonds Payable" liability contra "Bonds Payable"
 account "Deferred Tax Liability" liability group long-term-liabilities

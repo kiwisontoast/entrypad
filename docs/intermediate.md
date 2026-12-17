@@ -157,6 +157,8 @@ The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80
 
 An operating lease's payments are operating cash flows. By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
 
+By the direct method, interest paid on a finance lease is interest paid, since ASC 842-20-45-5(b) classifies it under Topic 230's requirements for interest paid. The pack names each finance lease's liability for this, so a payment tagged `operating` against the liability is counted there, and the principal stays under financing activities. An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)) that fit none of the classes ASC 230-10-45-25 names, so they are other operating cash paid.
+
 ### Short-term leases
 
 With `set lease.shortTerm on`, a lease of 12 months or less with no purchase option is kept off the balance sheet: it has no liability or right-of-use asset, and its payments, less any incentive, are a straight-line cost over the term. Initial direct costs aren't lease payments, so they stay out of that cost. ASC 842 makes the election by class of asset, which Entrypad doesn't track, so the setting covers every lease in the file. It is off by default.

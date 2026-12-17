@@ -5,6 +5,7 @@ import type { PackPart } from "../part.js";
 import { leaseAccountIds, leaseClassificationRule, leaseMismatch } from "./check.js";
 import { classifyLease } from "./classify.js";
 import { leasesOf } from "./read.js";
+import type { Lease } from "./read.js";
 import { commencementFigures, fitsLease } from "./schedule.js";
 import { leaseReader } from "./read.js";
 import { leaseChecks, leaseSettings, leaseSettingSpecs } from "./settings.js";
@@ -19,6 +20,9 @@ export const leasePart: PackPart = {
   bookRules: [leaseClassificationRule, leaseMismatch],
   // An operating lease's single cost less the cash paid for it: one line rather than its asset, its liability and its cost.
   cashFlowAdjustments: [{ label: "Noncash lease expense", accounts: operatingLeaseAccounts }],
+  // By the direct method, the interest paid on a finance lease liability is interest paid: ASC 842-20-45-5(b)
+  // classifies it "in accordance with the requirements relating to interest paid in Topic 230".
+  cashFlowClasses: [{ nature: "interest-and-dividends", accounts: financeLeaseLiabilities }],
   // What the next 12 months' payments repay, under current liabilities.
   balanceSheetParts: leaseBalanceSheetParts,
 };
@@ -29,12 +33,27 @@ export const leasePart: PackPart = {
  * the default thresholds, since the hook sees only the book.
  */
 function operatingLeaseAccounts(book: Book): string[] {
-  const ls = leaseSettings();
   return leasesOf(book)
     .filter(fitsLease)
-    .filter((l) => (l.type ?? classifyLease(l, commencementFigures(l).presentValue, ls).type) === "operating")
+    .filter((l) => typeOf(l) === "operating")
     .flatMap((l) => {
       const ids = leaseAccountIds(l, "operating");
       return [ids.asset, ids.liability, ids.expense];
     });
+}
+
+/**
+ * The liabilities of the book's finance leases. Operating cash paid against
+ * one is the interest on it, since its principal is a financing activity.
+ */
+function financeLeaseLiabilities(book: Book): string[] {
+  return leasesOf(book)
+    .filter(fitsLease)
+    .filter((l) => typeOf(l) === "finance")
+    .map((l) => leaseAccountIds(l, "finance").liability);
+}
+
+/** A lease's type, as stated or classified with the default thresholds, since the hooks see only the book. */
+function typeOf(lease: Lease) {
+  return lease.type ?? classifyLease(lease, commencementFigures(lease).presentValue, leaseSettings()).type;
 }

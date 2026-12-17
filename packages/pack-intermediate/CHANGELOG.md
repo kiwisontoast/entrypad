@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- By the direct method, interest paid on a finance lease is interest paid (`Pack.cashFlowClasses`).
+
 ## 0.1.0
 
 First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.
