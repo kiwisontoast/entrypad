@@ -38,7 +38,7 @@ import { EntriesList } from "./entriesList.js";
 import { EntryForm } from "./entryForm.js";
 import type { FormRequest } from "./entryForm.js";
 import { Problems } from "./problems.js";
-import { Toast } from "./toast.js";
+import { STATUS_SECONDS, Toast } from "./toast.js";
 import type { ToastMessage } from "./toast.js";
 import { useKeyboardInset } from "./keyboardInset.js";
 import { shownTab, TouchBar, useMoreMenu, useTouchLayout } from "./layout.js";
@@ -326,6 +326,8 @@ function App() {
   const viewRef = useRef<EditorView | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [shareStatus, setShareStatus] = useState(sharedRefusal ?? "");
+  // Says a status: in the share status, and on phones and tablets in the note at the bottom too (set below, once the layout is known).
+  const sayRef = useRef<(message: string) => void>(setShareStatus);
   const [importRequest, setImportRequest] = useState<ImportRequest | undefined>(undefined);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -333,12 +335,12 @@ function App() {
   const importHooks = useRef<ImportHooks>({
     settings: () => settingsRef.current,
     request: setImportRequest,
-    status: setShareStatus,
+    status: (message) => sayRef.current(message),
     open: (name, text) => {
       replaceText(text);
       loadedText.current = text.replace(/\r\n?/g, "\n");
       setExample("file");
-      setShareStatus(`Opened ${name}.`);
+      sayRef.current(`Opened ${name}.`);
     },
   }).current;
 
@@ -368,6 +370,17 @@ function App() {
   // The entry form (entryForm.tsx) and the note it leaves after a save.
   const [form, setForm] = useState<(FormRequest & { n: number }) | undefined>(() => (startForm && touch === "phone" ? { n: Date.now() } : undefined));
   const [toast, setToast] = useState<ToastMessage | undefined>(undefined);
+  // The share status is in the More sheet on phones and tablets, where it can't be seen or announced
+  // while the sheet is closed, so then the note at the bottom says it as well (WCAG 4.1.3).
+  sayRef.current = (message: string) => {
+    setShareStatus(message);
+    if (touch !== undefined && !more.open) setToast({ id: Date.now(), text: message, seconds: Math.max(settings.entryForm.toastSeconds, STATUS_SECONDS) });
+  };
+  const say = useCallback((message: string) => sayRef.current(message), []);
+  // A shared link refused on opening is said that way too.
+  useEffect(() => {
+    if (sharedRefusal) sayRef.current(sharedRefusal);
+  }, []);
   const [problems, setProblems] = useState(false);
   // A posting or card line tapped in a visual, with its action bar (actionBar.tsx).
   const [tapped, setTapped] = useState<TapTarget | undefined>(undefined);
@@ -539,7 +552,7 @@ function App() {
         // The text stays, and is kept for the address without the link, where a reload looks for it while the link is over the limit.
         kept.address = location.pathname + location.search;
         writeKept();
-        setShareStatus(linkTooLarge(next.text.length, limits));
+        sayRef.current(linkTooLarge(next.text.length, limits));
         return;
       }
       EXAMPLES.shared = { label: "Shared book", text: next.text };
@@ -552,7 +565,7 @@ function App() {
       const had = view.state.doc.toString();
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next.text }, annotations: isolateHistory.of("full") });
       loadedText.current = view.state.doc.toString();
-      if (view.state.doc.toString() !== had) setShareStatus("Opened the shared book. Undo brings back the text you had before.");
+      if (view.state.doc.toString() !== had) sayRef.current("Opened the shared book. Undo brings back the text you had before.");
     };
     addEventListener("hashchange", onHashChange);
     return () => removeEventListener("hashchange", onHashChange);
@@ -613,13 +626,13 @@ function App() {
     try {
       await navigator.clipboard.writeText(link);
       const limit = settings.sharing.linkWarningLength;
-      setShareStatus(
+      say(
         link.length > limit
           ? `${what} copied. It is ${link.length.toLocaleString("en-US")} characters long, and some apps cut links over ${limit.toLocaleString("en-US")}; saving a file may be safer.`
           : `${what} copied.`,
       );
     } catch {
-      setShareStatus("This browser didn't allow copying. Try again, or save a file instead.");
+      say("This browser didn't allow copying. Try again, or save a file instead.");
     }
   };
   const shareLink = () => bookUrl("/editor/", outgoing());
@@ -790,7 +803,7 @@ function App() {
             {more.button}
           </div>
         )}
-        <div className="controls" id="controls" data-open={more.open || undefined}>
+        <div className="controls" id="controls" data-open={more.open || undefined} {...(more.open && { role: "dialog", "aria-modal": true, "aria-label": "More" })}>
           {!touch && (
             <button type="button" id="new-entry" onClick={() => openForm()} aria-keyshortcuts="Alt+N">
               New entry
@@ -861,7 +874,7 @@ function App() {
                 track("export:hledger");
                 // With the settings the book was read with, so its own set lines for the hledger settings apply.
                 download(new Blob([exportHledger(book, analysis.resolved)], { type: "text/plain;charset=utf-8" }), `${fileBase}.journal`);
-                setShareStatus(journalSaved(count, errors));
+                say(journalSaved(count, errors));
               }}
             >
               Save hledger journal
@@ -1150,8 +1163,9 @@ function App() {
       {touch && !plain && settings.touch.keyBar && viewRef.current && <KeyBar view={viewRef.current} book={book} settings={settings} />}
       {touch && (
         <TouchBar layout={touch} tab={tab} onTab={setTab} view={viewRef.current}>
-          <button type="button" id="new-entry" onClick={() => openForm()}>
-            New entry
+          {/* "New" on a narrow phone (touch.css), "New entry" to a screen reader: the visible word starts the name (WCAG 2.5.3). */}
+          <button type="button" id="new-entry" aria-label="New entry" onClick={() => openForm()}>
+            New<span className="touch-wide"> entry</span>
           </button>
         </TouchBar>
       )}
@@ -1199,7 +1213,7 @@ function App() {
           settings={settings}
           onDone={(status) => {
             setImportRequest(undefined);
-            if (status) setShareStatus(status);
+            if (status) say(status);
           }}
         />
       )}

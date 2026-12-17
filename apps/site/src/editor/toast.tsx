@@ -13,7 +13,16 @@ export interface ToastMessage {
   undo?: () => void;
   /** The book's text just after the change the note reports; the editor drops the note once the text moves on. */
   after?: string;
+  /** How long this note shows, in place of `entryForm.toastSeconds`: a status note's own time. */
+  seconds?: number;
 }
+
+/**
+ * The shortest time a status note shows (a refused paste, rows inserted, a
+ * link copied), whatever `entryForm.toastSeconds` says for the note after a
+ * save, so there is time to read it. Its text also stays in the More sheet.
+ */
+export const STATUS_SECONDS = 10;
 
 interface Props {
   toast: ToastMessage | undefined;
@@ -21,7 +30,8 @@ interface Props {
   onDone: () => void;
 }
 
-export function Toast({ toast, seconds, onDone }: Props) {
+export function Toast({ toast, seconds: setting, onDone }: Props) {
+  const seconds = toast?.seconds ?? setting;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(onDone, seconds * 1000);

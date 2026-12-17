@@ -179,8 +179,10 @@ function SettingRow(props: {
   );
 }
 
+// Every grid column can shrink below its content (minmax(0, ...)), so the panel fits a 320px phone:
+// long descriptions wrap, and a menu wider than the panel narrows to it.
 const styles = {
-  panel: { font: `14px/1.45 ${theme.font}`, color: theme.ink, display: "grid", gap: 12 },
+  panel: { font: `14px/1.45 ${theme.font}`, color: theme.ink, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 },
   toolbar: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
   search: {
     flex: "1 1 200px",
@@ -197,10 +199,10 @@ const styles = {
     background: theme.surface,
     color: theme.ink,
   },
-  fieldset: { border: `1px solid ${theme.border}`, borderRadius: 8, padding: "8px 12px 12px", margin: 0 },
+  fieldset: { minWidth: 0, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "8px 12px 12px", margin: 0 },
   legend: { fontWeight: 600, padding: "0 4px" },
-  row: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 10px", padding: "6px 0" },
-  stack: { display: "grid", gap: 4, padding: "6px 0 6px 26px" },
+  row: { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 10px", padding: "6px 0" },
+  stack: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, padding: "6px 0 6px 26px" },
   control: { display: "flex", alignItems: "flex-start", paddingTop: 3 },
   checkbox: { width: 16, height: 16, margin: 0 },
   select: { font: "inherit", maxWidth: "100%", padding: "2px 4px" },

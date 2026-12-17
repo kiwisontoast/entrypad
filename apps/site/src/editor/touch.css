@@ -116,6 +116,8 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
+  /* One column at every size: the desktop header's wrapping would start a second column beside it. */
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 12px;
   max-height: calc(var(--visual-height, 100dvh) - 48px);
@@ -125,6 +127,12 @@
   border-radius: 12px 12px 0 0;
   background: #fff;
   box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08);
+}
+
+/* Each part keeps its own height and the sheet's width, so long setting descriptions wrap inside it. */
+.app:not([data-layout="desktop"]) .controls[data-open] > * {
+  flex: none;
+  min-width: 0;
 }
 
 .app:not([data-layout="desktop"]) .controls[data-open] label {
@@ -151,7 +159,9 @@
   grid-column: 1 / -1;
 }
 
+/* The desktop's 100% basis is a share of the sheet's height here, not its width. */
 .app:not([data-layout="desktop"]) #settings[open] {
+  flex-basis: auto;
   max-width: none;
 }
 
@@ -247,6 +257,28 @@
   padding: 6px 8px;
   font-size: 14px;
   white-space: nowrap;
+}
+
+/* A 320px phone: closer spacing and "New" for New entry, so Redo stays on the screen. */
+@media (max-width: 359.98px) {
+  .app[data-layout="phone"] .touch-bar {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .app[data-layout="phone"] .touch-bar button {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .app[data-layout="phone"] .touch-wide {
+    display: none;
+  }
+}
+
+/* Larger text can still make the bar wider than the screen: it then scrolls sideways rather than cutting a control off. */
+.app[data-layout="phone"] .touch-bar {
+  overflow-x: auto;
 }
 
 .touch-bar .icon {
@@ -473,6 +505,20 @@
   display: inline-grid;
   place-items: center;
   padding: 0;
+}
+
+/* A 320px phone: the keys touch and their words sit closer to their edges, so Done stays on the screen. */
+@media (max-width: 359.98px) {
+  .app[data-layout="phone"] .key-row {
+    gap: 0;
+    padding-right: 2px;
+    padding-left: 2px;
+  }
+
+  .app[data-layout="phone"] .key-row button:not(.icon) {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
 }
 
 .key-finding {

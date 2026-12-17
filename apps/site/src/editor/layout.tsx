@@ -1,7 +1,7 @@
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import type { EntrypadSettings } from "@entrypad/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 /**
@@ -131,29 +131,56 @@ function ArrowIcon({ redo = false }: { redo?: boolean }) {
 
 /**
  * The "More" menu on touch layouts: the header's controls (example, open,
- * save, share links, settings) in a sheet. Escape or a tap outside closes it.
+ * save, share links, settings) in a sheet. While it is open the rest of the
+ * page is inert, so the focus stays in the sheet rather than moving to
+ * controls hidden under it (WCAG 2.4.3, 2.4.11), and the focus starts on
+ * its first control. Escape or a tap outside closes it and puts the focus
+ * back on More.
  */
 export function useMoreMenu(enabled: boolean) {
   const [open, setOpen] = useState(false);
+  // Set when the sheet is closed by Escape or a tap outside, rather than by the page (opening the entry form, say).
+  const returnFocus = useRef(false);
+  const close = useCallback(() => {
+    returnFocus.current = true;
+    setOpen(false);
+  }, []);
   useEffect(() => {
     if (!enabled) setOpen(false);
   }, [enabled]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        document.getElementById("more")?.focus();
-      }
+      if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [open, close]);
+  useEffect(() => {
+    if (open) return;
+    if (returnFocus.current) document.getElementById("more")?.focus();
+    returnFocus.current = false;
+  }, [open]);
+  useEffect(() => {
+    const sheet = open ? document.getElementById("controls") : null;
+    if (!sheet) return;
+    // Everything beside the sheet, at each level up to the page, except the backdrop that a tap closes it on. O(depth x siblings).
+    const quieted: Element[] = [];
+    for (let el: Element = sheet; el.parentElement && el !== document.body; el = el.parentElement) {
+      for (const sibling of el.parentElement.children) {
+        if (sibling === el || sibling.classList.contains("more-backdrop") || sibling.hasAttribute("inert")) continue;
+        sibling.setAttribute("inert", "");
+        quieted.push(sibling);
+      }
+    }
+    sheet.querySelector<HTMLElement>("select, button, input, summary, a[href]")?.focus();
+    return () => quieted.forEach((el) => el.removeAttribute("inert"));
   }, [open]);
   const button = enabled ? (
-    <button type="button" id="more" aria-expanded={open} aria-controls="controls" onClick={() => setOpen((o) => !o)}>
+    <button type="button" id="more" aria-expanded={open} aria-haspopup="dialog" aria-controls="controls" onClick={() => setOpen((o) => !o)}>
       More
     </button>
   ) : null;
-  const backdrop = enabled && open ? <div className="more-backdrop" aria-hidden="true" onClick={() => setOpen(false)} /> : null;
+  const backdrop = enabled && open ? <div className="more-backdrop" aria-hidden="true" onClick={close} /> : null;
   return { open: enabled && open, setOpen, button, backdrop };
 }
