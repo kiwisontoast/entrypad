@@ -80,12 +80,13 @@ const wholeWords = (haystack: string, needle: string) =>
  * An account name as an hledger journal can hold it, so that hledger reads
  * a posting to it as one posting to one account (see "Account names" in
  * hledger's journal format). hledger takes single spaces in a name and ends
- * the name at two spaces or a tab, reads a name in parentheses or brackets
- * as a virtual posting, and refuses an empty part between colons; a
- * semicolon starts a comment for ledger and for Entrypad's import. So runs
- * of spaces and tabs become one space, a semicolon becomes a comma, a
- * bracket the name starts with goes (with its closing one), and empty parts
- * close up. Any other name comes back as it is.
+ * it at two, while ledger and Entrypad's import end it at a single tab too.
+ * hledger reads a name in parentheses or brackets as a virtual posting and
+ * refuses an empty part between colons, and Entrypad's import reads a
+ * semicolon as the start of a comment. So runs of spaces and tabs become
+ * one space, a semicolon becomes a comma, a bracket the name starts with
+ * goes (with its closing one), and empty parts close up. Any other name
+ * comes back as it is.
  */
 export function hledgerAccountName(name: string): string {
   let out = name.replace(/\s+/g, " ").replace(/;/g, ",").trim();
