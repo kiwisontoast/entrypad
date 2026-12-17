@@ -33,6 +33,9 @@ export function readMonth(text: string): string | undefined {
   return index < 0 ? undefined : isoDate(+m[2]!, index + 1, 1).slice(0, 7);
 }
 
+/** Whole months from one "YYYY-MM" to another. */
+const monthsBetween = (from: string, to: string) => (+to.slice(0, 4) - +from.slice(0, 4)) * 12 + (+to.slice(5, 7) - +from.slice(5, 7));
+
 /** A whole number of units, e.g. 100,000 or 2.5k. */
 function readUnits(word: string, settings: EntrypadSettings): number | undefined {
   if (word.includes("$")) return undefined;
@@ -40,6 +43,15 @@ function readUnits(word: string, settings: EntrypadSettings): number | undefined
   if (!r.ok || r.negative || r.cents % 100 !== 0) return undefined;
   return r.cents / 100;
 }
+
+/**
+ * The longest useful life an asset line takes, in months: 100 years, which
+ * holds buildings and other long-lived assets. A schedule has a row for
+ * every month of the life, so this also bounds the work of drawing one.
+ * Units of production can be used up to this many months after the asset
+ * is placed in service, for the same reason.
+ */
+export const MAX_ASSET_LIFE = 100 * 12;
 
 /** `5 years`, `18 months` or `2.5 years`, as a whole number of months. */
 function readLife(count: string, unit: string): number | undefined {
@@ -192,6 +204,7 @@ export function readAssetLines(lines: ClassifiedLine[], book: Book, settings: En
         case "life": {
           const months = part.values.length === 2 ? readLife(part.values[0]!.text, part.values[1]!.text) : undefined;
           if (months === undefined) flag("unreadable-line", "Write the life as a number of years or months, e.g. life 5 years or life 18 months", span);
+          else if (months > MAX_ASSET_LIFE) flag("unreadable-line", "An asset's life can be 100 years at most", valueSpan);
           else life = months;
           break;
         }
@@ -267,6 +280,8 @@ export function readAssetLines(lines: ClassifiedLine[], book: Book, settings: En
         flag("invalid-date", "This book has no period, so say which month the units were used in: used 2,400 in Jan 2026", u.span);
       } else if (month < firstMonth) {
         flag("invalid-date", `The asset is in service from ${from}, so it can't have units used before then`, u.span);
+      } else if (monthsBetween(firstMonth, month) >= MAX_ASSET_LIFE) {
+        flag("invalid-date", "Units can be used up to 100 years after the asset is placed in service", u.span);
       } else byMonth.set(month, (byMonth.get(month) ?? 0) + u.units);
     }
     if (!ok) continue;

@@ -77,6 +77,30 @@ describe("reading asset lines", () => {
     }
   });
 
+  it("takes a life of up to 100 years, and units used up to 100 years after the asset is placed in service", () => {
+    expect(one('asset "Hall" account Buildings cost 1,000,000 life 100 years from 2026-01-01').asset?.life).toBe(1_200);
+    expect(one('asset "Hall" account Buildings cost 1,000,000 life 1200 months from 2026-01-01').asset?.life).toBe(1_200);
+    expect(one('asset "Hall" account Buildings cost 1,000,000 life 1201 months from 2026-01-01').codes).toEqual(["unreadable-line"]);
+    const long = one('asset "Hall" account Buildings cost 1,000,000 life 100.5 years from 2026-01-01');
+    expect(long.asset).toBeUndefined();
+    expect(long.result.diagnostics).toMatchObject([{ code: "unreadable-line", message: "An asset's life can be 100 years at most" }]);
+    expect(one('asset "Hall" account Buildings cost 1,000,000 life 10000 years method double-declining from 2026-01-01').codes).toEqual(["unreadable-line"]);
+    expect(one('asset "L" account Equipment cost 100 units 10 from 2026-01-01 used 3 in Dec 2125').asset?.usage).toEqual([{ month: "2125-12", units: 3 }]);
+    const late = one('asset "L" account Equipment cost 100 units 10 from 2026-01-01 used 3 in Jan 2126');
+    expect(late.asset).toBeUndefined();
+    expect(late.result.diagnostics).toMatchObject([{ code: "invalid-date", message: "Units can be used up to 100 years after the asset is placed in service" }]);
+  });
+
+  it("draws a 100-year schedule quickly, monthly or yearly, by every method", () => {
+    const book = read('asset "S" account Buildings cost 1,000,000 salvage 1,000 life 100 years from 2026-04-01\nasset "D" account Buildings cost 1,000,000 life 100 years method double-declining from 2026-04-01\n').book;
+    const started = performance.now();
+    for (const id of ["s", "d"]) {
+      expect(depreciationSchedule(book, id)!.rows).toHaveLength(1_200);
+      expect(depreciationSchedule(book, id, { grain: "year" })!.rows).toHaveLength(101);
+    }
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it("keeps an asset whose account isn't in the chart, and flags the account", () => {
     const { asset, result } = one('asset "A" account Spaceships cost 100 life 5 years from 2026-01-01');
     expect(asset?.account).toBe("Spaceships");

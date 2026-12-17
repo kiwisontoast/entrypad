@@ -1,4 +1,4 @@
-import { contraAccount, defaultSettings, depreciationSchedule, footColumn, formatLife } from "@entrypad/core";
+import { contraAccount, defaultSettings, depreciationSchedule, footColumn, formatLife, MAX_ASSET_LIFE } from "@entrypad/core";
 import type { Asset, Book, Diagnostic, EntrypadSettings, ScheduleGrain, ScheduleRow } from "@entrypad/core";
 import { DraggableRenderer, renderStateReadOnly, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "dragology";
@@ -102,7 +102,8 @@ const handleStep = (asset: Asset, handle: "cost" | "salvage", decimals: 0 | 2) =
 export function nudgeAsset(asset: Asset, handle: Handle, steps: number, decimals: 0 | 2 = 2): Asset {
   if (handle === "life") {
     const unit = lifeUnit(asset);
-    return { ...asset, life: Math.max(unit, (asset.life ?? unit) + steps * unit) };
+    // No longer than an asset line can say (100 years), or the line would be flagged and the asset dropped.
+    return { ...asset, life: Math.max(unit, Math.min(Math.floor(MAX_ASSET_LIFE / unit) * unit, (asset.life ?? unit) + steps * unit)) };
   }
   const step = handleStep(asset, handle, decimals);
   if (handle === "cost") return { ...asset, cost: Math.max(asset.salvage, step, asset.cost + steps * step) };
@@ -212,7 +213,8 @@ function dragHandle(d: DragSpecBuilder<SState>, state: SState, asset: Asset, han
       if (handle === "life") {
         const unit = lifeUnit(asset);
         const months = (asset.life ?? unit) + (x - origin.x) / perMonth;
-        const life = Math.max(unit, Math.min(Math.floor(axis.months / unit) * unit, Math.round(months / unit) * unit));
+        const longest = Math.min(axis.months, MAX_ASSET_LIFE);
+        const life = Math.max(unit, Math.min(Math.floor(longest / unit) * unit, Math.round(months / unit) * unit));
         next = { ...asset, life };
         key = life;
       } else {

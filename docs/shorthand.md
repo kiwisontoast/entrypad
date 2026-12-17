@@ -226,10 +226,10 @@ This records a depreciable asset, so that Entrypad can work out its depreciation
 | `account <Account>` | The asset account it is carried in, e.g. Equipment. Required. |
 | `cost <amount>` | Its cost. Required. |
 | `salvage <amount>` | Its estimated salvage value. Optional; 0 if left out. |
-| `life <n> years` or `life <n> months` | Its useful life. Required for straight-line and double-declining. A fraction such as `2.5 years` is accepted when it comes to a whole number of months. |
+| `life <n> years` or `life <n> months` | Its useful life. Required for straight-line and double-declining. A fraction such as `2.5 years` is accepted when it comes to a whole number of months. It can be 100 years (1,200 months) at most. |
 | `method <method>` | `straight-line`, `double-declining` or `units`. Optional: the method is straight-line unless `units` is given. |
 | `units <n>` | Units of production: the total units the asset is expected to produce (miles, machine hours, items). Giving it selects the `units` method. |
-| `used <n> in <month>` | Units of production: the units used in one month, with the month written `Jan 2026` or `2026-01`. Repeat it for each month. Without `in <month>`, the units count for the last month of the book's period. |
+| `used <n> in <month>` | Units of production: the units used in one month, with the month written `Jan 2026` or `2026-01`. Repeat it for each month. Without `in <month>`, the units count for the last month of the book's period. The month can be up to 100 years after the asset is placed in service. |
 | `from <date>` | The date it was placed in service, a complete date with a year. Required. |
 
 An account name runs up to the next part. Put it in double quotes if it contains one of the words `account`, `cost`, `salvage`, `life`, `method`, `units`, `used` or `from`. The account must be an asset account and not a contra account.

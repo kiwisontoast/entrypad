@@ -89,7 +89,7 @@ export { accountGroups, defaultGroups, effectiveGroup, groupLabels, groupsFor, i
 export type { AccountGroup } from "./groups.js";
 export { contraAccount, depreciationMismatch, depreciationSchedule, depreciationSchedules } from "./schedules.js";
 export type { DepreciationSchedule, ScheduleGrain, ScheduleOptions, ScheduleRow } from "./schedules.js";
-export { assetKeywords, depreciationMethods } from "./parse/asset.js";
+export { assetKeywords, depreciationMethods, MAX_ASSET_LIFE } from "./parse/asset.js";
 export type { AccountBalance, Posting } from "./balances.js";
 export { formatCents, toCents } from "./money.js";
 export { footColumn, footTree, roundToUnit } from "./footing.js";

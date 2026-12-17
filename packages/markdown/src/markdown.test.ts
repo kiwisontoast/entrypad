@@ -5,6 +5,8 @@ import remarkHtml from "remark-html";
 import remarkRehype from "remark-rehype";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
+import { parse } from "@entrypad/core";
+import { nudgeAsset } from "@entrypad/react";
 import { describe, expect, it } from "vitest";
 import { markdownItEntrypad, rehypeEntrypad, remarkEntrypad } from "./plugins.js";
 import { renderBlock } from "./render.js";
@@ -193,6 +195,28 @@ show statement-flow
   it("still draws a book with mistakes in it", () => {
     const html = renderBlock("Jan 1  Owner invests\n  Cash  10,000\n      Common Stock  9,000\n");
     expect(drawn(html)).toContain("10,000");
+  });
+
+  it("draws a schedule quickly whatever life an asset line asks for, a 100-year one included", () => {
+    const asset = (life: string, method = "straight-line") =>
+      `asset "Hall" account Buildings cost 1,000,000 life ${life} method ${method} from 2026-01-01\nshow schedule\n`;
+    const started = performance.now();
+    // Beyond 100 years the line is flagged and left out, so there is no schedule to draw.
+    for (const life of ["10000 years", "1000000 years"]) {
+      expect(renderBlock(asset(life)).length).toBeLessThan(20_000);
+      expect(renderBlock(asset(life, "double-declining")).length).toBeLessThan(20_000);
+    }
+    const longest = renderBlock(asset("100 years"));
+    expect(drawn(longest)).toContain("Hall");
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
+  it("lets the schedule's life handle go no further than an asset line can say", () => {
+    const asset = parse('asset "Hall" account Buildings cost 1,000,000 life 99 years from 2026-01-01\n').book.assets![0]!;
+    expect(nudgeAsset(asset, "life", 1).life).toBe(1_200);
+    expect(nudgeAsset(asset, "life", 5).life).toBe(1_200);
+    const months = parse('asset "Hall" account Buildings cost 1,000,000 life 1199 months from 2026-01-01\n').book.assets![0]!;
+    expect(nudgeAsset(months, "life", 3).life).toBe(1_200);
   });
 });
 
