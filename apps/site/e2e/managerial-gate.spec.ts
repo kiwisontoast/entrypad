@@ -72,8 +72,11 @@ const units = (n: number) => n.toLocaleString("en-US");
 
 async function open(page: Page, path: string, names: string[]): Promise<void> {
   await page.goto(path);
-  await page.locator(".cm-content").waitFor();
+  // Attached rather than visible: on a touch screen the text waits in its own tab.
+  await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);
+  // A phone shows one pane at a time: the visuals have a tab of their own.
+  if (await page.locator("#tab-visuals").count()) await page.locator("#tab-visuals").click();
   for (const name of names) await expect(section(page, name).locator("svg").first()).toBeVisible();
 }
 
