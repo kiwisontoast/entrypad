@@ -837,8 +837,9 @@ export function MasterBudget(props: MasterBudgetProps) {
   const onRender = useRef(props.onRenderState);
   onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, onRender, props.targetSize, parts),
-    [maxWidth, name, s, findings, theme, staticPartsAsComponents, editable, props.targetSize, parts],
+    // A static drawing draws its tables in line, so staticSvg can take the schedule headings' button roles out of the image too.
+    () => makeDraggable(maxWidth, name, s, findings, theme, staticPartsAsComponents && !props.staticRender, editable, onRender, props.targetSize, parts),
+    [maxWidth, name, s, findings, theme, staticPartsAsComponents, props.staticRender, editable, props.targetSize, parts],
   );
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const dropped = useLatest((next: MBState) => {

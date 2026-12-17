@@ -39,7 +39,16 @@ export interface StaticProps {
   staticRender?: boolean;
 }
 
-/** Strips the drag engine's own props from a drawn tree, so React renders it as plain SVG. */
+/** Roles that make an element a control, and the states that only a control has. */
+const CONTROL_ROLES = new Set(["button", "slider", "spinbutton", "checkbox", "switch", "tab", "link"]);
+const CONTROL_STATES = new Set(["aria-expanded", "aria-pressed", "aria-checked", "aria-selected", "aria-disabled", "aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext"]);
+
+/**
+ * Strips the drag engine's own props from a drawn tree, so React renders it
+ * as plain SVG. A static drawing is one image (`role="img"`), so nothing in
+ * it takes the focus or acts as a control (WCAG 4.1.2): a class row's or a
+ * schedule heading's button role, its Tab stop and its states go too.
+ */
 function plain(node: ReactNode): ReactNode {
   if (!isValidElement<Record<string, unknown>>(node)) return node;
   // Components (memoised static parts) draw themselves.
@@ -47,6 +56,7 @@ function plain(node: ReactNode): ReactNode {
   const props: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(node.props)) {
     if (k.startsWith("dragology") || k === "children" || typeof v === "function") continue;
+    if (k === "tabIndex" || CONTROL_STATES.has(k) || (k === "role" && CONTROL_ROLES.has(String(v)))) continue;
     props[k] = v;
   }
   return createElement(node.type, props, ...Children.toArray(node.props.children as ReactNode).map(plain));

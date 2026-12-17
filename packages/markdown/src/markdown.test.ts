@@ -110,6 +110,23 @@ show schedule
     expect(html).not.toMatch(/dragology/i);
   });
 
+  it("draws nothing that takes the focus or acts as a control, since a static figure is one image", () => {
+    const html = renderBlock(`Jan 2  Sell for cash
+  Cash                       500
+      Sales Revenue                    500
+
+Jan 5  Pay rent
+  Rent Expense               200
+      Cash                             200
+
+show cash-flow: direct
+`);
+    // The direct method's classes are drawn, closed, but not as buttons.
+    expect(html).toContain("data-entrypad-cash-class");
+    expect(html).toContain('role="img"');
+    expect(html).not.toMatch(/tabindex|role="(button|slider|spinbutton)"| aria-(expanded|pressed|valuetext)=/);
+  });
+
   it("foots the balance sheet's cash as one figure, so no other line moves beyond a rounding of its amount", () => {
     const texts = (html: string) => [...html.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim()).filter(Boolean);
     const after = (t: string[], label: string) => Number(t[t.indexOf(label) + 1]!.replace(/,/g, ""));

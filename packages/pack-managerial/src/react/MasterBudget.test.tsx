@@ -22,6 +22,9 @@ describe("MasterBudget, drawn statically", () => {
     }
     expect(html).toContain('data-entrypad-cell="cash.ending@3"');
     expect(html).not.toMatch(/dragology|data-entrypad-handle|role="slider"/);
+    // A schedule's heading opens it in a live visual; in a static one it is part of the image, not a button.
+    expect(html).toContain('data-entrypad-toggle="sales"');
+    expect(html).not.toMatch(/tabindex|role="button"| aria-expanded=/);
   });
 
   it("shows a closed schedule's key lines only, and every line once it is open", () => {
