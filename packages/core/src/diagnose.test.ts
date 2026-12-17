@@ -321,7 +321,7 @@ describe("fixes in the editor", () => {
     for (const d of findings) {
       const fixed = d.fixes![0]!.apply(book);
       const entry = fixed.entries.find((e) => e.id === d.target.entry)!;
-      out = editEntry(out, entry.id, entry);
+      out = editEntry(out, entry.id, entry, undefined, { today });
     }
     // Each fix rewrites only the line it fixes.
     expect(out).toBe("# My notes\nJan 15 Bill a client\n  Accounts Receivable 3,000\n      Service Revenue 3,000\n\nJan 16 y\n  Cash 1\n    Common Stock 1\n");

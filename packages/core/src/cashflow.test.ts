@@ -948,7 +948,7 @@ describe("inferred-cash-section", () => {
     const fixed = d.fixes![0]!.apply(b);
     expect(fixed.entries[0]!.tags).toEqual(["investing"]);
     expect(b.entries[0]!.tags).toBeUndefined();
-    const out = applyChanges(src, bookChanges(src, b, fixed));
+    const out = applyChanges(src, bookChanges(src, b, fixed, undefined, { today }));
     // Only the tag is written; the one-line entry stays on one line.
     expect(out.split("\n")[0]).toBe("Jan 2 Buy a van [investing]: Equipment 12,000 / Cash 12,000");
     expect(hints(read(out)).map((h) => h.target.entry)).toEqual(["e3"]);

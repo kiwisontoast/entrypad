@@ -310,7 +310,7 @@ describe("bookChanges", () => {
   it("rewrites only the entries a change touched", () => {
     const before = read(text).book;
     const after = { ...before, entries: before.entries.map((e) => (e.id === "e2" ? { ...e, lines: e.lines.map((l, i) => (i === 0 ? { ...l, account: "supplies-expense" } : l)) } : e)) };
-    const changes = bookChanges(text, before, after);
+    const changes = bookChanges(text, before, after, undefined, { today });
     expect(changes).toHaveLength(1);
     const out = applyChanges(text, changes);
     expect(out.startsWith("# notes\nJan 1 a\n  Cash 100\n    Common Stock 100\n\nJan 2 b\n")).toBe(true);
@@ -328,7 +328,7 @@ describe("bookChanges", () => {
     const before = read(text).book;
     const added: Entry = { id: "new", date: "2026-01-03", memo: "c", lines: [{ account: "cash", side: "dr", amount: 1 }, { account: "common-stock", side: "cr", amount: 1 }] };
     const after = { ...before, entries: [before.entries[1]!, added] };
-    const out = applyChanges(text, bookChanges(text, before, after));
+    const out = applyChanges(text, bookChanges(text, before, after, undefined, { today }));
     expect(read(out).book.entries.map((e) => e.memo)).toEqual(["b", "c"]);
     expect(out.startsWith("# notes\nJan 2 b\n")).toBe(true);
   });
@@ -364,12 +364,12 @@ Jan 9 Pay rent: Rent Expense 1200 / Cash 1200
   it("rewrites only the part of the header that changed", () => {
     const src = "Jan 3   Buy oven, finally  [investing]\n  Equipment 8,000\n        Cash 8,000\n";
     const e1 = read(src).book.entries[0]!;
-    expect(editEntry(src, "e1", e1).split("\n")[0]).toBe("Jan 3   Buy oven, finally  [investing]");
-    expect(editEntry(src, "e1", { ...e1, memo: "Buy oven" }).split("\n")[0]).toBe("Jan 3   Buy oven  [investing]");
+    expect(editEntry(src, "e1", e1, undefined, { today }).split("\n")[0]).toBe("Jan 3   Buy oven, finally  [investing]");
+    expect(editEntry(src, "e1", { ...e1, memo: "Buy oven" }, undefined, { today }).split("\n")[0]).toBe("Jan 3   Buy oven  [investing]");
     expect(editEntry(src, "e1", { ...e1, date: "2026-01-04" }, undefined, { today }).split("\n")[0]).toBe("Jan 4, 2026   Buy oven, finally  [investing]");
     const oneLine = "Jan 9 Pay rent: Rent Expense 1200 / Cash 1200\n";
     const e = read(oneLine).book.entries[0]!;
-    expect(read(editEntry(oneLine, "e1", e)).book.entries[0]!.lines).toHaveLength(2);
+    expect(read(editEntry(oneLine, "e1", e, undefined, { today })).book.entries[0]!.lines).toHaveLength(2);
   });
 
   it("returns a single change to the memo when only the memo changes", () => {

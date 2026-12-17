@@ -453,7 +453,7 @@ describe("contract-mismatch", () => {
   });
 
   it("compares nothing before the contract starts, and nothing in an account another contract uses", () => {
-    expect(hints(`Feb 27 Open the yard\n  Cash 10\n    Common Stock\n\n${BOAT}`)).toEqual([]);
+    expect(hints(`Feb 27, 2026 Open the yard\n  Cash 10\n    Common Stock\n\n${BOAT}`)).toEqual([]);
     const two = `${harbor("")}\ncontract "Second boat" price 1,000 from 2026-03-01\nobligation "Boat" ssp 1,000 at 2026-03-01\nbill 1,000 on 2026-03-01\n`;
     expect(hints(two)).toEqual([]);
   });
