@@ -218,6 +218,8 @@ type Nature = CashFlowNature;
 
 const INTEREST = /\binterest\b/i;
 const INTEREST_OR_DIVIDENDS = /\b(interest|dividends?)\b/i;
+/** Revenue from lessees and licensees, whom US GAAP counts among customers. */
+const RENT_OR_LICENCE = /\b(rents?|rental|leases?|leasing|licen[cs]es?|licensing|royalt(y|ies))\b/i;
 const INCOME_TAX = /\bincome[ -]?tax(es)?\b/i;
 const TAX = /\btax(es)?\b/i;
 const EMPLOYEES = /\b(wages?|salar(y|ies)|payroll|employees?|compensation|withholdings?)\b/i;
@@ -229,7 +231,8 @@ const TO_CUSTOMERS = /\b(unearned|deferred revenues?|customers?|contract liabili
 /**
  * An account's nature from its role, its statement group and its name (or,
  * for a contra account, its name and its base's). Revenue is from customers,
- * apart from interest and dividends and other revenue; expenses are paid to
+ * apart from interest and dividends and other revenue, though rent, lease,
+ * licence and royalty income is from customers wherever it is; expenses are paid to
  * suppliers, apart from interest, wages and salaries, income taxes, other
  * taxes and other expenses. Receivables and customers' deposits are
  * customers', payables and prepaid amounts suppliers', unless named for
@@ -241,7 +244,7 @@ function natureOf(account: Account, role: Role, group: AccountGroup | undefined,
     if (gainOrLoss) return "other";
     if (account.type === "revenue") {
       if (INTEREST_OR_DIVIDENDS.test(name)) return "interest-and-dividends";
-      return group === "revenue" ? "customers" : "other";
+      return group === "revenue" || RENT_OR_LICENCE.test(name) ? "customers" : "other";
     }
     if (INTEREST.test(name)) return "interest-and-dividends";
     if (EMPLOYEES.test(name)) return "employees";

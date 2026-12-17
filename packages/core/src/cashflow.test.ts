@@ -277,6 +277,25 @@ Mar 30 Cash sales with their cost, from customers: Cash 1,500, Cost of Goods Sol
     expect(lines(cashFlow(loose, "direct"))).toEqual([["other-receipts", 250_00, [["e1", 250_00]]]]);
   });
 
+  it("counts rent, lease and licence income as cash received from customers, in whichever revenue group", () => {
+    const income = read(`account "Rent Revenue" revenue group other-revenue
+account "License Fees Earned" revenue group other-revenue
+account "Miscellaneous Revenue" revenue group other-revenue
+open Cash 1,000
+open Common Stock 1,000
+
+Mar 1 Rent from the tenant upstairs: Cash 900 / Rent Revenue 900
+
+Mar 2 A licensee's fee: Cash 300 / License Fees Earned 300
+
+Mar 3 Scrap sold: Cash 40 / Miscellaneous Revenue 40
+`);
+    expect(lines(cashFlow(income, "direct"))).toEqual([
+      ["customers", 1_200_00, [["e1", 900_00], ["e2", 300_00]]],
+      ["other-receipts", 40_00, [["e3", 40_00]]],
+    ]);
+  });
+
   it("gives the reconciliation of net income to net cash from operating activities with it", () => {
     const direct = cashFlow(classes, "direct");
     expect(direct.reconciliation).toBe(cashFlow(classes, "indirect").operating);

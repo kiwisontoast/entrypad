@@ -375,9 +375,9 @@ The direct method lists the investing and financing cash entry by entry, with a 
 
 | Class | Its cash comes from or goes to |
 | --- | --- |
-| Cash received from customers | Revenue in the `revenue` group; receivables, unbilled work and contract assets; unearned or deferred revenue, contract liabilities and customer deposits |
+| Cash received from customers | Revenue in the `revenue` group, and revenue named for rent, leases, licences or royalties in any group, since US GAAP counts lessees and licensees among customers; receivables, unbilled work and contract assets; unearned or deferred revenue, contract liabilities and customer deposits |
 | Interest and dividends received | Revenue, or a current asset, named for interest or dividends |
-| Other operating cash received | Revenue in the `other-revenue` group, a gain, and any other account |
+| Other operating cash received | Other revenue in the `other-revenue` group, a gain, and any other account |
 | Cash paid to suppliers and employees | Expenses in the `cost-of-sales` and `operating-expenses` groups; inventory, supplies, prepaid amounts and other current assets; payables and other current liabilities |
 | Interest paid | An expense or current account named for interest, and the amortisation of a discount or premium on debt that goes with the interest in its entry |
 | Income taxes paid | Expenses in the `income-taxes` group, and accounts named for income taxes |
