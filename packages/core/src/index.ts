@@ -21,6 +21,7 @@ export type {
   BlockReader,
   CashFlowAdjustmentGroup,
   CashFlowClassGroup,
+  CashFlowLine,
   CashFlowNature,
   DirectiveReader,
   KeywordReader,

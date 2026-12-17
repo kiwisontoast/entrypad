@@ -1,6 +1,6 @@
 import type { AccountGroup } from "./groups.js";
 import { packsVersion, registeredPacks } from "./packs.js";
-import type { CashFlowNature } from "./packs.js";
+import type { CashFlowLine, CashFlowNature } from "./packs.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -97,11 +97,12 @@ export interface CashFlowItem extends CashShare {
   /** True when the entry's cash is split between sections, so the entry has an item in each. */
   split?: boolean;
   /**
-   * For operating cash, the class it is in. An entry whose operating cash
-   * was for more than one class, such as wages and the interest on a loan
-   * paid together, has an item in each.
+   * For operating cash, the class it is in: one of `operatingCashClasses`,
+   * or the id of a pack's own line (`Pack.cashFlowClasses`). An entry whose
+   * operating cash was for more than one class, such as wages and the
+   * interest on a loan paid together, has an item in each.
    */
-  class?: OperatingCashClass;
+  class?: string;
 }
 
 export interface CashActivity {
@@ -111,7 +112,10 @@ export interface CashActivity {
 
 /** One class of operating cash on the direct method's statement, with the entries' cash in it. */
 export interface CashClass {
-  class: OperatingCashClass;
+  /** One of `operatingCashClasses`, or the id of a pack's own line. */
+  class: string;
+  /** What the statement calls it: `operatingCashClassLabels`, or the pack line's label. */
+  label: string;
   /** Integer cents: positive for cash received, negative for cash paid. */
   total: number;
   /** The entries' cash in this class, in the book's order. */
@@ -120,7 +124,11 @@ export interface CashClass {
 
 /** The operating section by the direct method: the entries' cash, and the same cash by class. */
 export interface DirectOperating extends CashActivity {
-  /** The classes with cash in them, in statement order (`operatingCashClasses`). Their totals add up to `total`. */
+  /**
+   * The classes with cash in them, in statement order: `operatingCashClasses`,
+   * with any packs' own lines just before other operating cash paid. Their
+   * totals add up to `total`.
+   */
   classes: CashClass[];
 }
 
@@ -214,7 +222,7 @@ const DIVIDENDS = /\bdividends?\b/i;
  * direct method's statement: received from or paid to customers, interest
  * and dividends, income taxes, employees, suppliers, or anything else.
  */
-type Nature = CashFlowNature;
+type Nature = CashFlowNature | `line:${string}`;
 
 const INTEREST = /\binterest\b/i;
 const INTEREST_OR_DIVIDENDS = /\b(interest|dividends?)\b/i;
@@ -265,8 +273,9 @@ function natureOf(account: Account, role: Role, group: AccountGroup | undefined,
 }
 
 /** The class of an amount of operating cash of this nature: received when positive, paid when negative. */
-function classOf(nature: Nature, amount: number, separate: boolean): OperatingCashClass {
-  switch (nature) {
+function classOf(nature: Nature, amount: number, separate: boolean): string {
+  if (nature.startsWith("line:")) return nature.slice("line:".length);
+  switch (nature as CashFlowNature) {
     case "customers":
       return "customers";
     case "interest-and-dividends":
@@ -458,9 +467,18 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const info = accountInfo(book.chart);
   // What the registered packs say operating cash against their accounts is for (`Pack.cashFlowClasses`); the first to claim an account takes it.
   const claimed = new Map<string, Nature>();
+  const lines = new Map<string, CashFlowLine>();
   for (const group of registeredPacks().flatMap((p) => p.cashFlowClasses ?? [])) {
-    for (const id of group.accounts(book)) if (!claimed.has(id)) claimed.set(id, group.nature);
+    const line = group.line && !(operatingCashClasses as readonly string[]).includes(group.line.id) ? group.line : undefined;
+    // A line named like one of US GAAP's classes is ignored, and so is the rest of its group.
+    if (group.line && !line) continue;
+    if (line && !lines.has(line.id)) lines.set(line.id, line);
+    const nature: Nature | undefined = line ? `line:${line.id}` : group.nature;
+    if (nature) for (const id of group.accounts(book)) if (!claimed.has(id)) claimed.set(id, nature);
   }
+  // The statement's order: US GAAP's classes, with the packs' own lines just before other operating cash paid.
+  const order = [...operatingCashClasses.filter((c) => c !== "other-payments"), ...lines.keys(), "other-payments"];
+  const labelOf = (c: string) => lines.get(c)?.label ?? operatingCashClassLabels[c as OperatingCashClass];
   const natureFor = (i: AccountInfo): Nature => claimed.get(i.account.id) ?? i.nature;
   const activities: Record<CashFlowSection, CashFlowItem[]> = { operating: [], investing: [], financing: [] };
   const placed = new Map<string, CashSection>();
@@ -692,7 +710,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
       pieces.push(...chunks.map((c) => ({ ...c })));
     }
     if (unexplained && (forced === undefined || forced === "operating")) pieces.push({ nature: "other", left: unexplained, income: false });
-    const classes = new Map<OperatingCashClass, number>();
+    const classes = new Map<string, number>();
     const operatingCash = total(pieces.map((x) => ({ amount: x.left })));
     if (operatingCash !== 0) {
       const sign = Math.sign(operatingCash);
@@ -732,7 +750,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
       for (const share of shares) {
         const item = { ...ref, ...share, inferred: !tag, ...(shares.length > 1 && { split: true }) };
         if (share.section !== "operating") activities[share.section].push(item);
-        else for (const c of operatingCashClasses) if (classes.has(c)) activities.operating.push({ ...item, amount: classes.get(c)!, class: c });
+        else for (const c of order) if (classes.has(c)) activities.operating.push({ ...item, amount: classes.get(c)!, class: c });
       }
     }
 
@@ -794,9 +812,9 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const activity = (section: CashFlowSection): CashActivity => ({ items: activities[section], total: total(activities[section]) });
   const operating: DirectOperating = {
     ...activity("operating"),
-    classes: operatingCashClasses.flatMap((c) => {
+    classes: order.flatMap((c) => {
       const items = activities.operating.filter((i) => i.class === c);
-      return items.length ? [{ class: c, total: total(items), items }] : [];
+      return items.length ? [{ class: c, label: labelOf(c), total: total(items), items }] : [];
     }),
   };
   const investing = activity("investing");

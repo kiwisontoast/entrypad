@@ -1,7 +1,8 @@
-import { cashFlow, cashFlowSections, defaultSettings, operatingCashClassLabels } from "@entrypad/core";
+import { cashFlow, cashFlowSections, defaultSettings } from "@entrypad/core";
 import type {
   Book,
   CashActivity,
+  CashClass,
   CashFlowItem,
   CashFlowMethod,
   CashFlowSection,
@@ -10,7 +11,6 @@ import type {
   EntryTag,
   FootNode,
   IndirectOperating,
-  OperatingCashClass,
 } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
 import type { Draggable, DragSpec, DragSpecBuilder, Svgx } from "dragology";
@@ -68,7 +68,7 @@ interface CState {
   /** The entry whose section picker is open. */
   picking: string | null;
   /** By the direct method, the classes of operating cash opened to show their entries. */
-  open: readonly OperatingCashClass[];
+  open: readonly string[];
   /** An entry moved into operating activities, whose class is open so its line stays in view. */
   reveal: string | null;
 }
@@ -150,7 +150,7 @@ interface Row {
   section?: CashFlowSection;
   inferred?: boolean;
   /** A class of operating cash, or the class an entry's line is listed under. */
-  classId?: OperatingCashClass;
+  classId?: string;
   /** For a class, whether it is open to show its entries. */
   expanded?: boolean;
   /** Its place in the indirect method's step-through. */
@@ -203,7 +203,7 @@ interface Options {
   /** With touch-sized targets, each entry's row is at least this high, and never under 24 (WCAG 2.5.8). */
   targetSize?: number | undefined;
   /** By the direct method, the classes open to show their entries. */
-  open: readonly OperatingCashClass[];
+  open: readonly string[];
   /** An entry whose class is open whatever `open` says. */
   reveal: string | null;
 }
@@ -355,16 +355,16 @@ function layout(book: Book, o: Options): CashFlowLayout {
     } else {
       const activity = flow[section] as CashActivity;
       if (!activity.items.length) add({ id: `cf-none-${section}`, style: "note", text: `No ${section} activities`, labelX: PAD + INDENT, ...(stepping && { dim: true }) });
-      const addItem = (item: CashFlowItem, under?: OperatingCashClass) => {
+      const addItem = (item: CashFlowItem, under?: CashClass) => {
         const id = ids(item);
         const indent = under ? INDENT : 0;
         add({
           id,
           style: "item",
           text: item.memo ?? "No memo",
-          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(id, item.amount)))}, ${under ? `${operatingCashClassLabels[under].toLowerCase()}, ` : ""}${section} activities${item.inferred ? " (inferred)" : ""}`,
+          title: `${shortDate(item.date) || "No date"}, ${item.memo ?? "no memo"}: cash ${item.amount < 0 ? "paid" : "received"} ${money$(Math.abs(fig(id, item.amount)))}, ${under ? `${under.label.toLowerCase()}, ` : ""}${section} activities${item.inferred ? " (inferred)" : ""}`,
           labelX: PAD + INDENT + indent + DATE_W,
-          ...(under && { dateX: PAD + INDENT + indent, classId: under }),
+          ...(under && { dateX: PAD + INDENT + indent, classId: under.class }),
           date: shortDate(item.date),
           amount: fig(id, item.amount),
           column: under ? "detail" : "inner",
@@ -377,7 +377,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
       if (flow.method === "direct" && section === "operating") {
         // The classes of operating cash, each opening to the entries in it.
         for (const c of flow.operating.classes) {
-          const label = operatingCashClassLabels[c.class];
+          const label = c.label;
           const amount = fig(classRowId(c.class), c.total);
           const expanded = o.open.includes(c.class) || (o.reveal !== null && c.items.some((i) => i.entryId === o.reveal));
           const entries = `${c.items.length} ${c.items.length === 1 ? "entry" : "entries"}`;
@@ -392,7 +392,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
             classId: c.class,
             ...(expanded && { expanded: true }),
           });
-          if (expanded) for (const item of c.items) addItem(item, c.class);
+          if (expanded) for (const item of c.items) addItem(item, c);
         }
       } else for (const item of activity.items) addItem(item);
       if (activity.items.length) {
@@ -461,11 +461,11 @@ function layout(book: Book, o: Options): CashFlowLayout {
  * whose operating cash is in more than one class (by the direct method) a
  * line in each of those, told apart by the class.
  */
-export const cashItemId = (entryId: string, section?: CashFlowSection, cashClass?: OperatingCashClass) =>
+export const cashItemId = (entryId: string, section?: CashFlowSection, cashClass?: string) =>
   `cf-item-${entryId}${section ? `-${section}` : ""}${cashClass ? `-${cashClass}` : ""}`;
 
 /** The id of a class of operating cash's line. */
-const classRowId = (c: OperatingCashClass) => `cf-class-${c}`;
+const classRowId = (c: string) => `cf-class-${c}`;
 
 type ItemIds = (item: CashFlowItem) => string;
 
@@ -775,7 +775,7 @@ export function CashFlow(props: CashFlowProps) {
   const picking = pick?.book === book ? pick.entryId : null;
   const setPicking = (entryId: string | null) => setPick(entryId === null ? null : { entryId, book });
   // By the direct method, the classes of operating cash opened to show their entries.
-  const [opened, setOpened] = useState<readonly OperatingCashClass[]>([]);
+  const [opened, setOpened] = useState<readonly string[]>([]);
   const [reveal, setReveal] = useState<string | null>(null);
   const findings = useFindings(book, props.diagnostics, showDiagnostics, drawnHere);
   const store = useHighlight();
@@ -824,7 +824,7 @@ export function CashFlow(props: CashFlowProps) {
     onBookChange?.(retag(book, id, section));
   };
   /** Opens or closes a class of operating cash. The focus stays on its line. */
-  const toggle = (c: OperatingCashClass) => {
+  const toggle = (c: string) => {
     const row = built.rows.find((r) => r.style === "class" && r.classId === c);
     if (!row) return;
     setPicking(null);
@@ -858,7 +858,7 @@ export function CashFlow(props: CashFlowProps) {
       const section = closestWith(e.target, "entrypad-section")?.getAttribute("data-entrypad-section");
       if (section) return choose(section as CashFlowSection);
       const cashClass = closestWith(e.target, "entrypad-cash-class")?.getAttribute("data-entrypad-cash-class");
-      if (cashClass) return toggle(cashClass as OperatingCashClass);
+      if (cashClass) return toggle(cashClass);
       const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
       if (item && editable) return open(item);
       if (picking) setPicking(null);
@@ -867,7 +867,7 @@ export function CashFlow(props: CashFlowProps) {
       const chip = closestWith(e.target, "entrypad-section");
       const item = closestWith(e.target, "entrypad-cash-item")?.getAttribute("data-entrypad-cash-item");
       const cashClass = closestWith(e.target, "entrypad-cash-class")?.getAttribute("data-entrypad-cash-class");
-      if (cashClass && isActivation(e)) toggle(cashClass as OperatingCashClass);
+      if (cashClass && isActivation(e)) toggle(cashClass);
       else if (chip) {
         const section = chip.getAttribute("data-entrypad-section") as CashFlowSection;
         if (isActivation(e)) choose(section);

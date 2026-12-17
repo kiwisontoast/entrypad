@@ -53,7 +53,12 @@ type Place =
   | "other-expense"
   | "income-tax";
 type Section = "operating" | "investing" | "financing";
-/** The classes of operating cash receipts and payments US GAAP asks the direct method to show at a minimum (ASC 230-10-45-25), with cash paid to suppliers and to employees told apart. */
+/**
+ * The classes of operating cash receipts and payments US GAAP asks the
+ * direct method to show at a minimum (ASC 230-10-45-25), with cash paid to
+ * suppliers and to employees told apart, and cash paid for operating leases
+ * as a further breakdown of other operating cash payments.
+ */
 type DirectClass =
   | "customers"
   | "interest-and-dividends-received"
@@ -62,6 +67,7 @@ type DirectClass =
   | "employees"
   | "interest-paid"
   | "income-taxes-paid"
+  | "operating-leases"
   | "other-payments";
 /** The order the statement lists them in, suppliers and employees together as one class. */
 const DIRECT_ORDER = [
@@ -71,6 +77,7 @@ const DIRECT_ORDER = [
   "suppliers-and-employees",
   "interest-paid",
   "income-taxes-paid",
+  "operating-leases",
   "other-payments",
 ] as const;
 
@@ -353,8 +360,8 @@ function build(): Built {
     memo: "Commence the workshop lease and pay January's rent",
     tags: ["operating"],
     activity: "operating",
-    // An operating lease's payments are operating activities (ASC 842-20-45-5(c)), in none of the classes ASC 230-10-45-25 names.
-    direct: "other-payments",
+    // An operating lease's payments are operating activities (ASC 842-20-45-5(c)), on a line of their own.
+    direct: "operating-leases",
     noncash: cents(workshop.liability),
     dr: [["Operating Lease Right-of-Use Asset", cents(workshop.rightOfUse)]],
     cr: [
@@ -378,7 +385,7 @@ function build(): Built {
     });
     // The payment at the end of the period is next month's rent, paid on the 1st.
     if (m < 12) {
-      add({ month: m + 1, day: 1, memo: `Pay ${monthName(m + 1)}'s workshop rent`, tags: ["operating"], activity: "operating", direct: "other-payments", dr: [["Operating Lease Liability", cents(row.payment)]], cr: [["Cash", cents(row.payment)]] });
+      add({ month: m + 1, day: 1, memo: `Pay ${monthName(m + 1)}'s workshop rent`, tags: ["operating"], activity: "operating", direct: "operating-leases", dr: [["Operating Lease Liability", cents(row.payment)]], cr: [["Cash", cents(row.payment)]] });
     }
   }
 

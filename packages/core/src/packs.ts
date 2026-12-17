@@ -187,8 +187,8 @@ export interface Pack {
    * method, where an account's name and group don't say: cash paid in
    * operating activities against a finance lease liability is interest, for
    * example. It decides the class of that cash, and of a balance on the
-   * accounts that a later entry pays or collects. The first group to claim
-   * an account takes it.
+   * accounts that a later entry pays or collects, or puts it on a line of
+   * the pack's own. The first group to claim an account takes it.
    */
   cashFlowClasses?: readonly CashFlowClassGroup[];
 }
@@ -209,11 +209,29 @@ export interface CashFlowAdjustmentGroup {
  */
 export type CashFlowNature = "customers" | "interest-and-dividends" | "income-taxes" | "employees" | "suppliers" | "other";
 
-/** Accounts whose operating cash a pack classes by the direct method (see `Pack.cashFlowClasses`). */
+/**
+ * Accounts whose operating cash a pack classes by the direct method (see
+ * `Pack.cashFlowClasses`): by its `nature`, into one of US GAAP's classes,
+ * or on a `line` of the pack's own. A group with a line ignores its nature.
+ */
 export interface CashFlowClassGroup {
-  nature: CashFlowNature;
+  nature?: CashFlowNature;
+  line?: CashFlowLine;
   /** The ids of the accounts, for a book. */
   accounts: (book: Book) => readonly string[];
+}
+
+/**
+ * A line of a pack's own in the direct method's operating section, such as
+ * "Cash paid for operating leases": a further breakdown of other operating
+ * cash, shown after the other payments and just before other operating cash
+ * paid. Lines from several packs keep the order the packs were registered in.
+ */
+export interface CashFlowLine {
+  /** Unique among the lines, and none of `operatingCashClasses`: a group whose line has one of their ids is ignored. */
+  id: string;
+  /** What the line is called, as a statement prints it. */
+  label: string;
 }
 
 /** Core's own directive keywords, which no pack can take. How each starts its line is in parse/classify.ts. */

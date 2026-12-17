@@ -21,8 +21,13 @@ export const leasePart: PackPart = {
   // An operating lease's single cost less the cash paid for it: one line rather than its asset, its liability and its cost.
   cashFlowAdjustments: [{ label: "Noncash lease expense", accounts: operatingLeaseAccounts }],
   // By the direct method, the interest paid on a finance lease liability is interest paid: ASC 842-20-45-5(b)
-  // classifies it "in accordance with the requirements relating to interest paid in Topic 230".
-  cashFlowClasses: [{ nature: "interest-and-dividends", accounts: financeLeaseLiabilities }],
+  // classifies it "in accordance with the requirements relating to interest paid in Topic 230". An operating
+  // lease's payments are operating activities (842-20-45-5(c)); they are shown on a line of their own, a
+  // further breakdown of other operating cash payments.
+  cashFlowClasses: [
+    { nature: "interest-and-dividends", accounts: financeLeaseLiabilities },
+    { line: { id: "operating-leases", label: "Cash paid for operating leases" }, accounts: operatingLeasePayments },
+  ],
   // What the next 12 months' payments repay, under current liabilities.
   balanceSheetParts: leaseBalanceSheetParts,
 };
@@ -39,6 +44,21 @@ function operatingLeaseAccounts(book: Book): string[] {
     .flatMap((l) => {
       const ids = leaseAccountIds(l, "operating");
       return [ids.asset, ids.liability, ids.expense];
+    });
+}
+
+/**
+ * The accounts an operating lease's payments go through: its liability, and
+ * its right-of-use asset, which a payment at commencement is part of. Short-term
+ * and variable payments, which touch neither, keep the class core gives them.
+ */
+function operatingLeasePayments(book: Book): string[] {
+  return leasesOf(book)
+    .filter(fitsLease)
+    .filter((l) => typeOf(l) === "operating")
+    .flatMap((l) => {
+      const ids = leaseAccountIds(l, "operating");
+      return [ids.liability, ids.asset];
     });
 }
 

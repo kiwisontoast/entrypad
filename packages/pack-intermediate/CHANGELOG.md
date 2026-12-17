@@ -3,6 +3,7 @@
 ## Unreleased
 
 - By the direct method, interest paid on a finance lease is interest paid (`Pack.cashFlowClasses`).
+- By the direct method, an operating lease's payments have a line of their own, "Cash paid for operating leases", just before other operating cash paid.
 
 ## 0.1.0
 

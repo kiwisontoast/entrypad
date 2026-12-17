@@ -157,7 +157,7 @@ The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80
 
 An operating lease's payments are operating cash flows. By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
 
-By the direct method, interest paid on a finance lease is interest paid, since ASC 842-20-45-5(b) classifies it under Topic 230's requirements for interest paid. The pack names each finance lease's liability for this, so a payment tagged `operating` against the liability is counted there, and the principal stays under financing activities. An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)) that fit none of the classes ASC 230-10-45-25 names, so they are other operating cash paid.
+By the direct method, interest paid on a finance lease is interest paid, since ASC 842-20-45-5(b) classifies it under Topic 230's requirements for interest paid. The pack names each finance lease's liability for this, so a payment tagged `operating` against the liability is counted there, and the principal stays under financing activities. An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)). They have a line of their own, "Cash paid for operating leases", just before other operating cash paid: a further breakdown of other operating cash payments, which ASC 230-10-45-25 encourages. The line takes the cash paid against an operating lease's liability or its right-of-use asset, so a payment at commencement is on it too. Short-term and variable payments touch neither account and keep the class core gives them.
 
 ### Short-term leases
 

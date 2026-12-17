@@ -7,7 +7,7 @@
 - By the direct method, `cashFlow` groups operating cash into the classes of receipts and payments US GAAP asks for (ASC 230-10-45-25): `DirectOperating.classes`, each a `CashClass` with its total and the entries in it, in the order of `operatingCashClasses` and with the labels in `operatingCashClassLabels`. Each operating `CashFlowItem` names its `class`.
 - `DirectCashFlow.reconciliation`: the reconciliation of net income to net cash from operating activities that goes with the direct method, the indirect method's operating section.
 - Settings `cashFlow.suppliersAndEmployees` (`combined` or `separate`) and `cashFlow.reconciliation`.
-- `Pack.cashFlowClasses` (with `CashFlowClassGroup` and `CashFlowNature`): a pack can say what the operating cash against its accounts is for, by the direct method, when their names don't.
+- `Pack.cashFlowClasses` (with `CashFlowClassGroup`, `CashFlowNature` and `CashFlowLine`): a pack can say what the operating cash against its accounts is for, by the direct method, when their names don't, or give that cash a line of its own just before other operating cash paid. Each `CashClass` has a `label`, and its `class` can be a pack line's id.
 
 ### Breaking changes
 

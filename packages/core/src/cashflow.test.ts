@@ -931,6 +931,54 @@ Apr 1 Pay down the lease   [financing]: Finance Lease Liability 300 / Cash 300
     registerPack(other);
     expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e2"]]]);
   });
+
+  const rent = read(`account "Shop Lease Liability" liability group long-term-liabilities
+account "Shop Right of Use" asset group other-assets
+account "Fines Expense" expense group other-expenses
+open Cash 20,000
+open Common Stock 20,000
+
+Jan 1 Shop lease commences, first month paid   [operating]
+  Shop Right of Use       10,000
+      Shop Lease Liability          9,000
+      Cash                          1,000
+
+Jan 9 A parking fine: Fines Expense 50 / Cash 50
+
+Jan 12 Wages: Wages Expense 2,000 / Cash 2,000
+
+Feb 1 Pay the shop's rent   [operating]: Shop Lease Liability 1,000 / Cash 1,000
+`);
+  const shop: Pack = { id: "shop-line", cashFlowClasses: [{ line: { id: "shop-leases", label: "Cash paid for shop leases" }, accounts: () => ["shop-lease-liability", "shop-right-of-use"] }] };
+  const clash: Pack = { id: "clash-line", cashFlowClasses: [{ line: { id: "customers", label: "Clashing" }, nature: "suppliers", accounts: () => ["fines-expense"] }] };
+  afterEach(() => {
+    unregisterPack(shop.id);
+    unregisterPack(clash.id);
+  });
+
+  it("puts cash against a pack's accounts on a line of its own, just before other operating cash paid", () => {
+    expect(byClass(rent)).toEqual([
+      ["suppliers-and-employees", -2_000_00, ["e3"]],
+      ["other-payments", -2_050_00, ["e1", "e2", "e4"]],
+    ]);
+    registerPack(shop);
+    const flow = cashFlow(rent, "direct");
+    expect(flow.operating.classes.map((c) => [c.class, c.label, c.total, c.items.map((i) => i.entryId)])).toEqual([
+      ["suppliers-and-employees", "Cash paid to suppliers and employees", -2_000_00, ["e3"]],
+      // The first month paid at commencement, and the rent paid against the liability.
+      ["shop-leases", "Cash paid for shop leases", -2_000_00, ["e1", "e4"]],
+      ["other-payments", "Other operating cash paid", -50_00, ["e2"]],
+    ]);
+    expect(flow.operating.total).toBe(cashFlow(rent, "indirect").operating.total);
+  });
+
+  it("ignores a line named like one of US GAAP's classes, and the nature that goes with it", () => {
+    registerPack(clash);
+    expect(byClass(rent)).toEqual([
+      ["suppliers-and-employees", -2_000_00, ["e3"]],
+      ["other-payments", -2_050_00, ["e1", "e2", "e4"]],
+    ]);
+  });
 });
 
 describe("noncash adjustments a pack names", () => {

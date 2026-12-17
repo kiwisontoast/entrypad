@@ -751,6 +751,34 @@ describe("the direct cash flow statement", () => {
     expect(group.accounts(read(`${CAR}\n`).book)).toEqual([]);
   });
 
+  it("names each operating lease's liability and right-of-use asset for a line of its own, and no finance lease's", () => {
+    const group = intermediatePack.cashFlowClasses!.find((g) => g.line)!;
+    expect(group.line).toEqual({ id: "operating-leases", label: "Cash paid for operating leases" });
+    expect(group.accounts(read(`${VAN}\n${CAR}\n`).book)).toEqual(["operating-lease-liability", "operating-lease-right-of-use-asset"]);
+    expect(group.accounts(read(`${VAN}\n`).book)).toEqual([]);
+  });
+
+  it("shows an operating lease's payments on their line, before other operating cash paid, and leaves a short-term lease's cost where core puts it", () => {
+    const book = read(`${CAR}
+open Cash 20,000
+open Common Stock 20,000
+
+2026-01-01 Company car lease commences, first month paid   [operating]
+  Operating Lease Right-of-Use Asset  16,517.69
+    Operating Lease Liability         16,017.69
+    Cash                                 500
+
+2026-02-01 Pay the car's rent   [operating]: Operating Lease Liability 500 / Cash 500
+
+2026-02-03 Hire a van for a week: Operating Lease Cost 300 / Cash 300
+`).book;
+    const cf = cashFlow(book, "direct");
+    expect(cf.operating.classes.map((c) => [c.class, c.label, c.total, c.items.length])).toEqual([
+      ["suppliers-and-employees", "Cash paid to suppliers and employees", -300_00, 1],
+      ["operating-leases", "Cash paid for operating leases", -1_000_00, 2],
+    ]);
+  });
+
   it("puts the interest paid on a finance lease under interest paid, and its principal under financing activities", () => {
     const book = read(`account "Finance Lease Liability" liability group long-term-liabilities
 ${VAN}
