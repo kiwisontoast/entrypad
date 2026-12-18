@@ -153,6 +153,47 @@ test.describe("embed", () => {
     await expect(page.locator("h1")).toHaveText("No book to show");
   });
 
+  test("shows the statement of cash flows by the method the editor shows", async ({ page, context }) => {
+    await allowClipboard(context);
+    // The bakery with one show line, for the cash flow statement, naming no method.
+    const book = `${bakery.replace(/^show .*\n?/gm, "")}\nshow cash-flow\n`;
+    const classes = (p: Page) => p.locator("[data-entrypad-cash-class]");
+    const linkFor = async (setup: () => Promise<void>) => {
+      await openEditor(page);
+      await page.evaluate((t) => window.__editor.setText(t), book);
+      await setup();
+      return copied(page, "#copy-embed");
+    };
+
+    // The reader's setting says direct: the link says so too, and the embed draws the direct method's classes.
+    await page.goto("/editor/");
+    await page.evaluate(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ display: { cashFlowMethod: "direct" } })));
+    const bySetting = await linkFor(async () => expect(page.locator("#cash-flow [data-entrypad-cash-class]").first()).toBeAttached());
+    expect(new URL(bySetting).searchParams.get("method")).toBe("direct");
+    await openEmbed(page, bySetting);
+    await expect(classes(page).first()).toBeAttached();
+    await page.evaluate(() => localStorage.clear());
+
+    // The statement's own switch, with the default setting: the same.
+    const bySwitch = await linkFor(() => page.locator("#cash-flow [data-entrypad-method=direct]").click());
+    expect(new URL(bySwitch).searchParams.get("method")).toBe("direct");
+    await openEmbed(page, bySwitch);
+    await expect(classes(page).first()).toBeAttached();
+
+    // Shown by the indirect method, as the embed draws it anyway: the link names no method, as before.
+    const indirect = await linkFor(async () => expect(page.locator("#cash-flow svg").first()).toBeAttached());
+    expect(new URL(indirect).searchParams.has("method")).toBe(false);
+    await openEmbed(page, indirect);
+    await expect(page.locator("svg").first()).toBeVisible();
+    await expect(classes(page)).toHaveCount(0);
+    // A link from before the method was carried still opens, drawn as the book says.
+    const old = new URL(bySwitch);
+    old.searchParams.delete("method");
+    await openEmbed(page, old.href);
+    await expect(page.locator("svg").first()).toBeVisible();
+    await expect(classes(page)).toHaveCount(0);
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 

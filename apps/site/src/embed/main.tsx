@@ -34,8 +34,9 @@ registerPack(managerialPack);
  * equation, entry-cards, trial-balance, statement-flow, cash-flow, schedule
  * or a pack visual's show name (npv, lease, cvp); without it, the book's first show
  * line that names one of them, else t-accounts. `at=n` starts after n
- * entries. A pack visual draws what the file's first show line for it
- * picks.
+ * entries. `method=direct` (or indirect) draws the statement of cash flows
+ * by that method, over what the book's show lines say. A pack visual draws
+ * what the file's first show line for it picks.
  */
 
 type CoreVisual = "t-accounts" | "equation" | "entry-cards" | "trial-balance" | "statement-flow" | "cash-flow" | "schedule";
@@ -153,7 +154,9 @@ function Player({ initial }: { initial: Book }) {
   const accounts = namedAccounts(book);
   const tbAccounts = namedAccounts(book, "trial-balance");
   const methods = parsed?.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase())) ?? [];
-  const cashFlowMethod = methods.includes("direct") ? "direct" : methods.includes("indirect") ? "indirect" : undefined;
+  // The link's `method` is the one the editor showed when it was copied; older links have none.
+  const asked = params.get("method");
+  const cashFlowMethod = asked === "direct" || asked === "indirect" ? asked : methods.includes("direct") ? "direct" : methods.includes("indirect") ? "indirect" : undefined;
   const pack = PACKS[visual];
   const view: Record<CoreVisual, () => ReactElement> = {
     "t-accounts": () => <TAccount {...common} {...(accounts && { accounts })} />,

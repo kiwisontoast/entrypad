@@ -642,7 +642,10 @@ function App() {
   // balance. A file with neither keeps the book's, so the pane is never empty.
   const bookVisuals = book.entries.length > 0 || packs.length === 0;
   const embedVisual = analysis.shows.find((s) => EMBEDDABLE.includes(s.visual))?.visual ?? (bookVisuals ? "t-accounts" : packs[0]!);
-  const embedLink = () => bookUrl("/embed/", outgoing(), `?visual=${embedVisual}`);
+  // The embed reads the method from the book's show lines, else draws the indirect method, so the link
+  // names the method on screen when that differs: the reader's setting, or the statement's own switch.
+  const embedMethod = () => (embedVisual === "cash-flow" && shownCashFlowMethod !== (namedCashFlowMethod ?? "indirect") ? `&method=${shownCashFlowMethod}` : "");
+  const embedLink = () => bookUrl("/embed/", outgoing(), `?visual=${embedVisual}${embedMethod()}`);
 
   /** A book opens in place of this one; rows and journals are previewed, then added at the end. */
   const openFile = (file: File | undefined) => {
@@ -691,10 +694,11 @@ function App() {
   const tbAccounts = visual.tbAccounts;
 
   // `show cash-flow: direct` (or indirect) picks the method; otherwise the setting does.
-  const cashFlowMethod = useMemo(() => {
+  const namedCashFlowMethod = useMemo(() => {
     const named = analysis.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase()));
-    return named.includes("direct") ? "direct" : named.includes("indirect") ? "indirect" : settings.display.cashFlowMethod;
-  }, [analysis, settings.display.cashFlowMethod]);
+    return named.includes("direct") ? "direct" : named.includes("indirect") ? "indirect" : undefined;
+  }, [analysis]);
+  const cashFlowMethod = namedCashFlowMethod ?? settings.display.cashFlowMethod;
   // What the cash flow's switch and the schedule's menu and switch show, for the exports.
   const [shownCashFlowMethod, showCashFlowMethod] = useShownView(cashFlowMethod);
   const [shownGrain, showGrain] = useShownView(settings.display.scheduleGrain);
