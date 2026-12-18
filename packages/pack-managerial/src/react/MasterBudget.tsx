@@ -319,8 +319,9 @@ function makeDraggable(
         "data-entrypad-handle": handle,
         tabIndex: 0,
         role: "slider",
-        // A fixed name per element, since Dragology mustn't see an attribute change between two strings; the changing value text is mirrored from a data attribute.
-        "aria-label": label,
+        // Dragology mustn't see an attribute change between two strings, and a period's name changes when the
+        // budget shown changes between months and quarters, so the name and the value text are mirrored from data attributes.
+        ...mirroredAria("label", label),
         "aria-valuenow": value,
         "aria-valuemin": min,
         "aria-valuemax": max,

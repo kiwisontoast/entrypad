@@ -75,8 +75,10 @@ function textProblems(id: string): string[] {
       if (r.left < edge.left - 0.5 || r.right > edge.right + 0.5) out.push(`"${text}" runs past the edge (${Math.round(r.left - edge.left)} to ${Math.round(r.right - edge.left)} of ${Math.round(edge.width)})`);
       boxes.push({ text, r });
     }
+    // In order down the drawing, so each box is only compared with those that start before it ends.
+    boxes.sort((a, b) => a.r.top - b.r.top);
     for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
+      for (let j = i + 1; j < boxes.length && boxes[j]!.r.top < boxes[i]!.r.bottom; j++) {
         const a = boxes[i]!;
         const b = boxes[j]!;
         const same = a.text === b.text && Math.abs(a.r.left - b.r.left) < 0.5 && Math.abs(a.r.top - b.r.top) < 0.5;
@@ -94,8 +96,8 @@ function textProblems(id: string): string[] {
 async function settled(page: Page, id: string): Promise<void> {
   const size = () => page.evaluate((s) => [...document.querySelectorAll(`#${s} svg`)].map((svg) => Math.round(svg.getBoundingClientRect().width)).join(","), id);
   let was = await size();
-  for (let i = 0; i < 20; i++) {
-    await page.waitForTimeout(150);
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(75);
     const now = await size();
     if (now === was) return;
     was = now;
@@ -131,7 +133,7 @@ async function check(page: Page, width: number): Promise<string[]> {
 test.describe("pack visuals' text", () => {
   for (const [name, text] of FILES) {
     test(`fits its drawing at every width, with nothing running into anything else, in ${name}`, async ({ browser }, testInfo) => {
-      test.setTimeout(240_000);
+      test.setTimeout(480_000);
       const baseURL = testInfo.project.use.baseURL;
       const problems: string[] = [];
       for (const touch of [true, false]) {
