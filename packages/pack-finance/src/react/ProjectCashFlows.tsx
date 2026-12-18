@@ -20,6 +20,7 @@ import {
   useLatest,
   useRedrawKey,
   VisualShell,
+  textWidth,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef } from "react";
@@ -305,6 +306,30 @@ function makeDraggable(
     for (let r = Math.ceil(axis.rateMin / tickEvery) * tickEvery; r <= axis.rateMax; r += tickEvery) rateTicks.push(r);
     const irrsShown = figures.irrs.filter((r) => r >= axis.rateMin && r <= axis.rateMax);
 
+    // An axis label is left out where it would sit on the zero line's, as on a profile that barely leaves zero.
+    const apart = (y: number, zero: number, v: number) => v === 0 || Math.abs(y - zero) >= 13;
+    // A bar's figure is left out where it would run into the one before it on the same side of zero.
+    const barLabels: string[] = [];
+    let lastAbove = -Infinity;
+    let lastBelow = -Infinity;
+    inputs.flows.forEach((f, i) => {
+      const x = xYear(f.year);
+      const half = (textWidth(money(f.amount), 11) * 1.06) / 2;
+      const last = f.amount >= 0 ? lastAbove : lastBelow;
+      const fits = x - half >= last + 6;
+      barLabels[i] = fits ? money(f.amount) : "";
+      if (fits && f.amount >= 0) lastAbove = x + half;
+      else if (fits) lastBelow = x + half;
+    });
+    // An IRR's figure goes under its point when above it would run into the profile's heading.
+    const headRight = g.pad + 8 + textWidth("NPV at each discount rate", 12) * 1.06;
+    const irrBelow = (r: number, i: number) => {
+      if (i % 2) return true;
+      const half = (textWidth(`IRR ${formatIrr(r)}`, 11) * 1.06) / 2;
+      const top = yNpv(0) - 10 - 11;
+      return xRate(r) - half < headRight + 6 && top < g.profileTop - 14 + 4;
+    };
+
     const stats: [string, string, string][] = [
       // NPV is rounded to the cent once, from the exact value, so it is shown with its cents.
       ["npv", "NPV", shownCents(figures.npv, "Too large to show")],
@@ -413,7 +438,7 @@ function makeDraggable(
             <g id={`npv-bars-y-${i}`} transform={translate(0, yFlow(v))} aria-hidden="true">
               <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
               <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
-                {formatCents(v, 0)}
+                {apart(yFlow(v), zeroY, v) ? formatCents(v, 0) : ""}
               </text>
             </g>
           ))}
@@ -445,7 +470,7 @@ function makeDraggable(
               <rect transform={translate(-barW / 2, yTop)} width={barW} height={h} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1.25} />
               <rect transform={translate(-barW / 4, pvTop)} width={barW / 2} height={pvH} fill={theme.accent} />
               <text id={`${id}-label`} transform={translate(0, labelY)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink} style={{ fontVariantNumeric: "tabular-nums" }}>
-                {money(f.amount)}
+                {barLabels[i]}
               </text>
             </g>
           );
@@ -461,7 +486,7 @@ function makeDraggable(
             <g id={`npv-prof-y-${i}`} transform={translate(0, yNpv(v))} aria-hidden="true">
               <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
               <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={{ fontVariantNumeric: "tabular-nums" }}>
-                {formatCents(v, 0)}
+                {apart(yNpv(v), yNpv(0), v) ? formatCents(v, 0) : ""}
               </text>
             </g>
           ))}
@@ -479,7 +504,7 @@ function makeDraggable(
           <g id={`npv-irr-${i}`} dragologyZIndex={3} transform={translate(xRate(r), yNpv(0))}>
             <title>{`IRR ${formatIrr(r)}: NPV is zero at this rate`}</title>
             <circle r={4.5} fill={theme.surface} stroke={theme.ink} strokeWidth={1.5} />
-            <text transform={translate(0, i % 2 ? 18 : -10)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink}>
+            <text transform={translate(0, irrBelow(r, i) ? 18 : -10)} textAnchor="middle" fontSize={11} fontWeight={600} fill={theme.ink}>
               {`IRR ${formatIrr(r)}`}
             </text>
           </g>

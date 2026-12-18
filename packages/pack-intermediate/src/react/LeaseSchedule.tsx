@@ -40,6 +40,7 @@ import { commencementFigures, fitsLease, leaseSchedule, leaseYears, MONTHS_PER_P
 import type { LeaseSchedule as Schedule } from "../lease/schedule.js";
 import { leaseSettings } from "../lease/settings.js";
 import type { LeaseSettings } from "../lease/settings.js";
+import { fitColumns, widest } from "./fit.js";
 
 export type LeaseGrain = "year" | "period";
 
@@ -73,6 +74,8 @@ interface LState {
   axis: Axis;
   /** The lines the caption takes up, held for the length of a drag like the scales, so nothing under it moves. */
   captionLines: number;
+  /** How the classification tests sit, held for the length of a drag likewise. */
+  strip: StripFit;
 }
 
 type Handle = "payment" | "rate" | "term";
@@ -169,9 +172,6 @@ interface Geometry {
   expH: number;
   expBase: number;
   tableTop: number;
-  /** Right edges of the table's amount columns. */
-  cols: number[];
-  colW: number;
 }
 
 const GAP = 6;
@@ -181,18 +181,32 @@ const captionSize = (narrow: boolean) => (narrow ? 10.5 : 12);
 const captionLeading = (narrow: boolean) => (narrow ? 13 : 15);
 /** The most lines the caption is drawn on; a longer caption runs on in its last line. */
 const CAPTION_LINES = 3;
+/** The distance between the lines of a test's name in its cell. */
+const NAME_LEADING = 12;
 
-function geometry(maxWidth: number, captionLines = 1): Geometry {
+/**
+ * How the classification tests sit across the drawing: how many cells to a
+ * row, the lines the longest name takes (one or two), and the type size of
+ * the results. Held for the length of a drag like the scales.
+ */
+interface StripFit {
+  perRow: number;
+  nameLines: number;
+  valueSize: number;
+}
+
+function geometry(maxWidth: number, captionLines = 1, strip: StripFit = { perRow: 2, nameLines: 1, valueSize: 12 }): Geometry {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const narrow = width < 520;
   const pad = narrow ? 16 : 24;
-  const perRow = narrow ? 3 : 6;
+  const perRow = strip.perRow;
   const cellW = (width - 2 * pad - (perRow - 1) * GAP) / perRow;
-  const cellH = 46;
+  const cellH = 46 + (strip.nameLines - 1) * NAME_LEADING;
+  const stripRows = Math.ceil(6 / perRow);
   // Each line of the caption after the first moves everything under it down.
   const below = (Math.min(CAPTION_LINES, Math.max(1, captionLines)) - 1) * captionLeading(narrow);
   const stripTop = 84 + below;
-  const stripBottom = stripTop + (narrow ? 2 * cellH + GAP : cellH);
+  const stripBottom = stripTop + stripRows * cellH + (stripRows - 1) * GAP;
   const plotTop = stripBottom + 58;
   const plotH = narrow ? 140 : 170;
   const base = plotTop + plotH;
@@ -202,10 +216,6 @@ function geometry(maxWidth: number, captionLines = 1): Geometry {
   const expTop = payBase + 58;
   const expH = narrow ? 90 : 110;
   const expBase = expTop + expH;
-  const count = narrow ? 4 : 6;
-  const colW = narrow ? Math.floor((width - 2 * pad - 60) / 4) : 92;
-  const right = width - pad - 8;
-  const cols = Array.from({ length: count }, (_, i) => right - (count - 1 - i) * colW);
   return {
     width,
     pad,
@@ -227,9 +237,35 @@ function geometry(maxWidth: number, captionLines = 1): Geometry {
     expH,
     expBase,
     tableTop: expBase + 44,
-    cols,
-    colW,
   };
+}
+
+/** The type sizes of a test's name and of the switch's two words. */
+const nameSize = (narrow: boolean) => (narrow ? 10 : 10.5);
+const switchSize = (narrow: boolean) => (narrow ? 10.5 : 11);
+
+/**
+ * The most cells to a row (six, three or two) at which every test's name fits
+ * its cell on at most two lines, its result on one, and the switch's two
+ * words side by side. A ratio's result is measured at its widest, so the
+ * cells don't change shape while a handle is dragged.
+ */
+function fitStrip(maxWidth: number, cells: readonly Cell[]): StripFit {
+  const { width, pad, narrow } = geometry(maxWidth);
+  const values = cells.flatMap((c) => (c.value.includes("%") ? [c.value, "Not met: 100.00%"] : [c.value]));
+  for (const perRow of [6, 3, 2]) {
+    const cellW = (width - 2 * pad - (perRow - 1) * GAP) / perRow;
+    const room = cellW - 16;
+    const names = cells.map((c) => wrapLines(c.name, room, nameSize(narrow)));
+    const switchFits = widest(["Finance", "Operating"], switchSize(narrow), true) + 8 <= (cellW - 12) / 2 && widest(["Classified as", "Stated type"], nameSize(narrow)) <= room;
+    if (perRow > 2 && (!switchFits || names.some((lines) => lines.length > 2 || widest(lines, nameSize(narrow)) > room))) continue;
+    const nameLines = Math.min(2, Math.max(1, ...names.map((lines) => lines.length)));
+    const valueSize = [narrow ? 11 : 12, 10.5].find((size) => widest(values, size, true) <= room);
+    // Two to a row is the last resort, taken whatever fits.
+    if (valueSize === undefined && perRow > 2) continue;
+    return { perRow, nameLines, valueSize: valueSize ?? 10.5 };
+  }
+  return { perRow: 2, nameLines: 2, valueSize: 10.5 };
 }
 
 /** A rectangle as path data, always the same commands, so it blends between any two sizes, zero included. */
@@ -261,6 +297,12 @@ function caption(s: Schedule): string {
 function captionWrap(s: Schedule, maxWidth: number): string[] {
   const { width, pad, narrow } = geometry(maxWidth);
   return wrapLines(caption(s), width - 2 * pad, captionSize(narrow));
+}
+
+/** The liability's current and long-term portions in full when they fit across the drawing, otherwise in short. */
+function portionsText(p: { asOf: string; balance: number; current: number; longTerm: number }, room: number, size: number): string {
+  const full = `At ${shortDate(p.asOf)}: liability ${money(p.balance)}, current portion ${money(p.current)}, long-term portion ${money(p.longTerm)}`;
+  return widest([full], size) <= room ? full : `${shortDate(p.asOf)}: current ${money(p.current)}, long-term ${money(p.longTerm)}`;
 }
 
 /** A lease year's label: the calendar year when lease years are calendar years, otherwise its number. */
@@ -425,7 +467,7 @@ function makeDraggable(
     const book = state.book;
     const lease = leasesOf(book).find((l) => l.id === state.leaseId && fitsLease(l));
     if (!lease) return <g />;
-    const g = geometry(maxWidth, state.captionLines);
+    const g = geometry(maxWidth, state.captionLines, state.strip);
     const { width, narrow } = g;
     const { axis } = state;
     const date = bookDate(book, at);
@@ -479,23 +521,39 @@ function makeDraggable(
     const groupW = plotW / Math.max(1, groups);
     const expBarW = Math.max(4, Math.min(40, groupW * 0.55));
     const yE = (cents: number) => g.expBase - (Math.max(0, Math.min(axis.expTop, cents)) / axis.expTop) * g.expH;
-    // The key's swatches: beside the heading, or on a line of their own on a phone; no gap where an operating lease has no interest.
-    const keyStart = narrow ? 0 : 170;
-    const keyY = narrow ? 17 : 0;
+    // The key's swatches: beside the heading when they fit there, otherwise on a line of their own; no gap where an operating lease has no interest.
+    const expHeading = finance ? "Expense by lease year" : "Lease cost by lease year";
+    const keyLast = s.shortTerm ? "" : `As ${finance ? "an operating" : "a finance"} lease`;
+    const keySpan = (finance ? 172 : 120) + 14 + widest([keyLast], 11);
+    const beside = Math.max(170, widest([expHeading], 12, true) + 24);
+    const keyStart = beside + keySpan <= width - 2 * g.pad - 16 ? beside : 0;
+    const keyY = keyStart ? 0 : 17;
     const key = finance ? [keyStart, keyStart + 70, keyStart + 172] : [keyStart, keyStart, keyStart + 120];
 
     // The table.
     const rows = tableRows(s, state.grain, date);
-    const pick = <T,>(v: readonly T[]) => (narrow ? [v[1]!, v[2]!, v[4]!, v[5]!] : [...v]);
-    const heads: [string, string][] = pick([
+    const heads: [string, string][] = [
       ["", "Payment"],
       ["", finance ? "Interest" : "Accretion"],
       ["Lease", "liability"],
       ["", "Amortization"],
       ["Right-of-use", "asset"],
       ["", finance ? "Expense" : "Lease cost"],
-    ] as [string, string][]);
-    const totals: (number | undefined)[] = pick([s.totalPayments, s.totalInterest, undefined, s.rows.reduce((t, r) => t + r.amortization, 0), undefined, s.totalExpense]);
+    ];
+    const totals: (number | undefined)[] = [s.totalPayments, s.totalInterest, undefined, s.rows.reduce((t, r) => t + r.amortization, 0), undefined, s.totalExpense];
+    // Every column, each as wide as its figures, while they fit; then without the payments and the
+    // amortization, then the interest, before the type gets smaller. A column left out keeps its
+    // place, empty, so every row always draws the same texts.
+    const firstHead = state.grain === "year" ? "Lease year" : "Period";
+    const fit = fitColumns(
+      g.pad + 8,
+      width - g.pad - 8,
+      [firstHead, "Total", ...rows.map((r) => r.label)],
+      heads.map((h, i) => ({ head: h, cells: [...rows.map((r) => money(r.values[i]!)), ...(totals[i] === undefined ? [] : [money(totals[i]!)])] })),
+      [0, 3, 1],
+      [12, 11, 10.5, 10],
+    );
+    const shownText = (i: number, text: string) => (fit.shown[i] ? text : "");
     const rowsTop = g.tableTop + HEADER_H;
     const height = heightFor(g, rows.length);
 
@@ -553,9 +611,7 @@ function makeDraggable(
           <g id="lease-portions" transform={translate(width / 2, g.portionsY)}>
             <title>{`At ${shortDate(portions.asOf)}: lease liability ${money(portions.balance)}, of which ${money(portions.current)} is repaid within 12 months (current portion) and ${money(portions.longTerm)} after (long-term portion)`}</title>
             <text textAnchor="middle" fontSize={narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
-              {narrow
-                ? `${shortDate(portions.asOf)}: current ${money(portions.current)}, long-term ${money(portions.longTerm)}`
-                : `At ${shortDate(portions.asOf)}: liability ${money(portions.balance)}, current portion ${money(portions.current)}, long-term portion ${money(portions.longTerm)}`}
+              {portionsText(portions, width - 2 * g.pad, narrow ? 11 : 12)}
             </text>
           </g>
         )}
@@ -571,10 +627,13 @@ function makeDraggable(
             <g id={`lease-test-${i}`} transform={translate(x, y)}>
               <title>{cell.title}</title>
               <rect width={g.cellW} height={g.cellH} rx={5} fill={cell.met ? theme.accentSoft : theme.surface} stroke={cell.met ? theme.accent : theme.border} strokeWidth={1} />
-              <text transform={translate(8, 17)} fontSize={narrow ? 10 : 10.5} fill={theme.muted}>
-                {cell.name}
-              </text>
-              <text id={`lease-test-${i}-value`} transform={translate(8, 35)} fontSize={narrow ? 11 : 12} fontWeight={600} fill={theme.ink} style={FIGURES}>
+              {/* Always two lines for the name, the second empty when it fits on one. */}
+              {fixedLines(cell.name, g.cellW - 16, nameSize(narrow), state.strip.nameLines, 2).map((line, k) => (
+                <text transform={translate(8, 17 + k * NAME_LEADING)} fontSize={nameSize(narrow)} fill={theme.muted}>
+                  {line}
+                </text>
+              ))}
+              <text id={`lease-test-${i}-value`} transform={translate(8, 35 + (state.strip.nameLines - 1) * NAME_LEADING)} fontSize={state.strip.valueSize} fontWeight={600} fill={theme.ink} style={FIGURES}>
                 {cell.value}
               </text>
             </g>
@@ -583,7 +642,7 @@ function makeDraggable(
         <g id="lease-type" transform={translate(typeCell.x, typeCell.y)}>
           <title>{`${s.shortTerm ? "Short-term lease (lease.shortTerm), " : ""}${s.type === "finance" ? "Finance" : "Operating"} lease, ${c.stated ? "as the line states" : "by the classification tests"}${c.stated && c.stated !== c.classifiedAs && c.tested ? `; the tests point to ${c.classifiedAs}` : ""}`}</title>
           <rect width={g.cellW} height={g.cellH} rx={5} fill={theme.surface} stroke={theme.border} strokeWidth={1} />
-          <text transform={translate(8, 15)} fontSize={narrow ? 10 : 10.5} fill={theme.muted}>
+          <text transform={translate(8, 15)} fontSize={nameSize(narrow)} fill={theme.muted}>
             {c.stated ? "Stated type" : "Classified as"}
           </text>
         </g>
@@ -601,7 +660,7 @@ function makeDraggable(
               {/* At least 24 tall to point at (WCAG 2.5.8). */}
               {hitArea(0, -2.5, segW, 24)}
               <rect width={segW} height={19} rx={4} fill={on ? theme.accent : theme.surface} stroke={theme.accent} strokeWidth={1} />
-              <text transform={translate(segW / 2, 13.5)} textAnchor="middle" fontSize={narrow ? 10.5 : 11} fontWeight={600} fill={on ? theme.surface : theme.accent}>
+              <text transform={translate(segW / 2, 13.5)} textAnchor="middle" fontSize={switchSize(narrow)} fontWeight={600} fill={on ? theme.surface : theme.accent}>
                 {t === "finance" ? "Finance" : "Operating"}
               </text>
             </g>
@@ -709,7 +768,7 @@ function makeDraggable(
 
         <g id="lease-exp-head" transform={translate(g.pad + 8, g.expTop - 30)}>
           <text fontSize={12} fontWeight={600} fill={theme.ink}>
-            {finance ? "Expense by lease year" : "Lease cost by lease year"}
+            {expHeading}
           </text>
           <rect transform={translate(key[0]!, keyY - 9)} width={10} height={10} fill={theme.accent} opacity={finance ? 1 : 0} />
           <text transform={translate(key[0]! + 14, keyY)} fontSize={11} fill={theme.muted}>
@@ -754,16 +813,16 @@ function makeDraggable(
 
         <g id="lease-head" transform={translate(0, g.tableTop)}>
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={HEADER_H - 6} y2={HEADER_H - 6} stroke={theme.ink} strokeWidth={0.75} />
-          <text transform={translate(g.pad + 8, HEADER_H - 12)} fontSize={11} fontWeight={600} fill={theme.muted}>
-            {state.grain === "year" ? "Lease year" : "Period"}
+          <text transform={translate(g.pad + 8, HEADER_H - 12)} fontSize={fit.size - 1} fontWeight={600} fill={theme.muted}>
+            {firstHead}
           </text>
           {heads.map(([a, b], i) => (
-            <g id={`lease-head-${i}`} transform={translate(g.cols[i]!, 0)}>
-              <text transform={translate(0, HEADER_H - 26)} textAnchor="end" fontSize={narrow ? 10.5 : 11} fontWeight={600} fill={theme.muted}>
-                {a}
+            <g id={`lease-head-${i}`} transform={translate(fit.right[i]!, 0)}>
+              <text transform={translate(0, HEADER_H - 26)} textAnchor="end" fontSize={fit.size - 1} fontWeight={600} fill={theme.muted}>
+                {shownText(i, a)}
               </text>
-              <text transform={translate(0, HEADER_H - 12)} textAnchor="end" fontSize={narrow ? 10.5 : 11} fontWeight={600} fill={theme.muted}>
-                {b}
+              <text transform={translate(0, HEADER_H - 12)} textAnchor="end" fontSize={fit.size - 1} fontWeight={600} fill={theme.muted}>
+                {shownText(i, b)}
               </text>
             </g>
           ))}
@@ -772,24 +831,24 @@ function makeDraggable(
           <g id={`lease-row-${r.id}`} transform={translate(0, rowsTop + (r.id - 1) * ROW_H)}>
             <title>{r.title}</title>
             <rect transform={translate(g.pad + 2, 0)} width={width - 2 * g.pad - 4} height={ROW_H} rx={3} fill={r.current ? theme.accentSoft : "transparent"} />
-            <text transform={translate(g.pad + 8, 14)} fontSize={narrow ? 11 : 12} fill={theme.ink}>
+            <text transform={translate(g.pad + 8, 14)} fontSize={fit.size} fill={theme.ink}>
               {r.label}
             </text>
-            {pick(r.values).map((v, i) => (
-              <text id={`lease-row-${r.id}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
-                {money(v)}
+            {r.values.map((v, i) => (
+              <text id={`lease-row-${r.id}-${i}`} transform={translate(fit.right[i]!, 14)} textAnchor="end" fontSize={fit.size} fill={theme.ink} style={FIGURES}>
+                {shownText(i, money(v))}
               </text>
             ))}
           </g>
         ))}
         <g id="lease-total" transform={translate(0, rowsTop + rows.length * ROW_H)}>
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={1} y2={1} stroke={theme.ink} strokeWidth={0.75} />
-          <text transform={translate(g.pad + 8, 15)} fontSize={12} fontWeight={600} fill={theme.ink}>
+          <text transform={translate(g.pad + 8, 15)} fontSize={fit.size} fontWeight={600} fill={theme.ink}>
             Total
           </text>
           {totals.map((v, i) => (
-            <text id={`lease-total-${i}`} transform={translate(g.cols[i]!, 15)} textAnchor="end" fontSize={narrow ? 11 : 12} fontWeight={600} fill={theme.ink} style={FIGURES}>
-              {v === undefined ? "" : money(v)}
+            <text id={`lease-total-${i}`} transform={translate(fit.right[i]!, 15)} textAnchor="end" fontSize={fit.size} fontWeight={600} fill={theme.ink} style={FIGURES}>
+              {v === undefined ? "" : shownText(i, money(v))}
             </text>
           ))}
         </g>
@@ -883,7 +942,9 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const date = bookDate(book, at);
   const schedule = lease && leaseSchedule(lease, { ...opts, ...(date !== undefined && { asOf: date }) });
   const captionLines = schedule ? captionWrap(schedule, maxWidth).length : 1;
-  const g = geometry(maxWidth, captionLines);
+  const stripKey = schedule ? JSON.stringify(testCells(schedule.classification).map((c) => [c.name, c.value.includes("%") ? "%" : c.value])) : "";
+  const strip = useMemo(() => (schedule ? fitStrip(maxWidth, testCells(schedule.classification)) : fitStrip(maxWidth, [])), [stripKey, maxWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  const g = geometry(maxWidth, captionLines, strip);
 
   const setType = (t: LeaseType) => {
     if (!lease) return;
@@ -927,7 +988,7 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
     () => makeDraggable(maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, onRender, props.targetSize),
     [maxWidth, at, findings, theme, staticPartsAsComponents, editable, opts, props.targetSize],
   );
-  const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis, captionLines } : undefined), [book, lease, grain, axis, captionLines]);
+  const state = useMemo<LState | undefined>(() => (lease ? { book, leaseId: lease.id, grain, axis, captionLines, strip } : undefined), [book, lease, grain, axis, captionLines, strip]);
   // The same functions on every render, or Dragology would redraw the whole visual each time the editor redraws the page (see useLatest).
   const onDropState = useLatest((s: LState) => {
     if (s.book !== book) onBookChange?.(s.book);

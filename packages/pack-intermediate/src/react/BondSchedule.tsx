@@ -39,6 +39,7 @@ import type { Bond } from "../bond/read.js";
 import { annualRate, bondAt, bondRate, bondSchedule, perYearOf } from "../bond/schedule.js";
 import type { BondMethod, BondSchedule as Schedule, DayCount } from "../bond/schedule.js";
 import { bondSettings } from "../bond/settings.js";
+import { fitColumns, fitTitle, widest } from "./fit.js";
 
 export interface BondScheduleProps extends Omit<VisualProps, "accounts">, InteractionProps, StaticProps {
   /** The bond to show, by id or name. Defaults to the book's first bond; with several, a menu picks another. */
@@ -244,9 +245,6 @@ interface Geometry {
   barsTop: number;
   barsH: number;
   tableTop: number;
-  /** Right edges of the amount columns: opening, interest, coupon, amortization, closing (the first is left out when narrow). */
-  cols: number[];
-  colW: number;
 }
 
 /** The type size of the lines under the title, and the distance between the lines of one that wraps. */
@@ -261,10 +259,6 @@ function geometry(maxWidth: number, head: readonly number[] = []): Geometry {
   const pad = narrow ? 16 : 24;
   // Each wrapped line under the title moves the charts and the table down.
   const below = head.reduce((sum, lines) => sum + Math.min(HEAD_LINES, Math.max(1, lines)) - 1, 0) * captionLeading(narrow);
-  const right = width - pad - 8;
-  const count = narrow ? 4 : 5;
-  const colW = narrow ? Math.floor((width - 2 * pad - 64) / 4) : 100;
-  const cols = Array.from({ length: count }, (_, i) => right - (count - 1 - i) * colW);
   const plotTop = 150 + below;
   const plotH = narrow ? 140 : 170;
   const base = plotTop + plotH;
@@ -283,8 +277,6 @@ function geometry(maxWidth: number, head: readonly number[] = []): Geometry {
     barsTop,
     barsH,
     tableTop: barsTop + barsH + 34,
-    cols,
-    colW,
   };
 }
 
@@ -302,9 +294,11 @@ const TitleBlock = memo(function TitleBlock(props: TitleProps) {
 });
 
 function titleBlock({ name, width, theme }: TitleProps): Svgx {
+  // The heading's serif runs wider than the measure, which is made for the figures' type.
+  const title = fitTitle([`${name}: bond schedule`, name], (width - 48) / 1.12, 16, 12);
   return (
-    <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={16} fontWeight={600} fill={theme.ink}>
-      {`${name}: bond schedule`}
+    <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={title.size} fontWeight={600} fill={theme.ink}>
+      {title.text}
     </text>
   );
 }
@@ -468,6 +462,36 @@ function makeDraggable(
     faceSteps.push([t1, s.rows[s.rows.length - 1]!.face]);
     const faceLine = path((t) => valueAt(faceSteps, t));
 
+    // The face line's label goes where no other label on the chart is: at the start of the line, past
+    // the price's label, or at the line's end. Boxes are [left, top, right, bottom].
+    type Box = [number, number, number, number];
+    const meets = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const textBox = (x: number, baseline: number, w: number, size: number, anchor: "start" | "middle" | "end" = "start"): Box => {
+      const left = anchor === "start" ? x : anchor === "middle" ? x - w / 2 : x - w;
+      return [left, baseline - size, left + w, baseline + 3];
+    };
+    const priceText = `Price ${money(s.price)}`;
+    const priceBox = bond.yield === undefined ? textBox(xAt(points[0]![0]) + 12, yAt(s.carrying) - 8, widest([priceText], 12, true), 12) : undefined;
+    const retireBoxes = s.retirements.map((r) => textBox(xAt(monthsTo(bond, r.date)), Math.max(g.plotTop - 4, yAt(r.carrying) - 10), widest([gainWords(r.gain, true)], 11, true), 11, "middle"));
+    const couponX = g.plotRight - (g.narrow ? 170 : 176);
+    const pills: Box[] = [[couponX - 58, g.plotTop - 25, couponX + 58, g.plotTop - 3], ...(bond.yield !== undefined ? [[g.plotRight - 108, g.plotTop - 25, g.plotRight, g.plotTop - 3] as Box] : [])];
+    const faceText = `Face ${money(bond.face)}`;
+    const faceW = widest([faceText], 11);
+    const faceY = yAt(bond.face) - 6;
+    const others = [...(priceBox ? [priceBox] : []), ...retireBoxes, ...pills];
+    const faceX =
+      [g.plotLeft + 6, ...(priceBox ? [priceBox[2] + 12] : []), g.plotRight - 6 - faceW].find((x) => x + faceW <= g.plotRight && !others.some((b) => meets(textBox(x, faceY, faceW, 11), b))) ??
+      g.plotLeft + 6;
+    // The retirements' dates under the track, each left out where it would run into the one before.
+    const trackLabels: string[] = [];
+    let trackEnd = -Infinity;
+    for (const r of [...(bond.retire ?? [])].map((r, i) => ({ r, i, x: xAt(monthIndex(r.on) - firstMonth) })).sort((a, b) => a.x - b.x)) {
+      const half = widest([monthYear(r.r.on)], 10.5) / 2;
+      const fits = r.x - half >= trackEnd + 6 && r.x - half >= 0 && r.x + half <= width;
+      trackLabels[r.i] = fits ? monthYear(r.r.on) : "";
+      if (fits) trackEnd = r.x + half;
+    }
+
     // Time axis ticks: every year, or every two or five on a long axis.
     const every = axis.months > 240 ? 60 : axis.months > 120 ? 24 : 12;
     const ticks: number[] = [];
@@ -521,20 +545,36 @@ function makeDraggable(
     const slot = (s.monthsPerPeriod / axis.months) * plotW;
     const barW = Math.max(1, Math.min(18, slot * 0.36));
 
-    // The table: a row per coupon period.
+    // The table: a row per coupon period. Every column, each as wide as its figures, while they fit;
+    // then without the opening carrying amount, then the amortization, before the type gets smaller,
+    // with the dates shortened to the month when that keeps more columns. A column left out keeps
+    // its place, empty, so every row always draws the same texts.
     const rowsTop = g.tableTop + HEADER_H;
-    const pick = (opening: number, interest: number, coupon: number, amortization: number, closing: number) =>
-      g.narrow ? [interest, coupon, amortization, closing] : [opening, interest, coupon, amortization, closing];
     const heads: [string, string][] = [
-      ...(g.narrow ? [] : ([["Opening", "carrying"]] as [string, string][])),
+      ["Opening", "carrying"],
       ["Interest", "expense"],
       ["", "Coupon"],
       ["", "Amortization"],
       ["Closing", "carrying"],
     ];
-    const totals = [s.totalInterest, s.totalCoupons, s.totalAmortization];
-    const totalCols = g.narrow ? [0, 1, 2] : [1, 2, 3];
-    const headSize = g.narrow ? 10.5 : 11;
+    const values = (r: Schedule["rows"][number]) => [r.opening, r.interest, r.coupon, r.amortization, r.closing];
+    // The totals, under the interest, coupon and amortization columns.
+    const totals: (number | undefined)[] = [undefined, s.totalInterest, s.totalCoupons, s.totalAmortization, undefined];
+    const columns = heads.map((h, i) => ({ head: h, cells: [...s.rows.map((r) => money(values(r)[i]!)), ...(totals[i] === undefined ? [] : [money(totals[i]!)])] }));
+    const tableFit = (label: (iso: string) => string) =>
+      fitColumns(g.pad + 8, width - g.pad - 8, ["Coupon date", "Total", ...s.rows.map((r) => label(r.date))], columns, [0, 3], [12, 11, 10.5, 10]);
+    const full = tableFit(shortDate);
+    const short = tableFit(monthYear);
+    const count = (f: typeof full) => f.shown.filter(Boolean).length * 100 + f.size;
+    const [fit, rowLabel] = count(short) > count(full) ? [short, monthYear] : [full, shortDate];
+    const shownText = (i: number, text: string) => (fit.shown[i] ? text : "");
+    const headSize = fit.size - 1;
+    // The retirements under the table, in full when they fit across the drawing.
+    const retireRoom = width - 2 * g.pad - 16;
+    const retirementText = (r: Schedule["retirements"][number]) => {
+      const longer = `Retired ${shortDate(r.date)}: ${money(r.face)} of face carried at ${money(r.retiredCarrying)}, for ${money(r.price)}: ${gainWords(r.gain)}`;
+      return widest([longer], fit.size) <= retireRoom ? longer : `${monthYear(r.date)}: ${money(r.face)} retired, ${gainWords(r.gain)}`;
+    };
     const height = heightOf(g, s.rows.length, s.retirements.length);
     const flagged = findings.filter((f) => (f.code === "bond-mismatch" || f.code === "bond-straight-line") && f.message.includes(bond.name));
     const [firstRetire, lastRetire] = retireRange(bond);
@@ -598,8 +638,8 @@ function makeDraggable(
         <path id="bond-face" dragologyZIndex={1} d={faceLine} stroke={theme.muted} strokeWidth={1} strokeDasharray="4 3" fill="none">
           <title>{`Face outstanding, ${money(bond.face)} at issue`}</title>
         </path>
-        <text id="bond-face-label" dragologyZIndex={1} transform={translate(g.plotLeft + 6, yAt(bond.face) - 6)} fontSize={11} fill={theme.muted} style={FIGURES}>
-          {`Face ${money(bond.face)}`}
+        <text id="bond-face-label" dragologyZIndex={1} transform={translate(faceX, faceY)} fontSize={11} fill={theme.muted} style={FIGURES}>
+          {faceText}
         </text>
         <path id="bond-line" dragologyZIndex={2} d={line} stroke={theme.accent} strokeWidth={2} fill="none" strokeLinejoin="round">
           <title>{`Carrying amount, from ${money(s.carrying)} at issue to ${money(s.rows[s.rows.length - 1]!.closing)}`}</title>
@@ -651,7 +691,7 @@ function makeDraggable(
             {hitArea(-hs / 2, -hs / 2, hs, hs)}
             <circle r={6} fill={theme.surface} stroke={theme.accent} strokeWidth={2} />
             <text transform={translate(12, -8)} fontSize={12} fontWeight={600} fill={theme.ink} style={FIGURES}>
-              {`Price ${money(s.price)}`}
+              {priceText}
             </text>
           </g>
         )}
@@ -702,7 +742,7 @@ function makeDraggable(
               {hitArea(-hs / 2, -hs / 2, hs, hs)}
               <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={theme.accent} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(0, 22)} textAnchor="middle" fontSize={10.5} fill={theme.ink}>
-                {monthYear(r.on)}
+                {trackLabels[i]}
               </text>
             </g>
           );
@@ -766,16 +806,16 @@ function makeDraggable(
 
         <g id="bond-head" transform={translate(0, g.tableTop)}>
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={HEADER_H - 6} y2={HEADER_H - 6} stroke={theme.ink} strokeWidth={0.75} />
-          <text transform={translate(g.pad + 8, HEADER_H - 12)} fontSize={11} fontWeight={600} fill={theme.muted}>
+          <text transform={translate(g.pad + 8, HEADER_H - 12)} fontSize={headSize} fontWeight={600} fill={theme.muted}>
             Coupon date
           </text>
           {heads.map(([a, b], i) => (
-            <g id={`bond-head-${i}`} transform={translate(g.cols[i]!, 0)}>
+            <g id={`bond-head-${i}`} transform={translate(fit.right[i]!, 0)}>
               <text transform={translate(0, HEADER_H - 26)} textAnchor="end" fontSize={headSize} fontWeight={600} fill={theme.muted}>
-                {a}
+                {shownText(i, a)}
               </text>
               <text transform={translate(0, HEADER_H - 12)} textAnchor="end" fontSize={headSize} fontWeight={600} fill={theme.muted}>
-                {b}
+                {shownText(i, b)}
               </text>
             </g>
           ))}
@@ -790,24 +830,24 @@ function makeDraggable(
               rx={3}
               fill={date !== undefined && date > r.start && date <= r.date ? theme.accentSoft : "transparent"}
             />
-            <text transform={translate(g.pad + 8, 14)} fontSize={g.narrow ? 11 : 12} fill={theme.ink}>
-              {g.narrow ? monthYear(r.date) : shortDate(r.date)}
+            <text transform={translate(g.pad + 8, 14)} fontSize={fit.size} fill={theme.ink}>
+              {rowLabel(r.date)}
             </text>
-            {pick(r.opening, r.interest, r.coupon, r.amortization, r.closing).map((v, i) => (
-              <text id={`bond-row-${r.number}-${i}`} transform={translate(g.cols[i]!, 14)} textAnchor="end" fontSize={g.narrow ? 11 : 12} fill={theme.ink} style={FIGURES}>
-                {money(v)}
+            {values(r).map((v, i) => (
+              <text id={`bond-row-${r.number}-${i}`} transform={translate(fit.right[i]!, 14)} textAnchor="end" fontSize={fit.size} fill={theme.ink} style={FIGURES}>
+                {shownText(i, money(v))}
               </text>
             ))}
           </g>
         ))}
         <g id="bond-total" transform={translate(0, rowsTop + s.rows.length * ROW_H)}>
-          <line x1={g.cols[totalCols[0]!]! - g.colW + 16} x2={g.cols[totalCols[2]!]!} y1={1} y2={1} stroke={theme.ink} strokeWidth={0.75} />
-          <text transform={translate(g.pad + 8, 15)} fontSize={12} fontWeight={600} fill={theme.ink}>
+          <line x1={fit.left[1]! + 16} x2={fit.shown[3] ? fit.right[3]! : fit.right[2]!} y1={1} y2={1} stroke={theme.ink} strokeWidth={0.75} />
+          <text transform={translate(g.pad + 8, 15)} fontSize={fit.size} fontWeight={600} fill={theme.ink}>
             Total
           </text>
-          {totals.map((v, i) => (
-            <text id={`bond-total-${i}`} transform={translate(g.cols[totalCols[i]!]!, 15)} textAnchor="end" fontSize={g.narrow ? 11 : 12} fontWeight={600} fill={theme.ink} style={FIGURES}>
-              {money(v)}
+          {[1, 2, 3].map((c, i) => (
+            <text id={`bond-total-${i}`} transform={translate(fit.right[c]!, 15)} textAnchor="end" fontSize={fit.size} fontWeight={600} fill={theme.ink} style={FIGURES}>
+              {shownText(c, money(totals[c]!))}
             </text>
           ))}
         </g>
@@ -815,13 +855,11 @@ function makeDraggable(
           <text
             id={`bond-retirement-${i}`}
             transform={translate(g.pad + 8, rowsTop + (s.rows.length + 1) * ROW_H + 14 + i * 18)}
-            fontSize={g.narrow ? 11 : 12}
+            fontSize={fit.size}
             fill={theme.ink}
             style={FIGURES}
           >
-            {g.narrow
-              ? `${monthYear(r.date)}: ${money(r.face)} retired, ${gainWords(r.gain)}`
-              : `Retired ${shortDate(r.date)}: ${money(r.face)} of face carried at ${money(r.retiredCarrying)}, for ${money(r.price)}: ${gainWords(r.gain)}`}
+            {retirementText(r)}
           </text>
         ))}
       </g>

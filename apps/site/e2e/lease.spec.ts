@@ -160,10 +160,13 @@ test.describe("lease schedule", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }
     await expect(page.locator("#lease-portions text")).toHaveText("Dec 31, 2026: current 1,100.00, long-term 2,886.75");
-    // On a phone the table keeps interest, liability, asset and expense.
+    // On a phone the table keeps interest, liability, asset and expense; the payments' and the
+    // amortization's columns stay in place, empty.
     await page.locator("#lease [data-entrypad-grain=year]").click();
-    await expect(page.locator("#lease-row-1-0")).toHaveText(van.years[0]!.interest);
-    await expect(page.locator("#lease-row-1-3")).toHaveText(van.years[0]!.expense);
+    await expect(page.locator("#lease-row-1-0")).toHaveText("");
+    await expect(page.locator("#lease-row-1-1")).toHaveText(van.years[0]!.interest);
+    await expect(page.locator("#lease-row-1-3")).toHaveText("");
+    await expect(page.locator("#lease-row-1-5")).toHaveText(van.years[0]!.expense);
   });
 });
 

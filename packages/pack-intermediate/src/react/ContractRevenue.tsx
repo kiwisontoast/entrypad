@@ -34,6 +34,7 @@ import type { ContractInputs, Obligation, Satisfaction } from "../revenue/read.j
 import { satisfiedShare } from "../revenue/recognize.js";
 import { revenueSettings } from "../revenue/settings.js";
 import type { RevenueOptions } from "../revenue/settings.js";
+import { fitColumns, widest } from "./fit.js";
 
 export interface ContractRevenueProps extends InteractionProps, StaticProps {
   /** The `contract` block to draw, as the parser reads it. */
@@ -371,6 +372,24 @@ function makeDraggable(
     const slots = axis.yearEnds.length + 2;
     const g = layout(maxWidth, inputs, slots);
     const [p1, p2, p3, p4, p5] = g.panels;
+    // The positions table, each column as wide as its figures; where they don't all fit, the amount
+    // billed is left out (the position still says it), then the type gets smaller.
+    const positionsAt = rows.map((date) => figures.at(date)).filter((p) => p !== undefined);
+    const positionText = (net: number) => (net > 0 ? `Asset ${money(net)}` : net < 0 ? `Liability ${money(-net)}` : "Nil");
+    const posFit = fitColumns(
+      p5.x + 10,
+      p5.x + 10 + Math.min(p5.w - 20, 460),
+      ["Date", ...positionsAt.map((p) => shortDate(p.date))],
+      [
+        { head: ["Revenue"], cells: positionsAt.map((p) => money(p.revenue)) },
+        { head: ["Billed"], cells: positionsAt.map((p) => money(p.billed)) },
+        { head: ["Position"], cells: positionsAt.map((p) => positionText(p.net)) },
+      ],
+      [1],
+      [11, 10.5, 10],
+    );
+    const posX = (c: number) => (c === 0 ? p5.x + 10 : posFit.right[c - 1]!);
+    const posShown = (c: number, text: string) => (c === 0 || posFit.shown[c - 1] ? text : "");
     const z = (id: string) => (draggedId === id ? "/1" : 4);
     const hint = (keys: string, what: string) => (editable ? `. Drag it, press the ${keys} arrow keys, or click it for buttons, to change ${what}.` : "");
     const handle = (key: string, label: string, value: number, min: number, max: number, text: string) => ({
@@ -412,6 +431,18 @@ function makeDraggable(
     const chartTop = p5.y + HEAD + 8;
     const chartBottom = chartTop + chartH;
     const yRev = (cents: number) => chartBottom - (clamp(cents, 0, axis.revenueMax) / axis.revenueMax) * chartH;
+    // Where the progress figures are drawn, above their points, so a bill's amount can keep out of their way.
+    const progressBoxes: [number, number, number, number][] = inputs.obligations.flatMap((o, i) => {
+      const s = o.satisfied;
+      if (s.kind !== "progress") return [];
+      const allocated = figures.allocation[i]!.allocated;
+      return s.points.map((p): [number, number, number, number] => {
+        const x = xDate(p.date);
+        const y = yRev((allocated * p.bp) / 10_000) - 10;
+        const half = widest([pct(p.bp)], 10.5, true) / 2;
+        return [x - half - 2, y - 11, x + half + 2, y + 3];
+      });
+    });
     const bandTop = chartBottom + 36;
     const bandMid = bandTop + 32;
     const yBand = (cents: number) => bandMid - (clamp(cents, -axis.bandMax, axis.bandMax) / axis.bandMax) * 30;
@@ -811,8 +842,14 @@ function makeDraggable(
         {inputs.bills.map((b, k) => {
           const id = `contract-handle-bill-${k}`;
           const upTo = inputs.bills.reduce((t, x, j) => (x.date < b.date || (x.date === b.date && j <= k) ? t + x.amount : t), 0);
-          // The amount sits to the left of the point, when no earlier bill is drawn there.
-          const crowded = inputs.bills.some((x, j) => j !== k && (x.date < b.date || (x.date === b.date && j < k)) && xDate(b.date) - xDate(x.date) < 56);
+          // The amount sits to the left of the point, when no earlier bill is drawn there and no
+          // progress figure is in the way.
+          const label = formatCents(b.amount, 0);
+          const right = xDate(b.date) - 7;
+          const top = yRev(upTo) - 8 - 10;
+          const left = right - widest([label], 10);
+          const blocked = progressBoxes.some(([l, t, r, bt]) => l < right && left < r && t < top + 13 && top < bt);
+          const crowded = blocked || inputs.bills.some((x, j) => j !== k && (x.date < b.date || (x.date === b.date && j < k)) && xDate(b.date) - xDate(x.date) < 56);
           return (
             <g
               id={id}
@@ -825,31 +862,31 @@ function makeDraggable(
               {hitArea(-hs / 2, -hs / 2, hs, hs)}
               <circle r={4.5} fill={theme.muted} stroke={theme.surface} strokeWidth={1.5} />
               <text transform={translate(-7, -8)} textAnchor="end" fontSize={10} fill={theme.muted} style={tabular}>
-                {crowded ? "" : formatCents(b.amount, 0)}
+                {crowded ? "" : label}
               </text>
             </g>
           );
         })}
 
         <g id="contract-positions-head" transform={translate(0, bandMid + 50)}>
-          <line x1={p5.x + 10} x2={posCol(p5, 3)} y1={4} y2={4} stroke={theme.ink} strokeWidth={0.75} />
+          <line x1={p5.x + 10} x2={posX(3)} y1={4} y2={4} stroke={theme.ink} strokeWidth={0.75} />
           {(["Date", "Revenue", "Billed", "Position"] as const).map((h, c) => (
-            <text transform={translate(c === 0 ? p5.x + 10 : posCol(p5, c), 0)} textAnchor={c === 0 ? "start" : "end"} fontSize={10.5} fontWeight={600} fill={theme.muted}>
-              {h}
+            <text transform={translate(posX(c), 0)} textAnchor={c === 0 ? "start" : "end"} fontSize={posFit.size - 0.5} fontWeight={600} fill={theme.muted}>
+              {posShown(c, h)}
             </text>
           ))}
         </g>
         {Array.from({ length: slots }, (_, r) => {
           const date = rows[r];
           const p = date ? figures.at(date) : undefined;
-          const position = !p ? "" : p.net > 0 ? `Asset ${money(p.net)}` : p.net < 0 ? `Liability ${money(-p.net)}` : "Nil";
+          const position = !p ? "" : positionText(p.net);
           const cells = p ? [shortDate(p.date), money(p.revenue), money(p.billed), position] : ["", "", "", ""];
           return (
             <g id={`contract-position-${r}`} transform={translate(0, bandMid + 68 + r * POS_ROW)}>
               <title>{p ? `${shortDate(p.date)}: revenue ${money(p.revenue)}, billed ${money(p.billed)}, ${position.toLowerCase()}` : ""}</title>
               {cells.map((v, c) => (
-                <text transform={translate(c === 0 ? p5.x + 10 : posCol(p5, c), 0)} textAnchor={c === 0 ? "start" : "end"} fontSize={11} fill={theme.ink} style={tabular}>
-                  {v}
+                <text transform={translate(posX(c), 0)} textAnchor={c === 0 ? "start" : "end"} fontSize={posFit.size} fill={theme.ink} style={tabular}>
+                  {posShown(c, v)}
                 </text>
               ))}
             </g>
@@ -858,19 +895,6 @@ function makeDraggable(
       </g>
     );
   };
-}
-
-/**
- * Right edges of the positions table's columns: the date at the left, two
- * amounts, and the position, which needs room for "Liability 147,500.00".
- * The table is at most 460 pixels wide.
- */
-function posCol(p: Rect, c: number): number {
-  const width = Math.min(p.w - 20, 460);
-  const position = 112;
-  const amount = Math.max(66, Math.min(110, (width - 72 - position) / 2));
-  const right = p.x + 10 + width;
-  return c === 3 ? right : right - position - (2 - c) * amount;
 }
 
 /** The figures as tables, for screen readers: the allocation, and the position at each date the contract names, each year end it runs past and `asOf`. */

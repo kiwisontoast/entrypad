@@ -6,6 +6,7 @@ import {
   closestWith,
   DRAG_HANDLE,
   DraggableRenderer,
+  fixedLines,
   handleArea,
   KEEP_CLICKS,
   mirroredAria,
@@ -20,6 +21,7 @@ import {
   useFocusKeeper,
   useLatest,
   VisualShell,
+  wrapLines,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef, useState } from "react";
@@ -34,6 +36,7 @@ import { varianceSettings } from "../variance/settings.js";
 import type { VarianceSettings } from "../variance/settings.js";
 import { formatVariance, variances, wholeDollars } from "../variance/variances.js";
 import type { ElementTotal, LaborVariances, MaterialVariances, OverheadVariances, Variance, VarianceFigures } from "../variance/variances.js";
+import { fitTitle, widest } from "./fit.js";
 
 export interface VarianceAnalysisProps extends InteractionProps, StaticProps {
   /** The `standard-cost` block to draw, as the parser reads it. */
@@ -196,19 +199,63 @@ interface Geometry {
   colsW: number;
   /** Height of a line's heading. */
   headH: number;
+  /** The heading's lines and their type sizes. */
+  title: TitleLines;
+  /** The lines the note under a purchase-basis column layout takes. */
+  noteLines: number;
 }
 
-function geometry(maxWidth: number): Geometry {
+/**
+ * The heading: the name and "standard cost variances" on one line, with the
+ * settings in force under it, when both fit across the drawing; otherwise
+ * the name on a line of its own, then "Standard cost variances", then the
+ * settings, wrapped onto a second line if they need it.
+ */
+interface TitleLines {
+  texts: [string, string, string, string];
+  sizes: [number, number, number, number];
+  height: number;
+}
+
+function titleLines(width: number, name: string, caption: string): TitleLines {
+  const room = width - 48;
+  // The heading's serif runs wider than the measure, which is made for the figures' type.
+  const full = fitTitle([`${name}: standard cost variances`], room / 1.12, 16, 15);
+  if (full.size >= 15 && widest([caption], 12) <= room) return { texts: [full.text, caption, "", ""], sizes: [full.size, 12, 11, 11], height: 70 };
+  const own = fitTitle([name], room / 1.12, 15, 12);
+  const wrapped = wrapLines(caption, room, 11);
+  const lines = Math.min(2, wrapped.length);
+  const rest = fixedLines(caption, room, 11, lines, 2);
+  return { texts: [own.text, "Standard cost variances", rest[0]!, rest[1]!], sizes: [own.size, 12, 11, 11], height: 84 + (lines - 1) * 13 };
+}
+
+/** The settings the heading names. */
+function captionOf(s: VarianceSettings): string {
+  return [
+    `Materials price variance at ${s.materialsPrice === "purchase" ? "purchase" : "use"}`,
+    `${s.overheadAnalysis === "four" ? "four" : s.overheadAnalysis === "three" ? "three" : "two"}-way overhead analysis`,
+    s.style === "signed" ? "signed by effect on income" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+/** The note under a purchase-basis column layout, with room for the largest quantities, so it doesn't move during a drag. */
+const NOTE_ROOM = "Price is on the 000,000.00 bought, quantity on the 000,000.00 used: no one total.";
+
+function geometry(maxWidth: number, name: string, caption: string): Geometry {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
   const narrow = width < 560;
   const pad = narrow ? 16 : 24;
   const diagramW = narrow ? width - 2 * pad - 16 : 270;
   const colsX = narrow ? pad : pad + diagramW + 28;
-  return { width, pad, narrow, diagramW, diagramH: narrow ? 150 : 170, colsX, colsW: width - pad - colsX, headH: narrow ? 46 : 34 };
+  const colsW = width - pad - colsX;
+  const noteLines = Math.min(2, wrapLines(NOTE_ROOM, colsW - 8, (narrow ? 10.5 : 11.5) - 1).length);
+  return { width, pad, narrow, diagramW, diagramH: narrow ? 150 : 170, colsX, colsW, headH: narrow ? 46 : 34, title: titleLines(width, name, caption), noteLines };
 }
 
-/** The heading's height: on a phone the name has a line to itself. */
-const titleH = (g: { narrow: boolean }) => (g.narrow ? 84 : 70);
+/** The heading's height. */
+const titleH = (g: Geometry) => g.title.height;
 const STATS_H = 64;
 
 /** How tall each part is, so the whole drawing's height is known before it is drawn. */
@@ -216,7 +263,7 @@ function layout(inputs: StandardCostInputs, figures: VarianceFigures, g: Geometr
   const lines = [...figures.materials.map((m) => ({ kind: "materials" as const, m })), ...figures.labor.map((l) => ({ kind: "labor" as const, l }))];
   const panels = lines.map((x) => {
     const purchase = x.kind === "materials" && x.m.basis === "purchase";
-    const cols = purchase ? 10 * LINE + 20 : 5 * LINE + 12;
+    const cols = purchase ? 10 * LINE + 20 + (g.noteLines - 1) * LINE : 5 * LINE + 12;
     const h = g.narrow ? g.headH + 14 + g.diagramH + 36 + cols + 12 : g.headH + Math.max(14 + g.diagramH + 26, cols + 18) + 12;
     return { ...x, height: h };
   });
@@ -236,10 +283,8 @@ function layout(inputs: StandardCostInputs, figures: VarianceFigures, g: Geometr
 }
 
 interface TitleProps {
-  name: string;
-  caption: string;
+  title: TitleLines;
   width: number;
-  narrow: boolean;
   theme: Theme;
 }
 
@@ -248,18 +293,21 @@ const TitleBlock = memo(function TitleBlock(props: TitleProps & { refOut?: (el: 
   return <g ref={props.refOut}>{titleBlock(props)}</g>;
 });
 
-function titleBlock({ name, caption, width, narrow, theme }: TitleProps): Svgx {
-  // On a phone the name has a line to itself.
+function titleBlock({ title, width, theme }: TitleProps): Svgx {
+  const [first, second, third, fourth] = title.texts;
   return (
     <g>
-      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={narrow ? 15 : 16} fontWeight={600} fill={theme.ink}>
-        {narrow ? name : `${name}: standard cost variances`}
+      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={title.sizes[0]} fontWeight={600} fill={theme.ink}>
+        {first}
       </text>
-      <text transform={translate(width / 2, 53)} textAnchor="middle" fontSize={12} fill={theme.muted}>
-        {narrow ? "Standard cost variances" : caption}
+      <text transform={translate(width / 2, 53)} textAnchor="middle" fontSize={title.sizes[1]} fill={theme.muted}>
+        {second}
       </text>
-      <text transform={translate(width / 2, 70)} textAnchor="middle" fontSize={11} fill={theme.muted}>
-        {narrow ? caption : ""}
+      <text transform={translate(width / 2, 70)} textAnchor="middle" fontSize={title.sizes[2]} fill={theme.muted}>
+        {third}
+      </text>
+      <text transform={translate(width / 2, 83)} textAnchor="middle" fontSize={title.sizes[3]} fill={theme.muted}>
+        {fourth}
       </text>
     </g>
   );
@@ -402,15 +450,8 @@ function makeDraggable(
 ): Draggable<VState> {
   // The touch area of each handle (WCAG 2.5.8, `touch.handleSize`).
   const hs = handleArea(targetSize);
-  const g = geometry(maxWidth);
+  const g = geometry(maxWidth, name, captionOf(s));
   const { width, pad, narrow } = g;
-  const caption = [
-    `Materials price variance at ${s.materialsPrice === "purchase" ? "purchase" : "use"}`,
-    `${s.overheadAnalysis === "four" ? "four" : s.overheadAnalysis === "three" ? "three" : "two"}-way overhead analysis`,
-    s.style === "signed" ? "signed by effect on income" : "",
-  ]
-    .filter(Boolean)
-    .join("; ");
   const { F: fColor, U: uColor } = shades(theme);
 
   return ({ state, d, draggedId }) => {
@@ -561,9 +602,12 @@ function makeDraggable(
           {column("used-standard", 1, colsTop + 6 * LINE + 8, `${sym[0]} × ${sym[3]}`, `${q(AQ)} × ${pr(SP)}`, money(m!.columns.usedStandard))}
           {column("allowed", 2, colsTop + 6 * LINE + 8, `${sym[2]} × ${sym[3]}`, `${q(SQ)} × ${pr(SP)}`, money(m!.columns.allowedStandard))}
           {gap("quantity", 1, 2, colsTop + 9 * LINE + 10, qtyName, qtyVar)}
-          <text transform={translate(g.colsX, colsTop + 10 * LINE + 16)} fontSize={fs - 1} fill={theme.muted}>
-            {m!.columns.purchase ? `Price is on the ${q(m!.actual.bought!.quantity)} bought, quantity on the ${q(AQ)} used: no one total.` : ""}
-          </text>
+          {/* Always two lines, the second empty when the note fits on one. */}
+          {fixedLines(m!.columns.purchase ? `Price is on the ${q(m!.actual.bought!.quantity)} bought, quantity on the ${q(AQ)} used: no one total.` : "", g.colsW - 8, fs - 1, g.noteLines, 2).map((line, k) => (
+            <text transform={translate(g.colsX, colsTop + (10 + k) * LINE + 16)} fontSize={fs - 1} fill={theme.muted}>
+              {line}
+            </text>
+          ))}
         </g>
       ) : (
         <g id={`${id}-columns`}>
@@ -747,9 +791,9 @@ function makeDraggable(
         <g id="var-title">
           <rect width={width} height={titleH(g) - 10} fill="none" />
           {frames ? (
-            <TitleBlock name={name} caption={caption} width={width} narrow={narrow} theme={theme} refOut={outOfTabOrder} />
+            <TitleBlock title={g.title} width={width} theme={theme} refOut={outOfTabOrder} />
           ) : (
-            titleBlock({ name, caption, width, narrow, theme })
+            titleBlock({ title: g.title, width, theme })
           )}
         </g>
         {squiggleAt("dx-var-header", width / 2 - 70, 40, 140, headerFound)}
@@ -961,7 +1005,7 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
   }, [showDiagnostics, props.diagnostics, model, settings]);
   const axes = useMemo(() => axesFor(inputs, s.materialsPrice), [inputs, s.materialsPrice]);
   const figures = useMemo(() => variances(inputs, s), [inputs, s]);
-  const g = geometry(maxWidth);
+  const g = geometry(maxWidth, name, captionOf(s));
   const height = layout(inputs, figures, g).height;
 
   const handlers = {

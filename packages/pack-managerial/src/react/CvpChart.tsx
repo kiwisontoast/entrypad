@@ -34,6 +34,7 @@ import type { CvpFigures, CvpPart } from "../cvp/cvp.js";
 import type { CvpInputs } from "../cvp/read.js";
 import { cvpSettings } from "../cvp/settings.js";
 import type { CvpChartKind, CvpSettings } from "../cvp/settings.js";
+import { fitColumns } from "./fit.js";
 
 export interface CvpChartProps extends InteractionProps, StaticProps {
   /** The `cvp` block to draw, as the parser reads it. */
@@ -566,27 +567,34 @@ function makeDraggable(
 
     // The product table.
     const level = f.level;
-    const cols: [string, string, (i: number) => string][] = g.narrow
-      ? [
-          ["Break-even", "units", (i) => (be ? formatQuantity(be.products[i]!.units) : "None")],
-          ["Break-even", "sales", (i) => (be ? dollars(be.products[i]!.sales) : "None")],
-        ]
-      : [
-          ["Mix", "", (i) => mixText(inputs, inputs.products[i]!.mix!)],
-          ["Price", "", (i) => perUnit(f.products[i]!.price)],
-          ["Variable", "cost", (i) => perUnit(f.products[i]!.variableCost)],
-          ["Break-even", "units", (i) => (be ? formatQuantity(be.products[i]!.units) : "None")],
-          ["Break-even", "sales", (i) => (be ? dollars(be.products[i]!.sales) : "None")],
-          ...(level
-            ? ([
-                ["Units", "sold", (i: number) => formatQuantity(level.productUnits[i]!)],
-                ["Contribution", "margin", (i: number) => formatCents(level.products[i]!.margin, 2)],
-              ] as [string, string, (i: number) => string][])
-            : []),
-        ];
+    const cols: [string, string, (i: number) => string][] = [
+      ["Mix", "", (i) => mixText(inputs, inputs.products[i]!.mix!)],
+      ["Price", "", (i) => perUnit(f.products[i]!.price)],
+      ["Variable", "cost", (i) => perUnit(f.products[i]!.variableCost)],
+      ["Break-even", "units", (i) => (be ? formatQuantity(be.products[i]!.units) : "None")],
+      ["Break-even", "sales", (i) => (be ? dollars(be.products[i]!.sales) : "None")],
+      ...(level
+        ? ([
+            ["Units", "sold", (i: number) => formatQuantity(level.productUnits[i]!)],
+            ["Contribution", "margin", (i: number) => formatCents(level.products[i]!.margin, 2)],
+          ] as [string, string, (i: number) => string][])
+        : []),
+    ];
     const tableRight = width - g.pad - 12;
-    const nameW = g.narrow ? 96 : 130;
-    const colW = (tableRight - (g.pad + 12 + nameW)) / cols.length;
+    const productName = (name: string) => (name.length > (g.narrow ? 13 : 18) ? `${name.slice(0, g.narrow ? 12 : 17)}...` : name);
+    // Every column, each as wide as its figures, while they fit; then without the mix, the price, the
+    // variable cost and the units sold and margin, leaving the break-even point, before the type gets
+    // smaller. A column left out keeps its place, empty, so every row draws the same texts.
+    const tableFit = fitColumns(
+      g.pad + 12,
+      tableRight,
+      ["Product", ...inputs.products.map((p) => productName(p.name))],
+      // Only a mix of several products has the table, and only then the figures it lists.
+      cols.map(([a, b, value]) => ({ head: [a, b], cells: several ? inputs.products.map((_, i) => value(i)) : [] })),
+      [0, 1, 2, 5, 6].filter((c) => c < cols.length),
+      [12, 11, 10.5],
+    );
+    const tableText = (c: number, text: string) => (tableFit.shown[c] ? text : "");
 
     const { height, tableTop } = layoutOf(g, rows, inputs.products.length, several);
 
@@ -862,19 +870,19 @@ function makeDraggable(
         {several && (
           <g id="cvp-table-head" transform={translate(0, tableTop)}>
             <line x1={g.pad + 8} x2={tableRight + 4} y1={30} y2={30} stroke={theme.ink} strokeWidth={0.75} />
-            <text transform={translate(g.pad + 12, 24)} fontSize={11} fontWeight={600} fill={theme.muted}>
+            <text transform={translate(g.pad + 12, 24)} fontSize={tableFit.size - 1} fontWeight={600} fill={theme.muted}>
               Product
             </text>
           </g>
         )}
         {several &&
           cols.map(([a, b], c) => (
-            <g id={`cvp-table-col-${c}`} transform={translate(g.pad + 12 + nameW + (c + 1) * colW, tableTop)}>
-              <text transform={translate(0, 10)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
-                {a}
+            <g id={`cvp-table-col-${c}`} transform={translate(tableFit.right[c]!, tableTop)}>
+              <text transform={translate(0, 10)} textAnchor="end" fontSize={tableFit.size - 1} fontWeight={600} fill={theme.muted}>
+                {tableText(c, a)}
               </text>
-              <text transform={translate(0, 24)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
-                {b}
+              <text transform={translate(0, 24)} textAnchor="end" fontSize={tableFit.size - 1} fontWeight={600} fill={theme.muted}>
+                {tableText(c, b)}
               </text>
             </g>
           ))}
@@ -882,12 +890,12 @@ function makeDraggable(
           inputs.products.map((p, i) => (
             <g id={`cvp-product-${i}`} transform={translate(0, tableTop + 34 + i * 20)}>
               <title>{productSummary(i, inputs, f)}</title>
-              <text transform={translate(g.pad + 12, 14)} fontSize={12} fill={theme.ink}>
-                {p.name.length > (g.narrow ? 13 : 18) ? `${p.name.slice(0, g.narrow ? 12 : 17)}...` : p.name}
+              <text transform={translate(g.pad + 12, 14)} fontSize={tableFit.size} fill={theme.ink}>
+                {productName(p.name)}
               </text>
               {cols.map(([, , value], c) => (
-                <text transform={translate(g.pad + 12 + nameW + (c + 1) * colW, 14)} textAnchor="end" fontSize={12} fill={theme.ink} style={FIGURES}>
-                  {value(i)}
+                <text transform={translate(tableFit.right[c]!, 14)} textAnchor="end" fontSize={tableFit.size} fill={theme.ink} style={FIGURES}>
+                  {tableText(c, value(i))}
                 </text>
               ))}
             </g>

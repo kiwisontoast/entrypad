@@ -28,6 +28,7 @@ import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@e
 import { memo, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { applyRate, footCents, formatPercent } from "../rates.js";
+import { widest } from "./fit.js";
 import { deferredTax, effectiveRate, formatRatio } from "../tax/deferred.js";
 import type { DeferredTaxResult, DeferredTaxYear } from "../tax/deferred.js";
 import type { DeferredTaxInputs } from "../tax/read.js";
@@ -397,22 +398,36 @@ function makeDraggable(
       }),
     });
 
-    const heading = (id: string, y: number, text: string, legend: [string, ReactNode][] = []) => (
-      <g id={id} transform={translate(g.pad + 6, y)}>
-        <text fontSize={12} fontWeight={600} fill={theme.ink}>
-          {text}
-        </text>
-        {!g.narrow &&
-          legend.map(([label, swatch], i) => (
-            <g transform={translate(width - 2 * g.pad - 12 - (legend.length - i) * 112, -9)}>
-              {swatch}
-              <text transform={translate(16, 9)} fontSize={11} fill={theme.muted}>
-                {label}
-              </text>
-            </g>
-          ))}
-      </g>
-    );
+    /**
+     * A chart's heading, with its key at the right when both fit on the line: the full heading and the
+     * key if they fit, else the short heading and the key, else the full heading alone, else the
+     * short one. Each key item is as wide as its words.
+     */
+    const heading = (id: string, y: number, [full, brief]: [string, string], legend: [string, ReactNode][] = []) => {
+      const room = width - 2 * g.pad - 12;
+      const items = legend.map(([label]) => 16 + widest([label], 11) + 14);
+      const legendW = items.reduce((sum, w) => sum + w, 0);
+      const fits = (text: string, withKey: boolean) => widest([text], 12, true) + (withKey ? 16 + legendW : 0) <= room;
+      const [text, withKey] = legend.length && fits(full, true) ? [full, true] : legend.length && fits(brief, true) ? [brief, true] : fits(full, false) ? [full, false] : [brief, false];
+      let x = room;
+      const at = items.map((w) => w).reverse().map((w) => (x -= w)).reverse();
+      return (
+        <g id={id} transform={translate(g.pad + 6, y)}>
+          <text fontSize={12} fontWeight={600} fill={theme.ink}>
+            {text}
+          </text>
+          {withKey &&
+            legend.map(([label, swatch], i) => (
+              <g transform={translate(at[i]!, -9)}>
+                {swatch}
+                <text transform={translate(16, 9)} fontSize={11} fill={theme.muted}>
+                  {label}
+                </text>
+              </g>
+            ))}
+        </g>
+      );
+    };
     /**
      * A figure under each year's label, such as its current tax. Named in
      * each label ("Tax 31,133") when every one fits its year's room; else
@@ -456,15 +471,19 @@ function makeDraggable(
         </g>,
       ];
     };
+    // A label is left out where it would sit on a neighbour's, as on a scale that barely leaves zero; zero's always stays.
     const axisLines = (prefix: string, s: Section, values: number[], y: (v: number) => number, label: (v: number) => string) =>
-      values.map((v, i) => (
-        <g id={`${prefix}-${i}`} transform={translate(0, y(v))}>
-          <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
-          <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={FIGURES}>
-            {label(v)}
-          </text>
-        </g>
-      ));
+      values.map((v, i) => {
+        const crowded = v !== 0 && values.some((w, j) => j !== i && (w === 0 || j < i) && Math.abs(y(w) - y(v)) < 13);
+        return (
+          <g id={`${prefix}-${i}`} transform={translate(0, y(v))}>
+            <line x1={g.plotLeft} x2={g.plotRight} y1={0} y2={0} stroke={v === 0 ? theme.ink : theme.border} strokeWidth={v === 0 ? 1 : 0.75} />
+            <text transform={translate(g.plotLeft - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={FIGURES}>
+              {crowded ? "" : label(v)}
+            </text>
+          </g>
+        );
+      });
     /** A bar between two values on a scale, as a rect's position and height. */
     const span = (y: (v: number) => number, a: number, b: number) => ({ top: Math.min(y(a), y(b)), h: Math.max(1, Math.abs(y(a) - y(b))) });
 
@@ -511,14 +530,24 @@ function makeDraggable(
 
     // The grid always draws the same number of column slots, empty past the year end's own, since
     // Dragology blends each element's children by position and a cell must never meet the total.
-    const maxColumns = g.narrow ? 3 : 6;
-    const grid = gridFor(ys[clamp(selected, 0, n - 1)]!, inputs.differences.map((x) => x.name), maxColumns);
-    const labelW = g.narrow ? 92 : 160;
+    // As many year columns as fit beside the differences' names, each wide enough for a figure the
+    // size of the balances' scale, which holds still for a drag, so the slots don't change during one.
+    const names = inputs.differences.map((x) => x.name);
+    const labelW = Math.min(160, Math.max(64, widest(names, 12) + 12));
+    const cellNeed = widest([`(${money(Math.max(axis.balTop, axis.balBottom, 100_000))})`, "Deferred tax"], 12, true) + 12;
+    const maxColumns = clamp(Math.floor((width - 2 * g.pad - 12 - labelW) / cellNeed) - 1, 1, 6);
+    const grid = gridFor(ys[clamp(selected, 0, n - 1)]!, names, maxColumns);
     const colW = (width - 2 * g.pad - 12 - labelW) / (grid.columns.length + 1);
     const colX = (c: number) => g.pad + 6 + labelW + (Math.min(c, grid.columns.length) + 1) * colW;
     const slots = Array.from({ length: maxColumns }, (_, c) => c);
     const maxChars = Math.floor(labelW / 6.4);
     const short = (s: string) => (s.length > maxChars ? `${s.slice(0, maxChars - 1)}.` : s);
+    // Under each figure, the difference reversing and the rate, or the rate alone where both don't fit the column.
+    const rateNote = (cell: { amount: number; rates: number[] }) => {
+      const rates = `at ${cell.rates.map(formatPercent).join(", ")}`;
+      const both = `${formatCents(cell.amount, cell.amount % 100 ? 2 : 0)} ${rates}`;
+      return widest([both], 10.5) <= colW - 6 ? both : rates;
+    };
     const selectedYear = first + clamp(selected, 0, n - 1);
 
     // The table.
@@ -569,7 +598,7 @@ function makeDraggable(
           );
         })}
 
-        {heading("tax-rates-head", g.rates.top - 16, g.narrow ? "Tax rates" : "Tax rates: each year's rate, the base rate and rate changes")}
+        {heading("tax-rates-head", g.rates.top - 16, ["Tax rates: each year's rate, the base rate and rate changes", "Tax rates"])}
         <g id="tax-rates-grid">
           {axisLines("tax-rates-y", g.rates, [axis.rateMax, axis.rateMax / 2, 0], yRate, (v) => formatPercent(Math.round(v)))}
           {yearLabels("tax-rates-year", g.rates.top + g.rates.h + 16)}
@@ -617,7 +646,7 @@ function makeDraggable(
         })}
 
         {g.dep && depTrack && [
-          heading("tax-dep-head", g.dep.top - 16, `Book against tax depreciation: ${depTrack.name}`, [
+          heading("tax-dep-head", g.dep.top - 16, [`Book against tax depreciation: ${depTrack.name}`, `Depreciation: ${depTrack.name}`], [
             ["Book", <line x1={0} x2={12} y1={5} y2={5} stroke={theme.ink} strokeWidth={2} />],
             ["Tax", <line x1={0} x2={12} y1={5} y2={5} stroke={theme.accent} strokeWidth={2} strokeDasharray="5 3" />],
           ]),
@@ -643,7 +672,7 @@ function makeDraggable(
           heading(
             "tax-diff-head",
             g.diff.top - 16,
-            g.narrow ? "Temporary differences" : nd > 1 && nd <= 3 ? "Temporary differences at each year end" : "Temporary differences at each year end: taxable above, deductible below",
+            [nd > 1 && nd <= 3 ? "Temporary differences at each year end" : "Temporary differences at each year end: taxable above, deductible below", "Temporary differences"],
             nd > 1 && nd <= 3
               ? inputs.differences.map((x, k) => [x.name.length > 16 ? `${x.name.slice(0, 15)}.` : x.name, <rect width={10} height={10} fill={theme.accent} fillOpacity={diffOpacity(k)} />])
               : [],
@@ -667,7 +696,7 @@ function makeDraggable(
           ),
         ]}
 
-        {heading("tax-bridge-head", g.bridge.top - 16, g.narrow ? "Pretax to taxable income" : "From pretax to taxable income, and current tax", [
+        {heading("tax-bridge-head", g.bridge.top - 16, ["From pretax to taxable income, and current tax", "Pretax to taxable income"], [
           ["Pretax", <rect width={10} height={10} fill={theme.accentSoft} stroke={theme.accent} />],
           ["Differences", <rect width={10} height={10} fill="none" stroke={theme.muted} />],
           ["Taxable", <rect width={10} height={10} fill={theme.accent} />],
@@ -719,7 +748,7 @@ function makeDraggable(
           ];
         })}
 
-        {heading("tax-bal-head", g.bal.top - 16, g.narrow ? "Deferred tax balances" : "Deferred tax balances at each year end", [
+        {heading("tax-bal-head", g.bal.top - 16, ["Deferred tax balances at each year end", "Deferred tax balances"], [
           ["Liability", <rect width={10} height={10} fill={theme.accent} />],
           ["Asset", <rect width={10} height={10} fill={theme.muted} />],
           ["Allowance", <rect width={10} height={10} fill="none" stroke={theme.ink} strokeDasharray="2 2" />],
@@ -764,7 +793,9 @@ function makeDraggable(
         <g id="tax-grid-head" transform={translate(0, g.gridTop)}>
           <rect width={width} height={1} fill="none" />
           <text transform={translate(g.pad + 6, -14)} fontSize={12} fontWeight={600} fill={theme.ink}>
-            {g.narrow ? `Reversals of the ${selectedYear} balances` : `Reversals of the balances at the end of ${selectedYear}, at the rates enacted by then`}
+            {widest([`Reversals of the balances at the end of ${selectedYear}, at the rates enacted by then`], 12, true) <= width - 2 * g.pad - 12
+              ? `Reversals of the balances at the end of ${selectedYear}, at the rates enacted by then`
+              : `Reversals of the ${selectedYear} balances`}
           </text>
           <line x1={g.pad + 4} x2={width - g.pad - 4} y1={20} y2={20} stroke={theme.ink} strokeWidth={0.75} />
           <text transform={translate(g.pad + 8, 14)} fontSize={11} fontWeight={600} fill={theme.muted}>
@@ -798,7 +829,7 @@ function makeDraggable(
                   {cell ? money(cell.cents) : ""}
                 </text>
                 <text transform={translate(0, 28)} textAnchor="end" fontSize={10.5} fill={theme.muted} style={FIGURES}>
-                  {cell ? `${g.narrow ? "" : `${formatCents(cell.amount, cell.amount % 100 ? 2 : 0)} `}at ${cell.rates.map(formatPercent).join(", ")}` : ""}
+                  {cell ? rateNote(cell) : ""}
                 </text>
               </g>
             ))}
@@ -812,7 +843,7 @@ function makeDraggable(
           </g>
         )}
 
-        {heading("tax-exp-head", g.exp.top - 16, g.narrow ? "Tax expense" : "Tax expense: current and deferred, with the effective rate", [
+        {heading("tax-exp-head", g.exp.top - 16, ["Tax expense: current and deferred, with the effective rate", "Tax expense"], [
           ["Current", <rect width={10} height={10} fill={theme.accent} />],
           ["Deferred", <rect width={10} height={10} fill={theme.accentSoft} stroke={theme.accent} />],
           ["Rate change", <rect width={10} height={10} fill="none" stroke={theme.ink} strokeDasharray="2 2" />],

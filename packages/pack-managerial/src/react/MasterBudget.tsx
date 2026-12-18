@@ -26,6 +26,7 @@ import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@e
 import { memo, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { withMinimumCash, withPeriodSales } from "../budget/edit.js";
+import { widest } from "./fit.js";
 import { masterBudget, shownLine } from "../budget/master.js";
 import type { BudgetLine, BudgetSchedule, MasterBudget as Budget } from "../budget/master.js";
 import { expand, periodCount } from "../budget/read.js";
@@ -173,14 +174,24 @@ function shownLines(schedule: BudgetSchedule, expanded: readonly string[]): Budg
   return expanded.includes(schedule.id) ? schedule.lines : schedule.lines.filter((l) => keyLine(schedule.id, l.id));
 }
 
+/** The line a schedule's column headings go on under its title: the first, beside it, unless the title would run into them. */
+const HEAD_LINE = 14;
+function headingLine(budget: Budget, schedule: BudgetSchedule, g: Geometry): 0 | 1 {
+  const title = widest([`▸ ${schedule.title}`], 12, true);
+  const headings = widest([...budget.periods, "Year"], 11, true);
+  return g.labelX + title + 10 > g.colRight(0) - headings ? 1 : 0;
+}
+
 /** Where everything below the charts goes, and how tall the whole drawing is. */
 function layout(budget: Budget, expanded: readonly string[], g: Geometry) {
   let y = g.tablesTop;
   const sections = budget.schedules.map((s) => {
     const top = y;
     const lines = shownLines(s, expanded);
-    y += g.headH + lines.length * g.rowH + 10;
-    return { schedule: s, top, lines };
+    const below = headingLine(budget, s, g);
+    const headH = g.headH + below * HEAD_LINE;
+    y += headH + lines.length * g.rowH + 10;
+    return { schedule: s, top, lines, headH, below };
   });
   const statementsTop = y + 18;
   const st = budget.statements;
@@ -592,7 +603,7 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
 
   return (
     <g>
-      {L.sections.map(({ schedule, top, lines }) => {
+      {L.sections.map(({ schedule, top, lines, headH, below }) => {
         const open = expanded.includes(schedule.id);
         const hidden = schedule.lines.length - lines.length;
         return (
@@ -606,14 +617,14 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
             {...mirroredAria("expanded", open ? "true" : "false")}
           >
             <title>{`${schedule.title}: ${open ? "show the key lines only" : `show all ${schedule.lines.length} lines (${hidden} hidden)`}`}</title>
-            <rect transform={translate(g.pad + 4, 0)} width={width - 2 * g.pad - 8} height={g.headH - 4} rx={4} fill={theme.canvas} />
+            <rect transform={translate(g.pad + 4, 0)} width={width - 2 * g.pad - 8} height={headH - 4} rx={4} fill={theme.canvas} />
             <text transform={translate(g.labelX, g.headH / 2 + 2)} fontSize={12} fontWeight={600} fill={theme.ink}>
               {`${open ? "▾" : "▸"} ${schedule.title}`}
             </text>
             {Array.from({ length: cols }, (_, c) => {
               const p = columnOf(c);
               return (
-                <text key={c} transform={translate(g.colRight(c), g.narrow ? g.headH / 2 + 2 : g.headH / 2 + 2)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
+                <text key={c} transform={translate(g.colRight(c), g.headH / 2 + 2 + below * HEAD_LINE)} textAnchor="end" fontSize={11} fontWeight={600} fill={theme.muted}>
                   {g.narrow && p === -2 ? "" : p === -1 ? "Year" : (periods[p] ?? "")}
                 </text>
               );
@@ -621,10 +632,10 @@ function tablesDrawing({ budget, expanded, period, maxWidth, theme, costing, int
           </g>
         );
       })}
-      {L.sections.flatMap(({ top, lines }) =>
+      {L.sections.flatMap(({ top, lines, headH }) =>
         lines.map((line, i) => {
           const shown = shownLine(line, decimals);
-          const y = top + g.headH + i * g.rowH;
+          const y = top + headH + i * g.rowH;
           const valueY = g.narrow ? 26 : 13;
           return (
             <g key={line.id} id={`mb-row-${line.id.replace(/\./g, "-")}`} transform={translate(0, y)}>

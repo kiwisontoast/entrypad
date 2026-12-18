@@ -180,9 +180,11 @@ test.describe("bond schedule", () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    // On a phone the table leaves out the opening carrying amount: interest, coupon, amortization, closing.
-    await expect(page.locator("#bond-row-1-0")).toHaveText(seriesA.rows[0]!.interest);
-    await expect(page.locator("#bond-row-1-3")).toHaveText(seriesA.rows[0]!.closing);
+    // On a phone the table leaves out the opening carrying amount, whose column stays in place, empty:
+    // interest, coupon, amortization, closing.
+    await expect(page.locator("#bond-row-1-0")).toHaveText("");
+    await expect(page.locator("#bond-row-1-1")).toHaveText(seriesA.rows[0]!.interest);
+    await expect(page.locator("#bond-row-1-4")).toHaveText(seriesA.rows[0]!.closing);
   });
 });
 

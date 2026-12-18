@@ -33,6 +33,7 @@ import { budgetSettings } from "../budget/settings.js";
 import type { BudgetSettings } from "../budget/settings.js";
 import { formatMoney } from "../quantity.js";
 import { niceCeil } from "./scale.js";
+import { fitTitle, widest } from "./fit.js";
 
 export interface FlexibleBudgetProps extends InteractionProps, StaticProps {
   /** The `flexible-budget` block to draw, as the parser reads it. */
@@ -74,9 +75,25 @@ interface Table {
   cells: (rowId: string) => string[];
 }
 
+/**
+ * The tables' columns: beside the row labels, each as wide as the widest
+ * heading or figure, when they all fit across; otherwise (narrow) the
+ * labels go on a line of their own above the figures, which share the
+ * width, under shorter headings.
+ */
+function columnsFor(width: number, tables: readonly Table[]): { narrow: boolean; colW: number } {
+  const cols = Math.max(1, ...tables.map((t) => t.heads.length));
+  const inner = width - 2 * 24 - 8;
+  const cellsOf = (t: Table) => t.rows.flatMap((r) => t.cells(r.id));
+  const labelW = 18 + widest(tables.flatMap((t) => t.rows.map((r) => r.label)), 12, true) + 10;
+  const need = Math.max(...tables.flatMap((t) => t.heads.map((h, c) => Math.max(widest(h.wide, 10.5, true), widest(cellsOf(t).filter((_, k) => k % t.heads.length === c), 12, true)))), 40) + 10;
+  if (labelW + cols * need <= inner) return { narrow: false, colW: Math.max(need, Math.min(124, (inner - labelW) / cols)) };
+  return { narrow: true, colW: (width - 2 * 16 - 8) / cols };
+}
+
 function geometry(maxWidth: number, budget: Flexible) {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
-  const narrow = width < 600;
+  const { narrow, colW } = columnsFor(width, tablesOf(budget));
   const pad = narrow ? 16 : 24;
   const rowH = narrow ? 31 : 20;
   const headH = narrow ? 54 : 46;
@@ -85,7 +102,7 @@ function geometry(maxWidth: number, budget: Flexible) {
   const tableTops = heights.map((_, i) => 84 + heights.slice(0, i).reduce((a, b) => a + b, 0));
   const chartTop = 84 + heights.reduce((a, b) => a + b, 0) + 34;
   const chartH = narrow ? 130 : 160;
-  return { width, narrow, pad, rowH, headH, tableTops, chartTop, chartH, height: chartTop + chartH + 70 + pad };
+  return { width, narrow, colW, pad, rowH, headH, tableTops, chartTop, chartH, height: chartTop + chartH + 70 + pad };
 }
 
 interface TitleProps {
@@ -101,10 +118,12 @@ const TitleBlock = memo(function TitleBlock(props: TitleProps) {
 });
 
 function titleBlock({ name, caption, width, theme }: TitleProps): Svgx {
+  // The heading's serif runs wider than the measure, which is made for the figures' type.
+  const title = fitTitle([`${name}: flexible budget`, name], (width - 48) / 1.12, 16, 12);
   return (
     <g>
-      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={16} fontWeight={600} fill={theme.ink}>
-        {`${name}: flexible budget`}
+      <text transform={translate(width / 2, 34)} textAnchor="middle" fontFamily={theme.headingFont} fontSize={title.size} fontWeight={600} fill={theme.ink}>
+        {title.text}
       </text>
       <text transform={translate(width / 2, 53)} textAnchor="middle" fontSize={12} fill={theme.muted}>
         {caption}
@@ -191,9 +210,7 @@ function makeDraggable(
     const g = geometry(maxWidth, budget);
     const width = g.width;
     const tables = tablesOf(budget);
-    const cols = Math.max(...tables.map((t) => t.heads.length));
-    const inner = width - 2 * g.pad - 8;
-    const colW = g.narrow ? inner / cols : Math.min(124, (inner - 220) / cols);
+    const colW = g.colW;
     const right = width - g.pad - 12;
     const colRight = (c: number, n: number) => right - (n - 1 - c) * colW;
     const caption = budget.report ? `Performance report at ${units(budget.report.actual.units)}` : "Contribution format";
