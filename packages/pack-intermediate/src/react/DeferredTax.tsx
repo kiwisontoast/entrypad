@@ -543,7 +543,7 @@ function makeDraggable(
     // A name too long for the labels' room (at most 160 pixels) is cut short, with a full stop.
     const short = (s: string) => {
       let cut = s;
-      while (cut.length > 1 && widest([cut === s ? s : `${cut}.`], 12) > labelW - 12) cut = cut.slice(0, -1);
+      while (cut.length > 1 && widest([cut === s ? s : `${cut}.`], 12) > labelW - 11.5) cut = cut.slice(0, -1);
       return cut === s ? s : `${cut}.`;
     };
     // Under each figure, the difference reversing and the rate, or the rate alone where both don't fit the column.
