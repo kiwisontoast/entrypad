@@ -65,12 +65,16 @@ async function expectQuiet(page: Page): Promise<void> {
   for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("[data-entrypad-layer='diagnostics']"), name).toHaveCount(0);
 }
 
-/** On a phone the lease and bond tables leave out some columns: the payments and amortization, and the opening carrying amount. */
+/**
+ * On a phone the lease and bond tables leave out some columns: the payments
+ * and amortization, and the opening carrying amount. A column left out keeps
+ * its place, empty.
+ */
 async function expectLease(page: Page, want: ExpectedLease, narrow = false): Promise<void> {
   await expect(section(page, "lease")).toContainText("Workshop on Foundry Road: lease schedule");
   await expect(page.locator('#lease [id^="lease-row-"][id$="-0"]')).toHaveCount(want.years.length);
   for (const [k, y] of want.years.entries()) {
-    const columns = narrow ? [y.interest, y.liability, y.asset, y.expense] : [y.payments, y.interest, y.liability, y.amortization, y.asset, y.expense];
+    const columns = narrow ? ["", y.interest, y.liability, "", y.asset, y.expense] : [y.payments, y.interest, y.liability, y.amortization, y.asset, y.expense];
     for (const [i, v] of columns.entries()) {
       await expect(page.locator(`#lease-row-${k + 1}-${i}`), `lease year ${k + 1}, column ${i}`).toHaveText(v);
     }
@@ -81,7 +85,7 @@ async function expectBond(page: Page, want: ExpectedBond, narrow = false): Promi
   await expect(page.locator("#bond-price")).toContainText(`Issued at ${want.price}`);
   await expect(page.locator("#bond-rate")).toContainText(`total interest cost ${want.totalInterest}`);
   for (const [k, r] of want.rows.entries()) {
-    const columns = narrow ? [r.interest, r.coupon, r.amortization, r.closing] : [r.opening, r.interest, r.coupon, r.amortization, r.closing];
+    const columns = narrow ? ["", r.interest, r.coupon, r.amortization, r.closing] : [r.opening, r.interest, r.coupon, r.amortization, r.closing];
     for (const [i, v] of columns.entries()) {
       await expect(page.locator(`#bond-row-${k + 1}-${i}`), `bond period ${k + 1}, column ${i}`).toHaveText(v);
     }
