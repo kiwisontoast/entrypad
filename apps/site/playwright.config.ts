@@ -18,7 +18,9 @@ export default defineConfig({
   // A test that fails and then passes on its retry still fails the run on CI,
   // so a flaky test is seen and fixed rather than hidden by the retry.
   failOnFlakyTests: isCI,
-  reporter: [["list"], ["html", { open: "never" }]],
+  // On CI the github reporter also writes each failed or flaky test as an annotation on the run,
+  // which anyone can read, unlike the job log and the report artefact.
+  reporter: isCI ? [["list"], ["html", { open: "never" }], ["github"]] : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: remote ?? `http://localhost:${port}`,
     trace: "retain-on-failure",
