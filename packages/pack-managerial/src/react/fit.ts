@@ -31,6 +31,14 @@ const MOST = 110;
 /** The widest of some texts at a type size; bold text is drawn a little wider. */
 export const widest = (texts: readonly string[], size: number, bold = false) => Math.max(0, ...texts.map((t) => textWidth(t, size) * (bold ? 1.06 : 1)));
 
+/**
+ * Headings are measured with this much to spare. `textWidth` estimates a
+ * width from the characters, and the semibold headings come out wider than
+ * the estimate in some browsers (Chrome on Linux and Android), enough for two
+ * neighbouring headings to touch on a narrow phone.
+ */
+const HEAD_SPARE = 1.1;
+
 /** The smallest type a column is kept at; below it, columns are left out first. */
 const COMFORTABLE = 11;
 
@@ -54,7 +62,7 @@ export function fitColumns(left: number, right: number, labels: readonly string[
   let last: ColumnFit | undefined;
   for (const [k, size] of tries) {
     const labelW = widest(labels, size, true) + GAP;
-    const needs = columns.map((c) => Math.max(widest(c.cells, size, true), widest(c.head, size - 1, true)) + GAP);
+    const needs = columns.map((c) => Math.max(widest(c.cells, size, true), widest(c.head, size - 1, true) * HEAD_SPARE) + GAP);
     const out = new Set(drop.slice(0, k));
     const shown = columns.map((_, i) => !out.has(i));
     const count = shown.filter(Boolean).length;
