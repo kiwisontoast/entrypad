@@ -540,8 +540,12 @@ function makeDraggable(
     const colW = (width - 2 * g.pad - 12 - labelW) / (grid.columns.length + 1);
     const colX = (c: number) => g.pad + 6 + labelW + (Math.min(c, grid.columns.length) + 1) * colW;
     const slots = Array.from({ length: maxColumns }, (_, c) => c);
-    const maxChars = Math.floor(labelW / 6.4);
-    const short = (s: string) => (s.length > maxChars ? `${s.slice(0, maxChars - 1)}.` : s);
+    // A name too long for the labels' room (at most 160 pixels) is cut short, with a full stop.
+    const short = (s: string) => {
+      let cut = s;
+      while (cut.length > 1 && widest([cut === s ? s : `${cut}.`], 12) > labelW - 12) cut = cut.slice(0, -1);
+      return cut === s ? s : `${cut}.`;
+    };
     // Under each figure, the difference reversing and the rate, or the rate alone where both don't fit the column.
     const rateNote = (cell: { amount: number; rates: number[] }) => {
       const rates = `at ${cell.rates.map(formatPercent).join(", ")}`;
