@@ -53,7 +53,8 @@ export const dcfSettingSpecs: readonly PackSetting[] = [
     key: "dcf.lossLimit",
     group: "Discounted cash flow",
     label: "Loss carryforward limit",
-    description: "The most of a year's taxable operating income that losses carried forward can offset. 80% is the federal limit on losses arising after 2017.",
+    description:
+      "From 2021, the most of a year's taxable operating income that losses arising after 2017 can offset, after any older losses, which aren't limited. 80% is the federal limit.",
     scope: "file",
     type: "choice",
     choices: percentChoices(["50%", "60%", "70%", "80%", "90%", "100%"]),
@@ -146,6 +147,7 @@ export const dcfChecks: readonly PackCheck[] = [
   { code: "terminal-value-share", severity: "hint", label: "The terminal value is most of the enterprise value" },
   { code: "terminal-value-negative", severity: "hint", label: "The terminal value is negative" },
   { code: "final-cash-flow-negative", severity: "hint", label: "The final year's free cash flow is negative, yet the terminal value isn't" },
+  { code: "terminal-value-loss-carryforward", severity: "hint", label: "The terminal value uses a loss carryforward left after the final year" },
   { code: "short-base-year", severity: "hint", label: "A linked book covers less than a year" },
   { code: "base-year-gap", severity: "warning", label: "A model's first year doesn't follow its linked book" },
   { code: "model-too-large", severity: "error", label: "A model's figure is too large to show" },

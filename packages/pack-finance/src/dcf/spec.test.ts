@@ -85,6 +85,21 @@ ${blocks[2]!}`);
     expect([l.years[4]!.fcf, l.terminal.value]).toEqual([-58_618_560, -632_463_411]);
     expect(section).toContain("free cash flow in 2031 would be -586,185.60 and the terminal value -6,324,634.11");
     expect(diagnoseModels(losing.models, losing.book, losing.resolved).map((f) => f.code)).toContain("terminal-value-negative");
+    // Ended at 2030, losses are left for the year after.
+    const ended = parse(blocks[2]!.replace("2027..2031", "2027..2030").replace("growth 30% 25% 20% 12% 6%", "growth 30% 25% 20% 12%").replace("-12% -5% 2% 8% 12%", "-12% -5% 2% 8%"));
+    expect(ended.diagnostics).toEqual([]);
+    expect(dcf(ended.models[0] as Model<DcfInputs>, ended.book, ended.resolved).projection.years[3]!.lossLeft).toEqual({ num: 13_254_800n, den: 1n });
+    expect(diagnoseModels(ended.models, ended.book, ended.resolved).map((f) => f.code)).toContain("terminal-value-loss-carryforward");
+    expect(section).toContain("Ended at 2030, Fresh Crate's projection would leave 132,548 of its losses for 2031, and get the hint.");
+  });
+
+  it("uses a loss arising before 2018 in full, and a later one up to 80% of what is left, as the text says", () => {
+    const r = parse('model "Older and newer losses" years 2017..2021\nrevenue 1,000,000 growth 0%\noperating-margin -10% -20% 0% 0% 15%\ntax 21%\nwacc 10%\nterminal growth 2%\n');
+    expect(r.diagnostics).toEqual([]);
+    const year2021 = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved).years[4]!;
+    expect([year2021.ebit, year2021.lossUsed, year2021.tax]).toEqual([15_000_000, 14_000_000, 210_000]);
+    expect(section).toContain("uses all of the 2017 loss in 2021, and 40,000 of the 2018 loss (80% of the 50,000 left), so 10,000 is taxed");
+    for (const cite of ["section 172(a)(2)(A)", "section 172(a)(2)(B)", "section 172(b)(1)(A)(ii)(I)"]) expect(section).toContain(cite);
   });
 
   it("links the second example to the book above it", () => {

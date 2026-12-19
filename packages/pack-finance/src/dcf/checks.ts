@@ -1,6 +1,6 @@
 import { formatCents } from "@entrypad/core";
 import type { Book, EntrypadSettings, ModelSubject, Rule, RuleFinding } from "@entrypad/core";
-import { formatPercent, MAX_CENTS } from "@entrypad/core/exact";
+import { formatPercent, MAX_CENTS, roundIfSafe } from "@entrypad/core/exact";
 import { dcf } from "./dcf.js";
 import type { DcfResult } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
@@ -127,6 +127,33 @@ const negativeFinalYear: Rule<ModelSubject> = {
   },
 };
 
+/**
+ * A loss carried forward still unused after the final year. The perpetuity
+ * starts from the year after it, whose tax that loss lowers, and grows that
+ * cash flow for ever, so the saving recurs every year although the loss can
+ * be used only once: the terminal value is overstated.
+ */
+const lossIntoTerminal: Rule<ModelSubject> = {
+  code: "terminal-value-loss-carryforward",
+  severity: "hint",
+  check(subject, { settings }) {
+    const m = inputsOf(subject);
+    if (!m || unlinked(m, subject)) return [];
+    const result = valued(m, subject.book, settings);
+    const { terminal } = result;
+    const last = result.projection.years[result.projection.years.length - 1];
+    if (result.tooLarge || !last || terminal.value === undefined || !terminal.lossUsed || terminal.lossUsed <= 0) return [];
+    const left = roundIfSafe(last.lossLeft);
+    if (left === undefined) return [];
+    return [
+      {
+        message: `A loss carryforward of ${dollars(left)} is left after ${last.year}. The terminal value uses it against ${last.year + 1}'s operating income, and the growing perpetuity then repeats that tax saving in every later year, as if the loss were never used up. That overstates the terminal value. Extend the projection until the loss is used up.`,
+        target: { source: m.sources.years ?? subject.model.source },
+      },
+    ];
+  },
+};
+
 /** A figure beyond what Entrypad can show exactly (more than `MAX_CENTS`). */
 const tooLarge: Rule<ModelSubject> = {
   code: "model-too-large",
@@ -199,4 +226,4 @@ const baseYearGap: Rule<ModelSubject> = {
   },
 };
 
-export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, negativeTerminal, negativeFinalYear, shortBaseYear, baseYearGap, tooLarge];
+export const dcfRules: readonly Rule<ModelSubject>[] = [growthAtWacc, growthCap, terminalShare, negativeTerminal, negativeFinalYear, lossIntoTerminal, shortBaseYear, baseYearGap, tooLarge];

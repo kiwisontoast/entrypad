@@ -18,6 +18,12 @@
 ### Breaking changes
 
 - Every rate is a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points: `Loan.rate`; `DcfInputs` `growth`, `margin`, `tax`, `da`, `capex`, `workingCapital`, `wacc` and `terminalGrowth`; `DcfOverrides`; `DcfValuation.wacc` and `terminalShare`; `DcfTerminal.growth`; `DcfGrid.waccs` and its growth columns; `ExactYear` and `DcfYear` `growth` and `margin`; `LossRule.limit` and the rates in `dcfSettings`; `ProjectInputs.rate`; the rate taken by `npv`, `npvExact`, `discountedPayback`, `projectFigures` and `npvProfile`; `irrs` and `ProjectFigures.irrs` (still to a hundredth of a percent), `IRR_LOW`, `IRR_HIGH`, `formatIrr` and `formatIrrs`; `exactPayment`; `projectSettings().rateStep`; and the step `nudgeModel` takes. Code that passed a number of basis points fails to compile; multiply by 100 and use `toRate`, or read the rate with `parsePercent`.
+- A `terminal-value-loss-carryforward` hint when a loss carried forward is still unused after a model's final year. The terminal value uses it against the year after, and the growing perpetuity repeats that tax saving in every later year, so the terminal value is overstated. The arithmetic is unchanged.
+
+### Fixed
+
+- Operating losses arising before 2018 offset all of a later year's income from 2021 on, and the 80% limit applies only to later losses, on the income the older ones leave (26 U.S.C. 172(a)(2)). Before, the limit applied to every loss used from 2021. `ExactYear` has `lossLeftBefore2018`.
+- The present value of the terminal value is the terminal value times its discount factor, rounded once. The present value of the cash flows takes the value bridge's footing cent instead, so the terminal value's could differ by a cent before.
 
 ## 0.1.0
 

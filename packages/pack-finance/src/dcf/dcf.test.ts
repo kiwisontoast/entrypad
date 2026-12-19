@@ -97,6 +97,38 @@ describe("the plan's example by hand", () => {
   });
 });
 
+describe("the value bridge", () => {
+  const withRevenue = (revenue: string) => {
+    const r = parse(dcfCases[0]!.text.replace("revenue 1,200,000 growth 8%", `revenue ${revenue} growth 8%`));
+    expect(r.diagnostics).toEqual([]);
+    return dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
+  };
+
+  it("rounds the terminal value's present value once on its own, and has the cash flows' take the footing cent", () => {
+    // The plan's example with 2 cents more revenue, worked exactly: the cash flows are worth 55,504,297.409 cents
+    // and the terminal value 171,840,187.494, which round to 297 and 187 but add up to 484.903, so 485. The
+    // terminal value's present value stays 1,718,401.87 and the cash flows' is 2,273,444.85 less that, 555,042.98.
+    // Each year's present value is then its own rounding: they add up to 555,042.98 as they stand.
+    const got = withRevenue("1,200,000.02");
+    expect(got.terminal).toMatchObject({ value: 264_397_429, pv: 171_840_187 });
+    expect([got.pvCashFlows, got.enterpriseValue]).toEqual([55_504_298, 227_344_485]);
+    expect(got.years.map((y) => y.pv)).toEqual([11_306_422, 11_202_694, 11_099_917, 10_998_082, 10_897_183]);
+  });
+
+  it("keeps the terminal value's present value at the terminal value times the factor, rounded once, whatever the cents", () => {
+    for (let cents = 0; cents < 100; cents++) {
+      const got = withRevenue(`1,200,000.${String(cents).padStart(2, "0")}`);
+      const last = got.projection.years[4]!;
+      // No losses, so the perpetuity is the final year's free cash flow grown 2.5%, over 9% less 2.5%.
+      const tv: Fraction = { num: last.fcf.num * 1025n * 10_000n, den: last.fcf.den * 1000n * 650n };
+      const pv: Fraction = { num: tv.num * 100n ** 5n, den: tv.den * 109n ** 5n };
+      expect(got.terminal.pv, String(cents)).toBe(roundHalfUp(pv));
+      expect(got.pvCashFlows + got.terminal.pv!).toBe(got.enterpriseValue);
+      expect(got.years.reduce((s, y) => s + y.pv, 0)).toBe(got.pvCashFlows);
+    }
+  });
+});
+
 describe("mid-year figures from the square root", () => {
   it("are worked out at both bounds of the root, and again to more places when the bounds disagree", () => {
     // 10^33 times the root of 1.09, cut to a whole number: at 30 places the
@@ -364,6 +396,26 @@ describe("DCF checks", () => {
     expect(found(`set diagnostics.final-cash-flow-negative off\n\n${spending}`, "final-cash-flow-negative")).toEqual([]);
   });
 
+  it("hints when a loss carried forward is left after the final year, since the perpetuity uses it in every year after", () => {
+    // Fresh Crate ended at 2030: 474,500 is carried into 2029, which uses 62,400, and 2030 uses 279,552,
+    // so 132,548 is left. 2031's operating income of 349,440 x 1.025 = 358,176 can use 80% of it, 286,540.80.
+    const ended = fresh.replace("2027..2031", "2027..2030").replace("growth 30% 25% 20% 12% 6%", "growth 30% 25% 20% 12%").replace("-12% -5% 2% 8% 12%", "-12% -5% 2% 8%");
+    const got = dcf(parse(ended).models[0] as Model<DcfInputs>);
+    expect(got.terminal).toMatchObject({ lossUsed: 13_254_800, retaxed: true });
+    expect(found(ended, "terminal-value-loss-carryforward")).toEqual([
+      [
+        "hint",
+        "A loss carryforward of $132,548.00 is left after 2030. The terminal value uses it against 2031's operating income, and the growing perpetuity then repeats that tax saving in every later year, as if the loss were never used up. That overstates the terminal value. Extend the projection until the loss is used up.",
+        "2027..2030",
+      ],
+    ]);
+    // Run to 2031, the losses are used up within the projection; an exit multiple doesn't tax the years after.
+    expect(found(fresh, "terminal-value-loss-carryforward")).toEqual([]);
+    expect(found(ended.replace("terminal growth 2.5%", "terminal multiple 8x"), "terminal-value-loss-carryforward")).toEqual([]);
+    expect(found(`set dcf.losses benefit\n\n${ended}`, "terminal-value-loss-carryforward")).toEqual([]);
+    expect(found(`set diagnostics.terminal-value-loss-carryforward off\n\n${ended}`, "terminal-value-loss-carryforward")).toEqual([]);
+  });
+
   it("hints when a linked book covers less than a year, and warns when the years don't follow it", () => {
     const month = read("sunrise-bakery.entrypad");
     const linked = dcfCases[3]!.text;
@@ -413,6 +465,44 @@ terminal growth 2%
     // 2021: 80% of the same income is 8,008,000.08008 cents, rounded down to 8,008,000.
     expect(after.lossUsed).toEqual({ num: 8_008_000n, den: 1n });
     expect(got.years[2]!.tax).toBe(420_420);
+  });
+
+  it("arising before 2018 offset all of a year's income from 2021 on, as 26 U.S.C. 172(a)(2)(A) has it", () => {
+    const got = value(`model "Older loss" years 2016..2022
+revenue 1,000,000 growth 0%
+operating-margin -90% 0% 0% 0% 0% 10%
+tax 21%
+wacc 10%
+terminal growth 2%
+`);
+    // 2016 loses 900,000. 2021 and 2022 earn 100,000 each, and the 2016 loss offsets all of it: no tax, where
+    // an 80% limit would tax 20,000 at 21%, 4,200. 700,000 is left, so 2023's 102,000 is untaxed too, and the
+    // terminal value is 102,000 / 8% = 1,275,000.00 rather than 97,716 / 8% = 1,221,450.00.
+    expect(got.years.slice(5).map((y) => [y.year, y.lossUsed, y.tax, y.fcf])).toEqual([
+      [2021, 10_000_000, 0, 10_000_000],
+      [2022, 10_000_000, 0, 10_000_000],
+    ]);
+    expect(got.projection.years[6]!.lossLeft).toEqual({ num: 70_000_000n, den: 1n });
+    expect(got.terminal).toMatchObject({ nextFcf: 10_200_000, lossUsed: 10_200_000, value: 127_500_000 });
+  });
+
+  it("arising after 2017 offset at most 80% of the income the older ones leave, as 26 U.S.C. 172(a)(2)(B) has it", () => {
+    const got = value(`model "Older and newer losses" years 2017..2022
+revenue 1,000,000 growth 0%
+operating-margin -10% -20% 0% 0% 15%
+tax 21%
+wacc 10%
+terminal growth 2%
+`);
+    // 2021 earns 150,000. The 100,000 lost in 2017 offsets it in full, and the 200,000 lost in 2018 at most
+    // 80% of the 50,000 left, 40,000: tax is 21% of 10,000, 2,100. 2022: 80% of 150,000 of the 160,000 left,
+    // tax 21% of 30,000, 6,300. The last 40,000 goes to 2023: 21% of 113,000 is 23,730, so the perpetuity
+    // starts from 153,000 - 23,730 = 129,270.
+    expect(got.years.slice(4).map((y) => [y.year, y.lossUsed, y.tax])).toEqual([
+      [2021, 14_000_000, 210_000],
+      [2022, 12_000_000, 630_000],
+    ]);
+    expect(got.terminal).toMatchObject({ nextFcf: 12_927_000, lossUsed: 4_000_000, retaxed: true, value: 161_587_500 });
   });
 
   it("left after the final year lower the tax of the year after it, where the perpetuity starts", () => {

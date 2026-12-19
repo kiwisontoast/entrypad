@@ -8,11 +8,13 @@
  *
  * The formulas hold whatever the signs. A year with an operating loss pays
  * no tax, and the loss is carried forward against later years' operating
- * income without time limit, offsetting all of a year's income before 2021
- * and from 2021 at most `dcf.lossLimit` of it (80%, rounded down to the cent:
- * 26 U.S.C. 172(a)(2) for losses arising after 2017); with `dcf.losses` set to
- * `benefit`, the loss is taxed at the rate instead, a benefit. Working capital below zero falls
- * further as revenue grows, adding to free cash flow.
+ * income without time limit, oldest first. Before 2021 it offsets all of a
+ * year's income (26 U.S.C. 172(a)(1)). From 2021 losses arising before 2018
+ * still do (172(a)(2)(A)), and later ones offset at most `dcf.lossLimit` of
+ * the income those leave (80%, rounded down to the cent: 172(a)(2)(B)).
+ * With `dcf.losses` set to `benefit`, the loss is taxed at the rate
+ * instead, a benefit. Working capital below zero falls further as revenue
+ * grows, adding to free cash flow.
  *
  * Every figure is an exact fraction until it is shown; each shown figure is
  * rounded to the cent once, half up, and the free cash flow build-up and the
@@ -81,6 +83,8 @@ export interface ExactYear {
   lossAdded: Fraction;
   /** The carryforward left at the end of the year. */
   lossLeft: Fraction;
+  /** The part of `lossLeft` that arose in years before 2018, which no limit applies to. */
+  lossLeftBefore2018: Fraction;
   nopat: Fraction;
   fcf: Fraction;
 }
@@ -215,22 +219,41 @@ export interface DcfResult extends DcfValuation {
 
 /** The first tax year whose income a loss carried forward can offset only in part. */
 export const LOSS_LIMIT_FROM = 2021;
+/** The first tax year whose losses that limit applies to: losses arising before it offset income in full. */
+export const LIMITED_LOSSES_FROM = 2018;
+
+/** A loss carryforward: all of it, and the part that arose before 2018. */
+export interface Carryforward {
+  total: Fraction;
+  before2018: Fraction;
+}
+
+const smaller = (a: Fraction, b: Fraction) => (compare(a, b) < 0 ? a : b);
 
 /**
  * A year's tax on its operating income, and the loss carried forward used
  * and left. A loss pays no tax and is added to the carryforward; income is
- * taxed after the carryforward offsets as much of it as it can: all of it
- * before 2021, and from 2021 the limit's share, rounded down to the cent.
- * With the benefit rule a loss is taxed at the rate, a negative tax.
+ * taxed after the carryforward offsets as much of it as it can, oldest
+ * first (26 U.S.C. 172(b)(2)). Before 2021 that is all of it (172(a)(1)).
+ * From 2021 losses arising before 2018 offset all of it (172(a)(2)(A)), and
+ * later ones at most the limit's share of what those leave, rounded down to
+ * the cent: 80% of the income in excess of the older losses carried to the
+ * year (172(a)(2)(B)). With the benefit rule a loss is taxed at the rate, a
+ * negative tax.
  */
-export function taxOn(ebit: Fraction, carried: Fraction, taxRate: Rate, rule: LossRule, year: number): { tax: Fraction; used: Fraction; added: Fraction; left: Fraction } {
+export function taxOn(ebit: Fraction, carried: Carryforward, taxRate: Rate, rule: LossRule, year: number): { tax: Fraction; used: Fraction; added: Fraction; left: Carryforward } {
   if (rule.losses === "benefit") return { tax: mul(ebit, rate(taxRate)), used: ZERO, added: ZERO, left: carried };
-  if (sign(ebit) <= 0) return { tax: ZERO, used: ZERO, added: neg(ebit), left: sub(carried, ebit) };
-  // Income is positive here, so dividing whole cents down is rounding down.
-  const share = mul(ebit, rate(rule.limit));
-  const most = year < LOSS_LIMIT_FROM ? ebit : fraction(share.num / share.den);
-  const used = compare(carried, most) < 0 ? carried : most;
-  return { tax: mul(sub(ebit, used), rate(taxRate)), used, added: ZERO, left: sub(carried, used) };
+  if (sign(ebit) <= 0) {
+    const older = year < LIMITED_LOSSES_FROM;
+    return { tax: ZERO, used: ZERO, added: neg(ebit), left: { total: sub(carried.total, ebit), before2018: older ? sub(carried.before2018, ebit) : carried.before2018 } };
+  }
+  const usedBefore2018 = smaller(carried.before2018, ebit);
+  const rest = sub(ebit, usedBefore2018);
+  // What is left of the income is zero or more here, so dividing whole cents down is rounding down.
+  const share = mul(rest, rate(rule.limit));
+  const most = year < LOSS_LIMIT_FROM ? rest : fraction(share.num / share.den);
+  const used = add(usedBefore2018, smaller(sub(carried.total, carried.before2018), most));
+  return { tax: mul(sub(ebit, used), rate(taxRate)), used, added: ZERO, left: { total: sub(carried.total, used), before2018: sub(carried.before2018, usedBefore2018) } };
 }
 
 /** The loss rule the settings give. */
@@ -292,7 +315,7 @@ export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettin
   let revenue = base.revenue;
   let nwcBefore = base.nwc;
   // The model knows only the losses it projects: none are carried into the first year.
-  let carried = ZERO;
+  let carried: Carryforward = { total: ZERO, before2018: ZERO };
   for (let i = 0; i <= inputs.lastYear - inputs.firstYear; i++) {
     const growth = yearValue(inputs.growth, i);
     const margin = yearValue(inputs.margin, i);
@@ -305,7 +328,24 @@ export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettin
     const taxed = taxOn(ebit, carried, inputs.tax, rule, inputs.firstYear + i);
     const nopat = sub(ebit, taxed.tax);
     const fcf = sub(sub(add(nopat, da), capex), deltaNwc);
-    years.push({ year: inputs.firstYear + i, growth, margin, revenue, ebit, da, capex, nwc, deltaNwc, tax: taxed.tax, lossUsed: taxed.used, lossAdded: taxed.added, lossLeft: taxed.left, nopat, fcf });
+    years.push({
+      year: inputs.firstYear + i,
+      growth,
+      margin,
+      revenue,
+      ebit,
+      da,
+      capex,
+      nwc,
+      deltaNwc,
+      tax: taxed.tax,
+      lossUsed: taxed.used,
+      lossAdded: taxed.added,
+      lossLeft: taxed.left.total,
+      lossLeftBefore2018: taxed.left.before2018,
+      nopat,
+      fcf,
+    });
     nwcBefore = nwc;
     carried = taxed.left;
   }
@@ -345,7 +385,7 @@ function valueExactly(p: Projection, wacc: Rate, method: TerminalMethod, growth:
       // The year after the last: the final year's cash flow before tax grown
       // once more, then taxed, using whatever loss is still carried forward.
       const grow = growthFactor(g, 1);
-      const taxed = taxOn(mul(last.ebit, grow), last.lossLeft, p.inputs.tax, p.rule, last.year + 1);
+      const taxed = taxOn(mul(last.ebit, grow), { total: last.lossLeft, before2018: last.lossLeftBefore2018 }, p.inputs.tax, p.rule, last.year + 1);
       const nextFcf = sub(mul(add(last.fcf, last.tax), grow), taxed.tax);
       const plain = mul(last.fcf, grow);
       out.terminal.nextFcf = nextFcf;
@@ -458,12 +498,16 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
     return withPresentValues(undefined);
   }
 
-  // The bridge foots: PV of cash flows + PV of terminal value = enterprise value.
-  const cashFlows = sum(v.pvs);
-  if (roundIfSafe(cashFlows) === undefined) return withPresentValues(undefined);
-  const bridge = footCentsIfSafe([cashFlows, t.pv]);
-  if (!bridge) return noValue(roundIfSafe(t.pv) === undefined ? "present value of the terminal value" : "enterprise value");
-  const equityValue = bridge.total - netDebt;
+  // The bridge foots: PV of cash flows + PV of terminal value = enterprise value. Enterprise value and the
+  // terminal value's present value are each rounded once from their exact values; the cash flows' present
+  // value is the difference, within a cent of its own rounding, and the years' present values foot to it.
+  if (roundIfSafe(sum(v.pvs)) === undefined) return withPresentValues(undefined);
+  const terminalPv = roundIfSafe(t.pv);
+  if (terminalPv === undefined) return noValue("present value of the terminal value");
+  const enterpriseValue = roundIfSafe(v.ev);
+  if (enterpriseValue === undefined || !Number.isSafeInteger(enterpriseValue - terminalPv)) return noValue("enterprise value");
+  const cashFlows = enterpriseValue - terminalPv;
+  const equityValue = enterpriseValue - netDebt;
   if (!Number.isSafeInteger(equityValue)) return noValue("equity value");
   // Value per share is the equity value shown over the shares, rounded once
   // more, so the two never disagree, even in sign.
@@ -471,9 +515,9 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   // To a hundredth of a percent, as a share is shown.
   const shareBp = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
   const terminalShare = shareBp === undefined ? undefined : toRate(shareBp * 100);
-  Object.assign(terminal, figures, { pv: bridge.parts[1]! });
-  return withPresentValues(bridge.parts[0]!, {
-    enterpriseValue: bridge.total,
+  Object.assign(terminal, figures, { pv: terminalPv });
+  return withPresentValues(cashFlows, {
+    enterpriseValue,
     equityValue,
     ...(perShare !== undefined && { perShare }),
     ...(terminalShare !== undefined && { terminalShare }),
