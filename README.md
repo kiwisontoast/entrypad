@@ -108,6 +108,17 @@ The `.ts` file behind each sample works its figures out with plain arithmetic an
 
 The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `packages/pack-finance`, `packages/pack-intermediate` and `packages/pack-managerial` hold the three packs. `apps/site` is the website and `apps/obsidian` the Obsidian plugin.
 
+## Stability
+
+From version 1.0.0, Entrypad follows semantic versioning. A breaking change to any of these comes only in a new major version:
+
+- the main entry of every package: `entrypad`, `@entrypad/core`, `@entrypad/react`, `@entrypad/export`, `@entrypad/markdown` and the three packs;
+- each pack's `/react` entry, such as `@entrypad/pack-finance/react`;
+- `@entrypad/core/exact`, the exact arithmetic the packs build on;
+- the `Pack` interface, which a pack written outside this repo implements.
+
+`@entrypad/react/pack-kit` is outside this promise. It holds the building blocks of Entrypad's own visuals, and any release may change it. So may anything a package doesn't export from one of the entries above.
+
 ## Credits
 
 Entrypad builds its drag interactions on [Dragology](https://github.com/declarative-dragging/dragology), the declarative dragging library by Josh Horowitz and Andrew Blinn. Their project site, [Declarative Dragging](https://declarative-dragging.github.io/), inspired this one.
