@@ -76,6 +76,12 @@ test.beforeAll(async () => {
   server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = decodeURIComponent(url.pathname);
+    // A page on another origin that opens windows, as a test tells it to.
+    if (path === "/opener-host") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end("<!doctype html><title>Opener</title>");
+      return;
+    }
     // A page on another origin that frames the address it is given.
     if (path === "/frame-host") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -127,9 +133,49 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
 }
 
 const PAGES = ["/", "/index.html", "/editor/", "/embed/", "/docs/", "/docs/components/", "/docs/finance/", "/docs/intermediate/", "/docs/managerial/"];
+/** Every header any rule sets. */
+const HEADER_NAMES = [...new Set(rules.flatMap((r) => Object.keys(r.values)))];
 
 test.describe("security headers", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
+
+  test("never set one header from two rules on any path, since Netlify would join their values", async () => {
+    const script = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(site, "editor", "index.html"), "utf8"))![1]!;
+    for (const path of [...PAGES, "/editor/index.html", "/embed/index.html", "/docs/finance/index.html", script, COUNT_SCRIPT, "/robots.txt"]) {
+      for (const name of HEADER_NAMES) expect(matching(path).filter((r) => r.values[name] !== undefined).length, `${name} on ${path}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("cut a page's tie to a window on another site that opened it, except the embed's", async () => {
+    for (const path of PAGES) {
+      const res = await fetch(`${local}${path}`);
+      expect(res.headers.get("cross-origin-opener-policy"), path).toBe(path === "/embed/" ? null : "same-origin");
+    }
+  });
+
+  test("leave a site that opens the editor in a new window no way to swap its book", async ({ page, context }) => {
+    const book = "Jan 2 Owner invests\n  Cash 5,000\n      Common Stock 5,000\n";
+    const other_book = "Jan 3 Swapped\n  Cash 1\n      Common Stock 1\n";
+    await page.goto(`${other}/opener-host`);
+    const opened = context.waitForEvent("page");
+    await page.evaluate((url) => {
+      (window as unknown as { opened: Window | null }).opened = window.open(url);
+    }, `${local}/editor/#v1:${lz.compressToEncodedURIComponent(book)}`);
+    const editor = await opened;
+    await editor.waitForFunction(() => window.__editor !== undefined);
+    expect(await editor.evaluate(() => window.opener)).toBeNull();
+    // The opener's handle is to a window it can no longer reach: it reads as closed, and a new address goes nowhere.
+    expect(await page.evaluate(() => (window as unknown as { opened: Window }).opened.closed)).toBe(true);
+    await page.evaluate((url) => {
+      try {
+        (window as unknown as { opened: Window }).opened.location.href = url;
+      } catch {
+        // Refused outright: as good as ignored.
+      }
+    }, `${local}/editor/#v1:${lz.compressToEncodedURIComponent(other_book)}`);
+    await editor.waitForTimeout(500);
+    expect(await editor.evaluate(() => window.__editor.text())).toBe(book);
+  });
 
   test("give each page exactly one policy, and every file nosniff and a referrer policy", async () => {
     for (const path of PAGES) {

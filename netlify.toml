@@ -37,31 +37,40 @@
 # and blob: images and data: fonts are what PNG, GIF and clipboard exports
 # draw with. The usage counts (apps/site/src/metrics.ts) go to GoatCounter,
 # the one other address a page may send to; the script that sends them is
-# served from the site. No other site may frame these pages.
+# served from the site. No other site may frame these pages, and a page on
+# another site that opens one in a window or tab gets no handle on it
+# (Cross-Origin-Opener-Policy), so it can't, say, change the editor's
+# address to swap the book someone is working on.
 [[headers]]
   for = "/"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://kiwisontoast.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Cross-Origin-Opener-Policy = "same-origin"
 
 # The landing page is also served at /index.html, which the rule for / doesn't match.
 [[headers]]
   for = "/index.html"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://kiwisontoast.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Cross-Origin-Opener-Policy = "same-origin"
 
 [[headers]]
   for = "/editor/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://kiwisontoast.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Cross-Origin-Opener-Policy = "same-origin"
 
 [[headers]]
   for = "/docs/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://kiwisontoast.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Cross-Origin-Opener-Policy = "same-origin"
 
 # The embed is made to be framed by any page, so its policy names no frame-ancestors at all:
 # `frame-ancestors *` would refuse hosts that aren't served over http or https, such as a deck
-# opened from a local file or an app like Obsidian.
+# opened from a local file or an app like Obsidian. It sends no Cross-Origin-Opener-Policy:
+# a browser ignores that header in a frame, and the embed holds nothing a reader typed for an
+# opener to replace, since any page can link to it with any book already.
 [[headers]]
   for = "/embed/*"
   [headers.values]
