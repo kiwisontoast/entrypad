@@ -16,14 +16,17 @@ export type {
 export { registerPack } from "./register.js";
 export { defaultChart, registeredPacks, unregisterPack } from "./packs.js";
 export type {
+  AccretingDebt,
   BalanceSheetAt,
   BalanceSheetPart,
   BlockReader,
   CashFlowAdjustmentGroup,
+  CashFlowAdjustmentKind,
   CashFlowClassGroup,
   CashFlowLine,
   CashFlowNature,
   DirectiveReader,
+  InvestingCash,
   KeywordReader,
   ModelSubject,
   Pack,
@@ -85,6 +88,7 @@ export type {
   IndirectOperating,
   NonCashActivity,
   OperatingCashClass,
+  SupplementalCashFlow,
 } from "./cashflow.js";
 export { accountGroups, defaultGroups, effectiveGroup, groupLabels, groupsFor, isGroupFor } from "./groups.js";
 export type { AccountGroup } from "./groups.js";

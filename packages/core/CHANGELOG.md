@@ -23,6 +23,12 @@
 - A date without a year follows the nearest dated entry above, and moves into the next year when it would otherwise come before that entry's date: below `Dec 30, 2025`, `Jan 3` is January 3, 2026. The book's period still bounds it: when that year would put the date outside the period, it takes the year of the entry above if that puts it inside, and otherwise the first year that does. Before, in a period of more than one year, `Jan 3` below `Dec 30` was read in the period's first year, ahead of the entry above it. `format`, `bookChanges`, `entryChanges` and `keepYears` follow the same rule, so writing a book back never changes a year.
 - A slash date's two-digit year is this century's: `1/3/26` is January 3, 2026, in entries, the `book` line's period, spreadsheet rows and job lines. Before, a two-digit year wasn't read as a year.
 - A rate can be written to four decimal places of a percent, so a `6.875%` mortgage or a `4.875%` coupon is read as written. Before, anything past a hundredth of a percent was refused.
+- `IndirectCashFlow.supplemental` (`SupplementalCashFlow`): the interest paid and the income taxes paid in the period, which US GAAP asks a statement by the indirect method to disclose (ASC 230-10-50-2), and the setting `cashFlow.supplemental` that shows or hides them beneath the statement.
+- `IndirectOperating.depreciationAndAmortization`: the depreciation and amortisation among the indirect method's adjustments.
+- `Pack.cashFlowAccretingDebt` (with `AccretingDebt`): debt whose interest accretes in its discount until it is settled, such as a zero-coupon bond, so that the part of its repayment that settles the accreted interest is interest paid (ASC 230-10-45-17(d)).
+- `Pack.cashFlowInvesting` (with `InvestingCash`): cash in an untagged entry that a pack knows is an investing activity, such as a lease's initial direct costs, set apart before the entry's other lines are matched.
+- `CashFlowAdjustmentGroup.kind` (with `CashFlowAdjustmentKind`): a pack can name the interest added to a debt and the interest paid out of it apart from the debt's other adjustments.
+- A sample book, `harbor-street-print`, whose goldens cover every class of operating cash by the direct method.
 
 ### Fixed
 
@@ -46,12 +52,18 @@
 - `exportHledger` dates the opening balances, and undated entries before the first dated one, at the first dated entry's date in a book without a period. Before, they took the date of the export, so a journal exported later put the opening balances after every entry.
 - `depreciation-mismatch` works through a book of any length. It spread every dated entry into `Math.min` and `Math.max`, which ran out of stack above about 200,000 entries.
 - `footCents` with no parts gives a total of 0, and throws a `RangeError` when asked to reach any other total, and `footCentsIfSafe` then gives undefined. Before, it returned no parts with the total asked for, so the parts didn't add up to it.
+- Repaying debt settles the interest added to it first. Interest accrued into a liability, such as a finance lease's, and paid by an untagged entry is interest paid, an operating activity, and the rest of the payment is financing (ASC 842-20-45-5(b)). Before, all of it was financing. With `cashFlow.traceBalances` off, repaying debt is financing, as before.
+- A note given to a supplier for inventory or another current asset is repaid as an operating activity, cash paid to suppliers, as US GAAP has it (ASC 230-10-45-17(a)). Before, the repayment was financing, and the indirect method added the note back as an adjustment; the note's change is now listed with the current liabilities.
+- In an entry that retires debt, a discount or premium larger than the entry's interest goes with the debt it is written off with, so the interest in the entry is operating. Before, it was taken as amortisation, the interest came out as noncash and the rest was listed as a noncash financing activity.
+- Cash in an entry that doesn't balance, or on an account outside the chart, is listed by the indirect method as an adjustment of its own, "Cash not explained by the entries' other lines", so both methods reach the same operating total. Before, the direct method counted it and the indirect method didn't.
+- The indirect method lists interest added to a debt under the debt, as "Interest added to" the debt, and interest paid out of it on a line of its own, "Interest paid on" the debt, rather than as an adjustment to Interest Expense and to the liability. A discount's or premium's amortisation is called "Amortization of" its account. Each such line has a `key`, since a debt can have two.
 
 ### Breaking changes
 
 These affect only code that builds these objects itself, or counts operating items.
 
 - `DirectCashFlow.operating` is a `DirectOperating`, and `DirectCashFlow` has a `reconciliation`.
+- `IndirectOperating` has `depreciationAndAmortization`, and `IndirectCashFlow` has `supplemental`.
 - An entry whose operating cash went to more than one class has an operating item in each.
 - `EntryContext.previousYear` is now `previousDate`, the ISO date of the nearest dated entry above, since a date without a year now depends on that entry's month and day as well as its year.
 - Rates are a `Rate` (whole millionths of one) instead of whole basis points: a rate held as 825 before is 82,500 now. `parsePercent` gives `{ ok: true, rate }` in place of `{ ok: true, bp }`, and `formatPercent`, `rate`, `growthFactor`, `discountFactor`, `presentValue`, `applyRate`, `halfGrowthFactor`, `halfGrowthBounds` and `midYearDiscountFactor` take a `Rate`. `Rate` is a number marked as a rate, so code that still passes a plain number, such as a rate in basis points, fails to compile rather than coming out a hundred times too small. To migrate, read rates with `parsePercent`, or make one from millionths with `toRate` (basis points times 100).

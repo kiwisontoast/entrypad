@@ -183,6 +183,26 @@ export interface Pack {
    */
   cashFlowAdjustments?: readonly CashFlowAdjustmentGroup[];
   /**
+   * Debt whose interest is paid only when it is settled, such as a
+   * zero-coupon bond: the amortisation of its discount is interest added to
+   * the debt, so the part of a later payment that settles it is interest
+   * paid, an operating activity, and the rest repays the principal, a
+   * financing activity (ASC 230-10-45-17(d) and 45-15(b)). Name only debt
+   * whose accounts no other debt shares: ASC 230 forbids splitting the
+   * payment for any other debt issued at a discount.
+   */
+  cashFlowAccretingDebt?: (book: Book) => readonly AccretingDebt[];
+  /**
+   * Cash paid in entries without a section tag that a pack knows is an
+   * investing activity, though the account it is paid against would put it
+   * elsewhere: initial direct costs paid against an operating lease's
+   * right-of-use asset, say, in the entry that records the lease's
+   * commencement. The amount is set apart as investing before the entry's
+   * other lines are matched, so the rest of the entry's cash goes where it
+   * would have gone. Ignored in an entry that receives cash.
+   */
+  cashFlowInvesting?: (book: Book) => readonly InvestingCash[];
+  /**
    * What the operating cash against some accounts is for, by the direct
    * method, where an account's name and group don't say: cash paid in
    * operating activities against a finance lease liability is interest, for
@@ -193,12 +213,39 @@ export interface Pack {
   cashFlowClasses?: readonly CashFlowClassGroup[];
 }
 
+/**
+ * What an adjustment by the indirect method is, where its account alone
+ * doesn't say: interest added to a debt's balance rather than paid, a
+ * noncash expense, or interest paid out of that balance later. Both are
+ * listed under the debt. Other adjustments have no kind.
+ */
+export type CashFlowAdjustmentKind = "interest-added" | "interest-paid";
+
 /** One named line of the indirect method's noncash adjustments (see `Pack.cashFlowAdjustments`). */
 export interface CashFlowAdjustmentGroup {
   /** What the line is called, as a statement prints it. */
   label: string;
   /** The ids of the accounts whose adjustments the line nets together, for a book. An account no earlier group claims is this group's. */
   accounts: (book: Book) => readonly string[];
+  /** Only the adjustments of this kind. Without one, the group takes every adjustment of its accounts. */
+  kind?: CashFlowAdjustmentKind;
+}
+
+/** Cash paid in one entry that is an investing activity (see `Pack.cashFlowInvesting`). */
+export interface InvestingCash {
+  entryId: string;
+  /** The id of the account the cash is paid against: the entry's debit to it is set apart, up to `amount`. */
+  account: string;
+  /** Integer cents, more than zero. */
+  amount: number;
+}
+
+/** A debt whose interest accretes in its discount until the debt is settled (see `Pack.cashFlowAccretingDebt`). */
+export interface AccretingDebt {
+  /** The id of the liability a payment settles, such as Bonds Payable. */
+  liability: string;
+  /** The id of the discount whose amortisation adds interest to the debt. Its lines are read as the liability's. */
+  discount: string;
 }
 
 /**

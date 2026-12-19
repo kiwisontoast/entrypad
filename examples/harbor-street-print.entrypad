@@ -1,0 +1,81 @@
+# Harbor Street Print Shop, June 2026
+# A print shop's June: interest received on a savings certificate, a property tax refund, last year's income tax and interest paid, and this year's property tax, besides its customers, suppliers and press operator.
+book "Harbor Street Print Shop" period 2026-06-01..2026-06-30
+account "Property Tax Refund Due" asset
+account "Property Tax Expense" expense
+
+open Cash 18,000
+open Accounts Receivable 4,200
+open Interest Receivable 150
+open Property Tax Refund Due 380
+open Supplies 2,600
+open Accounts Payable 1,900
+open Interest Payable 90
+open Income Taxes Payable 3,100
+open Common Stock 15,000
+open Retained Earnings 5,240
+
+Jun 1  Pay June rent: Rent Expense 2,400 / Cash 2,400
+
+Jun 3  Collect the opening receivables
+  Cash                        4,200
+      Accounts Receivable                   4,200
+
+Jun 5  Interest on the savings certificate
+  Cash                          150
+      Interest Receivable                     150
+
+Jun 8  Print jobs paid in cash
+  Cash                    5,640
+      Service Revenue                   5,640
+
+Jun 10 Paper and ink on account
+  Supplies                 1,850
+      Accounts Payable                   1,850
+
+Jun 12 Pay the paper supplier's May bill
+  Accounts Payable         1,900
+      Cash                               1,900
+
+Jun 15 Pay the press operator
+  Wages Expense         2,300
+      Cash                            2,300
+
+Jun 15 Pay last year's income tax
+  Income Taxes Payable         3,100
+      Cash                                   3,100
+
+Jun 16 Pay the interest owed on the repaid press loan
+  Interest Payable            90
+      Cash                                  90
+
+Jun 18 County refunds last year's property tax overpayment
+  Cash                              380
+      Property Tax Refund Due                     380
+
+Jun 20 Bill a wedding order
+  Accounts Receivable         3,250
+      Service Revenue                       3,250
+
+Jun 22 Print jobs paid in cash
+  Cash                    4,980
+      Service Revenue                   4,980
+
+Jun 25 Pay the second half of the property tax
+  Property Tax Expense         1,120
+      Cash                                   1,120
+
+Jun 29 Pay the press operator
+  Wages Expense         2,300
+      Cash                            2,300
+
+Jun 30 Supplies used   [adjusting]
+  Supplies Expense         2,050
+      Supplies                           2,050
+
+Jun 30 Income tax on June's profit at 21%   [adjusting]
+  Income Tax Expense             777
+      Income Taxes Payable                     777
+
+show t-accounts: Cash, Interest Receivable, Property Tax Refund Due, Income Taxes Payable
+show equation

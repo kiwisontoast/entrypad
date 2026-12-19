@@ -676,9 +676,43 @@ Mar 9 Sales: Cash 8,000, Cost of Goods Sold 5,000 / Sales Revenue 8,000, Invento
 `);
     const flow = cashFlow(book, "indirect");
     expect(sections(flow)).toEqual([6_000_00, 0, 0]);
-    expect(amounts(flow.operating.adjustments)).toEqual([["notes-payable", 3_000_00]]);
+    // The note is the supplier's credit, an operating item: its increase is listed with the payables, not as an adjustment.
+    expect(flow.operating.adjustments).toEqual([]);
+    expect(amounts(flow.operating.currentLiabilities)).toEqual([["notes-payable", 3_000_00]]);
     expect(flow.operating.currentAssets).toEqual([]);
     expect(flow.nonCashActivities).toEqual([]);
+  });
+
+  it("repays a note given to a supplier for inventory as an operating activity, and a bank loan on the same account as a financing one", () => {
+    // ASC 230-10-45-17(a): principal payments on notes payable to suppliers for goods are operating cash outflows.
+    const book = read(`open Cash 20,000
+open Notes Payable 5,000
+open Common Stock 15,000
+
+Jan 4 Stock on a 90-day note to the supplier: Inventory 6,000 / Notes Payable 6,000
+
+Feb 1 Borrow from the bank: Cash 4,000 / Notes Payable 4,000
+
+Apr 4 Pay the supplier's note: Notes Payable 6,000 / Cash 6,000
+
+Apr 30 Repay the bank: Notes Payable 4,000 / Cash 4,000
+`);
+    const direct = cashFlow(book, "direct");
+    expect(direct.operating.classes.map((c) => [c.class, c.total, c.items.map((i) => i.memo)])).toEqual([["suppliers-and-employees", -6_000_00, ["Pay the supplier's note"]]]);
+    expect(direct.financing.items.map((i) => [i.memo, i.amount])).toEqual([
+      ["Borrow from the bank", 4_000_00],
+      ["Repay the bank", -4_000_00],
+    ]);
+    const indirect = cashFlow(book, "indirect").operating;
+    // The note's increase and its repayment net to nothing; the inventory bought with it is still held.
+    expect(indirect.adjustments).toEqual([]);
+    expect(amounts(indirect.currentAssets)).toEqual([["inventory", -6_000_00]]);
+    expect(indirect.currentLiabilities).toEqual([]);
+    expect(indirect.total).toBe(direct.operating.total);
+    // Before the repayment, the note shows as an increase in an operating liability.
+    expect(amounts(cashFlow(book, "indirect", 2).operating.currentLiabilities)).toEqual([["notes-payable", 6_000_00]]);
+    // With tracing off, repaying any note is financing.
+    expect(sections(cashFlow(book, "direct", undefined, settingsWith({ "cashFlow.traceBalances": false })))).toEqual([0, 0, -6_000_00]);
   });
 
   it("classifies these payments as operating when tracing is off", () => {
@@ -960,13 +994,12 @@ describe("inferred-cash-section", () => {
 });
 
 describe("classes of operating cash a pack names", () => {
+  // No interest is added to the liability here, so nothing but a pack says what the cash paid against it is for.
   const lease = read(`account "Finance Lease Liability" liability group long-term-liabilities
 open Cash 5,000
 open Equipment 4,000
 open Finance Lease Liability 4,000
 open Common Stock 5,000
-
-Mar 31 Interest on the lease   [adjusting]: Interest Expense 30 / Finance Lease Liability 30
 
 Apr 1 Pay the lease's interest   [operating]: Finance Lease Liability 30 / Cash 30
 
@@ -981,21 +1014,38 @@ Apr 1 Pay down the lease   [financing]: Finance Lease Liability 300 / Cash 300
   });
 
   it("puts operating cash against an account no rule names under other operating cash", () => {
-    expect(byClass(lease)).toEqual([["other-payments", -30_00, ["e2"]]]);
+    expect(byClass(lease)).toEqual([["other-payments", -30_00, ["e1"]]]);
+  });
+
+  it("counts a payment of interest added to the liability as interest paid, without a pack", () => {
+    const accrued = read(`account "Finance Lease Liability" liability group long-term-liabilities
+open Cash 5,000
+open Equipment 4,000
+open Finance Lease Liability 4,000
+open Common Stock 5,000
+
+Mar 31 Interest on the lease   [adjusting]: Interest Expense 30 / Finance Lease Liability 30
+
+Apr 1 Pay the lease's interest   [operating]: Finance Lease Liability 30 / Cash 30
+`);
+    expect(byClass(accrued)).toEqual([["interest-paid", -30_00, ["e2"]]]);
   });
 
   it("follows a pack that says what the cash against its accounts is for, changing no total", () => {
     registerPack(named);
-    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e2"]]]);
+    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e1"]]]);
     expect(cashFlow(lease, "direct").operating.total).toBe(cashFlow(lease, "indirect").operating.total);
     // The principal stays under financing activities, where its tag puts it.
-    expect(cashFlow(lease, "direct").financing.items.map((i) => [i.entryId, i.amount])).toEqual([["e3", -300_00]]);
+    expect(cashFlow(lease, "direct").financing.items.map((i) => [i.entryId, i.amount])).toEqual([["e2", -300_00]]);
   });
 
   it("lets the first pack to name an account decide", () => {
     registerPack(named);
     registerPack(other);
-    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e2"]]]);
+    expect(byClass(lease)).toEqual([["interest-paid", -30_00, ["e1"]]]);
+    unregisterPack(named.id);
+    registerPack(named);
+    expect(byClass(lease)).toEqual([["suppliers-and-employees", -30_00, ["e1"]]]);
   });
 
   const rent = read(`account "Shop Lease Liability" liability group long-term-liabilities
@@ -1150,7 +1200,8 @@ Dec 31 Income taxes   [adjusting]
       expect(cashFlow(book, "indirect", at).netChange, `after ${at}`).toBe(cashFlow(book, "direct", at).netChange);
     }
     unregisterPack(pack.id);
-    expect(cashFlow(book, "indirect").operating.adjustments.map((l) => l.label)).toEqual([undefined, undefined, undefined]);
+    // Core names a discount's amortisation itself.
+    expect(cashFlow(book, "indirect").operating.adjustments.map((l) => l.label)).toEqual([undefined, undefined, "Amortization of Discount on Bonds Payable"]);
   });
 
   it("lists every account a named line nets together when there are several, and drops a line that nets to nothing", () => {
@@ -1171,5 +1222,281 @@ Jan 10 Reverse it: Accumulated Depreciation, Equipment 100 / Depreciation Expens
 `);
     registerPack({ id: "named", cashFlowAdjustments: [{ label: "Nothing", accounts: () => ["depreciation-expense"] }] });
     expect(cashFlow(even, "indirect").operating.adjustments).toEqual([]);
+  });
+});
+
+describe("interest added to a debt and paid later", () => {
+  const truck = `account "Finance Lease Liability" liability group long-term-liabilities
+account "Finance Lease Right-of-Use Asset" asset group property-plant-equipment
+open Cash 50,000
+open Common Stock 50,000
+
+Jan 1 Commence the truck lease: Finance Lease Right-of-Use Asset 60,552.29 / Finance Lease Liability 60,552.29
+
+Jan 31 Interest on the truck lease   [adjusting]: Interest Expense 353.22 / Finance Lease Liability 353.22
+
+Feb 1 Pay the truck lease: Finance Lease Liability 1,450 / Cash 1,450
+`;
+
+  it("puts the part of an untagged payment that settles the interest under operating activities, and the rest under financing", () => {
+    // ASC 842-20-45-5(b): the interest on a finance lease liability is interest paid; the principal is financing.
+    const book = read(truck);
+    expect(sections(cashFlow(book, "direct"))).toEqual([-353_22, 0, -1_096_78]);
+    expect(cashFlow(book, "direct").operating.classes.map((c) => [c.class, c.total])).toEqual([["interest-paid", -353_22]]);
+    expect(hintsFor(book).map(([, message]) => message)).toEqual([
+      "This entry has no cash flow tag, so its cash is split by its lines: $353.22 under operating activities and $1,096.78 under financing activities",
+    ]);
+  });
+
+  it("lists the interest added and the interest paid apart, under the liability, by the indirect method", () => {
+    const op = cashFlow(read(truck), "indirect").operating;
+    expect(op.adjustments.map((l) => [l.key, l.label, l.amount])).toEqual([
+      ["finance-lease-liability:interest-added", "Interest added to Finance Lease Liability", 353_22],
+      ["finance-lease-liability:interest-paid", "Interest paid on Finance Lease Liability", -353_22],
+    ]);
+    expect(op.total).toBe(-353_22);
+  });
+
+  it("settles the interest first even when the payment is tagged, so a later untagged payment is all principal", () => {
+    const book = read(`${truck.replace("Feb 1 Pay the truck lease:", "Feb 1 Pay the truck lease   [financing]:")}
+Mar 1 Pay the truck lease again: Finance Lease Liability 1,450 / Cash 1,450
+`);
+    expect(sections(cashFlow(book, "direct"))).toEqual([0, 0, -2_900_00]);
+  });
+
+  it("is all financing with tracing off", () => {
+    expect(sections(cashFlow(read(truck), "direct", undefined, settingsWith({ "cashFlow.traceBalances": false })))).toEqual([0, 0, -1_450_00]);
+  });
+});
+
+describe("zero-coupon debt", () => {
+  const zero = `book "Zero" period 2027-01-01..2028-12-31
+account "Discount on Bonds Payable" liability contra "Bonds Payable"
+open Cash 50,000
+open Common Stock 50,000
+
+2027-01-01 Issue the zero notes   [financing]
+  Cash 89,000
+  Discount on Bonds Payable 11,000
+      Bonds Payable 100,000
+
+2027-12-31 Accrete the discount   [adjusting]: Interest Expense 5,340 / Discount on Bonds Payable 5,340
+
+2028-12-31 Accrete the discount   [adjusting]: Interest Expense 5,660 / Discount on Bonds Payable 5,660
+
+2028-12-31 Repay the zero notes at maturity: Bonds Payable 100,000 / Cash 100,000
+`;
+  const pack: Pack = { id: "zero", cashFlowAccretingDebt: () => [{ liability: "bonds-payable", discount: "discount-on-bonds-payable" }] };
+  afterEach(() => unregisterPack(pack.id));
+
+  it("repays all of a bond issued at a discount as financing, since ASC 230 forbids splitting it", () => {
+    expect(sections(cashFlow(read(zero), "direct"))).toEqual([0, 0, -11_000_00]);
+  });
+
+  it("splits the payment for debt a pack names into the accreted interest, operating, and the proceeds, financing", () => {
+    // ASC 230-10-45-17(d) and 45-15(b): 11,000 of accreted interest paid, and the 89,000 the notes raised repaid.
+    registerPack(pack);
+    const book = read(zero);
+    const direct = cashFlow(book, "direct");
+    expect(sections(direct)).toEqual([-11_000_00, 0, 0]);
+    expect(direct.financing.items.map((i) => [i.memo, i.amount])).toEqual([
+      ["Issue the zero notes", 89_000_00],
+      ["Repay the zero notes at maturity", -89_000_00],
+    ]);
+    expect(direct.operating.classes.map((c) => [c.class, c.total])).toEqual([["interest-paid", -11_000_00]]);
+    const indirect = cashFlow(book, "indirect");
+    expect(indirect.operating.adjustments.map((l) => [l.key, l.amount])).toEqual([
+      ["bonds-payable:interest-added", 11_000_00],
+      ["bonds-payable:interest-paid", -11_000_00],
+    ]);
+    expect(indirect.operating.total).toBe(-11_000_00);
+    expect(indirect.supplemental.interestPaid).toBe(11_000_00);
+    // In the first year nothing is paid: the accreted interest is added back.
+    expect(cashFlow(book, "indirect", 3).operating.adjustments.map((l) => [l.key, l.amount])).toEqual([["bonds-payable:interest-added", 5_340_00]]);
+  });
+});
+
+describe("retiring bonds with the interest owed", () => {
+  const retire = `account "Discount on Bonds Payable" liability contra "Bonds Payable"
+account "Loss on Extinguishment of Debt" expense group other-expenses
+open Cash 200,000
+open Bonds Payable 100,000
+open Discount on Bonds Payable 4,329.47
+open Common Stock 104,329.47
+
+Sep 1 Retire the notes with two months' interest
+  Bonds Payable 100,000
+  Interest Expense 1,594.51
+  Loss on Extinguishment of Debt 2,068.29
+      Discount on Bonds Payable 4,329.47
+      Cash 99,333.33
+`;
+
+  it("puts the interest under operating activities and the rest under financing, with no noncash activity", () => {
+    const book = read(retire);
+    const direct = cashFlow(book, "direct");
+    // The discount written off goes with the bonds it belongs to, so the interest in the entry is the interest paid.
+    expect(sections(direct)).toEqual([-1_594_51, 0, -97_738_82]);
+    expect(direct.nonCashActivities).toEqual([]);
+    const op = cashFlow(book, "indirect").operating;
+    expect(amounts(op.adjustments)).toEqual([["loss-on-extinguishment-of-debt", 2_068_29]]);
+    expect(op.total).toBe(-1_594_51);
+  });
+});
+
+describe("cash the packs say is investing", () => {
+  const text = `account "Shop Right of Use" asset group other-assets
+account "Shop Lease Liability" liability group long-term-liabilities
+open Cash 20,000
+open Common Stock 20,000
+
+Jan 1 Shop lease commences, first month and the broker's fee paid
+  Shop Right of Use       11,500
+      Shop Lease Liability          9,000
+      Cash                          2,500
+
+Jan 2 Shop lease commences, tagged   [operating]
+  Shop Right of Use       11,500
+      Shop Lease Liability          9,000
+      Cash                          2,500
+`;
+  const shop: Pack = {
+    id: "shop",
+    cashFlowClasses: [{ line: { id: "shop-leases", label: "Cash paid for shop leases" }, accounts: () => ["shop-lease-liability", "shop-right-of-use"] }],
+    cashFlowInvesting: () => [
+      { entryId: "e1", account: "shop-right-of-use", amount: 1_500_00 },
+      { entryId: "e2", account: "shop-right-of-use", amount: 1_500_00 },
+    ],
+  };
+  afterEach(() => unregisterPack(shop.id));
+
+  it("sets the amount apart as investing before the entry's other lines are matched, unless a tag decides", () => {
+    registerPack(shop);
+    const book = read(text);
+    const direct = cashFlow(book, "direct");
+    expect(direct.investing.items.map((i) => [i.entryId, i.amount])).toEqual([["e1", -1_500_00]]);
+    expect(direct.operating.classes.map((c) => [c.class, c.items.map((i) => [i.entryId, i.amount])])).toEqual([
+      [
+        "shop-leases",
+        [
+          ["e1", -1_000_00],
+          ["e2", -2_500_00],
+        ],
+      ],
+    ]);
+    // The liability is still exchanged for the rest of the asset.
+    expect(direct.nonCashActivities.map((a) => [a.entryId, a.amount])).toEqual([
+      ["e1", 9_000_00],
+      ["e2", 9_000_00],
+    ]);
+    expect(cashFlow(book, "indirect").operating.total).toBe(direct.operating.total);
+  });
+});
+
+describe("the supplemental information by the indirect method", () => {
+  it("gives the interest and the income taxes paid, as the direct method's classes have them", () => {
+    const book = read(`open Cash 10,000
+open Interest Payable 200
+open Income Taxes Payable 900
+open Notes Payable 5,000
+open Common Stock 3,900
+
+Mar 20 Last year's income tax: Income Taxes Payable 900 / Cash 900
+
+Mar 22 Loan payment: Notes Payable 500, Interest Payable 200, Interest Expense 50 / Cash 750
+
+Mar 25 A tax refund: Cash 100 / Income Tax Expense 100
+`);
+    expect(cashFlow(book, "indirect").supplemental).toEqual({ interestPaid: 250_00, incomeTaxesPaid: 800_00 });
+    expect(cashFlow(book, "indirect", 1).supplemental).toEqual({ interestPaid: 0, incomeTaxesPaid: 0 });
+    expect(cashFlow(book, "indirect", 2).supplemental).toEqual({ interestPaid: 0, incomeTaxesPaid: 900_00 });
+    // A refund larger than the payments makes the figure negative.
+    const refund = read(`open Cash 100
+open Common Stock 100
+
+Mar 25 A tax refund: Cash 100 / Income Tax Expense 100
+`);
+    expect(cashFlow(refund, "indirect").supplemental).toEqual({ interestPaid: 0, incomeTaxesPaid: -100_00 });
+  });
+});
+
+describe("depreciation and amortisation among the adjustments", () => {
+  it("counts depreciation, amortisation written off an asset and depreciation through overhead, but not a gain or a selling cost", () => {
+    const book = read(`account "Gain on Sale of Equipment" revenue group other-revenue
+account "Commission Expense" expense
+account "Patent" asset group intangible-assets
+account "Manufacturing Overhead" asset group current-assets
+account "Amortization Expense" expense
+open Cash 10,000
+open Equipment 20,000
+open Patent 5,000
+open Common Stock 35,000
+
+Jan 31 Depreciation: Depreciation Expense 300 / Accumulated Depreciation, Equipment 300
+
+Jan 31 Amortize the patent: Amortization Expense 100 / Patent 100
+
+Jan 31 Factory depreciation: Manufacturing Overhead 200 / Accumulated Depreciation, Equipment 200
+
+Feb 1 Sell a mixer, less the dealer's fee: Cash 2,900, Commission Expense 100 / Equipment 2,500, Gain on Sale of Equipment 500
+`);
+    const op = cashFlow(book, "indirect").operating;
+    expect(op.depreciationAndAmortization).toBe(600_00);
+    expect(op.adjustments.reduce((s, l) => s + l.amount, 0)).toBe(600_00 + 100_00 - 500_00);
+  });
+});
+
+describe("cash the indirect method can't see", () => {
+  it("lists cash on an account outside the chart as an adjustment of its own, so both methods agree", () => {
+    const book = read(`open Cash 1,000
+open Common Stock 1,000
+
+Mar 1 Mystery receipt: Cash 400 / Mystery Revenue 400
+
+Mar 2 Tagged mystery   [investing]: Mystery Asset 100 / Cash 100
+`);
+    const direct = cashFlow(book, "direct");
+    const indirect = cashFlow(book, "indirect");
+    expect(sections(direct)).toEqual([400_00, -100_00, 0]);
+    expect(indirect.operating.adjustments.map((l) => [l.key, l.label, l.amount])).toEqual([["cash:unexplained", "Cash not explained by the entries' other lines", 400_00]]);
+    expect(indirect.operating.total).toBe(direct.operating.total);
+  });
+});
+
+describe("classes the name of an account decides", () => {
+  it("puts taxes other than income taxes under other operating cash paid", () => {
+    const book = read(`account "Property Tax Expense" expense
+open Cash 1,000
+open Common Stock 1,000
+
+Mar 1 Property tax: Property Tax Expense 300 / Cash 300
+`);
+    expect(cashFlow(book, "direct").operating.classes.map((c) => [c.class, c.total])).toEqual([["other-payments", -300_00]]);
+  });
+
+  it("puts a payment of a liability named for dividends under other operating cash paid when it is operating", () => {
+    const book = read(`account "Dividends Payable" liability
+open Cash 1,000
+open Dividends Payable 400
+open Common Stock 600
+
+Mar 1 Pay the dividend: Dividends Payable 400 / Cash 400
+`);
+    const off = settingsWith({ "cashFlow.traceBalances": false });
+    expect(cashFlow(book, "direct", undefined, off).operating.classes.map((c) => [c.class, c.total])).toEqual([["other-payments", -400_00]]);
+  });
+
+  it("nets a fee against what the entry collects from a balance before revenue of another class", () => {
+    // The fee isn't interest or a receivable's: it is set against the receivable collected, not the interest received with it.
+    const book = read(`open Cash 1,000
+open Accounts Receivable 900
+open Common Stock 1,900
+
+Mar 1 Collect with interest, less a fee: Cash 970, Bank Fee Expense 30 / Interest Revenue 100, Accounts Receivable 900
+`);
+    expect(cashFlow(book, "direct").operating.classes.map((c) => [c.class, c.total])).toEqual([
+      ["customers", 870_00],
+      ["interest-and-dividends-received", 100_00],
+    ]);
   });
 });

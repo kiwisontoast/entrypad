@@ -146,6 +146,10 @@
       "operating": "1,054.57"
     },
     "nonCash": [],
+    "supplemental": {
+      "interestPaid": "25.00",
+      "incomeTaxesPaid": "0.00"
+    },
     "direct": {
       "classes": {
         "customers": {

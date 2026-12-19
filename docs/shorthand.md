@@ -350,11 +350,26 @@ Mar 31 Loan payment
       Cash                     1,000
 ```
 
-Three kinds of line take their section from the rest of the entry, or from an earlier one:
+Four kinds of line take their section from the rest of the entry, or from an earlier one:
 
 - A gain or a loss, meaning a revenue or expense account with "Gain" or "Loss" in its name, goes with the investing or financing lines of its entry. All of the cash from selling equipment is then investing.
-- The amortisation of a discount or premium on debt goes with the interest in its entry, so the whole coupon paid on a bond is operating. A discount or premium is a liability that is a contra account of another liability, or that has "Discount" or "Premium" in its name.
+- The amortisation of a discount or premium on debt goes with the interest in its entry, so the whole coupon paid on a bond is operating. A discount or premium is a liability that is a contra account of another liability, or that has "Discount" or "Premium" in its name. In an entry that also retires or repays debt, a discount or premium larger than the entry's interest is mostly written off with the debt, so it goes with the debt, and the interest in the entry is interest paid. To keep the interest paid exact, record the period's amortisation in an entry of its own before retiring the debt, as the bond fix does.
 - Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance: paying for equipment bought on account is investing, and paying a declared dividend is financing. A payment that matches the amount one entry added to the balance, such as one invoice, settles that amount; otherwise the oldest amounts are settled first. Opening balances are operating, apart from a liability with "Dividend" in its name, which is financing.
+- Repaying debt, meaning a liability in the `short-term-debt` or `long-term-liabilities` group other than a discount or premium, settles any interest added to it first. Interest an entry adds to the debt rather than paying it, such as a finance lease's interest accrued into its liability, is interest paid when a later payment settles it, an operating activity, and the rest of the payment repays principal, a financing activity (ASC 842-20-45-5 for a finance lease). A note given to a supplier for inventory or another current asset stays operating, and so does repaying it, since US GAAP counts payments on notes to suppliers for goods as operating (ASC 230-10-45-17(a)). Otherwise a repayment settles the amount one entry borrowed when it matches, and the oldest amounts first. The rest, such as an opening balance, is financing.
+
+```
+account "Finance Lease Liability" liability group long-term-liabilities
+
+Jan 31 Interest on the truck lease   [adjusting]
+  Interest Expense          353.22
+      Finance Lease Liability        353.22
+
+Feb 1  Pay the truck lease
+  Finance Lease Liability   1,450
+      Cash                         1,450
+```
+
+The 1 February payment has no tag, so 353.22 of it, the interest added to the liability on 31 January, is under operating activities, and the other 1,096.78 under financing activities.
 
 Part of an entry can be settled without cash, as when a note pays for half of a van. Where lines in different sections go opposite ways, they are set against each other before the cash is split. Investing lines are matched with financing lines first. Next, an addition to a current balance is matched with what it pays for or came from, except that a current asset bought with a financing item, such as inventory bought with a note to the supplier, stays operating along with the note. Last, other operating lines are matched with investing or financing lines, as depreciation is with accumulated depreciation, or a dealer's fee with the sale it came out of.
 
@@ -371,7 +386,7 @@ Mar 9  Customer deposits for spring orders   [operating]
 
 The 4 March entry has no tag, so its 6,000 of cash is shown under investing activities because of Equipment, and the note pays for the rest. The 9 March entry is operating because its tag says so.
 
-Each untagged entry gets an `inferred-cash-section` hint that says where its cash went and why, with fixes that add a tag. With `cashFlow.splitEntries` off, all of an untagged entry's cash goes to the section with the largest share. With `cashFlow.traceBalances` off, paying or collecting a current balance is operating. With `cashFlow.inferSections` off, untagged entries are operating.
+Each untagged entry gets an `inferred-cash-section` hint that says where its cash went and why, with fixes that add a tag. With `cashFlow.splitEntries` off, all of an untagged entry's cash goes to the section with the largest share. With `cashFlow.traceBalances` off, paying or collecting a current balance is operating, and repaying debt is financing. With `cashFlow.inferSections` off, untagged entries are operating.
 
 The direct method lists the investing and financing cash entry by entry, with a line in each section for an entry whose cash is split. Operating activities are shown as classes of cash received and paid, the ones US GAAP asks a statement by the direct method to show at a minimum (ASC 230-10-45-25), in this order:
 
@@ -381,7 +396,7 @@ The direct method lists the investing and financing cash entry by entry, with a 
 | Interest and dividends received | Revenue, or a current asset, named for interest or dividends |
 | Other operating cash received | Other revenue in the `other-revenue` group, a gain, and any other account |
 | Cash paid to suppliers and employees | Expenses in the `cost-of-sales` and `operating-expenses` groups; inventory, supplies, prepaid amounts and other current assets; payables and other current liabilities |
-| Interest paid | An expense or current account named for interest, and the amortisation of a discount or premium on debt that goes with the interest in its entry |
+| Interest paid | An expense or current account named for interest, the amortisation of a discount or premium on debt that goes with the interest in its entry, and interest added to a debt and paid out of it later |
 | Income taxes paid | Expenses in the `income-taxes` group, and accounts named for income taxes |
 | Other operating cash paid | Expenses in the `other-expenses` group, a loss, taxes other than income taxes, and any other account |
 
@@ -389,7 +404,7 @@ The last column applies to cash coming in or going out alike: a refund to a cust
 
 Each class is one line with its total. It opens to list the entries in it, each with its date, memo and amount, set to the left of the class total they add up to. A class with no cash in it is left out.
 
-An entry's class comes from the accounts on its other side. Revenue and expenses decide it by themselves. A pack can say what the cash against its own accounts is for when their names don't, or give that cash a line of its own, shown just before other operating cash paid as a further breakdown of it. Cash against a line's own accounts is operating, whatever their statement group. A pack can also name accounts whose cash joins its line in an entry that posts to the line's own accounts too. The intermediate pack puts interest paid on a finance lease under interest paid, and an operating lease's payments on a line called "Cash paid for operating leases". Paying a payable or collecting a receivable takes the class of the revenue or expense that created the balance, just as it takes that entry's section: wages owed in Accrued Liabilities and paid later are cash paid to employees. A balance with no entry behind it, such as an opening balance, takes the class its account suggests, and so does every balance when `cashFlow.traceBalances` is off. Amounts in one entry that move no cash are set against each other first, of the same class where they can be, so a cash sale that also records its cost of goods sold is all cash received from customers, and a fee taken out of a collection is netted against the cash received. An entry whose operating cash went to more than one class has a line in each.
+An entry's class comes from the accounts on its other side. Revenue and expenses decide it by themselves. A pack can say what the cash against its own accounts is for when their names don't, or give that cash a line of its own, shown just before other operating cash paid as a further breakdown of it. Cash against a line's own accounts is operating, whatever their statement group. A pack can also name accounts whose cash joins its line in an entry that posts to the line's own accounts too. The intermediate pack puts interest paid on a finance lease under interest paid, and an operating lease's payments on a line called "Cash paid for operating leases". A pack can also name debt whose interest accretes in its discount until the debt is settled, such as the intermediate pack's zero-coupon bonds: the part of the repayment that settles the accreted interest is then interest paid, and the rest, what the debt raised, is financing (ASC 230-10-45-17(d)). US GAAP forbids splitting the repayment of any other debt issued at a discount, so without a pack the whole repayment is financing. And a pack can say that some of the cash in an untagged entry is an investing activity, as the intermediate pack does for a lease's initial direct costs. Paying a payable or collecting a receivable takes the class of the revenue or expense that created the balance, just as it takes that entry's section: wages owed in Accrued Liabilities and paid later are cash paid to employees. A balance with no entry behind it, such as an opening balance, takes the class its account suggests, and so does every balance when `cashFlow.traceBalances` is off. Amounts in one entry that move no cash are set against each other first, of the same class where they can be, so a cash sale that also records its cost of goods sold is all cash received from customers, and a fee taken out of a collection is netted against the cash received. An entry whose operating cash went to more than one class has a line in each.
 
 ```
 account "Accrued Liabilities" liability
@@ -411,8 +426,12 @@ Beneath a statement by the direct method comes the reconciliation of net income 
 The indirect method builds the operating section from net income instead:
 
 - Net income, from the income statement.
-- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account. Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off. Depreciation charged to a current balance rather than an expense, such as a factory's depreciation in manufacturing overhead or work in process, is added back under its accumulated depreciation account and named as depreciation ("Depreciation, Equipment"). The balance it was charged to shows only its change over the period, like any other current asset.
-- Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
+- Adjustments for items in net income that didn't move cash. A non-cash charge such as depreciation is added back under its expense account, and the amortisation of a bond discount under the discount account, named as amortisation ("Amortization of Discount on Bonds Payable"). Income that belongs to investing or financing, such as a gain on the sale of equipment, is taken off. Depreciation charged to a current balance rather than an expense, such as a factory's depreciation in manufacturing overhead or work in process, is added back under its accumulated depreciation account and named as depreciation ("Depreciation, Equipment"). The balance it was charged to shows only its change over the period, like any other current asset. Interest added to a debt rather than paid is added back under the debt ("Interest added to Notes Payable"), and interest paid out of the debt later is taken off on a line of its own ("Interest paid on Notes Payable"). A pack can name these lines, as the intermediate pack does: "Interest added to the finance lease liability" and "Finance lease interest paid", or "Interest accreted on zero-coupon bonds" and "Accreted interest paid on zero-coupon bonds".
+- Changes in current assets other than cash, and in current liabilities other than short-term debt, from operating activities, together with the change in notes given to suppliers for inventory or other current assets. A payable taken on to buy equipment isn't counted, nor is a dividend declared but not yet paid.
+
+Cash in an entry that doesn't balance, or on a line whose account isn't in the chart, is left out of net income as the line is left out of the ledger, so the indirect method lists it as an adjustment of its own, "Cash not explained by the entries' other lines", and both methods still reach the same total. The error on the entry says what to fix.
+
+Beneath a statement by the indirect method comes the supplemental cash flow information: the interest paid and the income taxes paid in the period, net of refunds, which US GAAP requires a statement by the indirect method to disclose (ASC 230-10-50-2). The figures are those the direct method shows as its interest paid and income taxes paid classes, as amounts paid. It is shown when either figure isn't zero, and `cashFlow.supplemental` hides it.
 
 Both methods give the same operating total, and so the same net change in cash. Investing and financing activities settled without cash are listed separately as noncash investing and financing activities, each with the amount involved:
 
@@ -496,6 +515,7 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `cashFlow.traceBalances` | `on` | Paying a current liability, or collecting a current asset, takes the section of the entry that created the balance, and by the direct method its class. When off, it is operating, in the class its account suggests. |
 | `cashFlow.suppliersAndEmployees` | `combined` | By the direct method, cash paid to suppliers and employees is one class, or two (`separate`). |
 | `cashFlow.reconciliation` | `on` | By the direct method, the reconciliation of net income to net cash from operating activities is shown beneath the statement. |
+| `cashFlow.supplemental` | `on` | By the indirect method, the interest paid and the income taxes paid in the period are shown beneath the statement. |
 | `schedules.firstMonth` | `full-month` | The month an asset is placed in service is depreciated in full, or depreciation starts the month after (`next-month`). |
 | `schedules.fiscalYearStart` | `period` | The month each fiscal year starts in, by which depreciation is shared out between years and the yearly rows are drawn: the month the book's period starts in when the period covers whole years, and otherwise January, or a month such as `july`. |
 | `hledger.importMatch` | `last-segment` | Imported account names match by their last part, or by the `full-name`. |

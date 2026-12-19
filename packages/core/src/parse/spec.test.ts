@@ -127,6 +127,12 @@ const expectations: (((r: ParseResult) => void) | { skip: string })[] = [
       ["operating", -100],
       ["financing", -900],
     ]),
+  // A payment that settles interest added to a finance lease liability, split between operating and financing
+  (r) =>
+    expect(cashSections(r.book).get("e2")!.shares.map((s) => [s.section, s.amount])).toEqual([
+      ["operating", -353_22],
+      ["financing", -1_096_78],
+    ]),
   // Cash flow sections
   (r) =>
     expect([...cashSections(r.book)].map(([id, c]) => [id, c.section, c.inferred, c.basis?.name])).toEqual([

@@ -1,0 +1,175 @@
+{
+  "book": "Harbor Street Print Shop",
+  "period": {
+    "start": "2026-06-01",
+    "end": "2026-06-30"
+  },
+  "entries": 17,
+  "balances": {
+    "Cash": "20,140.00",
+    "Accounts Receivable": "3,250.00",
+    "Interest Receivable": "0.00",
+    "Property Tax Refund Due": "0.00",
+    "Supplies": "2,400.00",
+    "Accounts Payable": "1,850.00",
+    "Interest Payable": "0.00",
+    "Income Taxes Payable": "777.00",
+    "Common Stock": "15,000.00",
+    "Retained Earnings": "5,240.00",
+    "Service Revenue": "13,870.00",
+    "Wages Expense": "4,600.00",
+    "Rent Expense": "2,400.00",
+    "Supplies Expense": "2,050.00",
+    "Property Tax Expense": "1,120.00",
+    "Income Tax Expense": "777.00"
+  },
+  "trialBalance": {
+    "debits": "36,737.00",
+    "credits": "36,737.00",
+    "rows": {
+      "Cash": {
+        "debit": "20,140.00"
+      },
+      "Accounts Receivable": {
+        "debit": "3,250.00"
+      },
+      "Supplies": {
+        "debit": "2,400.00"
+      },
+      "Accounts Payable": {
+        "credit": "1,850.00"
+      },
+      "Income Taxes Payable": {
+        "credit": "777.00"
+      },
+      "Common Stock": {
+        "credit": "15,000.00"
+      },
+      "Retained Earnings": {
+        "credit": "5,240.00"
+      },
+      "Service Revenue": {
+        "credit": "13,870.00"
+      },
+      "Wages Expense": {
+        "debit": "4,600.00"
+      },
+      "Rent Expense": {
+        "debit": "2,400.00"
+      },
+      "Supplies Expense": {
+        "debit": "2,050.00"
+      },
+      "Property Tax Expense": {
+        "debit": "1,120.00"
+      },
+      "Income Tax Expense": {
+        "debit": "777.00"
+      }
+    }
+  },
+  "equation": {
+    "assets": "25,790.00",
+    "liabilities": "2,627.00",
+    "equity": "23,163.00",
+    "netIncome": "2,923.00"
+  },
+  "incomeStatement": {
+    "revenue": "13,870.00",
+    "costOfSales": "0.00",
+    "grossProfit": "13,870.00",
+    "operatingExpenses": "10,170.00",
+    "operatingIncome": "3,700.00",
+    "otherExpenses": "0.00",
+    "incomeBeforeTaxes": "3,700.00",
+    "incomeTaxes": "777.00",
+    "netIncome": "2,923.00"
+  },
+  "retainedEarnings": {
+    "beginning": "5,240.00",
+    "netIncome": "2,923.00",
+    "dividends": "0.00",
+    "ending": "8,163.00"
+  },
+  "balanceSheet": {
+    "currentAssets": "25,790.00",
+    "propertyPlantEquipment": "0.00",
+    "totalAssets": "25,790.00",
+    "currentLiabilities": "2,627.00",
+    "longTermLiabilities": "0.00",
+    "totalLiabilities": "2,627.00",
+    "contributedCapital": "15,000.00",
+    "retainedEarnings": "8,163.00",
+    "totalEquity": "23,163.00",
+    "totalLiabilitiesAndEquity": "25,790.00"
+  },
+  "cashFlow": {
+    "operating": "2,140.00",
+    "investing": "0.00",
+    "financing": "0.00",
+    "netChange": "2,140.00",
+    "beginningCash": "18,000.00",
+    "endingCash": "20,140.00",
+    "indirect": {
+      "netIncome": "2,923.00",
+      "depreciation": "0.00",
+      "currentAssets": {
+        "Accounts Receivable": "950.00",
+        "Interest Receivable": "150.00",
+        "Property Tax Refund Due": "380.00",
+        "Supplies": "200.00"
+      },
+      "currentLiabilities": {
+        "Accounts Payable": "-50.00",
+        "Interest Payable": "-90.00",
+        "Income Taxes Payable": "-2,323.00"
+      },
+      "operating": "2,140.00"
+    },
+    "nonCash": [],
+    "supplemental": {
+      "interestPaid": "90.00",
+      "incomeTaxesPaid": "3,100.00"
+    },
+    "direct": {
+      "classes": {
+        "customers": {
+          "amount": "14,820.00",
+          "entries": 3
+        },
+        "interest-and-dividends-received": {
+          "amount": "150.00",
+          "entries": 1
+        },
+        "other-receipts": {
+          "amount": "380.00",
+          "entries": 1
+        },
+        "suppliers-and-employees": {
+          "amount": "-8,900.00",
+          "entries": 4
+        },
+        "interest-paid": {
+          "amount": "-90.00",
+          "entries": 1
+        },
+        "income-taxes-paid": {
+          "amount": "-3,100.00",
+          "entries": 1
+        },
+        "other-payments": {
+          "amount": "-1,120.00",
+          "entries": 1
+        }
+      },
+      "suppliers": {
+        "amount": "-4,300.00",
+        "entries": 2
+      },
+      "employees": {
+        "amount": "-4,600.00",
+        "entries": 2
+      }
+    }
+  }
+}

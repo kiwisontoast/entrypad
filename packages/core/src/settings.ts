@@ -109,6 +109,8 @@ export interface EntrypadSettings {
     suppliersAndEmployees: "combined" | "separate";
     /** By the direct method, show the reconciliation of net income to net cash from operating activities beneath the statement. */
     reconciliation: boolean;
+    /** By the indirect method, show the interest and income taxes paid beneath the statement. */
+    supplemental: boolean;
   };
   spreadsheet: {
     /** How pasted rows are grouped into entries. */
@@ -273,7 +275,7 @@ function coreDefaults(): EntrypadSettings {
       exportCurrencySymbol: true,
     },
     balanceSheet: { overdrafts: "per-account", splitBalances: true },
-    cashFlow: { inferSections: true, splitEntries: true, traceBalances: true, suppliersAndEmployees: "combined", reconciliation: true },
+    cashFlow: { inferSections: true, splitEntries: true, traceBalances: true, suppliersAndEmployees: "combined", reconciliation: true, supplemental: true },
     spreadsheet: { groupRows: "auto", amountSigns: "negative-credit", pasteRows: "convert" },
     display: {
       showDiagnostics: true,
@@ -664,6 +666,15 @@ export const settingsSpec: readonly SettingSpec[] = [
     label: "Show the reconciliation with the direct method",
     description:
       "Beneath a statement by the direct method, reconcile net income to net cash from operating activities, as US GAAP requires in a separate schedule. When off, the statement ends with the noncash activities.",
+    scope: "file",
+    ...onOff,
+  },
+  {
+    key: "cashFlow.supplemental",
+    group: "Statements",
+    label: "Show interest and income taxes paid with the indirect method",
+    description:
+      "Beneath a statement by the indirect method, show the interest paid and the income taxes paid in the period, which US GAAP requires a company using that method to disclose. When off, the statement ends with the noncash activities.",
     scope: "file",
     ...onOff,
   },

@@ -163,6 +163,10 @@
         "amount": "6,000.00"
       }
     ],
+    "supplemental": {
+      "interestPaid": "287.43",
+      "incomeTaxesPaid": "0.00"
+    },
     "direct": {
       "classes": {
         "customers": {

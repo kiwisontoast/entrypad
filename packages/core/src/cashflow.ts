@@ -1,6 +1,6 @@
 import type { AccountGroup } from "./groups.js";
 import { packsVersion, registeredPacks } from "./packs.js";
-import type { CashFlowLine, CashFlowNature } from "./packs.js";
+import type { CashFlowAdjustmentKind, CashFlowLine, CashFlowNature } from "./packs.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
 import { defaultSettings } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -139,15 +139,40 @@ export interface IndirectOperating {
    * Items in net income that didn't move cash, such as depreciation (added
    * back) or the amortisation of a bond discount, and income that belongs
    * to investing or financing, such as a gain on a sale (taken off). Each
-   * is signed by its effect on cash.
+   * is signed by its effect on cash. Interest added to a debt's balance, and
+   * interest paid out of it later, are listed under the debt, each keyed
+   * (`key`) and named (`label`) apart from the debt's other adjustments.
    */
   adjustments: StatementLine[];
   /** Changes in current assets other than cash, from operating activities: an increase is negative. */
   currentAssets: StatementLine[];
-  /** Changes in current liabilities other than short-term debt, from operating activities: an increase is positive. */
+  /**
+   * Changes in current liabilities other than short-term debt, from
+   * operating activities, and in notes given to suppliers for inventory or
+   * other current assets: an increase is positive.
+   */
   currentLiabilities: StatementLine[];
   /** Equal to the operating total by the direct method. */
   total: number;
+  /**
+   * The depreciation and amortisation among the adjustments: expenses
+   * charged against accumulated depreciation or amortisation, or written
+   * off an asset in an entry that moves no cash, and depreciation charged
+   * to a current balance such as manufacturing overhead. Integer cents.
+   */
+  depreciationAndAmortization: number;
+}
+
+/**
+ * Interest paid and income taxes paid in the period, which US GAAP asks a
+ * statement by the indirect method to disclose (ASC 230-10-50-2). Positive
+ * for cash paid; negative when refunds came to more than payments.
+ */
+export interface SupplementalCashFlow {
+  /** Cash paid for interest: the direct method's interest paid, made positive. */
+  interestPaid: number;
+  /** Cash paid for income taxes, net of refunds: the direct method's income taxes paid, made positive. */
+  incomeTaxesPaid: number;
 }
 
 /**
@@ -188,6 +213,8 @@ export interface DirectCashFlow extends CashFlowBase {
 export interface IndirectCashFlow extends CashFlowBase {
   method: "indirect";
   operating: IndirectOperating;
+  /** Interest and income taxes paid, disclosed with a statement by the indirect method. */
+  supplemental: SupplementalCashFlow;
 }
 
 export type CashFlow = DirectCashFlow | IndirectCashFlow;
@@ -333,6 +360,19 @@ function accountInfo(chart: readonly Account[]): Map<string, AccountInfo> {
   return out;
 }
 
+/** A liability that finances the business, such as a note, bonds or a lease liability, other than a discount or premium on one. */
+const isDebt = (i: AccountInfo) => i.role === "financing" && i.account.type === "liability" && !i.discountOrPremium;
+
+/**
+ * Stands in for the lines the indirect method can't see: an entry that
+ * doesn't balance, or a line on an account outside the chart, which the
+ * ledger and net income leave out, so the cash its other lines don't
+ * account for is listed as an adjustment of its own. Its key can't be an
+ * account id, which never holds a colon.
+ */
+const UNEXPLAINED_CASH: Account = { id: "unexplained-cash", name: "Cash not explained by the entries' other lines", type: "asset", normal: "debit" };
+const UNEXPLAINED_CASH_KEY = "cash:unexplained";
+
 const signed = (line: Entry["lines"][number]) => (line.side === "dr" ? line.amount : -line.amount);
 
 /** An amount that makes up part of a current account's balance, and where it came from. */
@@ -350,6 +390,24 @@ interface Lot {
   noncash?: boolean;
   /** For an operating lot, what it was for: wages owed in Accrued Liabilities, say. */
   nature?: Nature;
+  /** Part of a debt's balance that is interest added to it, which a payment settles first. */
+  interest?: boolean;
+  /** Part of a debt's balance that is a note given to a supplier for inventory or another current asset, an operating item. */
+  working?: boolean;
+}
+
+/** An amount paired with another part of its entry, in the section it ends up in. */
+interface Paired {
+  section: CashFlowSection;
+  /** Signed as the part's `n`. */
+  amount: number;
+  basis?: Account;
+  /** For interest expense, the debt it was added to; for a debt, set when what it was paired with is that interest. */
+  interest?: Account;
+  /** For a debt, set when what it was paired with is a current asset bought with it from a supplier. */
+  working?: Nature;
+  /** For an expense, true when what it was paired with makes it depreciation or amortisation. */
+  depreciation?: boolean;
 }
 
 /**
@@ -369,9 +427,15 @@ interface Part {
   /** What is still to be paired: at the end, this is cash. Always the same sign as `n`, or zero. */
   left: number;
   /** The amounts paired with other parts, each in the section it ends up in. */
-  paired: { section: CashFlowSection; amount: number; basis?: Account }[];
+  paired: Paired[];
   /** For a part that settles a balance, the nature of the amounts it settles. */
   nature?: Nature;
+  /** A payment of a debt that settles interest added to it: interest paid. */
+  interest?: boolean;
+  /** A debt that is a note to a supplier, given or repaid: its change is an operating item, like a payable's. */
+  working?: boolean;
+  /** Cash a pack set apart in its section (`Pack.cashFlowInvesting`): it is paired with nothing. */
+  paid?: boolean;
 }
 
 /** Part of an entry's operating cash flows, for working out what its operating cash was for. */
@@ -399,18 +463,37 @@ interface Analysis {
 
 const isSection = (tag: EntryTag): tag is CashFlowSection => (cashFlowSections as readonly string[]).includes(tag);
 
-/** Adds an amount to an account's line, keeping lines in chart order. */
+/** An adjustment line with its kind, until the packs' names are applied. */
+type Adjustment = StatementLine & { kind?: CashFlowAdjustmentKind };
+
+const KINDS: readonly (CashFlowAdjustmentKind | undefined)[] = [undefined, "interest-added", "interest-paid"];
+
+/** What core calls an adjustment of a kind, under its debt, until a pack names it. */
+const kindLabels: Record<CashFlowAdjustmentKind, (debt: Account) => string> = {
+  "interest-added": (debt) => `Interest added to ${debt.name}`,
+  "interest-paid": (debt) => `Interest paid on ${debt.name}`,
+};
+
+/** Adds an amount to an account's line (one line for each kind of amount), keeping lines in chart order. */
 function adder(book: Book) {
   const order = new Map(book.chart.map((a, i) => [a.id, i]));
   const byId = new Map(book.chart.map((a) => [a.id, a]));
-  const totals = new Map<string, number>();
+  const totals = new Map<string, { account: string; kind?: CashFlowAdjustmentKind; amount: number }>();
   return {
-    add: (account: string, amount: number) => totals.set(account, (totals.get(account) ?? 0) + amount),
-    lines: (): StatementLine[] =>
-      [...totals]
-        .filter(([, amount]) => amount !== 0)
-        .sort(([a], [b]) => order.get(a)! - order.get(b)!)
-        .map(([id, amount]) => ({ account: byId.get(id)!, amount })),
+    add: (account: string, amount: number, kind?: CashFlowAdjustmentKind) => {
+      const key = kind ? `${account}:${kind}` : account;
+      const line = totals.get(key) ?? { account, ...(kind && { kind }), amount: 0 };
+      line.amount += amount;
+      totals.set(key, line);
+    },
+    lines: (): Adjustment[] =>
+      [...totals.values()]
+        .filter((l) => l.amount !== 0)
+        .sort((a, b) => order.get(a.account)! - order.get(b.account)! || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
+        .map((l) => {
+          const account = byId.get(l.account)!;
+          return { account, amount: l.amount, ...(l.kind && { kind: l.kind, key: `${l.account}:${l.kind}`, label: kindLabels[l.kind](account) }) };
+        }),
   };
 }
 
@@ -428,19 +511,34 @@ const chargedLabel = (account: Account) => account.name.replace(/^accumulated\s+
  * The indirect method's adjustments with each registered pack's groups
  * (`Pack.cashFlowAdjustments`) netted into one line with the group's label,
  * in the place of its first account. The first group to claim an account
- * takes it; a line that nets to nothing is left out.
+ * (and, for a group with a kind, adjustments of that kind) takes it; a line
+ * that nets to nothing is left out.
  */
-function named(book: Book, lines: StatementLine[]): StatementLine[] {
+function named(book: Book, lines: Adjustment[]): StatementLine[] {
+  const plain = (l: Adjustment): StatementLine => {
+    const { kind: _kind, ...line } = l;
+    return line;
+  };
   const groups = registeredPacks().flatMap((p) => p.cashFlowAdjustments ?? []);
-  if (!groups.length) return lines;
+  if (!groups.length) return lines.map(plain);
+  // The first group to claim each account, for every kind and for each kind.
   const groupOf = new Map<string, number>();
   groups.forEach((g, i) => {
-    for (const id of g.accounts(book)) if (!groupOf.has(id)) groupOf.set(id, i);
+    for (const id of g.accounts(book)) {
+      const key = g.kind ? `${id}:${g.kind}` : id;
+      if (!groupOf.has(key)) groupOf.set(key, i);
+    }
   });
+  const claimOf = (line: Adjustment) => {
+    const any = groupOf.get(line.account.id);
+    const own = line.kind ? groupOf.get(`${line.account.id}:${line.kind}`) : undefined;
+    return any === undefined ? own : own === undefined ? any : Math.min(any, own);
+  };
   const out: StatementLine[] = [];
   const placed = new Map<number, StatementLine & { accounts: Account[] }>();
-  for (const line of lines) {
-    const g = groupOf.get(line.account.id);
+  for (const adjustment of lines) {
+    const line = plain(adjustment);
+    const g = claimOf(adjustment);
     if (g === undefined) {
       out.push(line);
       continue;
@@ -448,14 +546,17 @@ function named(book: Book, lines: StatementLine[]): StatementLine[] {
     const at = placed.get(g);
     if (at) {
       at.amount += line.amount;
-      at.accounts.push(line.account);
+      if (!at.accounts.includes(line.account)) at.accounts.push(line.account);
     } else {
-      const first = { account: line.account, amount: line.amount, label: groups[g]!.label, accounts: [line.account] };
+      // A kind's line keeps its key, so it stays apart from another line under the same account.
+      const first = { account: line.account, amount: line.amount, label: groups[g]!.label, ...(line.key && { key: line.key }), accounts: [line.account] };
       placed.set(g, first);
       out.push(first);
     }
   }
-  return out.filter((l) => l.amount !== 0).map((l) => (l.accounts && l.accounts.length < 2 ? { account: l.account, amount: l.amount, ...(l.label && { label: l.label }) } : l));
+  return out
+    .filter((l) => l.amount !== 0)
+    .map((l) => (l.accounts && l.accounts.length < 2 ? { account: l.account, amount: l.amount, ...(l.label && { label: l.label }), ...(l.key && { key: l.key }) } : l));
 }
 
 /**
@@ -497,6 +598,21 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const order = [...operatingCashClasses.filter((c) => c !== "other-payments"), ...lines.keys(), "other-payments"];
   const labelOf = (c: string) => lines.get(c)?.label ?? operatingCashClassLabels[c as OperatingCashClass];
   const natureFor = (i: AccountInfo): Nature => claimed.get(i.account.id) ?? i.nature;
+  // The discounts of debt whose interest accretes until it is settled (`Pack.cashFlowAccretingDebt`), each read as its debt.
+  const accreting = new Map<string, string>();
+  for (const pack of registeredPacks()) {
+    for (const d of pack.cashFlowAccretingDebt?.(book) ?? []) {
+      const debt = info.get(d.liability);
+      if (debt && isDebt(debt) && info.has(d.discount) && d.discount !== d.liability && !accreting.has(d.discount)) accreting.set(d.discount, d.liability);
+    }
+  }
+  // Cash the packs say is investing in untagged entries (`Pack.cashFlowInvesting`), by entry id.
+  const investingCash = new Map<string, { account: string; amount: number }[]>();
+  for (const pack of registeredPacks()) {
+    for (const c of pack.cashFlowInvesting?.(book) ?? []) {
+      if (c.amount > 0 && info.has(c.account)) investingCash.set(c.entryId, [...(investingCash.get(c.entryId) ?? []), { account: c.account, amount: c.amount }]);
+    }
+  }
   const activities: Record<CashFlowSection, CashFlowItem[]> = { operating: [], investing: [], financing: [] };
   const placed = new Map<string, CashSection>();
   const nonCashActivities: NonCashActivity[] = [];
@@ -508,6 +624,10 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const noncash = new Map<string, number>();
   const refs = new Map<string, NonCashActivity>();
   let beginningCash = 0;
+  /** Of the adjustments, depreciation and amortisation. */
+  let depreciation = 0;
+  /** Operating cash that no line accounts for, which the indirect method lists as an adjustment of its own. */
+  let unexplainedOperating = 0;
 
   /** Adds to a current account's balance, first using up any lots on the other side. */
   const addLot = (account: string, lot: Lot) => {
@@ -527,8 +647,8 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const ref = { entryId: entry.id, ...(entry.date !== undefined && { date: entry.date }), ...(entry.memo !== undefined && { memo: entry.memo }) };
     refs.set(entry.id, { ...ref, amount: 0 });
     let exchanged = 0;
-    // Lines on accounts outside the chart are left out, as the ledger leaves them out.
-    const known = entry.lines.filter((l) => info.has(l.account));
+    // Lines on accounts outside the chart are left out, as the ledger leaves them out. An accreting debt's discount is read as the debt.
+    const known = entry.lines.filter((l) => info.has(l.account)).map((l) => (accreting.has(l.account) ? { ...l, account: accreting.get(l.account)! } : l));
     const cash = known.reduce((sum, l) => (info.get(l.account)!.role === "cash" ? sum + signed(l) : sum), 0);
 
     if (entry.id === OPENING_ENTRY_ID) {
@@ -561,18 +681,28 @@ function compute(book: Book, at: At, o: Options): Analysis {
     const parts: Part[] = [];
     const part = (i: AccountInfo, n: number, section: CashFlowSection, extra: Partial<Part> = {}) =>
       parts.push({ info: i, n, section, flexible: false, left: n, paired: [], ...extra });
-    // An entry's lines on one current account are taken together.
+    // An entry's lines on one current account, or on one debt, are taken together.
     const currentNet = new Map<string, number>();
+    const debtNet = new Map<string, number>();
+    // Debt retired or repaid, and the interest in the entry: a discount or premium written off with the debt is more than the interest it could adjust.
+    const debtDebited = others.some((l) => l.side === "dr" && isDebt(info.get(l.account)!));
+    const interestIn = others.reduce((sum, l) => {
+      const i = info.get(l.account)!;
+      return i.role === "income" && natureFor(i) === "interest-and-dividends" ? sum + l.amount : sum;
+    }, 0);
     for (const line of others) {
       const i = info.get(line.account)!;
       const n = -signed(line);
       if (n === 0) continue;
       if (i.role === "current") currentNet.set(line.account, (currentNet.get(line.account) ?? 0) + n);
+      else if (isDebt(i)) debtNet.set(line.account, (debtNet.get(line.account) ?? 0) + n);
       else if (i.role === "income") part(i, n, incomeSection(i));
       else if (i.role === "investing") part(i, n, "investing", { basis: i.account });
-      // The amortisation of a discount or premium goes with the interest it adjusts.
-      else if (i.role === "financing") part(i, n, i.discountOrPremium && operatingIncome ? "operating" : "financing", { basis: i.account });
-      else part(i, n, "operating");
+      // The amortisation of a discount or premium goes with the interest it adjusts; what is written off with the debt it belongs to goes with the debt.
+      else if (i.role === "financing") {
+        const amortises = i.discountOrPremium && operatingIncome && !(debtDebited && Math.abs(n) > interestIn);
+        part(i, n, amortises ? "operating" : "financing", { basis: i.account });
+      } else part(i, n, "operating");
     }
     // A movement against a current balance settles it: the amounts one entry
     // added, when they match exactly, otherwise the oldest first. Each amount
@@ -609,13 +739,68 @@ function compute(book: Book, at: At, o: Options): Analysis {
       }
       if (rest > 0) parts.push({ info: i, n: -side * rest, section: "operating", flexible: true, left: -side * rest, paired: [] });
     }
+    // A debt borrowed is financing. A repayment settles the interest added to
+    // the debt first, which is interest paid, then the amounts one entry
+    // added when they match exactly, otherwise the oldest first: a note given
+    // to a supplier for inventory is repaid as an operating item. The rest,
+    // such as an opening balance, is financing.
+    for (const [account, n] of debtNet) {
+      if (n === 0) continue;
+      const i = info.get(account)!;
+      if (n > 0 || !o.trace) {
+        part(i, n, "financing", { basis: i.account });
+        continue;
+      }
+      const queue = lots.get(account) ?? [];
+      let rest = -n;
+      const settle = (lot: Lot, amount: number) => {
+        if (lot.interest) part(i, -amount, "operating", { nature: "interest-and-dividends", interest: true });
+        else if (lot.working) part(i, -amount, "operating", { nature: lot.nature ?? "suppliers", working: true });
+        else part(i, -amount, "financing", { basis: i.account });
+        lot.amount -= amount;
+        rest -= amount;
+      };
+      for (const lot of queue) if (lot.interest && rest > 0) settle(lot, Math.min(lot.amount, rest));
+      const owed = queue.filter((l) => !l.interest && l.amount > 0);
+      const added = new Map<string, Lot[]>();
+      for (const lot of owed) added.set(lot.entryId, [...(added.get(lot.entryId) ?? []), lot]);
+      const match = [...added.values()].find((group) => group.reduce((sum, l) => sum + l.amount, 0) === rest);
+      for (const lot of match ?? owed) {
+        if (rest === 0) break;
+        settle(lot, Math.min(lot.amount, rest));
+      }
+      lots.set(
+        account,
+        queue.filter((l) => l.amount > 0),
+      );
+      if (rest > 0) part(i, -rest, "financing", { basis: i.account });
+    }
+
+    // Cash a pack says is investing, such as a lease's initial direct costs, is set apart from its line first, as paid.
+    const tagged = entry.tags?.some(isSection) === true;
+    let room = -cash;
+    for (const c of tagged || cash >= 0 ? [] : (investingCash.get(entry.id) ?? [])) {
+      let want = Math.min(c.amount, room);
+      for (const p of [...parts]) {
+        if (want <= 0) break;
+        if (p.info.account.id !== c.account || p.flexible || p.n >= 0) continue;
+        const a = Math.min(want, -p.n);
+        p.n += a;
+        p.left += a;
+        parts.push({ info: p.info, n: -a, section: "investing", flexible: false, left: -a, paired: [], basis: p.info.account, paid: true });
+        want -= a;
+        room -= a;
+      }
+    }
 
     // Pair the parts that go one way with those that go the other. What is
     // left over is the entry's cash, in the sections of the parts it is left in.
-    const anchored = (s: CashFlowSection) => parts.filter((p) => !p.flexible && p.section === s);
+    const anchored = (s: CashFlowSection) => parts.filter((p) => !p.flexible && !p.paid && p.section === s);
     const flexible = parts.filter((p) => p.flexible);
-    const note = (p: Part, section: CashFlowSection, amount: number, basis?: Account) =>
-      p.paired.push({ section, amount: Math.sign(p.n) * amount, ...(basis && { basis }) });
+    const note = (p: Part, section: CashFlowSection, amount: number, basis?: Account, extra: Partial<Paired> = {}) =>
+      p.paired.push({ section, amount: Math.sign(p.n) * amount, ...(basis && { basis }), ...extra });
+    /** Interest expense: an expense whose cash would be interest paid. */
+    const interestExpense = (p: Part) => p.info.role === "income" && p.info.account.type === "expense" && p.n < 0 && natureFor(p.info) === "interest-and-dividends";
     // Within a section, such as accumulated depreciation and the equipment it belongs to.
     for (const s of cashFlowSections) {
       pairUp(anchored(s), anchored(s), (x, y, a) => {
@@ -656,8 +841,13 @@ function compute(book: Book, at: At, o: Options): Analysis {
       pairUp(anchored("operating"), anchored(s), (x, y, a) => {
         // Depreciation charged to a current balance that settles part of it, as above.
         const charged = charge(y) && x.info.role !== "income";
-        note(x, charged ? "operating" : s, a);
-        note(y, charged ? "operating" : s, a);
+        // Interest added to a debt's balance, such as a finance lease's, which a later payment settles first.
+        const accrues = isDebt(y.info) && y.n > 0 && interestExpense(x);
+        // An expense charged against accumulated depreciation, or written off an asset in an entry that moves no cash: depreciation or amortisation.
+        const depreciates =
+          x.info.role === "income" && x.info.account.type === "expense" && !x.info.gainOrLoss && x.n < 0 && y.n > 0 && (y.info.accumulated || (s === "investing" && cash === 0 && y.info.account.type === "asset"));
+        note(x, charged ? "operating" : s, a, undefined, { ...(accrues && { interest: y.info.account }), ...(depreciates && { depreciation: true }) });
+        note(y, charged ? "operating" : s, a, undefined, accrues ? { interest: x.info.account } : {});
         if (!charged && x.info.role !== "income") exchanged += a;
       });
     }
@@ -670,9 +860,12 @@ function compute(book: Book, at: At, o: Options): Analysis {
     // with a note to the supplier, stays operating, and so does the note's
     // part in it: under US GAAP a supplier's credit for goods is operating,
     // and the inventory is later sold in the ordinary way.
+    // Repaying the note is operating too (ASC 230-10-45-17(a)), so the note's balance remembers it.
     pairUp(flexible, anchored("financing"), (x, y, a) => {
       note(x, "operating", a);
-      note(y, "operating", a);
+      const supplier = isDebt(y.info) && y.n > 0;
+      if (supplier) y.working = true;
+      note(y, "operating", a, undefined, supplier ? { working: natureFor(x.info) } : {});
     });
     // Additions to current balances with each other: supplies bought on account.
     pairUp(flexible, flexible, (x, y, a) => {
@@ -681,7 +874,7 @@ function compute(book: Book, at: At, o: Options): Analysis {
     });
 
     // Cash against a pack line's account is operating, whatever the account's statement group.
-    const home = (p: Part): CashFlowSection => (p.flexible || onLine(p.info) ? "operating" : p.section);
+    const home = (p: Part): CashFlowSection => (p.paid ? p.section : p.flexible || onLine(p.info) ? "operating" : p.section);
     // Cash that no line accounts for, in an entry that doesn't balance or
     // names an account outside the chart, is operating.
     const unexplained = cash - total(parts.map((p) => ({ amount: p.left })));
@@ -790,17 +983,39 @@ function compute(book: Book, at: At, o: Options): Analysis {
     }
 
     // The indirect method: each part's amounts, in the sections they end up in.
+    if (cash !== 0 && unexplained && (forced === undefined || forced === "operating")) unexplainedOperating += unexplained;
     for (const p of parts) {
-      const chunks = forced ? [{ section: forced, amount: p.n }] : [...p.paired, { section: home(p), amount: p.left }];
+      const chunks: Paired[] = forced ? [{ section: forced, amount: p.n }] : [...p.paired, { section: home(p), amount: p.left }];
       const id = p.info.account.id;
+      const debt = isDebt(p.info);
       for (const c of chunks) {
         if (c.amount === 0) continue;
         if (p.info.role === "income") {
-          // Income that belongs to investing or financing, such as a gain on a sale, comes off net income.
-          if (c.section !== "operating") adjustments.add(id, -c.amount);
+          // Income that belongs to investing or financing, such as a gain on a sale, comes off net income. Interest
+          // added to a debt is listed under the debt, so the payment that settles it can be listed beside it.
+          if (c.section !== "operating") adjustments.add(c.interest?.id ?? id, -c.amount, c.interest && "interest-added");
+          if (c.section !== "operating" && c.depreciation) depreciation -= c.amount;
         } else if (c.section === "operating") {
-          if (p.info.role !== "current") adjustments.add(id, c.amount);
+          if (debt && p.n < 0 && (p.interest || natureIn(p.info) === "interest-and-dividends")) adjustments.add(id, c.amount, "interest-paid");
+          else if (debt && (c.working || p.working)) currentLiabilities.add(id, c.amount);
+          else if (p.info.role !== "current") adjustments.add(id, c.amount);
           else (p.info.account.type === "asset" ? currentAssets : currentLiabilities).add(id, c.amount);
+          // Depreciation charged to a current balance, added back under its accumulated depreciation.
+          if (p.info.accumulated && p.n > 0) depreciation += c.amount;
+        }
+      }
+      // A debt's balance remembers what it was borrowed for, so a repayment can settle the interest added to it, or a note given to a supplier, apart.
+      if (debt && p.n > 0 && o.trace) {
+        for (const c of [...p.paired, { section: home(p), amount: p.left } as Paired]) {
+          if (c.amount <= 0) continue;
+          addLot(id, {
+            amount: c.amount,
+            side: -1,
+            section: c.interest || c.working ? "operating" : "financing",
+            entryId: entry.id,
+            ...(c.interest && { interest: true, nature: "interest-and-dividends" as const }),
+            ...(c.working && { working: true, nature: c.working }),
+          });
         }
       }
       // An addition to a current balance is remembered with the section it came from.
@@ -858,15 +1073,29 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const base = { investing, financing, netChange, beginningCash, endingCash: beginningCash + netChange, nonCashActivities };
 
   const { netIncome } = incomeStatement(book, at);
+  // Core's own names for adjustments whose account alone doesn't say what they are.
+  const describe = (l: Adjustment): Adjustment => {
+    if (l.kind) return l;
+    const i = info.get(l.account.id);
+    if (i?.accumulated) return { ...l, label: chargedLabel(l.account) };
+    if (i?.discountOrPremium) return { ...l, label: `Amortization of ${l.account.name}` };
+    return l;
+  };
+  const listed: Adjustment[] = adjustments.lines().map(describe);
+  // Cash in an entry that doesn't balance, or on an account outside the chart, so the indirect method reaches the direct method's total.
+  if (unexplainedOperating) listed.push({ account: UNEXPLAINED_CASH, amount: unexplainedOperating, key: UNEXPLAINED_CASH_KEY, label: UNEXPLAINED_CASH.name });
   const indirect: IndirectOperating = {
     netIncome,
-    adjustments: named(book, adjustments.lines().map((l) => (info.get(l.account.id)?.accumulated ? { ...l, label: chargedLabel(l.account) } : l))),
+    adjustments: named(book, listed),
     currentAssets: currentAssets.lines(),
     currentLiabilities: currentLiabilities.lines(),
     total: 0,
+    depreciationAndAmortization: depreciation,
   };
   indirect.total = netIncome + total(indirect.adjustments) + total(indirect.currentAssets) + total(indirect.currentLiabilities);
-  return { direct: { method: "direct", operating, reconciliation: indirect, ...base }, indirect: { method: "indirect", operating: indirect, ...base }, placed };
+  const paid = (c: string) => operating.classes.reduce((sum, k) => (k.class === c ? sum - k.total : sum), 0);
+  const supplemental: SupplementalCashFlow = { interestPaid: paid("interest-paid"), incomeTaxesPaid: paid("income-taxes-paid") };
+  return { direct: { method: "direct", operating, reconciliation: indirect, ...base }, indirect: { method: "indirect", operating: indirect, supplemental, ...base }, placed };
 }
 
 const analyses = new Map<string, (book: Book, at?: number) => Analysis>();

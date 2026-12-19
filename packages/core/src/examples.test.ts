@@ -183,10 +183,16 @@ describe.each(samples().map((s) => [s.slug, s] as const))("sample book %s", (slu
     const byName = (lines: typeof op.adjustments) => Object.fromEntries(lines.map((l) => [l.account.name, l.amount]));
     const want = expected.cashFlow.indirect;
     expect(op.netIncome).toBe(cents(want.netIncome));
-    expect(byName(op.adjustments)).toEqual({ "Depreciation Expense": cents(want.depreciation) });
+    // Depreciation is the samples' only noncash item, when a book has any.
+    expect(byName(op.adjustments)).toEqual(cents(want.depreciation) ? { "Depreciation Expense": cents(want.depreciation) } : {});
+    expect(op.depreciationAndAmortization).toBe(cents(want.depreciation));
     expect(byName(op.currentAssets)).toEqual(allCents(want.currentAssets));
     expect(byName(op.currentLiabilities)).toEqual(allCents(want.currentLiabilities));
     expect(op.total).toBe(cents(want.operating));
+  });
+
+  it("discloses the interest and income taxes paid with the indirect method", () => {
+    expect(cashFlow(book, "indirect").supplemental).toEqual(allCents(expected.cashFlow.supplemental));
   });
 
   it("gives the same net change in cash by both methods, after every entry", () => {

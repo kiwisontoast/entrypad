@@ -1,6 +1,7 @@
 /**
- * Writes the sample books in this folder: one month each for three invented
- * businesses. Run it with `node examples/generate.ts` from the repo root.
+ * Writes the sample books in this folder: a month each for four invented
+ * businesses and a year for one of them, besides the pack samples the other
+ * generators here write. Run it with `node examples/generate.ts` from the repo root.
  *
  * Each book comes with `<name>.expected.json`: its account balances, trial
  * balance, accounting equation and financial statements, including the
@@ -53,6 +54,8 @@ type Place =
 const ACCOUNTS: Record<string, { kind: Kind; normal: Normal; place: Place }> = {
   Cash: { kind: "asset", normal: "debit", place: "cash" },
   "Accounts Receivable": { kind: "asset", normal: "debit", place: "current-asset" },
+  "Interest Receivable": { kind: "asset", normal: "debit", place: "current-asset" },
+  "Property Tax Refund Due": { kind: "asset", normal: "debit", place: "current-asset" },
   Inventory: { kind: "asset", normal: "debit", place: "current-asset" },
   Supplies: { kind: "asset", normal: "debit", place: "current-asset" },
   "Prepaid Rent": { kind: "asset", normal: "debit", place: "current-asset" },
@@ -80,6 +83,7 @@ const ACCOUNTS: Record<string, { kind: Kind; normal: Normal; place: Place }> = {
   "Utilities Expense": { kind: "expense", normal: "debit", place: "operating-expense" },
   "Depreciation Expense": { kind: "expense", normal: "debit", place: "operating-expense" },
   "Advertising Expense": { kind: "expense", normal: "debit", place: "operating-expense" },
+  "Property Tax Expense": { kind: "expense", normal: "debit", place: "operating-expense" },
   "Interest Expense": { kind: "expense", normal: "debit", place: "other-expense" },
   "Income Tax Expense": { kind: "expense", normal: "debit", place: "income-tax" },
 };
@@ -482,6 +486,59 @@ function consulting(): Business {
   };
 }
 
+/**
+ * A print shop's June, with operating cash in every class the direct method
+ * lists: interest received on a savings certificate, a property tax refund
+ * (other cash received), last year's income tax and the interest owed paid,
+ * and this year's property tax (other cash paid), besides customers,
+ * suppliers and employees. Each amount is a round figure, checked by hand.
+ */
+function printShop(): Business {
+  const revenue = $(5_640) + $(3_250) + $(4_980);
+  const expenses = $(2_400) + $(2_300) * 2 + $(1_120) + $(2_050);
+  const tax = Math.round(((revenue - expenses) * 21) / 100); // 21% of 3,700: 777
+  return {
+    slug: "harbor-street-print",
+    name: "Harbor Street Print Shop",
+    year: 2026,
+    month: 6,
+    intro:
+      "A print shop's June: interest received on a savings certificate, a property tax refund, last year's income tax and interest paid, and this year's property tax, besides its customers, suppliers and press operator.",
+    accounts: ['account "Property Tax Refund Due" asset', 'account "Property Tax Expense" expense'],
+    opening: [
+      ["Cash", $(18_000)],
+      ["Accounts Receivable", $(4_200)],
+      ["Interest Receivable", $(150)],
+      ["Property Tax Refund Due", $(380)],
+      ["Supplies", $(2_600)],
+      ["Accounts Payable", $(1_900)],
+      ["Interest Payable", $(90)],
+      ["Income Taxes Payable", $(3_100)],
+      ["Common Stock", $(15_000)],
+      ["Retained Earnings", $(5_240)],
+    ],
+    txns: [
+      { day: 1, memo: "Pay June rent", activity: "operating", direct: "suppliers", dr: [["Rent Expense", $(2_400)]], cr: [["Cash", $(2_400)]], oneLine: true },
+      { day: 3, memo: "Collect the opening receivables", activity: "operating", direct: "customers", dr: [["Cash", $(4_200)]], cr: [["Accounts Receivable", $(4_200)]] },
+      { day: 5, memo: "Interest on the savings certificate", activity: "operating", direct: "interest-and-dividends-received", dr: [["Cash", $(150)]], cr: [["Interest Receivable", $(150)]] },
+      { day: 8, memo: "Print jobs paid in cash", activity: "operating", direct: "customers", dr: [["Cash", $(5_640)]], cr: [["Service Revenue", $(5_640)]] },
+      { day: 10, memo: "Paper and ink on account", activity: "operating", dr: [["Supplies", $(1_850)]], cr: [["Accounts Payable", $(1_850)]] },
+      { day: 12, memo: "Pay the paper supplier's May bill", activity: "operating", direct: "suppliers", dr: [["Accounts Payable", $(1_900)]], cr: [["Cash", $(1_900)]] },
+      { day: 15, memo: "Pay the press operator", activity: "operating", direct: "employees", dr: [["Wages Expense", $(2_300)]], cr: [["Cash", $(2_300)]] },
+      { day: 15, memo: "Pay last year's income tax", activity: "operating", direct: "income-taxes-paid", dr: [["Income Taxes Payable", $(3_100)]], cr: [["Cash", $(3_100)]] },
+      { day: 16, memo: "Pay the interest owed on the repaid press loan", activity: "operating", direct: "interest-paid", dr: [["Interest Payable", $(90)]], cr: [["Cash", $(90)]] },
+      { day: 18, memo: "County refunds last year's property tax overpayment", activity: "operating", direct: "other-receipts", dr: [["Cash", $(380)]], cr: [["Property Tax Refund Due", $(380)]] },
+      { day: 20, memo: "Bill a wedding order", activity: "operating", dr: [["Accounts Receivable", $(3_250)]], cr: [["Service Revenue", $(3_250)]] },
+      { day: 22, memo: "Print jobs paid in cash", activity: "operating", direct: "customers", dr: [["Cash", $(4_980)]], cr: [["Service Revenue", $(4_980)]] },
+      { day: 25, memo: "Pay the second half of the property tax", activity: "operating", direct: "other-payments", dr: [["Property Tax Expense", $(1_120)]], cr: [["Cash", $(1_120)]] },
+      { day: 29, memo: "Pay the press operator", activity: "operating", direct: "employees", dr: [["Wages Expense", $(2_300)]], cr: [["Cash", $(2_300)]] },
+      { day: 30, memo: "Supplies used", activity: "operating", tags: ["adjusting"], dr: [["Supplies Expense", $(2_050)]], cr: [["Supplies", $(2_050)]] },
+      { day: 30, memo: "Income tax on June's profit at 21%", activity: "operating", tags: ["adjusting"], dr: [["Income Tax Expense", tax]], cr: [["Income Taxes Payable", tax]] },
+    ],
+    shows: ["show t-accounts: Cash, Interest Receivable, Property Tax Refund Due, Income Taxes Payable", "show equation"],
+  };
+}
+
 /** Cents as the shorthand writes them: 10,000 or 1,234.56. */
 function money(cents: number): string {
   const whole = Math.floor(cents / 100)
@@ -599,6 +656,8 @@ export interface Expected {
     };
     /** Investing and financing activities settled without cash, and the part settled without it. */
     nonCash: { date: string; memo: string; amount: string }[];
+    /** Disclosed with the indirect method: the interest and the income taxes paid, as positive figures. */
+    supplemental: { interestPaid: string; incomeTaxesPaid: string };
     /**
      * The operating section by the direct method: each class's cash and how
      * many entries are in it, in statement order, with cash paid to
@@ -810,6 +869,8 @@ function expectedFor(b: Business): Expected {
       nonCash: b.txns
         .filter((t) => t.noncash)
         .map((t) => ({ date: `${b.year}-${pad2(t.month ?? b.month)}-${pad2(t.day)}`, memo: t.memo, amount: dollars(t.noncash!) })),
+      // The cash the transactions written down as interest paid and income taxes paid took out, as paid.
+      supplemental: { interestPaid: dollars(-(byClass.get("interest-paid")?.cents ?? 0)), incomeTaxesPaid: dollars(-(byClass.get("income-taxes-paid")?.cents ?? 0)) },
       direct: {
         classes: directClasses,
         suppliers: { amount: dollars(suppliers.cents), entries: suppliers.entries },
@@ -1088,7 +1149,7 @@ export interface Sample {
 }
 
 export function samples(): Sample[] {
-  return [bakery(), bikeShop(), consulting(), bakeryYear()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b), ...loansFor(b) } }));
+  return [bakery(), bikeShop(), consulting(), bakeryYear(), printShop()].map((b) => ({ slug: b.slug, text: writeShorthand(b), expected: { ...expectedFor(b), ...schedulesFor(b), ...loansFor(b) } }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
