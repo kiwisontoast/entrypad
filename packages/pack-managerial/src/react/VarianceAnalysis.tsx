@@ -705,10 +705,11 @@ function makeDraggable(
         );
       }
       const two = o.analysis === "two";
+      // On a narrow screen each column is about 70 pixels wide, too narrow for "Flexible budget" in one line, so the two budget columns say "Budget at" over their base.
       const cols: [string, string, string, number][] = [
         ["actual", "Actual", "overhead", o.columns.actual],
-        ...(two ? [] : ([["flexible-actual", "Flexible budget", "at actual base", o.columns.flexibleActual!]] as [string, string, string, number][])),
-        ["flexible-allowed", "Flexible budget", narrow ? "at std. base" : "at standard base", o.columns.flexibleAllowed],
+        ...(two ? [] : ([["flexible-actual", narrow ? "Budget at" : "Flexible budget", narrow ? "actual base" : "at actual base", o.columns.flexibleActual!]] as [string, string, string, number][])),
+        ["flexible-allowed", narrow ? "Budget at" : "Flexible budget", narrow ? "std. base" : "at standard base", o.columns.flexibleAllowed],
         ["applied", "Applied", "overhead", o.columns.applied],
       ];
       const n = cols.length;
