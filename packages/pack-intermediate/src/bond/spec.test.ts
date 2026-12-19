@@ -136,7 +136,8 @@ describe("docs/intermediate.md: bonds", () => {
     const hint = diagnose(wrong.book, wrong.resolved).find((d) => d.code === "bond-mismatch")!;
     expect(hint.message).toContain("schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and the book records $4,600.00 in Interest Expense for it");
     expect(hint.fixes!.map((f) => f.label)).toEqual(["Change the interest expense to $4,613.91"]);
-    expect(part("### Matching the book")).toContain("the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it");
+    // The reference words it as the hint does, with the date written day first, as the docs write dates.
+    expect(part("### Matching the book")).toContain("the schedule has $4,613.91 of interest expense for the coupon due 1 July 2026, and that the book records $4,600.00 in Interest Expense for it");
   });
 
   it("names the bond schedule visual with a show line, for the bond its option names", () => {

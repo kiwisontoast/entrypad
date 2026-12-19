@@ -105,8 +105,9 @@ describe("docs/intermediate.md: leases", () => {
         "The Company car lease schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it",
         "The Company car lease schedule amortizes $419.91 of the right-of-use asset in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Right-of-Use Asset for it",
       ]);
+      // The reference words it as the hint does, with the date written day first, as the docs write dates.
       expect(section).toContain(
-        "the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it",
+        "the schedule takes $419.91 off the lease liability in the period ending 1 February 2026, and the book records $400.00 in Operating Lease Liability for it",
       );
     },
   ];
