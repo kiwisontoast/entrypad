@@ -34,7 +34,7 @@ test.describe("landing page", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await page.goto("/");
-    await expect(page.locator("h1")).toHaveText("What if accounting visuals moved the way the books do?");
+    await expect(page.locator("h1")).toHaveText("Accounting visuals that move with the books.");
     await expect(page.locator("#hero-demo svg")).toBeVisible();
     await expect(page.locator("#step-text")).toContainText("Owner invests cash");
     await scrollThrough(page);
