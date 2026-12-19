@@ -347,9 +347,12 @@ export function amountStep(cents: number, decimals: 0 | 2): number {
  * the entry has a single line, that line changes by the same difference, so
  * a balanced entry stays balanced; otherwise the entry is left unbalanced
  * and its squiggle says so. A line that was left blank keeps its blank, since
- * the parser will fill it in again.
+ * the parser will fill it in again. The book itself when the amount is
+ * already that, so a drag that ends where it started changes nothing.
  */
 export function withAmount(book: Book, entryId: string, lineIndex: number, cents: number): Book {
+  const line = book.entries.find((e) => e.id === entryId)?.lines[lineIndex];
+  if (!line || line.amount === cents) return book;
   return {
     ...book,
     entries: book.entries.map((e) => {
@@ -404,7 +407,8 @@ export function scrubAmount<T extends object>(
         if (!p) previews.set(cents, (p = renderStateReadOnly(ctx, state)));
         return p;
       };
-      return { preview, dropState: state, gap: inside ? 0 : Infinity };
+      // The preview is the state dropped, so a drop transition would move nothing, and on a large drawing costs a long frame.
+      return { preview, dropState: state, gap: inside ? 0 : Infinity, dropTransition: false };
     };
   });
 }

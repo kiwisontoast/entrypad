@@ -286,7 +286,9 @@ test.describe("drag performance", () => {
   // carries it across the T-accounts, with the CPU slowed to a mid-range
   // phone's (4x) and a slow one's (6x). The pick-up hitch is the longest
   // task the page runs. The January book always; the full year, and 6x,
-  // with PERF_FULL=1.
+  // with PERF_FULL=1. The posting is the first one the T-accounts draw: on
+  // the full year they draw only each account's latest postings, so the
+  // January book's first one isn't there.
   const editorCases: [string, number][] = [["bakery", 4], ...(full ? ([["bakery", 6], ["bakery-2026", 4], ["bakery-2026", 6]] as [string, number][]) : [])];
   for (const [book, cpu] of editorCases) {
     test(`editor on a phone, ${book}, finger drag at ${cpu}x CPU slowdown`, async ({ browser }, testInfo) => {
@@ -296,7 +298,8 @@ test.describe("drag performance", () => {
       await page.goto(`/editor/?example=${book}`);
       await page.waitForFunction(() => window.__editor !== undefined);
       await page.locator("#tab-visuals").tap();
-      await page.locator("#p-e4-0").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const posting = page.locator("#t-accounts [id^='p-e']").first();
+      await posting.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.evaluate(() => {
         const w = window as unknown as { __long: number[] };
         w.__long = [];
@@ -305,7 +308,7 @@ test.describe("drag performance", () => {
         }).observe({ type: "longtask" });
       });
       const before = await page.evaluate(() => window.__editor.text());
-      const from = await center(page.locator("#p-e4-0"));
+      const from = await center(posting);
       const targets: Point[] = [];
       for (const id of await page.locator('#t-accounts svg [id^="t-"]').evaluateAll((els) => els.map((e) => e.id).filter((i) => i !== "t-diagnostics"))) {
         const box = await page.locator(`#${id}`).boundingBox();
@@ -334,10 +337,11 @@ test.describe("drag performance", () => {
       await context.close();
       expect(row.targets).toBeGreaterThan(1);
       expect(row.unchanged).toBe(true);
-      // Recorded, not yet held to a target: the 500 ms at 4x the visuals are held to was set on
-      // /visuals/, where one visual is drawn; the editor draws every visual and the text, and
-      // needs a target of its own. PERF_STRICT=1 holds it to 500 ms anyway.
-      if (process.env.PERF_STRICT === "1" && cpu === 4) expect(row.longestMs).toBeLessThan(500);
+      // The 500 ms at 4x the visuals are held to was set on /visuals/, where one visual is drawn; the
+      // editor draws every visual and the text. The full year is held to it at 4x (it took 585 to 935 ms
+      // before its T-accounts were made lighter to draw and a drag that ends where it started stopped
+      // animating its drop; about 100 to 300 ms after). PERF_STRICT=1 holds every book to it.
+      if (cpu === 4 && (book === "bakery-2026" || process.env.PERF_STRICT === "1")) expect(row.longestMs).toBeLessThan(500);
     });
   }
 

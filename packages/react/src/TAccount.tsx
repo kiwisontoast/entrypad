@@ -99,19 +99,23 @@ interface FrameProps {
   height: number;
   normal: Account["normal"];
   lit: boolean;
+  /** The balance as drawn, and whether it is below zero (drawn in the error colour). */
+  balance: string;
+  negative: boolean;
   theme: Theme;
 }
 
 /**
- * The parts of a T-account that don't move during a drag. As a memoised
- * component it is opaque to Dragology, so it isn't walked or blended on
- * every frame.
+ * The parts of a T-account that don't move during a drag, the balance
+ * included: a figure can't be blended, so it changes at once either way. As
+ * a memoised component it is opaque to Dragology, so it isn't walked or
+ * blended on every frame, which on a long book is most of a frame's cost.
  */
 const TFrame = memo(function TFrame(props: FrameProps) {
   return <g ref={outOfTabOrder}>{tFrame(props)}</g>;
 });
 
-function tFrame({ name, width, height: T_H, normal, lit, theme }: FrameProps): Svgx {
+function tFrame({ name, width, height: T_H, normal, lit, balance, negative, theme }: FrameProps): Svgx {
   const balRight = normal === "debit" ? width / 2 - 10 : width - 12;
   const balLeft = normal === "debit" ? 12 : width / 2 + 10;
   const maxChars = Math.floor((width - 16) / 7);
@@ -127,9 +131,22 @@ function tFrame({ name, width, height: T_H, normal, lit, theme }: FrameProps): S
       <text transform={translate(balLeft, T_H - 13)} fontSize={11} fill={theme.muted}>
         Bal.
       </text>
+      <text
+        transform={translate(balRight, T_H - 13)}
+        textAnchor="end"
+        fontSize={12}
+        fontWeight={600}
+        fill={negative ? theme.error : theme.ink}
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {balance}
+      </text>
     </g>
   );
 }
+
+/** The id of the one description every posting shares, which says how to change or move it. */
+const helpId = (prefix: string) => `${prefix}t-posting-help`;
 
 export const tAccountId = (accountId: string) => `t-${accountId}`;
 export const postingId = (entryId: string, lineIndex: number) => `p-${entryId}-${lineIndex}`;
@@ -248,27 +265,30 @@ function makeDraggable(
             ...mirroredAria("label", `${account.name} ${side}${r.memo ? `, ${r.memo}` : ""}`),
             // Only ever "" or absent: Dragology can't blend two different strings.
             ...(picked && { "data-entrypad-picked": "" }),
+            // One description for every posting, outside the drawing, rather than one each: fewer elements for Dragology to walk.
+            "aria-describedby": helpId(prefix),
             dragologyOnDrag: () => dragPosting(d, state, accounts, layout, r, account.id),
           })}
         >
           {/* The accessible name lives in a <title>, not aria-label: Dragology
-              blends attributes between states and can't blend two strings. */}
+              blends attributes between states and can't blend two strings. A
+              posting that can be changed is named by its mirrored aria-label
+              too, so on touch layouts, where nothing shows a <title> on hover,
+              it goes: one element fewer per posting for Dragology to walk. */}
           {editable ? (
-            <title>{`${account.name} ${side}${r.memo ? `, ${r.memo}` : ""}`}</title>
+            !layout.touchRows && <title>{`${account.name} ${side}${r.memo ? `, ${r.memo}` : ""}`}</title>
           ) : (
             <title>{`${account.name}, ${side} ${spokenMoney(r.amount, view)}${r.memo ? `, ${r.memo}` : ""}`}</title>
           )}
-          {editable && <desc>Press the up or down arrow to change the amount, or Enter, then another account, to move it. A click shows minus and plus buttons for the amount.</desc>}
           {/* No fragments: Dragology refuses them. Touch-sized rows make the touch area the whole row, as wide as
-              the column, so neighbours touch but never overlap; on the desktop it is at least 24 tall and reaches
-              down under the next amount, which covers it there. */}
-          {editable &&
-            (layout.touchRows ? hitArea((r.side === "dr" ? 6 : T_W / 2 + 4) - colRight, -4 - layout.rowH / 2, T_W / 2 - 10, layout.rowH) : hitArea(-72, -13, 78, TARGET))}
+              the column, so neighbours touch but never overlap: the highlight below is that area. On the desktop the
+              area is at least 24 tall and reaches down under the next amount, which covers it there. */}
+          {editable && !layout.touchRows && hitArea(-72, -13, 78, TARGET)}
           <rect
             x={layout.touchRows ? (r.side === "dr" ? 6 : T_W / 2 + 4) - colRight : -72}
-            y={-13}
+            y={layout.touchRows ? -4 - layout.rowH / 2 : -13}
             width={layout.touchRows ? T_W / 2 - 10 : 78}
-            height={17}
+            height={layout.touchRows ? layout.rowH : 17}
             rx={3}
             fill={picked || draggedId === id || lit ? theme.accentSoft : "transparent"}
             stroke={picked ? theme.accent : "none"}
@@ -301,7 +321,7 @@ function makeDraggable(
       const { x, y } = position(index);
       const lit = state.highlight !== null && row.rows.some((r) => r.entryId === state.highlight!.entry);
       const target = from !== undefined && account.id !== from;
-      const balRight = account.normal === "debit" ? T_W / 2 - 10 : T_W - 12;
+      const balance = money(row.balance, view);
       return (
         <g
           id={prefix + tAccountId(account.id)}
@@ -313,22 +333,13 @@ function makeDraggable(
           {/* Dragology can't see inside components, so this invisible box gives the drop target its full size. */}
           <rect width={T_W} height={T_H} fill="none" />
           {frames ? (
-            <TFrame name={account.name} width={T_W} height={T_H} normal={account.normal} lit={lit} theme={theme} />
+            <TFrame name={account.name} width={T_W} height={T_H} normal={account.normal} lit={lit} balance={balance} negative={row.balance < 0} theme={theme} />
           ) : (
-            tFrame({ name: account.name, width: T_W, height: T_H, normal: account.normal, lit, theme })
+            tFrame({ name: account.name, width: T_W, height: T_H, normal: account.normal, lit, balance, negative: row.balance < 0, theme })
           )}
-          <text
-            transform={translate(balRight, T_H - 13)}
-            textAnchor="end"
-            fontSize={12}
-            fontWeight={600}
-            fill={row.balance < 0 ? theme.error : theme.ink}
-            style={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            {money(row.balance, view)}
-          </text>
-          <g id={`${prefix}dr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "dr"), account, "dr")}</g>
-          <g id={`${prefix}cr-${account.id}`}>{drawColumn(row.rows.filter((r) => r.side === "cr"), account, "cr")}</g>
+          {/* The postings straight in the account's group: a group per column would be more for Dragology to walk. */}
+          {drawColumn(row.rows.filter((r) => r.side === "dr"), account, "dr")}
+          {drawColumn(row.rows.filter((r) => r.side === "cr"), account, "cr")}
         </g>
       );
     };
@@ -582,6 +593,11 @@ export function TAccount(props: TAccountProps) {
             onDropState={dropped}
             onDragStatus={status}
           />
+          {editable && (
+            <p id={helpId(idPrefix)} hidden>
+              Press the up or down arrow to change the amount, or Enter, then another account, to move it. A click shows minus and plus buttons for the amount.
+            </p>
+          )}
         </div>
       )}
     </VisualShell>
