@@ -37,6 +37,10 @@
 - A year before 1000 is written with four digits (`Jan 3, 0999`), as the parser reads it. Before, `Jan 3, 999` was written, which read as a different date or not at all.
 - `format` keeps the registered packs' directive lines and blocks, such as a `loan` line or a DCF `model`, word for word in their places among the entries, when it is given the text the book was read from (`FormatOptions.source`). Before, it dropped every one of them, though its description promised a round trip.
 - An amount written as in many other countries, with periods grouping thousands and a comma for cents (`1.234,56`, `12,5`), or with a plus sign (`+500`) or a currency code (`500 USD`), is flagged `invalid-amount` with how to write it and a fix that writes it so (`1,234.56`). Before, `Cash 1.234,56`, `Cash +500` and `Cash 500 USD` were read as postings to accounts of those names, and `12,5` was only said to have misplaced commas. The amount is taken out of the name only when the whole name isn't an account in the chart. `open` lines are read the same way.
+- `importHledger` takes a date's missing year from a `Y` or `year` directive above it, and from `apply year` blocks, as hledger does. Before, the directive was kept as a comment and ignored, so `1/3` below `Y 2024` was read in the year of the transaction above or the current year.
+- `importHledger` reads a plus sign before or after the `$`, with spaces after it (`+$5`, `+ $5`, `$+5`), as hledger does. Before, `+$5` and `+ $5` were flagged as amounts that couldn't be read.
+- `importHledger` reads tags on a comment line inside a transaction, such as `    ; adjusting:`, as the entry's tags, as hledger counts them. Before, only tags on the description line counted.
+- `exportHledger` dates the opening balances, and undated entries before the first dated one, at the first dated entry's date in a book without a period. Before, they took the date of the export, so a journal exported later put the opening balances after every entry.
 
 ### Breaking changes
 

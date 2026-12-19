@@ -153,15 +153,27 @@ export function matchHledgerAccount(name: string, chart: readonly Account[], set
 
 const HEADER_DATE = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})|^(\d{1,2})[-/](\d{1,2})(?=[\s=*!(]|$)/;
 
-/** Reads an hledger amount such as `$8,000`, `$-4,000.50`, `-$12` or `100 USD` into signed cents. */
+/**
+ * Reads an hledger amount such as `$8,000`, `$-4,000.50`, `-$12`, `+ $5` or
+ * `100 USD` into signed cents. As hledger reads it, the sign, a minus or a
+ * plus, can come before or after a `$` on the left, with spaces after it.
+ */
 function readHledgerAmount(text: string, settings: EntrypadSettings): { ok: true; cents: number } | { ok: false; problem: string } {
   let t = text.replace(/\s+/g, "");
   t = t.replace(/^USD|USD$/i, "");
   let negative = false;
-  if (t.startsWith("-")) [negative, t] = [true, t.slice(1)];
+  let signs = 0;
+  const sign = () => {
+    if (t.startsWith("-") || t.startsWith("+")) {
+      if (t[0] === "-") negative = !negative;
+      t = t.slice(1);
+      signs++;
+    }
+  };
+  sign();
   if (t.startsWith("$")) t = t.slice(1);
-  if (t.startsWith("-")) [negative, t] = [!negative, t.slice(1)];
-  if (t.startsWith("+")) t = t.slice(1);
+  sign();
+  if (signs > 1) return { ok: false, problem: "has two signs" };
   if (!/^[0-9.,]+$/.test(t)) return { ok: false, problem: "isn't an amount in dollars" };
   const read = parseAmount(t, { parsing: { ...settings.parsing, thousandsSuffix: false } });
   if (!read.ok) return read;
@@ -188,6 +200,9 @@ export function importHledger(
   let entryFindings: { finding: Finding; posting?: number }[] = [];
   let mode: "none" | "entry" | "unsupported" | "comment-block" = "none";
   let previousYear: number | undefined;
+  /** The year a `Y` or `year` directive set, and those of the `apply year` blocks open, innermost last. */
+  let defaultYear: number | undefined;
+  const applied: (number | undefined)[] = [];
   let count = 0;
   const currentYear = (options.today ?? new Date()).getFullYear();
   const ctx: EntryContext = { chart, settings, ...(options.period && { period: options.period }) };
@@ -272,6 +287,17 @@ export function importHledger(
         readHeader(line, date);
         continue;
       }
+      // hledger's default year for later dates written without one: Y 2026, Y2026 or year 2026, and apply year blocks.
+      const year = /^(?:y[ \t]*|year[ \t]+|apply[ \t]+year[ \t]+)([0-9]{4})[ \t]*(?:;.*)?$/i.exec(text);
+      if (year) {
+        if (/^apply/i.test(text)) applied.push(defaultYear);
+        defaultYear = +year[1]!;
+        continue;
+      }
+      if (/^end[ \t]+apply[ \t]+year[ \t]*(?:;.*)?$/i.test(text) && applied.length) {
+        defaultYear = applied.pop();
+        continue;
+      }
       if (/^[~=]/.test(text)) unsupported(line, text[0] === "~" ? "A periodic transaction" : "An automated transaction");
       else unsupported(line, `The ${trimmed.split(/\s/)[0]} directive`);
       mode = "unsupported";
@@ -288,6 +314,8 @@ export function importHledger(
       continue;
     }
     if (trimmed.startsWith(";") || trimmed.startsWith("#")) {
+      // A comment line in a transaction is a comment on it or on a posting; a transaction takes its postings' tags too.
+      addTags(trimmed.slice(1));
       comments.push({ text: `# ${trimmed.slice(1).trim()}`.trimEnd() });
       continue;
     }
@@ -300,7 +328,7 @@ export function importHledger(
     count++;
     entry = { id: `e${count}`, lines: [] };
     mode = "entry";
-    const [year, month, day] = m[1] ? [+m[1], +m[2]!, +m[3]!] : [previousYear ?? currentYear, +m[4]!, +m[5]!];
+    const [year, month, day] = m[1] ? [+m[1], +m[2]!, +m[3]!] : [defaultYear ?? previousYear ?? currentYear, +m[4]!, +m[5]!];
     if (isRealDate(year, month, day)) {
       entry.date = isoDate(year, month, day);
       previousYear = year;
@@ -320,8 +348,13 @@ export function importHledger(
     if (semicolon >= 0) rest = rest.slice(0, semicolon);
     rest = rest.trim();
     if (rest) entry.memo = rest;
+    addTags(comment);
+  }
+
+  /** Adds the Entrypad tags among the hledger tags in a comment (`adjusting:`, `operating:`) to the entry being read. */
+  function addTags(comment: string) {
     const tags = [...comment.matchAll(/([A-Za-z][\w-]*):/g)].map((t) => t[1]!.toLowerCase()).filter((t): t is EntryTag => entryTags.includes(t as EntryTag));
-    if (tags.length) entry.tags = [...new Set(tags)];
+    if (tags.length && entry) entry.tags = [...new Set([...(entry.tags ?? []), ...tags])];
   }
 
   function readPosting(line: SourceLine) {
@@ -418,7 +451,9 @@ const description = (memo: string) => (/^[ \t]*[*!(]/.test(memo) ? `() ${memo}` 
  * Writes a book as an hledger journal, which ledger also reads. Debits are
  * positive and credits negative. Every transaction needs a date, so an
  * undated entry takes the date of the nearest dated entry above it, then
- * the period start, then today, with a comment saying so.
+ * the period start, then the first dated entry's (so opening balances in a
+ * book without a period come before its first entry), then today, with a
+ * comment saying so.
  */
 export function exportHledger(book: Book, settings: EntrypadSettings = defaultSettings(), options: { today?: Date } = {}): string {
   const out: string[] = [];
@@ -427,11 +462,12 @@ export function exportHledger(book: Book, settings: EntrypadSettings = defaultSe
   if (out.length) out.push("");
 
   let previous: string | undefined;
+  const firstDated = book.entries.find((e) => e.date)?.date;
   for (const entry of book.entries) {
     let date = entry.date;
     let note = "";
     if (!date) {
-      date = previous ?? book.period?.start ?? today(options.today ?? new Date());
+      date = previous ?? book.period?.start ?? firstDated ?? today(options.today ?? new Date());
       note = "undated in Entrypad";
     }
     if (entry.date) previous = entry.date;

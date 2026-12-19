@@ -138,6 +138,42 @@ describe("importHledger", () => {
     expect(summary(r.book.entries[0]!.lines)).toEqual(["dr cash 5", "cr common-stock 5"]);
   });
 
+  it("reads a plus sign before or after the $, with spaces after it, as hledger does", () => {
+    const journal = "2026-01-03 x\n    assets:cash  + $5\n    equity:capital  -$5\n\n2026-01-04 y\n    assets:cash  +$7.50\n    equity:capital  -$+7.50\n\n2026-01-05 z\n    assets:cash  $+ 2\n    equity:capital  $- 2\n";
+    const r = importHledger(journal, s(), { today });
+    expect(r.diagnostics.map((d) => [d.code, d.message])).toEqual([["invalid-amount", '"-$+7.50" has two signs']]);
+    expect(r.book.entries.map((e) => summary(e.lines))).toEqual([
+      ["dr cash 5", "cr additional-paid-in-capital 5"],
+      ["dr cash 7.5", "cr additional-paid-in-capital 7.5"],
+      ["dr cash 2", "cr additional-paid-in-capital 2"],
+    ]);
+  });
+
+  it("takes a date's missing year from a Y or year directive above it, as hledger does", () => {
+    const journal = "Y 2024\n\n1/3 x\n    assets:cash  $5\n    equity:capital\n\n2025-06-01 full\n    assets:cash  $5\n    equity:capital\n\n2/1 y\n    assets:cash  $5\n    equity:capital\n\nyear 2023\n\n3/1 z\n    assets:cash  $5\n    equity:capital\n\napply year 2021\n4/1 a\n    assets:cash  $5\n    equity:capital\nend apply year\n\n5/1 b\n    assets:cash  $5\n    equity:capital\n";
+    const r = importHledger(journal, s(), { today });
+    expect(r.diagnostics).toEqual([]);
+    // A date with its year doesn't change the default year.
+    expect(r.book.entries.map((e) => [e.memo, e.date])).toEqual([
+      ["x", "2024-01-03"],
+      ["full", "2025-06-01"],
+      ["y", "2024-02-01"],
+      ["z", "2023-03-01"],
+      ["a", "2021-04-01"],
+      ["b", "2023-05-01"],
+    ]);
+    expect(importHledger("Y2019\n1/3 x\n    assets:cash  $5\n    equity:capital\n", s(), { today }).book.entries[0]!.date).toBe("2019-01-03");
+  });
+
+  it("reads tags on an indented comment line in a transaction as the transaction's tags", () => {
+    const journal = "2026-01-31 Depreciation\n    ; adjusting:\n    expenses:depreciation  $200\n    assets:accumulated depreciation, equipment  $-200\n    ; operating:, note: kept\n";
+    const r = importHledger(journal, s(), { today });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.book.entries[0]).toMatchObject({ memo: "Depreciation", tags: ["adjusting", "operating"] });
+    // The comment lines are kept too.
+    expect(r.text).toContain("# adjusting:");
+  });
+
   it("reads hledger tags that name Entrypad tags", () => {
     const r = importHledger("2026-01-31 Depreciation  ; adjusting:, project:oven\n    expenses:depreciation  $200\n    assets:accumulated depreciation, equipment  $-200\n", s(), { today });
     expect(r.book.entries[0]).toMatchObject({ memo: "Depreciation", tags: ["adjusting"] });
@@ -265,6 +301,12 @@ Jan 15 Bill a catering client
     const header = (journal: string) => journal.split("\n").find((l) => /^\d/.test(l));
     expect(header(exportHledger({ ...undated, period: { start: "2026-03-01", end: "2026-03-31" } }))).toBe("2026-03-01 a  ; undated in Entrypad");
     expect(header(exportHledger(undated, s(), { today }))).toBe("2026-06-01 a  ; undated in Entrypad");
+  });
+
+  it("dates the opening balances, and undated entries before the first dated one, at its date in a book without a period", () => {
+    const book = parse("open Cash 5,000\nopen Common Stock 5,000\n\n- Undated first\n  Supplies 100\n      Cash 100\n\nJan 3, 2025 Dated\n  Cash 100\n      Service Revenue 100\n").book;
+    const headers = exportHledger(book, s(), { today: new Date(2026, 11, 17) }).split("\n").filter((l) => /^\d/.test(l));
+    expect(headers).toEqual(["2025-01-03 Opening balances  ; undated in Entrypad", "2025-01-03 Undated first  ; undated in Entrypad", "2025-01-03 Dated"]);
   });
 
   it("writes a semicolon in a memo as a comma, so hledger doesn't read the rest as a comment and tags", () => {
