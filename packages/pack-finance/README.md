@@ -6,7 +6,7 @@ The corporate finance pack for [Entrypad](https://entrypad.devshroff.com). It ad
 - `project` blocks, which give one investment's NPV, IRR, payback and discounted payback.
 - `loan` lines, which give a book's loans their level-payment schedules, check the book's loan entries against them, and show the principal due within a year as the current portion of long-term debt on the balance sheet.
 
-Every figure is worked out exactly: rates are held as whole basis points and discount factors as fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
+Every figure is worked out exactly: rates are written to four decimal places of a percent at most (`6.875%`) and held exactly, discount factors are fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
 
 ```sh
 npm install @entrypad/pack-finance @entrypad/core
@@ -75,7 +75,7 @@ formatYears(figures.payback!, 1); // "3.0"
 formatYears(figures.discountedPayback!, 1); // "3.9"
 ```
 
-`dcf` values a `model` block the same way, and `dcfGrid` gives its sensitivity grid. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
+`dcf` values a `model` block the same way, and `dcfGrid` gives its sensitivity grid. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in exact rates and fractions, is core's, in `@entrypad/core/exact`.
 
 ## Visuals
 

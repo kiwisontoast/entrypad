@@ -1,6 +1,6 @@
 import { formatAmount } from "@entrypad/core";
 import type { Model, SourceRange, TextChange } from "@entrypad/core";
-import { formatPercent } from "../rates.js";
+import { formatBp } from "../rates.js";
 import type { ContractInputs } from "./read.js";
 
 /**
@@ -43,7 +43,7 @@ export function contractChanges(text: string, model: Model<ContractInputs>, next
     if (s.kind === "progress" && t.kind === "progress" && s.points.length === t.points.length) {
       s.points.forEach((p, k) => {
         const q = t.points[k]!;
-        put(p.sources.bp, p.bp, q.bp, () => formatPercent(q.bp));
+        put(p.sources.bp, p.bp, q.bp, () => formatBp(q.bp));
         put(p.sources.date, p.date, q.date, () => q.date);
       });
     }
@@ -54,7 +54,7 @@ export function contractChanges(text: string, model: Model<ContractInputs>, next
     v.outcomes.forEach((o, k) => {
       const q = n.outcomes[k]!;
       put(o.sources.amount, o.amount, q.amount, () => formatAmount(q.amount));
-      put(o.sources.bp, o.bp, q.bp, () => formatPercent(q.bp));
+      put(o.sources.bp, o.bp, q.bp, () => formatBp(q.bp));
     });
     if (v.constrain !== undefined && n.constrain !== undefined) put(v.sources.constrain, v.constrain, n.constrain, () => formatAmount(n.constrain!));
   });

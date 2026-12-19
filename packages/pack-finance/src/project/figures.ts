@@ -1,11 +1,11 @@
 /**
  * NPV, IRR, payback and discounted payback for a `project` block, worked
- * out exactly: cash flows are integer cents, rates
- * basis points, every discount factor an exact fraction of BigInts, and
- * each figure is rounded once at the end. Floating point decides nothing.
+ * out exactly: cash flows are integer cents, rates `Rate`s (millionths of
+ * one), every discount factor an exact fraction of BigInts, and each figure
+ * is rounded once at the end. Floating point decides nothing.
  */
-import { add, discountFactor, div, footCentsIfSafe, formatDecimal, fraction, mul, neg, roundIfSafe, ZERO } from "@entrypad/core/exact";
-import type { Fraction } from "@entrypad/core/exact";
+import { add, discountFactor, div, footCentsIfSafe, formatDecimal, fraction, mul, neg, RATE_SCALE, roundIfSafe, toRate, ZERO } from "@entrypad/core/exact";
+import type { Fraction, Rate } from "@entrypad/core/exact";
 import type { ProjectInputs } from "./read.js";
 import { allRoots } from "./roots.js";
 
@@ -16,9 +16,12 @@ export interface TimedFlow {
   amount: number;
 }
 
-/** The lowest and highest rates IRR is searched between, in basis points: -99.99% and 1,000%. */
-export const IRR_LOW = -9_999;
-export const IRR_HIGH = 100_000;
+/** The lowest and highest rates IRR is searched between: -99.99% and 1,000%. */
+export const IRR_LOW = toRate(-999_900);
+export const IRR_HIGH = toRate(10_000_000);
+
+/** Millionths in one, as the BigInt the sums below work in. */
+const WHOLE = BigInt(RATE_SCALE);
 
 /** The cash flows of a project on its time line: the first listed year is time 0. */
 export function timedFlows(inputs: Pick<ProjectInputs, "flows">): TimedFlow[] {
@@ -27,63 +30,63 @@ export function timedFlows(inputs: Pick<ProjectInputs, "flows">): TimedFlow[] {
 }
 
 /**
- * NPV over one common denominator, not reduced: with a = 10,000 + bp and n
- * the last time, the sum of CF_t 10,000^t a^(n - t), by Horner's rule, over
- * a^n. It is the same number as the sum of each flow over (1 + r)^t, without
- * reducing a fraction at every step, which on a long project is most of the
- * work.
+ * NPV over one common denominator, not reduced: with W = 1,000,000 (one, in
+ * millionths), a = W + r and n the last time, the sum of CF_t W^t a^(n - t),
+ * by Horner's rule, over a^n. It is the same number as the sum of each flow
+ * over (1 + r)^t, without reducing a fraction at every step, which on a long
+ * project is most of the work.
  */
-function npvUnreduced(flows: readonly TimedFlow[], bp: number): Fraction {
+function npvUnreduced(flows: readonly TimedFlow[], r: Rate): Fraction {
   if (flows.some((f) => !Number.isSafeInteger(f.t) || f.t < 0)) {
     let total = ZERO;
-    for (const f of flows) total = add(total, mul(fraction(f.amount), discountFactor(bp, f.t)));
+    for (const f of flows) total = add(total, mul(fraction(f.amount), discountFactor(r, f.t)));
     return total;
   }
-  discountFactor(bp, 0); // Refuses a rate of -100% or less, as each factor would.
+  discountFactor(r, 0); // Refuses a rate of -100% or less, as each factor would.
   const last = Math.max(0, ...flows.map((f) => f.t));
   const byTime: bigint[] = Array.from({ length: last + 1 }, () => 0n);
   for (const f of flows) byTime[f.t]! += BigInt(f.amount);
-  const a = 10_000n + BigInt(bp);
+  const a = WHOLE + BigInt(r);
   let total = byTime[last]!;
   let power = 1n;
   for (let t = last - 1; t >= 0; t--) {
     power *= a;
-    total = byTime[t]! * power + 10_000n * total;
+    total = byTime[t]! * power + WHOLE * total;
   }
   return { num: total, den: power };
 }
 
-/** The exact NPV at a rate in basis points: the sum of each flow over (1 + r)^t. */
-export function npvExact(flows: readonly TimedFlow[], bp: number): Fraction {
-  const v = npvUnreduced(flows, bp);
+/** The exact NPV at a rate: the sum of each flow over (1 + r)^t. */
+export function npvExact(flows: readonly TimedFlow[], r: Rate): Fraction {
+  const v = npvUnreduced(flows, r);
   return fraction(v.num, v.den);
 }
 
 /**
  * Each flow's present value, exactly, over the common denominator a^n that
- * `npvUnreduced` uses: CF_t 10,000^t a^(n - t) / a^n.
+ * `npvUnreduced` uses: CF_t W^t a^(n - t) / a^n.
  */
-function presentValuesOf(flows: readonly TimedFlow[], bp: number): Fraction[] {
-  if (flows.some((f) => !Number.isSafeInteger(f.t) || f.t < 0)) return flows.map((f) => mul(fraction(f.amount), discountFactor(bp, f.t)));
-  discountFactor(bp, 0);
+function presentValuesOf(flows: readonly TimedFlow[], r: Rate): Fraction[] {
+  if (flows.some((f) => !Number.isSafeInteger(f.t) || f.t < 0)) return flows.map((f) => mul(fraction(f.amount), discountFactor(r, f.t)));
+  discountFactor(r, 0);
   const last = Math.max(0, ...flows.map((f) => f.t));
-  const a = 10_000n + BigInt(bp);
+  const a = WHOLE + BigInt(r);
   const ups = [1n];
   const downs = [1n];
   for (let t = 1; t <= last; t++) {
-    ups.push(ups[t - 1]! * 10_000n);
+    ups.push(ups[t - 1]! * WHOLE);
     downs.push(downs[t - 1]! * a);
   }
   return flows.map((f) => ({ num: BigInt(f.amount) * ups[f.t]! * downs[last - f.t]!, den: downs[last]! }));
 }
 
 /**
- * NPV at a rate in basis points, in cents, rounded once, half up. Undefined
+ * NPV at a rate, in cents, rounded once, half up. Undefined
  * when it is too large to show (more than `MAX_CENTS` either way), as a long
  * project at a rate well below zero can be.
  */
-export function npv(flows: readonly TimedFlow[], bp: number): number | undefined {
-  return roundIfSafe(npvUnreduced(flows, bp));
+export function npv(flows: readonly TimedFlow[], r: Rate): number | undefined {
+  return roundIfSafe(npvUnreduced(flows, r));
 }
 
 /** How often the cash flows change sign, in time order, skipping zeros. */
@@ -100,15 +103,15 @@ export function signChanges(flows: readonly TimedFlow[]): number {
 }
 
 /**
- * Every IRR in basis points, ascending: each distinct rate from
- * -99.99% to 1,000% at which NPV is exactly zero, to the nearest basis point
- * (half away from zero). Empty when there is none. See roots.ts for how
- * Descartes' rule of signs finds them all, a repeated root included. They
- * are worked out once for a set of cash flows and kept, so a project's
- * checks and its visual don't search again.
+ * Every IRR, ascending: each distinct rate from -99.99% to 1,000% at which
+ * NPV is exactly zero, to the nearest hundredth of a percent (half away
+ * from zero). Empty when there is none. See roots.ts for how Descartes'
+ * rule of signs finds them all, a repeated root included, working in basis
+ * points. They are worked out once for a set of cash flows and kept, so a
+ * project's checks and its visual don't search again.
  */
-export function irrs(flows: readonly TimedFlow[]): number[] {
-  return allRoots(flows, IRR_LOW, IRR_HIGH);
+export function irrs(flows: readonly TimedFlow[]): Rate[] {
+  return allRoots(flows, IRR_LOW / 100, IRR_HIGH / 100).map((bp) => toRate(bp * 100));
 }
 
 /**
@@ -147,16 +150,16 @@ export function payback(flows: readonly TimedFlow[]): Fraction | undefined {
 }
 
 /** Discounted payback: payback on each flow's present value at the rate. */
-export function discountedPayback(flows: readonly TimedFlow[], bp: number): Fraction | undefined {
-  return paybackOf(flows.map((f) => ({ t: f.t, value: mul(fraction(f.amount), discountFactor(bp, f.t)) })));
+export function discountedPayback(flows: readonly TimedFlow[], r: Rate): Fraction | undefined {
+  return paybackOf(flows.map((f) => ({ t: f.t, value: mul(fraction(f.amount), discountFactor(r, f.t)) })));
 }
 
 /** Everything the `project` block reports. */
 export interface ProjectFigures {
   /** Cents, rounded once, half up; undefined when too large to show (see `npv`). */
   npv: number | undefined;
-  /** Every IRR in basis points, ascending; empty when there is none. */
-  irrs: number[];
+  /** Every IRR, ascending, to a hundredth of a percent; empty when there is none. */
+  irrs: Rate[];
   /** Years, exact. */
   payback: Fraction | undefined;
   discountedPayback: Fraction | undefined;
@@ -170,24 +173,24 @@ export interface ProjectFigures {
   signChanges: number;
 }
 
-export function projectFigures(inputs: ProjectInputs, bp: number = inputs.rate): ProjectFigures {
+export function projectFigures(inputs: ProjectInputs, r: Rate = inputs.rate): ProjectFigures {
   const flows = timedFlows(inputs);
   return {
-    npv: npv(flows, bp),
+    npv: npv(flows, r),
     irrs: irrs(flows),
     payback: payback(flows),
-    discountedPayback: discountedPayback(flows, bp),
-    presentValues: footCentsIfSafe(presentValuesOf(flows, bp))?.parts,
+    discountedPayback: discountedPayback(flows, r),
+    presentValues: footCentsIfSafe(presentValuesOf(flows, r))?.parts,
     signChanges: signChanges(flows),
   };
 }
 
 /**
- * NPV in cents at each rate given (basis points), for the NPV profile chart.
- * Where it is too large to show it is Infinity or -Infinity: off any chart,
- * on the side it lies.
+ * NPV in cents at each rate given, for the NPV profile chart. Where it is
+ * too large to show it is Infinity or -Infinity: off any chart, on the side
+ * it lies.
  */
-export function npvProfile(flows: readonly TimedFlow[], rates: readonly number[]): { rate: number; npv: number }[] {
+export function npvProfile(flows: readonly TimedFlow[], rates: readonly Rate[]): { rate: Rate; npv: number }[] {
   return rates.map((rate) => {
     const exact = npvUnreduced(flows, rate);
     return { rate, npv: roundIfSafe(exact) ?? (exact.num < 0n ? -Infinity : Infinity) };
@@ -200,11 +203,11 @@ export function formatYears(years: Fraction, places: number): string {
 }
 
 /** IRRs to two places, joined: "-58.32%, 18.98%", or "None". */
-export function formatIrrs(bps: readonly number[]): string {
-  return bps.length ? bps.map(formatIrr).join(", ") : "None";
+export function formatIrrs(rates: readonly Rate[]): string {
+  return rates.length ? rates.map(formatIrr).join(", ") : "None";
 }
 
-/** An IRR in basis points to two places: 1723 is "17.23%". */
-export function formatIrr(bp: number): string {
-  return `${formatDecimal(fraction(bp, 100), 2)}%`;
+/** An IRR to two places: 17.23% (172,300 millionths) is "17.23%". */
+export function formatIrr(r: Rate): string {
+  return `${formatDecimal(fraction(r, 10_000), 2)}%`;
 }

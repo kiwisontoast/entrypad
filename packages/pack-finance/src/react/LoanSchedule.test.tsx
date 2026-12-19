@@ -34,9 +34,9 @@ describe("LoanSchedule", () => {
     const loan = loansOf(parse(year).book)[0]!;
     expect(nudgeLoan(loan, "principal", 1).principal).toBe(601_000);
     expect(nudgeLoan(loan, "principal", -1_000).principal).toBe(1_000);
-    expect(nudgeLoan(loan, "rate", 1).rate).toBe(625);
+    expect(nudgeLoan(loan, "rate", 1).rate).toBe(62_500);
     expect(nudgeLoan(loan, "rate", -100).rate).toBe(0);
-    expect(nudgeLoan(loan, "rate", 1_000).rate).toBe(3_000);
+    expect(nudgeLoan(loan, "rate", 1_000).rate).toBe(300_000);
     expect(nudgeLoan(loan, "term", 1).term).toBe(48);
     expect(nudgeLoan(loan, "term", -10).term).toBe(12);
     expect(nudgeLoan({ ...loan, term: 30 }, "term", 1).term).toBe(31);

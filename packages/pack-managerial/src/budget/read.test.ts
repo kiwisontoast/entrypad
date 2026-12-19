@@ -1,7 +1,7 @@
 import { defaultSettings, diagnoseModels, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fraction } from "../exact.js";
+import { fraction, toRate } from "../exact.js";
 import { managerialPack } from "../index.js";
 import { lineOfCredit } from "./financing.js";
 import type { CreditTerms } from "./financing.js";
@@ -87,9 +87,9 @@ describe("reading a budget's lines", () => {
     expect(d.labor).toEqual({ hours: fraction(1, 2), rate: fraction(2400) });
     expect(d.overhead).toEqual({ rate: fraction(600), per: "labor-hour", fixed: [1_500_000, 1_600_000], depreciation: [400_000] });
     expect(d.selling).toEqual({ ofSales: 500, fixed: [1_200_000], depreciation: [100_000] });
-    expect([d.collections, d.purchasesPaid, d.tax]).toEqual([[6000, 3800], [5000, 5000], 2500]);
+    expect([d.collections, d.purchasesPaid, d.tax]).toEqual([[6000, 3800], [5000, 5000], 250_000]);
     expect(d.opening).toEqual({ cash: 2_000_000, receivables: 3_000_000, payables: 600_000, equipment: 15_000_000, loan: 500_000, taxPayable: 120_000 });
-    expect([d.minimumCash, d.borrow, d.capex, d.dividends, d.taxPayments]).toEqual([1_500_000, { rate: 1200, multiple: 100_000 }, [0, 7_000_000, 0, 0], [0, 0, 0, 1_000_000], [0, 0, 0, 500_000]]);
+    expect([d.minimumCash, d.borrow, d.capex, d.dividends, d.taxPayments]).toEqual([1_500_000, { rate: 120_000, multiple: 100_000 }, [0, 7_000_000, 0, 0], [0, 0, 0, 1_000_000], [0, 0, 0, 500_000]]);
     expect(text.slice(d.sources["sales.2"]!.from, d.sources["sales.2"]!.to)).toBe("140");
     expect(text.slice(d.sources.next!.from, d.sources.next!.to)).toBe("100");
     expect(text.slice(d.sources["minimum-cash"]!.from, d.sources["minimum-cash"]!.to)).toBe("15,000");
@@ -182,7 +182,7 @@ describe("edge cases", () => {
 
   it("finds the largest repayment in multiples without counting down one multiple at a time", () => {
     // A $400 million balance repaid in $1 multiples from $300 million of room: counting down would take nearly nine million steps.
-    const credit = lineOfCredit({ rate: 1200, multiple: 100, periods: 4, minimum: 0, convention: "with-repayment", repayInMultiples: true, unit: "dollar", opening: 40_000_000_000 });
+    const credit = lineOfCredit({ rate: toRate(120_000), multiple: 100, periods: 4, minimum: 0, convention: "with-repayment", repayInMultiples: true, unit: "dollar", opening: 40_000_000_000 });
     // 29,126,213,600 cents costs 873,786,408 of interest, 873,786,400 to the dollar: 30,000,000,000 in all, exactly the room; a dollar more doesn't fit.
     expect(credit.step(0, 30_000_000_000)).toEqual({ borrowing: 0, repayment: 29_126_213_600, interest: 873_786_400 });
   });
@@ -190,7 +190,7 @@ describe("edge cases", () => {
 
 describe("the line of credit", () => {
   const terms = (over: Partial<CreditTerms> = {}): CreditTerms => ({
-    rate: 1200,
+    rate: toRate(120_000),
     multiple: 100_000,
     periods: 4,
     minimum: 1_500_000,

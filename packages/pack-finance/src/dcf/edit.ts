@@ -1,6 +1,7 @@
 import { applyChanges, formatAmount } from "@entrypad/core";
 import type { Model, SourceRange, TextChange } from "@entrypad/core";
-import { formatPercent } from "@entrypad/core/exact";
+import { formatPercent, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { formatMultiple } from "./read.js";
 import type { DcfInputs } from "./read.js";
 
@@ -31,7 +32,7 @@ function written(key: SingleKey, value: number): string {
     case "shares":
       return value.toLocaleString("en-US");
     default:
-      return formatPercent(value);
+      return formatPercent(toRate(value));
   }
 }
 
@@ -102,13 +103,13 @@ export function modelChanges(text: string, model: Model<DcfInputs>, next: DcfInp
     const after = next[key];
     if (sameList(before, after)) continue;
     if (before.length === after.length) {
-      after.forEach((bp, i) => {
-        if (bp !== before[i]) at(sources[`${key}.${i}`]!, formatPercent(bp));
+      after.forEach((r, i) => {
+        if (r !== before[i]) at(sources[`${key}.${i}`]!, formatPercent(r));
       });
     } else {
       const from = sources[`${key}.0`]!.from;
       const to = sources[`${key}.${before.length - 1}`]!.to;
-      at({ from, to }, after.map(formatPercent).join(" "));
+      at({ from, to }, after.map((r) => formatPercent(r)).join(" "));
     }
   }
 
@@ -135,10 +136,10 @@ export function editModel(text: string, model: Model<DcfInputs>, next: DcfInputs
  * nothing a shorter list doesn't), so dragging a year out and back leaves
  * the list as it was written. Rates earlier in a list never shorten it.
  */
-export function withYearRate(inputs: DcfInputs, key: "growth" | "margin", year: number, bp: number): DcfInputs {
+export function withYearRate(inputs: DcfInputs, key: "growth" | "margin", year: number, r: Rate): DcfInputs {
   const list = [...inputs[key]];
   while (list.length <= year) list.push(list[list.length - 1]!);
-  list[year] = bp;
+  list[year] = r;
   if (year === list.length - 1) while (list.length > 1 && list[list.length - 1] === list[list.length - 2]) list.pop();
   return { ...inputs, [key]: list };
 }

@@ -31,7 +31,7 @@ describe("docs/finance.md: discounted cash flow models", () => {
       ev: 227_344_481,
       equity: 197_344_481,
       perShare: 1973,
-      share: 7559,
+      share: 755_900,
     });
     expect(section).toContain("2,643,974.24");
     expect(section).toContain("2,273,444.81");
@@ -49,7 +49,7 @@ describe("docs/finance.md: discounted cash flow models", () => {
     const r = parse(blocks[2]!);
     expect(r.diagnostics).toEqual([]);
     const model = r.models[0] as Model<DcfInputs>;
-    expect([model.data.margin, model.data.workingCapital]).toEqual([[-1200, -500, 200, 800, 1200], -600]);
+    expect([model.data.margin, model.data.workingCapital]).toEqual([[-120_000, -50_000, 20_000, 80_000, 120_000], -60_000]);
     const d = dcf(model, r.book, r.resolved);
     // 2027: revenue 2,600,000 at -12% is an operating loss of 312,000, which pays no tax and is
     // carried forward. Working capital goes from -120,000 to -156,000, a decrease of 36,000 that
@@ -67,7 +67,7 @@ describe("docs/finance.md: discounted cash flow models", () => {
       ev: 260_957_217,
       equity: 275_957_217,
       perShare: 552,
-      share: 9580,
+      share: 958_000,
     });
     for (const figure of ["4,405,941.83", "2,609,572.17", "2,759,572.17", "5.52", "95.80%"]) expect(section).toContain(figure);
     const findings = diagnoseModels(r.models, r.book, r.resolved);

@@ -18,8 +18,8 @@
  */
 import { getSetting, parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, EntrypadSettings, PackLine, SourceRange, Token } from "@entrypad/core";
-import { compare, fraction, parsePercent, ZERO } from "../exact.js";
-import type { Fraction } from "../exact.js";
+import { compare, fraction, parsePercent, RATE_SCALE, ZERO } from "../exact.js";
+import type { Fraction, Rate } from "../exact.js";
 import { parseQuantity, parseUnitAmount, parseWhole } from "../quantity.js";
 
 /** How mix weights are read (`cvp.mixBasis`): whole units of a composite unit, or shares of sales dollars. */
@@ -64,7 +64,7 @@ export interface CvpInputs {
   /** The target profit in integer cents, and whether it is after tax. */
   target?: { cents: number; afterTax: boolean };
   /** The income tax rate in basis points, below 10,000. */
-  tax?: number;
+  tax?: Rate;
   /** The most units the business can make and sell in the period, all products together. */
   capacity?: number;
   sources: {
@@ -126,7 +126,7 @@ export const cvpReader: BlockReader = {
     let fixed: { cents: number; source: SourceRange } | undefined;
     let sales: { value: CvpSales; source: SourceRange; line: SourceRange } | undefined;
     let target: { cents: number; afterTax: boolean; line: SourceRange } | undefined;
-    let tax: { bp: number; line: SourceRange } | undefined;
+    let tax: { rate: Rate; line: SourceRange } | undefined;
     let capacity: { units: number; line: SourceRange } | undefined;
     let percents = 0;
     let plains = 0;
@@ -190,11 +190,11 @@ export const cvpReader: BlockReader = {
           fail(at(line, t), `"${t.text}" ${read.problem}`, "invalid-amount");
           return undefined;
         }
-        if (read.bp <= 0) {
+        if (read.rate <= 0) {
           fail(at(line, t), "A mix weight must be above zero", "invalid-amount");
           return undefined;
         }
-        return fraction(read.bp, 10_000);
+        return fraction(read.rate, RATE_SCALE);
       }
       plains++;
       const read = parseQuantity(t.text);
@@ -343,10 +343,10 @@ export const cvpReader: BlockReader = {
           if (!read.ok) {
             fail(at(line, t), `"${t.text}" ${read.problem}`, "invalid-amount");
             ok = false;
-          } else if (read.bp < 0 || read.bp >= 10_000) {
+          } else if (read.rate < 0 || read.rate >= RATE_SCALE) {
             fail(at(line, t), "A tax rate must be at least 0% and below 100%", "invalid-amount");
             ok = false;
-          } else tax = { bp: read.bp, line: lineRange(line) };
+          } else tax = { rate: read.rate, line: lineRange(line) };
           break;
         }
         case "capacity": {
@@ -416,7 +416,7 @@ export const cvpReader: BlockReader = {
       fixedCosts: fixed.cents,
       ...(sales && { sales: sales.value }),
       ...(target && { target: { cents: target.cents, afterTax: target.afterTax } }),
-      ...(tax && { tax: tax.bp }),
+      ...(tax && { tax: tax.rate }),
       ...(capacity && { capacity: capacity.units }),
       sources: {
         header: headerRange,

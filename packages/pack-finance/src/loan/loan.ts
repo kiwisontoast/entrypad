@@ -12,11 +12,12 @@
 import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, MAX_CENTS, parsePercent } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { fitsLoan, loanSchedule } from "./schedule.js";
 
 export type LoanPayments = "monthly" | "annually";
 
-/** A loan, from a `loan` line. Amounts are integer cents and the rate is in basis points. */
+/** A loan, from a `loan` line. Amounts are integer cents and the rate a `Rate`. */
 export interface Loan {
   /** Stable identifier made from the name, e.g. "bank-loan". */
   id: string;
@@ -31,8 +32,8 @@ export interface Loan {
   interest?: string;
   /** The amount borrowed, in cents. */
   principal: number;
-  /** The annual rate in basis points: 600 is 6%. */
-  rate: number;
+  /** The annual rate: 6.875% is 68,750 millionths. */
+  rate: Rate;
   /** The term in months (a whole number of years when payments are annual). */
   term: number;
   payments: LoanPayments;
@@ -158,7 +159,7 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
   let interest: { name: string; span: Span } | undefined;
   let principal: number | undefined;
   let principalSpan: Span | undefined;
-  let rate: number | undefined;
+  let rate: Rate | undefined;
   let term: number | undefined;
   let termSpan: Span | undefined;
   let payments: LoanPayments | undefined;
@@ -207,8 +208,8 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
       case "rate": {
         const r = one === undefined ? undefined : parsePercent(one);
         if (!r || !r.ok) flag("invalid-amount", `The rate "${valueText}" ${r && !r.ok ? r.problem : "should be one percentage, e.g. rate 6%"}`, valueSpan);
-        else if (r.bp < 0) flag("invalid-amount", `The rate "${valueText}" is negative`, valueSpan);
-        else rate = r.bp;
+        else if (r.rate < 0) flag("invalid-amount", `The rate "${valueText}" is negative`, valueSpan);
+        else rate = r.rate;
         break;
       }
       case "term": {

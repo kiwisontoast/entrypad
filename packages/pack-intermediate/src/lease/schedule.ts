@@ -63,7 +63,8 @@ export const MONTHS_PER_PERIOD: Record<LeaseFrequency, number> = { monthly: 1, q
 export const PERIODS_PER_YEAR: Record<LeaseFrequency, number> = { monthly: 12, quarterly: 4, annually: 1 };
 
 /** Basis points in a whole. */
-const WHOLE = 10_000n;
+/** Millionths in a whole: a rate is a whole number of them. */
+const WHOLE = 1_000_000n;
 
 /** The number of payments over the term. */
 export const periodsOf = (lease: Pick<Lease, "term" | "frequency">) => lease.term / MONTHS_PER_PERIOD[lease.frequency];

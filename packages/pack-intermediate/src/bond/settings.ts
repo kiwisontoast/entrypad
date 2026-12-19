@@ -1,6 +1,7 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parseBp, parsePercent, toRate } from "../rates.js";
+import type { Rate } from "../rates.js";
 import type { BondMethod, DayCount } from "./schedule.js";
 
 const GROUP = "Bonds";
@@ -99,13 +100,17 @@ export interface BondSettings {
   dayCount: DayCount;
   accruedInterest: "interest-payable" | "interest-expense";
   graceDays: number;
-  /** Basis points. */
-  rateStep: number;
+  rateStep: Rate;
 }
 
 const bp = (value: unknown, fallback: number) => {
-  const r = parsePercent(String(value ?? ""));
+  const r = parseBp(String(value ?? ""));
   return r.ok && r.bp > 0 ? r.bp : fallback;
+};
+
+const rateOf = (value: unknown, fallback: Rate) => {
+  const r = parsePercent(String(value ?? ""));
+  return r.ok && r.rate > 0 ? r.rate : fallback;
 };
 
 /** The bond settings, typed, with the defaults for anything missing. */
@@ -118,6 +123,6 @@ export function bondSettings(settings: EntrypadSettings): BondSettings {
     dayCount: get("bond.dayCount") === "actual/actual" ? "actual/actual" : "30/360",
     accruedInterest: get("bond.accruedInterest") === "interest-expense" ? "interest-expense" : "interest-payable",
     graceDays: typeof grace === "number" ? grace : GRACE_DAYS,
-    rateStep: bp(get("bond.rateStep"), 25),
+    rateStep: rateOf(get("bond.rateStep"), toRate(2_500)),
   };
 }

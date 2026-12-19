@@ -15,14 +15,14 @@
  * Every figure is integer cents in the budget's unit (whole dollars by
  * default): interest is worked out exactly and rounded once per period.
  */
-import { add, cents, div, fraction, mul, rate, sub, sum } from "../exact.js";
-import type { Fraction } from "../exact.js";
+import { add, cents, div, formatPercent, fraction, mul, rate, RATE_SCALE, sub, sum } from "../exact.js";
+import type { Fraction, Rate } from "../exact.js";
 import { roundTo } from "../footing.js";
 import type { Unit } from "../footing.js";
 
 export interface CreditTerms {
-  /** Annual interest rate in basis points. */
-  rate: number;
+  /** Annual interest rate. */
+  rate: Rate;
   /** What borrowing comes in, and repayments too when `repayInMultiples` is on: integer cents, a whole number of units. */
   multiple: number;
   /** Periods in the year: 4 or 12. */
@@ -66,7 +66,7 @@ export function lineOfCredit(terms: CreditTerms) {
   const tranches: Tranche[] = terms.opening ? [{ period: 0, principal: terms.opening }] : [];
   const perPeriod = div(rate(terms.rate), fraction(terms.periods));
   // The reader refuses such a rate; without this guard the borrowing search could never finish.
-  if (terms.rate >= 10_000 * terms.periods) throw new RangeError(`A line of credit can't charge 100% a period or more: ${terms.rate} basis points a year`);
+  if (terms.rate >= RATE_SCALE * terms.periods) throw new RangeError(`A line of credit can't charge 100% a period or more: ${formatPercent(terms.rate)} a year`);
   const round = (x: Fraction) => roundTo(x, terms.unit);
   const size = terms.unit === "cent" ? 1 : 100;
   const balance = () => tranches.reduce((a, t) => a + t.principal, 0);

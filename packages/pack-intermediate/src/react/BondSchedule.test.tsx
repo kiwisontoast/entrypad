@@ -6,6 +6,10 @@ import { intermediatePack } from "../index.js";
 import { bondsOf } from "../bond/read.js";
 import { bondSchedule } from "../bond/schedule.js";
 import { BondSchedule, bondCaptions, nudgeBond } from "./index.js";
+import { toRate } from "../rates.js";
+
+/** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */
+const bp = (n: number) => toRate(n * 100);
 
 beforeAll(() => registerPack(intermediatePack));
 afterAll(() => unregisterPack(intermediatePack.id));
@@ -65,13 +69,13 @@ describe("nudgeBond", () => {
   const a = () => bond("Series A notes");
 
   it("steps the yield and coupon along the rate step's grid, within 0% to 30%", () => {
-    expect(nudgeBond(a(), "yield", 1).yield).toBe(1025);
-    expect(nudgeBond(a(), "yield", -1, 100).yield).toBe(900);
-    expect(nudgeBond({ ...a(), yield: 1013 }, "yield", 1).yield).toBe(1025);
-    expect(nudgeBond({ ...a(), yield: 1013 }, "yield", -1).yield).toBe(1000);
-    expect(nudgeBond(a(), "yield", -100).yield).toBe(0);
-    expect(nudgeBond(a(), "coupon", 10).coupon).toBe(1050);
-    expect(nudgeBond(a(), "coupon", 1000).coupon).toBe(3000);
+    expect(nudgeBond(a(), "yield", 1).yield).toBe(bp(1025));
+    expect(nudgeBond(a(), "yield", -1, bp(100)).yield).toBe(bp(900));
+    expect(nudgeBond({ ...a(), yield: bp(1013) }, "yield", 1).yield).toBe(bp(1025));
+    expect(nudgeBond({ ...a(), yield: bp(1013) }, "yield", -1).yield).toBe(bp(1000));
+    expect(nudgeBond(a(), "yield", -100).yield).toBe(bp(0));
+    expect(nudgeBond(a(), "coupon", 10).coupon).toBe(bp(1050));
+    expect(nudgeBond(a(), "coupon", 1000).coupon).toBe(bp(3000));
   });
 
   it("moves the term a year at a time, never before a retirement", () => {
@@ -91,12 +95,12 @@ describe("nudgeBond", () => {
 
   it("moves a retirement a month at a time, removes it at maturity, and adds one at the carrying amount", () => {
     const called = bond("Series A notes, called");
-    expect(nudgeBond(called, "retire", 2, 25, 0).retire).toEqual([{ face: 10_000_000, on: "2028-09-01", price: 9_800_000 }]);
-    expect(nudgeBond(called, "retire", 100, 25, 0).retire).toBeUndefined();
-    const added = nudgeBond(a(), "retire", -1, 25, "new");
+    expect(nudgeBond(called, "retire", 2, bp(25), 0).retire).toEqual([{ face: 10_000_000, on: "2028-09-01", price: 9_800_000 }]);
+    expect(nudgeBond(called, "retire", 100, bp(25), 0).retire).toBeUndefined();
+    const added = nudgeBond(a(), "retire", -1, bp(25), "new");
     expect(added.retire).toEqual([{ face: 10_000_000, on: "2030-12-01", price: bondSchedule(added)!.retirements[0]!.retiredCarrying }]);
     expect(bondSchedule(added)!.retirements[0]!.gain).toBe(0);
     const same = a();
-    expect(nudgeBond(same, "retire", 1, 25, "new")).toBe(same);
+    expect(nudgeBond(same, "retire", 1, bp(25), "new")).toBe(same);
   });
 });

@@ -3,6 +3,8 @@ import { diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
 import { loansOf } from "./loan.js";
+import { parsePercent, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { loanSchedule } from "./schedule.js";
 
 /**
@@ -101,8 +103,9 @@ describe("the full-year bakery's loan", () => {
  * can't pass merely by sharing its algorithm with the generator.
  */
 describe("loan schedules against figures worked another way", () => {
+  /** `rate` in basis points: 800 is 8%. */
   const loan = (principal: number, rate: number, term: number, payments: "monthly" | "annually" = "monthly") =>
-    loanSchedule({ id: "l", name: "L", account: "notes-payable", principal, rate, term, payments, from: "2026-01-01" });
+    loanSchedule({ id: "l", name: "L", account: "notes-payable", principal, rate: toRate(rate * 100), term, payments, from: "2026-01-01" });
 
   it("matches a five-year annual amortisation table worked by hand", () => {
     // $10,000 at 8% a year over five years, as a table of opening balance, payment, interest, principal and closing balance:
@@ -116,6 +119,20 @@ describe("loan schedules against figures worked another way", () => {
     ];
     const s = loan(1_000_000, 800, 60, "annually");
     expect(s.rows.map((r) => [r.opening, r.payment, r.interest, r.principal, r.closing])).toEqual(table);
+  });
+
+  it("matches ROUND(PMT()) for rates to four places of a percent", () => {
+    // =ROUND(PMT(6.875%/12, 360, -300000), 2) is 1,970.79, the familiar payment on a $300,000 mortgage at 6.875%;
+    // worked to the cent with exact fractions: 1,970.7864, 1,960.7436, 757.1422, 656.9355 and 2,301.7727.
+    const at = (principal: number, rate: string, term: number, payments: "monthly" | "annually" = "monthly") =>
+      loanSchedule({ id: "l", name: "L", account: "notes-payable", principal, rate: (parsePercent(rate) as { rate: Rate }).rate, term, payments, from: "2026-01-01" });
+    expect(at(30_000_000, "6.875%", 360).payment).toBe(197_079);
+    expect(at(25_000_000, "4.875%", 180).payment).toBe(196_074);
+    expect(at(4_000_000, "5.125%", 60).payment).toBe(75_714);
+    expect(at(10_000_000, "6.8751%", 360).payment).toBe(65_694);
+    expect(at(1_000_000, "4.875%", 60, "annually").payment).toBe(230_177);
+    // The first month's interest is the balance times 6.875% / 12, rounded: 300,000 x 0.0057291666... is 1,718.75.
+    expect(at(30_000_000, "6.875%", 360).rows[0]).toMatchObject({ interest: 171_875, principal: 25_204 });
   });
 
   it("matches the level payments on familiar mortgages and a car loan", () => {

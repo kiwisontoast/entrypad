@@ -1,3 +1,4 @@
+import { toRate } from "@entrypad/core/exact";
 import { applyChanges, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model } from "@entrypad/core";
 import { CashFlow, EntryCards, Equation, Schedule, shownPackVisuals, StatementFlow, TAccount, TrialBalance } from "@entrypad/react";
@@ -124,7 +125,7 @@ describe("financeVisuals.dcf", () => {
   it("writes a model's new WACC back into its line alone", () => {
     const parsed = parse(TWO);
     const model = parsed.models[1] as Model<DcfInputs>;
-    const changes = financeVisuals.dcf.modelChanges!(TWO, model, { ...model.data, wacc: 950 });
+    const changes = financeVisuals.dcf.modelChanges!(TWO, model, { ...model.data, wacc: toRate(95_000) });
     expect(applyChanges(TWO, changes)).toBe(TWO.replace("wacc 9%", "wacc 9.5%"));
   });
 });

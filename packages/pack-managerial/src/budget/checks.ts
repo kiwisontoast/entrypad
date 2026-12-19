@@ -1,5 +1,5 @@
 import type { Model, ModelSubject, Rule, RuleFinding } from "@entrypad/core";
-import { formatPercent } from "../exact.js";
+import { formatBp } from "../exact.js";
 import { formatMoney, formatQuantity } from "../quantity.js";
 import { masterBudget } from "./master.js";
 import type { MasterBudget } from "./master.js";
@@ -36,16 +36,16 @@ export const budgetRules: readonly Rule<ModelSubject>[] = [
     const source = model.data.sources["line:collections"];
     const total = rates?.reduce((a, b) => a + b, 0);
     if (total === undefined || total === 10_000 || !source) return [];
-    const rest = total < 10_000 ? `, so ${formatPercent(10_000 - total)} of each ${model.data.grain}'s sales is never collected and stays in receivables` : "";
-    return [{ message: `Collections add up to ${formatPercent(total)}, not 100%${rest}`, target: { source } }];
+    const rest = total < 10_000 ? `, so ${formatBp(10_000 - total)} of each ${model.data.grain}'s sales is never collected and stays in receivables` : "";
+    return [{ message: `Collections add up to ${formatBp(total)}, not 100%${rest}`, target: { source } }];
   }),
   budgetRule("budget-payments-total", "warning", (model) => {
     const rates = model.data.purchasesPaid;
     const source = model.data.sources["line:purchases-paid"];
     const total = rates?.reduce((a, b) => a + b, 0);
     if (total === undefined || total === 10_000 || !source) return [];
-    const rest = total < 10_000 ? `, so ${formatPercent(10_000 - total)} of each ${model.data.grain}'s purchases is never paid and stays in payables` : "";
-    return [{ message: `Purchases paid add up to ${formatPercent(total)}, not 100%${rest}`, target: { source } }];
+    const rest = total < 10_000 ? `, so ${formatBp(10_000 - total)} of each ${model.data.grain}'s purchases is never paid and stays in payables` : "";
+    return [{ message: `Purchases paid add up to ${formatBp(total)}, not 100%${rest}`, target: { source } }];
   }),
   budgetRule("budget-negative-production", "warning", (model, budget) => {
     const b = budget();

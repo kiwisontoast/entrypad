@@ -10,6 +10,7 @@
 import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "../rates.js";
+import type { Rate } from "../rates.js";
 import { bondKeyword } from "./keyword.js";
 import { couponPayment } from "./rate.js";
 import { bondRate, bondPrice, bondSchedule, couponDate, MAX_CENTS, maturityOf, periodsOf, perYearOf } from "./schedule.js";
@@ -31,9 +32,9 @@ export interface Bond {
   name: string;
   face: number;
   /** The stated annual rate: 800 is 8%. */
-  coupon: number;
+  coupon: Rate;
   /** The market rate at issue, a year. Exactly one of `yield` and `price` is given. */
-  yield?: number;
+  yield?: Rate;
   /** The issue price, excluding accrued interest. */
   price?: number;
   /** Issue costs, which come off the carrying amount. */
@@ -199,8 +200,8 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
   const accounts: Partial<Record<AccountPart, { name: string; span: Span }>> = {};
   const retire: (BondRetire & { span: Span })[] = [];
   let face: number | undefined;
-  let coupon: number | undefined;
-  let yieldBp: number | undefined;
+  let coupon: Rate | undefined;
+  let yieldBp: Rate | undefined;
   let price: number | undefined;
   let costs: number | undefined;
   let term: number | undefined;
@@ -217,11 +218,11 @@ export function readBond(line: PackLine, { book, settings, report }: ReadContext
     }
     return r.cents;
   };
-  const percentOf = (text: string | undefined, what: string, valueText: string, span: Span): number | undefined => {
+  const percentOf = (text: string | undefined, what: string, valueText: string, span: Span): Rate | undefined => {
     const r = text === undefined ? undefined : parsePercent(text);
     if (!r || !r.ok) flag("invalid-amount", `The ${what} "${valueText}" ${r && !r.ok ? r.problem : `should be one percentage, e.g. ${what} 8%`}`, span);
-    else if (r.bp < 0) flag("invalid-amount", `The ${what} "${valueText}" is negative`, span);
-    else return r.bp;
+    else if (r.rate < 0) flag("invalid-amount", `The ${what} "${valueText}" is negative`, span);
+    else return r.rate;
     return undefined;
   };
   const dateOf = (text: string, example: string, span: Span): string | undefined => {

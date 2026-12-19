@@ -1,7 +1,8 @@
 import { formatCents, parseAmount, tokenize } from "@entrypad/core";
 import { MAX_CENTS, withinMaxCents } from "@entrypad/core/exact";
 import type { BlockReader, PackBlock, PackLine, ReadContext, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "../exact.js";
+import { parseBp, parsePercent, RATE_SCALE, toRate } from "../exact.js";
+import type { Rate } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { parseQuantity, parseUnitAmount, parseWhole } from "../quantity.js";
 import { masterBudget } from "./master.js";
@@ -72,13 +73,13 @@ export interface BudgetInputs {
   purchasesPaid?: number[];
   opening: { cash: number; receivables: number; payables: number; equipment: number; loan: number; taxPayable: number };
   minimumCash?: number;
-  /** A line of credit: the annual rate in basis points, and the multiple it is drawn and repaid in (cents). */
-  borrow?: { rate: number; multiple?: number };
+  /** A line of credit: the annual rate, and the multiple it is drawn and repaid in (cents). */
+  borrow?: { rate: Rate; multiple?: number };
   capex: number[];
   dividends: number[];
   taxPayments: number[];
-  /** Income tax rate on the year's income before taxes, in basis points. */
-  tax: number;
+  /** Income tax rate on the year's income before taxes. */
+  tax: Rate;
   /**
    * Where things are written: `header`, `sales.0` and on for each sales
    * figure, `next`, `minimum-cash`, and `line:<keyword>` (or
@@ -139,14 +140,22 @@ export function readerTools(context: ReadContext) {
     if (!read.ok) return void bad(line, t, `"${t.text}" ${read.problem}`);
     return read.value;
   };
-  /** A rate into basis points; never negative, and below `below` when given. */
-  const percent = (line: PackLine, t: Token, below?: number, what = "A rate"): number | undefined => {
+  /** A share into whole basis points (to a hundredth of a percent); never negative. */
+  const percent = (line: PackLine, t: Token, what = "A rate"): number | undefined => {
+    if (t.quoted) return void fail(at(line, t), `"${t.text}" isn't a percentage`);
+    const read = parseBp(t.text);
+    if (!read.ok) return void bad(line, t, `"${t.text}" ${read.problem}`);
+    if (read.bp < 0) return void bad(line, t, `${what} can't be negative`);
+    return read.bp;
+  };
+  /** An interest or tax rate (to a ten-thousandth of a percent); never negative, and below `below` (in millionths) when given. */
+  const ratePercent = (line: PackLine, t: Token, below?: number, what = "A rate"): Rate | undefined => {
     if (t.quoted) return void fail(at(line, t), `"${t.text}" isn't a percentage`);
     const read = parsePercent(t.text);
     if (!read.ok) return void bad(line, t, `"${t.text}" ${read.problem}`);
-    if (read.bp < 0) return void bad(line, t, `${what} can't be negative`);
-    if (below !== undefined && read.bp >= below) return void bad(line, t, `${what} must be below ${below / 100}%`);
-    return read.bp;
+    if (read.rate < 0) return void bad(line, t, `${what} can't be negative`);
+    if (below !== undefined && read.rate >= below) return void bad(line, t, `${what} must be below ${below / 10_000}%`);
+    return read.rate;
   };
   /** Reads every token with `one`; undefined if any fails (each failure reported). */
   const all = <T>(line: PackLine, tokens: readonly Token[], one: (line: PackLine, t: Token) => T | undefined): T[] | undefined => {
@@ -154,7 +163,7 @@ export function readerTools(context: ReadContext) {
     return out.every((v) => v !== undefined) ? (out as T[]) : undefined;
   };
   const isWord = (t: Token | undefined, ...words: string[]) => t !== undefined && !t.quoted && words.includes(t.text.toLowerCase());
-  return { state, lineRange, at, fail, bad, amount, unitAmount, quantity, whole, percent, all, isWord };
+  return { state, lineRange, at, fail, bad, amount, unitAmount, quantity, whole, percent, ratePercent, all, isWord };
 }
 
 /**
@@ -213,7 +222,7 @@ export const budgetReader: BlockReader = {
 
 function readBudget(block: PackBlock, context: ReadContext) {
   const tools = readerTools(context);
-  const { state, lineRange, at, fail, bad, amount, unitAmount, quantity, whole, percent, all, isWord } = tools;
+  const { state, lineRange, at, fail, bad, amount, unitAmount, quantity, whole, percent, ratePercent, all, isWord } = tools;
 
   const header = block.header;
   const head = tokenize(header.text, { from: header.start + "budget".length, to: header.end });
@@ -460,9 +469,9 @@ function readBudget(block: PackBlock, context: ReadContext) {
           shape();
           break;
         }
-        let bp = percent(line, o.lead[0]!, undefined, "An interest rate");
+        let bp = ratePercent(line, o.lead[0]!, undefined, "An interest rate");
         // A period's interest must be less than what is borrowed, or no borrowing can ever cover it.
-        if (bp !== undefined && bp >= 10_000 * m) {
+        if (bp !== undefined && bp >= RATE_SCALE * m) {
           bad(line, o.lead[0]!, `A line of credit's rate must be below ${m * 100}% a year in a budget by ${p}, so that a ${p}'s interest is less than what is borrowed`);
           bp = undefined;
         }
@@ -484,8 +493,8 @@ function readBudget(block: PackBlock, context: ReadContext) {
           shape();
           break;
         }
-        const bp = percent(line, rest[0]!, 10_000, "A tax rate");
-        if (bp !== undefined) inputs.tax = bp;
+        const r = ratePercent(line, rest[0]!, RATE_SCALE, "A tax rate");
+        if (r !== undefined) inputs.tax = r;
         break;
       }
     }
@@ -527,7 +536,7 @@ function readBudget(block: PackBlock, context: ReadContext) {
     capex: inputs.capex ?? [],
     dividends: inputs.dividends ?? [],
     taxPayments: inputs.taxPayments ?? [],
-    tax: inputs.tax ?? 0,
+    tax: inputs.tax ?? toRate(0),
     sources,
   };
   // Every figure must be one Entrypad can show exactly; otherwise nothing is worked out from the block.

@@ -33,7 +33,8 @@ import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@e
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement } from "react";
 import { addMonths, periodDate } from "../dates.js";
-import { formatDecimal, formatPercent, fraction, mul, roundHalfUp } from "../rates.js";
+import { formatDecimal, formatPercent, fraction, mul, roundHalfUp, toRate } from "../rates.js";
+import type { Rate } from "../rates.js";
 import { bondsOf, MAX_TERM, withBond } from "../bond/read.js";
 import type { Bond } from "../bond/read.js";
 import { annualRate, bondAt, bondRate, bondSchedule, perYearOf } from "../bond/schedule.js";
@@ -72,8 +73,8 @@ const HANDLE_NAMES: Record<Exclude<BondHandle, "retire">, string> = { yield: "Yi
 
 const MAX_W = 760;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** The highest rate the handles reach, in basis points. */
-const MAX_RATE = 3000;
+/** The highest rate the handles reach, in millionths: 30%. */
+const MAX_RATE = 300_000;
 /** Pixels of drag per rate step. */
 const RATE_PIXELS = 8;
 /** Points on the carrying amount line, the same in every state so Dragology can blend it. */
@@ -163,10 +164,10 @@ function minTerm(bond: Bond): number {
   return term;
 }
 
-/** A rate moved a number of steps along the grid of `step` basis points. */
-function stepRate(bp: number, steps: number, step: number): number {
-  const base = steps > 0 ? Math.floor(bp / step) : Math.ceil(bp / step);
-  return Math.max(0, Math.min(MAX_RATE, (base + steps) * step));
+/** A rate moved a number of steps along the grid of `step`. */
+function stepRate(r: Rate, steps: number, step: Rate): Rate {
+  const base = steps > 0 ? Math.floor(r / step) : Math.ceil(r / step);
+  return toRate(Math.max(0, Math.min(MAX_RATE, (base + steps) * step)));
 }
 
 /** Whether a bond can be drawn: its carrying amount at issue has an effective rate, and every figure can be shown. */
@@ -207,8 +208,8 @@ function moveRetirement(bond: Bond, index: number, months: number): Bond {
 }
 
 /** The bond with one handle moved by a number of steps (the arrow keys), within its limits. */
-export function nudgeBond(bond: Bond, handle: BondHandle, steps: number, rateStep = 25, retirement?: number | "new"): Bond {
-  if (handle === "yield") return { ...bond, yield: stepRate(bond.yield ?? 0, steps, rateStep) };
+export function nudgeBond(bond: Bond, handle: BondHandle, steps: number, rateStep: Rate = toRate(2_500), retirement?: number | "new"): Bond {
+  if (handle === "yield") return { ...bond, yield: stepRate(bond.yield ?? toRate(0), steps, rateStep) };
   if (handle === "coupon") return { ...bond, coupon: stepRate(bond.coupon, steps, rateStep) };
   if (handle === "term") {
     const unit = termUnit(bond);
@@ -361,7 +362,7 @@ function dragHandle(
   bond: Bond,
   handle: BondHandle,
   g: Geometry,
-  rateStep: number,
+  rateStep: Rate,
   dayCount: DayCount,
   retirement?: number | "new",
 ): DragSpec<BState> {
@@ -377,9 +378,9 @@ function dragHandle(
       let next: Bond = bond;
       if (handle === "yield" || handle === "coupon") {
         const steps = Math.round((origin.y - y) / RATE_PIXELS);
-        const from = handle === "yield" ? (bond.yield ?? 0) : bond.coupon;
-        const bp = steps === 0 ? from : stepRate(from, steps, rateStep);
-        next = handle === "yield" ? { ...bond, yield: bp } : { ...bond, coupon: bp };
+        const from = handle === "yield" ? (bond.yield ?? toRate(0)) : bond.coupon;
+        const r = steps === 0 ? from : stepRate(from, steps, rateStep);
+        next = handle === "yield" ? { ...bond, yield: r } : { ...bond, coupon: r };
       } else if (handle === "price") {
         const step = amountStep(bond.price ?? bond.face, 2);
         const raw = (bond.price ?? bond.face) + (origin.y - y) / perCent;
@@ -670,7 +671,7 @@ function makeDraggable(
             id="bond-handle-yield"
             transform={translate(g.plotRight - 54, g.plotTop - 14)}
             dragologyZIndex={z("bond-handle-yield")}
-            {...handleAttrs("yield", HANDLE_NAMES.yield, bond.yield / 100, 0, MAX_RATE / 100, formatPercent(bond.yield))}
+            {...handleAttrs("yield", HANDLE_NAMES.yield, bond.yield / 10_000, 0, MAX_RATE / 10_000, formatPercent(bond.yield))}
           >
             <title>{`Yield, ${formatPercent(bond.yield)} a year${can("yield") ? hint("yield", "up or down") : ""}`}</title>
             {/* At least 24 tall to point at (WCAG 2.5.8). */}
@@ -699,7 +700,7 @@ function makeDraggable(
           id="bond-handle-coupon"
           transform={translate(g.plotRight - (g.narrow ? 170 : 176), g.plotTop - 14)}
           dragologyZIndex={z("bond-handle-coupon")}
-          {...handleAttrs("coupon", HANDLE_NAMES.coupon, bond.coupon / 100, 0, MAX_RATE / 100, formatPercent(bond.coupon))}
+          {...handleAttrs("coupon", HANDLE_NAMES.coupon, bond.coupon / 10_000, 0, MAX_RATE / 10_000, formatPercent(bond.coupon))}
         >
           <title>{`Coupon rate, ${formatPercent(bond.coupon)} a year${can("coupon") ? hint("coupon rate", "up or down") : ""}`}</title>
           {hitArea(-58, -hs / 2, 116, hs)}

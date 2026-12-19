@@ -25,7 +25,8 @@ import {
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
-import { formatPercent } from "@entrypad/core/exact";
+import { formatPercent, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { formatIrr, formatIrrs, formatYears, IRR_HIGH, npvProfile, projectFigures, timedFlows } from "../project/figures.js";
 import type { ProjectFigures } from "../project/figures.js";
 import type { ProjectInputs } from "../project/read.js";
@@ -56,7 +57,7 @@ interface Axis {
   /** Cash flow chart, integer cents above and below zero. */
   top: number;
   bottom: number;
-  /** NPV profile: rates in basis points along the bottom, NPV in cents up the side. */
+  /** NPV profile: rates in millionths along the bottom, NPV in cents up the side. */
   rateMin: number;
   rateMax: number;
   npvMin: number;
@@ -110,10 +111,11 @@ function axisFor(inputs: ProjectInputs, figures: ProjectFigures): Axis {
   const top = niceCeil(Math.max(...ups, 100) * 1.3);
   const bottom = niceCeil(Math.max(...downs, top / 4) * 1.3);
   const found = figures.irrs;
-  const high = Math.max(inputs.rate * 2, ...found.map((r) => r * 1.5), 2_000);
-  const rateMax = Math.min(IRR_HIGH, niceCeil(high / 100) * 100);
+  // Rates are millionths, rounded to a nice whole percent (10,000 millionths).
+  const high = Math.max(inputs.rate * 2, ...found.map((r) => r * 1.5), 200_000);
+  const rateMax = Math.min(IRR_HIGH, niceCeil(high / 10_000) * 10_000);
   const low = Math.min(0, inputs.rate, ...found);
-  const rateMin = low < 0 ? Math.max(-9_000, -niceCeil(-low * 1.4 / 100) * 100) : 0;
+  const rateMin = low < 0 ? Math.max(-900_000, -niceCeil(-low * 1.4 / 10_000) * 10_000) : 0;
   const flows = timedFlows(inputs);
   const profile = npvProfile(flows, ratesFor(rateMin, rateMax));
   // At very negative rates NPV runs away, so the scale stops at twice the
@@ -126,7 +128,7 @@ function axisFor(inputs: ProjectInputs, figures: ProjectFigures): Axis {
 }
 
 /** A fixed number of rates across the profile, so the curve can blend between any two states. */
-const ratesFor = (min: number, max: number) => Array.from({ length: POINTS + 1 }, (_, i) => Math.round(min + ((max - min) * i) / POINTS));
+const ratesFor = (min: number, max: number) => Array.from({ length: POINTS + 1 }, (_, i) => toRate(Math.round(min + ((max - min) * i) / POINTS)));
 
 /** A copy of the inputs with one year's cash flow changed. */
 const withFlow = (inputs: ProjectInputs, index: number, amount: number): ProjectInputs => ({
@@ -234,7 +236,7 @@ function dragBar(d: DragSpecBuilder<PState>, state: PState, index: number, perCe
 }
 
 /** Dragging the rate handle along the profile's rate axis, in steps of `project.rateStep`. */
-function dragRate(d: DragSpecBuilder<PState>, state: PState, perBp: number, rateStep: number): DragSpec<PState> {
+function dragRate(d: DragSpecBuilder<PState>, state: PState, perUnit: number, rateStep: Rate): DragSpec<PState> {
   const { axis } = state;
   const start = state.inputs.rate;
   return d.custom((ctx) => {
@@ -243,13 +245,13 @@ function dragRate(d: DragSpecBuilder<PState>, state: PState, perBp: number, rate
     return (frame) => {
       const x = frame.pointer.x;
       originX ??= x;
-      const raw = start + (x - originX) / perBp;
+      const raw = start + (x - originX) / perUnit;
       const snapped = Math.round(raw / rateStep) * rateStep;
-      const bp = Math.max(axis.rateMin, -9_999, Math.min(axis.rateMax, snapped));
-      const dropState = { ...state, inputs: { ...state.inputs, rate: bp } };
+      const r = toRate(Math.max(axis.rateMin, -999_900, Math.min(axis.rateMax, snapped)));
+      const dropState = { ...state, inputs: { ...state.inputs, rate: r } };
       const preview = () => {
-        let p = previews.get(bp);
-        if (!p) previews.set(bp, (p = renderStateReadOnly(ctx, dropState)));
+        let p = previews.get(r);
+        if (!p) previews.set(r, (p = renderStateReadOnly(ctx, dropState)));
         return p;
       };
       return { preview, dropState, gap: 0 };
@@ -294,15 +296,15 @@ function makeDraggable(
     const yearLabelEvery = Math.ceil(34 / slot);
 
     // The NPV profile.
-    const perBp = plotW / (axis.rateMax - axis.rateMin);
-    const xRate = (bp: number) => g.plotLeft + (Math.max(axis.rateMin, Math.min(axis.rateMax, bp)) - axis.rateMin) * perBp;
+    const perUnit = plotW / (axis.rateMax - axis.rateMin);
+    const xRate = (r: number) => g.plotLeft + (Math.max(axis.rateMin, Math.min(axis.rateMax, r)) - axis.rateMin) * perUnit;
     const profBase = g.profileTop + g.profileH;
     const yNpv = (cents: number) =>
       profBase - ((Math.max(axis.npvMin, Math.min(axis.npvMax, cents)) - axis.npvMin) / (axis.npvMax - axis.npvMin)) * g.profileH;
     const profile = npvProfile(flows, ratesFor(axis.rateMin, axis.rateMax));
     const curve = profile.map((p, i) => `${i ? "L" : "M"}${xRate(p.rate).toFixed(1)} ${yNpv(p.npv).toFixed(1)}`).join("");
     const rateTicks: number[] = [];
-    const tickEvery = niceCeil((axis.rateMax - axis.rateMin) / (g.narrow ? 4 : 6) / 100) * 100;
+    const tickEvery = niceCeil((axis.rateMax - axis.rateMin) / (g.narrow ? 4 : 6) / 10_000) * 10_000;
     for (let r = Math.ceil(axis.rateMin / tickEvery) * tickEvery; r <= axis.rateMax; r += tickEvery) rateTicks.push(r);
     const irrsShown = figures.irrs.filter((r) => r >= axis.rateMin && r <= axis.rateMax);
 
@@ -323,7 +325,7 @@ function makeDraggable(
     });
     // An IRR's figure goes under its point when above it would run into the profile's heading.
     const headRight = g.pad + 8 + textWidth("NPV at each discount rate", 12) * 1.06;
-    const irrBelow = (r: number, i: number) => {
+    const irrBelow = (r: Rate, i: number) => {
       if (i % 2) return true;
       const half = (textWidth(`IRR ${formatIrr(r)}`, 11) * 1.06) / 2;
       const top = yNpv(0) - 10 - 11;
@@ -494,7 +496,7 @@ function makeDraggable(
             <g id={`npv-prof-x-${i}`} transform={translate(xRate(r), profBase)} aria-hidden="true">
               <line x1={0} x2={0} y1={0} y2={4} stroke={theme.ink} strokeWidth={1} />
               <text transform={translate(0, 40)} textAnchor="middle" fontSize={11} fill={theme.muted}>
-                {formatPercent(r)}
+                {formatPercent(toRate(r))}
               </text>
             </g>
           ))}
@@ -518,8 +520,8 @@ function makeDraggable(
           id="npv-handle-rate"
           transform={translate(xRate(inputs.rate), profBase + 18)}
           dragologyZIndex={z("npv-handle-rate")}
-          {...slider("rate", "Discount rate", inputs.rate / 100, axis.rateMin / 100, axis.rateMax / 100, formatPercent(inputs.rate))}
-          {...(editable && { dragologyOnDrag: () => dragRate(d, state, perBp, rateStep) })}
+          {...slider("rate", "Discount rate", inputs.rate / 10_000, axis.rateMin / 10_000, axis.rateMax / 10_000, formatPercent(inputs.rate))}
+          {...(editable && { dragologyOnDrag: () => dragRate(d, state, perUnit, rateStep) })}
         >
           <title>{`Discount rate, ${formatPercent(inputs.rate)}${hint("left or right", "the rate")}`}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8). */}
@@ -696,7 +698,7 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
         const steps = (up ? 1 : -1) * (e.shiftKey ? 10 : 1);
         let next: ProjectInputs;
         if (handle === "rate") {
-          const rate = Math.max(-9_999, inputs.rate + steps * rateStep);
+          const rate = toRate(Math.max(-999_900, inputs.rate + steps * rateStep));
           if (rate === inputs.rate) return;
           next = { ...inputs, rate };
         } else {

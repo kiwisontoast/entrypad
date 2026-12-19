@@ -37,7 +37,7 @@
  */
 import { daysInMonth } from "@entrypad/core";
 import { fraction, MAX_CENTS, roundHalfUp, roundIfSafe } from "@entrypad/core/exact";
-import type { Fraction } from "@entrypad/core/exact";
+import type { Fraction, Rate } from "@entrypad/core/exact";
 import type { Loan } from "./loan.js";
 
 /** One payment. Amounts are integer cents. */
@@ -108,7 +108,8 @@ export function loanPortions(schedule: Pick<LoanSchedule, "loan" | "rows">, asOf
 }
 
 /** Basis points in a whole, and periods a year. */
-const WHOLE = 10_000n;
+/** Millionths in one: a loan's rate is a whole number of them. */
+const WHOLE = 1_000_000n;
 const perYear = (loan: Pick<Loan, "payments">) => (loan.payments === "monthly" ? 12 : 1);
 
 /** The number of payments a loan's term makes. */
@@ -129,14 +130,15 @@ export function paymentDate(from: string, k: number, payments: Loan["payments"])
 
 /**
  * The level payment as an exact fraction, before rounding:
- * P × r × (1 + r)^n / ((1 + r)^n − 1), with r = bp / D for D = 10,000 × periods a year,
- * which is P × bp × (D + bp)^n / (D × ((D + bp)^n − D^n)). At a zero rate, P / n.
+ * P × r × (1 + r)^n / ((1 + r)^n − 1), with r = R / D for the annual rate R
+ * in millionths and D = 1,000,000 × periods a year, which is
+ * P × R × (D + R)^n / (D × ((D + R)^n − D^n)). At a zero rate, P / n.
  */
-export function exactPayment(principal: number, bp: number, periods: number, payments: Loan["payments"]): Fraction {
+export function exactPayment(principal: number, rate: Rate, periods: number, payments: Loan["payments"]): Fraction {
   const n = BigInt(periods);
-  if (bp === 0) return fraction(BigInt(principal), n);
+  if (rate === 0) return fraction(BigInt(principal), n);
   const d = WHOLE * BigInt(payments === "monthly" ? 12 : 1);
-  const b = BigInt(bp);
+  const b = BigInt(rate);
   const grown = (d + b) ** n;
   return fraction(BigInt(principal) * b * grown, d * (grown - d ** n));
 }

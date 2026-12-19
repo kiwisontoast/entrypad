@@ -11,6 +11,7 @@
 import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "../rates.js";
+import type { Rate } from "../rates.js";
 import { leaseKeyword } from "./keyword.js";
 import { leaseSettings } from "./settings.js";
 import { commencementFigures, fitsLease, MAX_CENTS, MONTHS_PER_PERIOD } from "./schedule.js";
@@ -36,7 +37,7 @@ export interface Lease {
   /** The lease term in months, a whole number of payment periods. */
   term: number;
   /** The annual discount rate. */
-  rate: number;
+  rate: Rate;
   /** ISO commencement date. */
   from: string;
   /** The classification the line states, which wins over the tests. */
@@ -49,7 +50,7 @@ export interface Lease {
   purchaseOption?: number;
   specialized?: boolean;
   /** The rise in the payment each lease year, compounding. */
-  escalation?: number;
+  escalation?: Rate;
   initialDirectCosts?: number;
   incentive?: number;
   /**
@@ -267,9 +268,9 @@ export function readLease(line: PackLine, { book, settings, report }: ReadContex
         const r = one === undefined ? undefined : parsePercent(one);
         const example = part.key === "rate" ? "rate 6%" : "escalation 3%";
         if (!r || !r.ok) flag("unreadable-line", `The ${part.key} "${valueText}" ${r && !r.ok ? r.problem : `should be one percentage, e.g. ${example}`}`, valueSpan);
-        else if (r.bp < 0) flag("unreadable-line", `The ${part.key} "${valueText}" is negative`, valueSpan);
-        else if (part.key === "rate") lease.rate = r.bp;
-        else lease.escalation = r.bp;
+        else if (r.rate < 0) flag("unreadable-line", `The ${part.key} "${valueText}" is negative`, valueSpan);
+        else if (part.key === "rate") lease.rate = r.rate;
+        else lease.escalation = r.rate;
         break;
       }
       case "from": {

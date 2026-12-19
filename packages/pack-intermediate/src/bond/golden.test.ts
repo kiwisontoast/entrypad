@@ -166,9 +166,21 @@ describe("Excel's PV and RATE, in floating point (a test only: no figure shown c
       if (bond.yield === undefined) continue;
       const q = bond.payments === "semiannually" ? 2 : 1;
       const n = bond.term / (12 / q);
-      const c = (bond.face * bond.coupon) / 10_000 / q;
-      expect(Math.round(pv(bond.yield / 10_000 / q, n, c, bond.face)), expected[i]!.name).toBe(cents(expected[i]!.price));
+      const c = (bond.face * bond.coupon) / 1_000_000 / q;
+      expect(Math.round(pv(bond.yield / 1_000_000 / q, n, c, bond.face)), expected[i]!.name).toBe(cents(expected[i]!.price));
     }
+  });
+
+  it("give the price ROUND(PV()) gives for coupons and yields to four places of a percent", () => {
+    // =ROUND(PV(5.125%/2, 20, -2437.5, -100000), 2) is 98,062.81; worked with exact fractions, 98,062.8100,
+    // 608,677.6407 and 231,749.9803.
+    const priced = (line: string) => bondSchedule(bondsOf(parse(`${line}\n`).book)[0]!)!.price;
+    expect(priced('bond "A" face 100,000 coupon 4.875% yield 5.125% term 10 years payments semiannually from 2026-01-01')).toBe(9_806_281);
+    expect(priced('bond "B" face 500,000 coupon 6.875% yield 5.125% term 20 years payments semiannually from 2026-01-01')).toBe(60_867_764);
+    expect(priced('bond "C" face 250,000 coupon 5.125% yield 6.875% term 5 years payments semiannually from 2026-01-01')).toBe(23_174_998);
+    // And the floating point PV agrees to the cent.
+    const pv = (rate: number, n: number, pmt: number, fv: number) => (pmt * (1 - (1 + rate) ** -n)) / rate + fv * (1 + rate) ** -n;
+    expect(Math.round(pv(0.05125 / 2, 20, 2437.5, 100_000) * 100)).toBe(9_806_281);
   });
 
   it("agree with RATE for the term bonds to well within a basis point", () => {

@@ -13,7 +13,7 @@
  */
 import { looksLikeAmount, matchAccount, parseAmount, tokenize } from "@entrypad/core";
 import type { Account, BlockReader, PackLine, ReadContext, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parseBp } from "../rates.js";
 import { taxKeyword } from "./keyword.js";
 import { MACRS_CLASSES } from "./macrs.js";
 import type { MacrsClass } from "./macrs.js";
@@ -285,7 +285,7 @@ export const deferredTaxReader: BlockReader = {
 
         case "rate": {
           const pct = rest[0];
-          const r = pct && !pct.quoted ? parsePercent(pct.text) : undefined;
+          const r = pct && !pct.quoted ? parseBp(pct.text) : undefined;
           if (!pct || !r || !r.ok) {
             fail(pct ? at(line, pct) : lineRange(line), `${pct ? `"${pct.text}" ${r && !r.ok ? r.problem : "isn't a percentage"}` : "Write the rate after rate"}, e.g. rate 21% or rate 25% from 2028 enacted 2026`);
             break;

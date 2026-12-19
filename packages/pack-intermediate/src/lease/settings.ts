@@ -5,7 +5,8 @@
  */
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parseBp, parsePercent, toRate } from "../rates.js";
+import type { Rate } from "../rates.js";
 
 const GROUP = "Leases";
 
@@ -119,7 +120,7 @@ export const leaseChecks: readonly PackCheck[] = [
   { code: "lease-too-large", severity: "error", label: "A lease's payments are too large to show" },
 ];
 
-/** The lease settings, read into numbers. Percentages are basis points. */
+/** The lease settings, read into numbers: the thresholds in basis points, the rate step a `Rate`. */
 export interface LeaseSettings {
   timing: "advance" | "arrears";
   majorPart: number;
@@ -128,13 +129,18 @@ export interface LeaseSettings {
   /** The cash flow section of a finance lease's payment at commencement, in the entry a fix adds. */
   commencementPayment: "investing" | "financing";
   graceDays: number;
-  rateStep: number;
+  rateStep: Rate;
   grain: "year" | "period";
 }
 
 const bp = (value: unknown, fallback: number) => {
-  const r = parsePercent(String(value ?? ""));
+  const r = parseBp(String(value ?? ""));
   return r.ok && r.bp > 0 ? r.bp : fallback;
+};
+
+const rateOf = (value: unknown, fallback: Rate) => {
+  const r = parsePercent(String(value ?? ""));
+  return r.ok && r.rate > 0 ? r.rate : fallback;
 };
 
 /** The lease settings in force, with the defaults for any a file leaves out. */
@@ -148,7 +154,7 @@ export function leaseSettings(settings?: EntrypadSettings): LeaseSettings {
     shortTerm: get("lease.shortTerm") === true,
     commencementPayment: get("lease.commencementPayment") === "financing" ? "financing" : "investing",
     graceDays: typeof grace === "number" ? grace : GRACE_DAYS,
-    rateStep: bp(get("lease.rateStep"), 25),
+    rateStep: rateOf(get("lease.rateStep"), toRate(2_500)),
     grain: get("display.leaseGrain") === "period" ? "period" : "year",
   };
 }

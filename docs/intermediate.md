@@ -39,7 +39,7 @@ The pack adds these accounts to the default chart while it is registered, so a b
 
 Bonds Payable, Interest Expense, Interest Payable, Income Tax Expense, Income Taxes Payable, Accounts Receivable and Sales Revenue come from core's chart.
 
-Every figure is worked out exactly, as in the finance pack. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, present values are exact fractions, and each figure shown is rounded to the cent once, half up.
+Every figure is worked out exactly, as in the finance pack. Rates are written to a ten-thousandth of a percent at most (`4.875%`) and held exactly, as whole millionths, present values are exact fractions, and each figure shown is rounded to the cent once, half up.
 
 ## Leases
 
@@ -55,7 +55,7 @@ lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from
 | `"Delivery van"` | The lease's name, in double quotes, straight after `lease`. It names the lease in the schedule and in hints. |
 | `payment 1,100 annually in advance` | The first year's payment and how often it is made: `monthly`, `quarterly` or `annually`. `in advance` pays at the start of each period and `in arrears` at the end; without either, the `lease.timing` setting decides (in advance unless set otherwise). |
 | `term 5 years` | The lease term, in years or months (`term 36 months`), a whole number of payment periods and at most 50 years. |
-| `rate 7%` | The annual discount rate, to a hundredth of a percent. It can be `0%`. |
+| `rate 7%` | The annual discount rate, to four decimal places of a percent at most. It can be `0%`. |
 | `from 2026-01-01` | The commencement date. |
 | `type finance` or `type operating` | Optional: the classification, stated. It wins over the tests below. |
 | `fair-value 5,000` | Optional: the asset's fair value at commencement, for the present value test. |
@@ -63,7 +63,7 @@ lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from
 | `transfers-ownership` | Optional: ownership passes to the lessee by the end of the term. |
 | `purchase-option 500` | Optional: the price of a purchase option the lessee is reasonably certain to exercise, paid at the end of the term. Writing it means it is reasonably certain. |
 | `specialized` | Optional: the asset is so specialised that it has no alternative use to the lessor. |
-| `escalation 3%` | Optional: the payment rises by this much each lease year, compounding. |
+| `escalation 3%` | Optional: the payment rises by this much each lease year, compounding. Like the rate, to four decimal places of a percent at most. |
 | `initial-direct-costs 1,500` | Optional: added to the right-of-use asset. |
 | `incentive 6,000` | Optional: a lease incentive received at or before commencement, taken off the right-of-use asset, off the payments in the present value test, and off a short-term lease's cost. |
 | `account`, `asset`, `interest`, `expense` | Optional: the accounts the lease posts to. `account` is the liability (Finance Lease Liability or Operating Lease Liability by default), `asset` the right-of-use asset (Finance Lease Right-of-Use Asset or Operating Lease Right-of-Use Asset), `interest` a finance lease's interest (Interest Expense), and `expense` a finance lease's amortisation (Amortization Expense) or an operating lease's single cost (Operating Lease Cost). |
@@ -262,8 +262,8 @@ bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments sem
 | --- | --- |
 | `"Series A notes"` | The bonds' name, in double quotes. It names them in the schedule and in hints. |
 | `face 100,000` | The face amount, repaid at maturity. |
-| `coupon 8%` | The stated annual rate, to a hundredth of a percent. It can be `0%`, for a zero-coupon bond. |
-| `yield 10%` | The market rate at issue, from which the price is worked out. |
+| `coupon 8%` | The stated annual rate, to four decimal places of a percent at most (`4.875%`). It can be `0%`, for a zero-coupon bond. |
+| `yield 10%` | The market rate at issue, from which the price is worked out, to four decimal places of a percent at most. |
 | `price 92,278.27` | Or the issue price itself, excluding accrued interest. A line gives a yield or a price, never both. |
 | `costs 3,000` | Optional: issue costs, which come off the carrying amount. |
 | `term 5 years` | The time to maturity from the bond's date, in years or months (`term 60 months`): a whole number of coupon periods, at most 50 years. |

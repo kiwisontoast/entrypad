@@ -1,6 +1,6 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../rates.js";
+import { parseBp } from "../rates.js";
 
 const GROUP = "Deferred tax";
 
@@ -46,7 +46,7 @@ export const taxChecks: readonly PackCheck[] = [
 
 /** The deferred tax settings as numbers: the rate step and the loss limit in basis points. */
 export function taxSettings(settings: EntrypadSettings): { rateStep: number; lossLimit: number } {
-  const step = parsePercent(String(getSetting(settings, "deferredTax.rateStep") ?? "1%"));
-  const limit = parsePercent(String(getSetting(settings, "deferredTax.lossLimit") ?? "80%"));
+  const step = parseBp(String(getSetting(settings, "deferredTax.rateStep") ?? "1%"));
+  const limit = parseBp(String(getSetting(settings, "deferredTax.lossLimit") ?? "80%"));
   return { rateStep: step.ok && step.bp > 0 ? step.bp : 100, lossLimit: limit.ok && limit.bp > 0 && limit.bp <= 10_000 ? limit.bp : 8_000 };
 }

@@ -4,13 +4,24 @@ import type { Model } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { dcfCases, expectedDcf, linkedBase } from "../../../../examples/dcf.ts";
 import { financePack } from "../index.js";
-import { applyRate, formatDecimal, isqrt, roundHalfUp } from "@entrypad/core/exact";
+import { applyRate, formatDecimal, isqrt, roundHalfUp, toRate } from "@entrypad/core/exact";
 import type { Fraction } from "@entrypad/core/exact";
 import { bookBase, dcf, dcfGrid, settledAtRoot, valueProjection } from "./dcf.js";
 import type { ExactYear } from "./dcf.js";
 import type { DcfInputs } from "./read.js";
 
 const examples = new URL("../../../../examples/", import.meta.url);
+/** A rate in basis points, as the examples' generator and these tests write rates: bp(900) is 9%. */
+const bp = (n: number) => toRate(n * 100);
+/** The inputs that are rates, which the generator writes in basis points. */
+const RATE_KEYS = new Set(["growth", "margin", "tax", "da", "capex", "workingCapital", "wacc", "terminalGrowth"]);
+/** A case's inputs with its rates as `Rate`s. */
+const asRates = (listed: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(listed)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, RATE_KEYS.has(k) ? (Array.isArray(v) ? v.map((x: number) => bp(x)) : bp(v as number)) : v]),
+  );
 const read = (name: string) => readFileSync(new URL(name, examples), "utf8").replace(/\r\n/g, "\n");
 const yearBook = read("sunrise-bakery-2026.entrypad");
 const yearExpected = JSON.parse(read("sunrise-bakery-2026.expected.json"));
@@ -39,7 +50,7 @@ describe.each(dcfCases.map((c) => [c.name, c] as const))("DCF golden: %s", (_nam
   it("reads the assumptions the case lists", () => {
     const { sources: _s, baseYearBook: _b, ...inputs } = model.data;
     const { midYear: _m, method: _t, losses: _l, lossLimit: _ll, ...listed } = c.inputs;
-    expect(inputs).toEqual(Object.fromEntries(Object.entries(listed).filter(([, v]) => v !== undefined)));
+    expect(inputs).toEqual(asRates(listed));
   });
 
   it("projects every year as worked out independently", () => {
@@ -52,7 +63,8 @@ describe.each(dcfCases.map((c) => [c.name, c] as const))("DCF golden: %s", (_nam
       enterpriseValue: got.enterpriseValue,
       equityValue: got.equityValue,
       ...(got.perShare !== undefined && { perShare: got.perShare }),
-      terminalShare: got.terminalShare,
+      // The generator gives the share in basis points.
+      terminalShare: got.terminalShare === undefined ? undefined : got.terminalShare / 100,
     }).toEqual({
       terminalValue: want.terminalValue,
       enterpriseValue: want.enterpriseValue,
@@ -87,23 +99,23 @@ describe("the plan's example by hand", () => {
 
 describe("mid-year figures from the square root", () => {
   it("are worked out at both bounds of the root, and again to more places when the bounds disagree", () => {
-    // 10^32 times the root of 1.09, cut to a whole number: at 30 places the
+    // 10^33 times the root of 1.09, cut to a whole number: at 30 places the
     // bounds sit a whole unit apart, so they disagree; at 60 they agree, on
     // the true figure.
     const roots: Fraction[] = [];
     const value = (root: Fraction | undefined) => {
       roots.push(root!);
-      return (root!.num * 10n ** 32n) / root!.den;
+      return (root!.num * 10n ** 33n) / root!.den;
     };
-    expect(settledAtRoot(900, true, value, (a, b) => a === b)).toBe(isqrt(109n * 10n ** 62n));
+    expect(settledAtRoot(bp(900), true, value, (a, b) => a === b)).toBe(isqrt(109n * 10n ** 64n));
     expect(roots).toHaveLength(4);
   });
 
   it("need one valuation without mid-year discounting, or where the root is exact", () => {
     let calls = 0;
     const count = () => ++calls;
-    settledAtRoot(900, false, count, () => false);
-    settledAtRoot(2_100, true, count, () => false);
+    settledAtRoot(bp(900), false, count, () => false);
+    settledAtRoot(bp(2_100), true, count, () => false);
     expect(calls).toBe(2);
   });
 });
@@ -114,13 +126,13 @@ describe("value per share", () => {
     firstYear: 2027,
     lastYear: 2028,
     revenue: 1,
-    growth: [0],
-    margin: [5_000],
-    tax: 0,
-    da: 0,
-    capex: 0,
-    workingCapital: 0,
-    wacc: 0,
+    growth: [bp(0)],
+    margin: [bp(5_000)],
+    tax: bp(0),
+    da: bp(0),
+    capex: bp(0),
+    workingCapital: bp(0),
+    wacc: bp(0),
     multiple: 100,
     netDebt,
     shares,
@@ -148,7 +160,7 @@ describe("the tax line", () => {
     expect(r.diagnostics).toEqual([]);
     const got = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved);
     expect(got.years[0]).toMatchObject({ ebit: 16_200_002, nopat: 12_798_001, tax: 3_402_001 });
-    expect(roundHalfUp(applyRate(got.projection.years[0]!.ebit, 2_100))).toBe(3_402_000);
+    expect(roundHalfUp(applyRate(got.projection.years[0]!.ebit, bp(2_100)))).toBe(3_402_000);
     const section = readFileSync(new URL("../../../../docs/finance.md", import.meta.url), "utf8");
     for (const figure of ["162,000.02", "127,980.01", "34,020.01", "34,020.00"]) expect(section).toContain(figure);
   });
@@ -217,8 +229,8 @@ describe("the sensitivity grid", () => {
     const { result, model } = readCase(dcfCases[0]!);
     const got = dcf(model, result.book, result.resolved);
     const grid = dcfGrid(got.projection, result.resolved);
-    expect(grid.waccs).toEqual([700, 800, 900, 1000, 1100]);
-    expect(grid.columns).toEqual([150, 200, 250, 300, 350]);
+    expect(grid.waccs).toEqual([bp(700), bp(800), bp(900), bp(1000), bp(1100)]);
+    expect(grid.columns).toEqual([150, 200, 250, 300, 350].map(bp));
     expect(grid.measure).toBe("per-share");
     expect(grid.cells[2]![2]).toBe(got.perShare);
     // Value falls as the WACC rises and rises with growth.
@@ -229,7 +241,7 @@ describe("the sensitivity grid", () => {
   it("leaves a cell empty where growth reaches the WACC", () => {
     const { result, model } = readCase(dcfCases[0]!);
     const projection = dcf(model, result.book, result.resolved).projection;
-    const grid = dcfGrid(projection, result.resolved, { wacc: 350 });
+    const grid = dcfGrid(projection, result.resolved, { wacc: bp(350) });
     expect(grid.cells[0]![2]).toBeUndefined();
   });
 
@@ -238,7 +250,7 @@ describe("the sensitivity grid", () => {
     expect(r.diagnostics).toEqual([]);
     const projection = dcf(r.models[0] as Model<DcfInputs>, r.book, r.resolved).projection;
     const grid = dcfGrid(projection, r.resolved);
-    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700]);
+    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700].map(bp));
     for (const row of grid.cells) {
       expect(row.slice(0, 2)).toEqual([undefined, undefined]);
       for (const cell of row.slice(2)) expect(cell).toEqual(expect.any(Number));
@@ -256,7 +268,7 @@ describe("the sensitivity grid", () => {
     const grid = dcfGrid(got.projection, r.resolved);
     expect(grid.axis).toBe("multiple");
     expect(grid.columns).toEqual([550, 650, 750, 850, 950]);
-    expect(grid.waccs).toEqual([700, 800, 900, 1000, 1100]);
+    expect(grid.waccs).toEqual([bp(700), bp(800), bp(900), bp(1000), bp(1100)]);
     expect(grid.cells[2]![2]).toBe(got.perShare);
     // Value rises with the multiple.
     for (let k = 1; k < 5; k++) expect(grid.cells[2]![k]!).toBeGreaterThan(grid.cells[2]![k - 1]!);
@@ -274,7 +286,7 @@ describe("the sensitivity grid", () => {
 
   it("has no terminal value when a drag takes growth to -100%", () => {
     const { result, model } = readCase(dcfCases[0]!);
-    const v = valueProjection(dcf(model, result.book, result.resolved).projection, result.resolved, { terminalGrowth: -10_000 });
+    const v = valueProjection(dcf(model, result.book, result.resolved).projection, result.resolved, { terminalGrowth: bp(-10_000) });
     expect([v.terminal.value, v.enterpriseValue]).toEqual([undefined, undefined]);
   });
 });
@@ -520,7 +532,8 @@ describe("reading a model", () => {
       "This model needs a revenue line, operating-margin, tax and terminal growth or terminal multiple",
     ]);
     expect(problems('model "M"\n')).toEqual(['Write the model line as: model "Name" years 2027..2031']);
-    expect(problems(dcfCases[0]!.text.replace("wacc 9%", "wacc 9.125%"))[0]).toMatch(/hundredth/);
+    expect(problems(dcfCases[0]!.text.replace("wacc 9%", "wacc 9.12555%"))[0]).toMatch(/ten-thousandth/);
+    expect(problems(dcfCases[0]!.text.replace("wacc 9%", "wacc 9.1255%"))).toEqual([]);
     expect(problems(dcfCases[0]!.text.replace("tax 25%", "taxes 25%"))[0]).toMatch(/isn't part of a model/);
     for (const word of ["constructor", "__proto__", "toString"]) {
       expect(problems(`${dcfCases[0]!.text}${word} anything\n`)[0], word).toMatch(/isn't part of a model/);
@@ -571,7 +584,7 @@ describe("reading a model", () => {
     const r = parse(text);
     expect(r.diagnostics).toEqual([]);
     const model = r.models[0] as Model<DcfInputs>;
-    expect([model.data.margin, model.data.workingCapital]).toEqual([[-1200, -500, 200], -600]);
+    expect([model.data.margin, model.data.workingCapital]).toEqual([[-1200, -500, 200].map(bp), bp(-600)]);
     expect(text.slice(model.data.sources["margin.0"]!.from, model.data.sources["margin.0"]!.to)).toBe("-12%");
     expect(text.slice(model.data.sources["working-capital"]!.from, model.data.sources["working-capital"]!.to)).toBe("-6%");
     // A margin below -100% is a loss larger than revenue, which is still a margin.

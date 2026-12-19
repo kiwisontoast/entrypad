@@ -1,6 +1,6 @@
 import { formatAmount } from "@entrypad/core";
 import type { Model, SourceRange, TextChange } from "@entrypad/core";
-import { formatPercent } from "../rates.js";
+import { formatBp } from "../rates.js";
 import type { DeferredTaxInputs } from "./read.js";
 
 /**
@@ -40,7 +40,7 @@ export function deferredTaxChanges(text: string, model: Model<DeferredTaxInputs>
   was.rates.forEach((rate, i) => {
     const now = next.rates[i];
     if (!now) return;
-    if (now.bp !== rate.bp) changes.push({ ...rate.sources.rate, insert: formatPercent(now.bp) });
+    if (now.bp !== rate.bp) changes.push({ ...rate.sources.rate, insert: formatBp(now.bp) });
     if (now.from !== undefined && rate.from !== undefined && now.from !== rate.from && rate.sources.from) {
       changes.push({ ...rate.sources.from, insert: String(now.from) });
     }

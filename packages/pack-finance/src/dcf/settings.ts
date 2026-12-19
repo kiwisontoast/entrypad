@@ -1,6 +1,7 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "@entrypad/core/exact";
+import { parsePercent, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { parseMultiple } from "./read.js";
 
 const percentChoices = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
@@ -156,32 +157,31 @@ export interface DcfSettings {
   /** How an operating loss is taxed: carried forward against later income, or a benefit in its own year. */
   losses: "carryforward" | "benefit";
   /** Basis points: the most of a year's taxable operating income a loss carried forward can offset. */
-  lossLimit: number;
-  /** Basis points. */
-  terminalGrowthCap: number;
-  /** Basis points. */
-  terminalShareHint: number;
+  lossLimit: Rate;
+  terminalGrowthCap: Rate;
+  terminalShareHint: Rate;
   gridSize: number;
-  /** Basis points. */
-  waccStep: number;
-  /** Basis points. */
-  growthStep: number;
+  waccStep: Rate;
+  growthStep: Rate;
   /** Hundredths of a times. */
   multipleStep: number;
   /**
-   * One step of a rate handle in the visual, in basis points. The exit
-   * multiple moves by the same number in hundredths of a times, so 0.1%
-   * (10) moves it 0.1x.
+   * One step of a rate handle in the visual. The exit multiple moves by the
+   * same share in times, so 0.1% moves it 0.1x (`multipleDragStep`).
    */
-  dragStep: number;
+  dragStep: Rate;
 }
 
-const bp = (text: unknown, fallback: string) => {
+/** The exit multiple's step for a drag, in hundredths of a times: 0.1% (1,000 millionths) moves it 0.1x (10). */
+export const multipleDragStep = (dragStep: Rate) => Math.max(1, Math.round(dragStep / 100));
+
+const bp = (text: unknown, fallback: string): Rate => {
   const read = parsePercent(String(text ?? fallback));
-  return read.ok ? read.bp : (parsePercent(fallback) as { bp: number }).bp;
+  const back = parsePercent(fallback);
+  return read.ok ? read.rate : back.ok ? back.rate : toRate(0);
 };
 
-/** The DCF settings, with percentages in basis points and the multiple step in hundredths. */
+/** The DCF settings, with percentages as `Rate`s and the multiple step in hundredths. */
 export function dcfSettings(settings: EntrypadSettings): DcfSettings {
   const get = (key: string) => getSetting(settings, key);
   const step = String(get("dcf.multipleStep") ?? "0.5x");

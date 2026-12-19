@@ -9,7 +9,7 @@
  * service; the mid-quarter tables (A-2 to A-5) and the 15- and 20-year
  * columns are out of scope, so the reader refuses them.
  */
-import { applyRate, roundHalfUp } from "../rates.js";
+import { applyRate, bpRate, roundHalfUp } from "../rates.js";
 
 export type MacrsClass = 3 | 5 | 7 | 10;
 
@@ -33,7 +33,7 @@ export function macrsAmounts(cost: number, recovery: MacrsClass): number[] {
   const out: number[] = [];
   let taken = 0;
   table.forEach((bp, i) => {
-    const amount = i === table.length - 1 ? cost - taken : roundHalfUp(applyRate(cost, bp));
+    const amount = i === table.length - 1 ? cost - taken : roundHalfUp(applyRate(cost, bpRate(bp)));
     out.push(amount);
     taken += amount;
   });

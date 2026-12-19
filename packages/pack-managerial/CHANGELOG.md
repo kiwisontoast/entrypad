@@ -5,11 +5,16 @@
 ### Changed
 
 - A job line's date without a year follows the line above, moving into the next year when it would otherwise go back, within the book's period, as an entry's date does, and a slash date can have a two-digit year (`1/5/27`). `writeJobDate` leaves the year out only when the period alone gives it.
+- A budget's line of credit and tax rate, and a `cvp` block's tax rate and mix percentages, can be written to four decimal places of a percent (`borrow 8.375%`). Collection and payment rates, inventory and selling shares, an overhead rate on labour cost and `variance.flagShare` are shares, still read to a hundredth of a percent.
 
 ### Fixed
 
 - A job line's date before the year 1000 is written with four digits, as it is read.
 - A `budget` block whose figures come to more than $90,071,992,547,409.91 is flagged `budget-too-large` (error) on its first line and read as no budget. Before, working the master budget out threw "Cents must be a whole number", or gave totals that had lost cents.
+
+### Breaking changes
+
+- `BudgetInputs.tax`, `BudgetInputs.borrow.rate`, `CreditTerms.rate`, the budget statements' `taxRate` and `CvpInputs.tax` are a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points.
 
 ## 0.1.0
 

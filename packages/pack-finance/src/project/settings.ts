@@ -1,6 +1,7 @@
 import { formatCents, getSetting } from "@entrypad/core";
 import type { EntrypadSettings, Model, PackCheck, PackSetting, Rule, ModelSubject } from "@entrypad/core";
-import { formatPercent, MAX_CENTS, parsePercent } from "@entrypad/core/exact";
+import { formatPercent, MAX_CENTS, parsePercent, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { formatIrrs, irrs, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { ProjectInputs } from "./read.js";
 
@@ -40,11 +41,11 @@ export const projectChecks: readonly PackCheck[] = [
   { code: "project-too-large", severity: "error", label: "A project's NPV or a present value is too large to show" },
 ];
 
-/** The project settings as numbers: decimal places, and the rate step in basis points. */
-export function projectSettings(settings: EntrypadSettings): { paybackDecimals: number; rateStep: number } {
+/** The project settings: decimal places, and the rate step. */
+export function projectSettings(settings: EntrypadSettings): { paybackDecimals: number; rateStep: Rate } {
   const places = getSetting(settings, "project.paybackDecimals");
   const step = parsePercent(String(getSetting(settings, "project.rateStep") ?? "0.25%"));
-  return { paybackDecimals: typeof places === "number" ? places : 1, rateStep: step.ok && step.bp > 0 ? step.bp : 25 };
+  return { paybackDecimals: typeof places === "number" ? places : 1, rateStep: step.ok && step.rate > 0 ? step.rate : toRate(2_500) };
 }
 
 const isProject = (m: Model): m is Model<ProjectInputs> => m.kind === "project";

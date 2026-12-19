@@ -228,7 +228,8 @@ describe("what the visuals get, with the positions of the text as it now reads",
     const edited = forVisuals(analyse(`; A note\n${text.replace("wacc 9%", "wacc 9.5%")}`, settings));
     expect(edited.models[0]).toBe(first.models[0]);
     expect(edited.models[1]).not.toBe(first.models[1]);
-    expect(edited.models[1]!.data).toMatchObject({ wacc: 950 });
+    // 9.5%, in millionths.
+    expect(edited.models[1]!.data).toMatchObject({ wacc: 95_000 });
   });
 
   it("always match a fresh reading of the text, positions too, through random edits around two blocks", () => {

@@ -6,10 +6,18 @@
 
 - `fitsLoan`, which says whether every figure of a loan's schedule can be shown exactly, and the check `loan-too-large`.
 
+### Changed
+
+- The rates in `model`, `project` and `loan` lines can be written to four decimal places of a percent (`rate 6.875%`). A loan's payment still matches Excel's `ROUND(PMT(...), 2)`: $1,970.79 a month on $300,000 at 6.875% over 30 years.
+
 ### Fixed
 
 - `formatLoan` writes each double quote in a loan's name, or in an account name, twice. Before, a loan named `Joe "Big" loan` was written so that it no longer read as a loan, and vanished from the text after a visual changed it.
 - A loan whose payments over its term come to more than $90,071,992,547,409.91, the most Entrypad can show, is flagged `loan-too-large` (error) and read as no loan. Before, such a line threw "The amount is too large to show" while the book was read, or gave totals that had lost cents.
+
+### Breaking changes
+
+- Every rate is a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points: `Loan.rate`; `DcfInputs` `growth`, `margin`, `tax`, `da`, `capex`, `workingCapital`, `wacc` and `terminalGrowth`; `DcfOverrides`; `DcfValuation.wacc` and `terminalShare`; `DcfTerminal.growth`; `DcfGrid.waccs` and its growth columns; `ExactYear` and `DcfYear` `growth` and `margin`; `LossRule.limit` and the rates in `dcfSettings`; `ProjectInputs.rate`; the rate taken by `npv`, `npvExact`, `discountedPayback`, `projectFigures` and `npvProfile`; `irrs` and `ProjectFigures.irrs` (still to a hundredth of a percent), `IRR_LOW`, `IRR_HIGH`, `formatIrr` and `formatIrrs`; `exactPayment`; `projectSettings().rateStep`; and the step `nudgeModel` takes. Code that passed a number of basis points fails to compile; multiply by 100 and use `toRate`, or read the rate with `parsePercent`.
 
 ## 0.1.0
 

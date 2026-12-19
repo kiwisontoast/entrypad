@@ -1,6 +1,7 @@
 import { parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "@entrypad/core/exact";
+import { parsePercent, RATE_SCALE } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 
 /** One year's cash flow in a `project` block. */
 export interface ProjectFlow {
@@ -18,8 +19,8 @@ export interface ProjectFlow {
  * missing year has no cash flow.
  */
 export interface ProjectInputs {
-  /** The discount rate in basis points. */
-  rate: number;
+  /** The discount rate. */
+  rate: Rate;
   /** In year order, each year once. */
   flows: ProjectFlow[];
   /** The project line (without trailing spaces or comment) and the rate on it. */
@@ -57,7 +58,7 @@ export const projectReader: BlockReader = {
     if (!rate.ok) {
       fail(at(header, rateToken), `"${rateToken.text}" ${rate.problem}`, "invalid-amount");
       ok = false;
-    } else if (rate.bp <= -10_000) {
+    } else if (rate.rate <= -RATE_SCALE) {
       fail(at(header, rateToken), "A discount rate must be above -100%", "invalid-amount");
       ok = false;
     }
@@ -110,7 +111,7 @@ export const projectReader: BlockReader = {
       ok = false;
     }
     if (!ok || !rate.ok) return undefined;
-    const data: ProjectInputs = { rate: rate.bp, flows, sources: { header: lineRange(header), rate: at(header, rateToken) } };
+    const data: ProjectInputs = { rate: rate.rate, flows, sources: { header: lineRange(header), rate: at(header, rateToken) } };
     return { name, data };
   },
 };

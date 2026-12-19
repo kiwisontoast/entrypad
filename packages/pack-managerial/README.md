@@ -8,7 +8,7 @@ The managerial accounting pack for [Entrypad](https://entrypad.devshroff.com). I
 - `overhead-rate` and `job` blocks, for job costing: a predetermined overhead rate, each job's cost sheet, the overhead applied to it, and the account its cost sits in on any date. The cost sheets are reconciled with the book's Work in Process, Finished Goods and Manufacturing Overhead, and the pack works out how under- or overapplied overhead is disposed of.
 - `standard-cost` blocks, for a standard cost card and, given the period's actual figures, the price and quantity variances for materials and labour and the overhead variances, analysed four, three or two ways.
 
-None of them posts anything to the book, and only the job cost sheets are checked against it. Every figure is worked out exactly: quantities and amounts per unit are read as exact decimals, rates are held as whole basis points, and each figure shown is rounded once, half up. This is the pack's first release, and its shorthand may still change before 1.0.
+None of them posts anything to the book, and only the job cost sheets are checked against it. Every figure is worked out exactly: quantities and amounts per unit are read as exact decimals, interest and tax rates go to four decimal places of a percent, and each figure shown is rounded once, half up. This is the pack's first release, and its shorthand may still change before 1.0.
 
 ```sh
 npm install @entrypad/pack-managerial @entrypad/core
@@ -148,7 +148,7 @@ In March the line sold 20 more chairs than planned, worth $2,000 F of operating 
 
 The custom shop's rate is $480,000 over 12,000 labour hours, $40.00 an hour. F-101 cost $8,800.00 and sold for $14,000.00, and F-102 is still in process at $3,900.00. This book has no entries, so the job checks have nothing to compare. Once it has, its Work in Process, Finished Goods and Manufacturing Overhead are reconciled with the jobs at the opening and at the end of the period, and a finding sits on the date a difference arose. `jobEntries(costs)` lists the entries the jobs imply.
 
-`cvpFigures` takes the resolved settings or `cvpSettings(resolved)`, and `masterBudget` and `flexibleBudget` take `budgetSettings(resolved)`. `jobAt` gives one job's cost and status on any date, and `controlTotals` the jobs' side of each control account. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
+`cvpFigures` takes the resolved settings or `cvpSettings(resolved)`, and `masterBudget` and `flexibleBudget` take `budgetSettings(resolved)`. `jobAt` gives one job's cost and status on any date, and `controlTotals` the jobs' side of each control account. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in exact rates and fractions, is core's, in `@entrypad/core/exact`.
 
 ## Settings and checks
 

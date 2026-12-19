@@ -1,16 +1,37 @@
 /**
  * Exact rate arithmetic, shared by the packs (`@entrypad/core/exact`).
  *
- * Rates are written to a hundredth of a percent (8.25%) and held as integer
- * basis points (825). A growth or discount factor, (1 + r)^t or its
- * inverse, is an exact fraction of BigInts, and so is every sum and product
- * built from one. A figure is rounded to cents once, at the end, half up on
- * its absolute value as `formatCents` rounds (so -0.5 cents becomes -1).
- * Floating point never decides a figure.
+ * Rates are written to a ten-thousandth of a percent (6.875%) and held as a
+ * `Rate`: a whole number of millionths of one, so 6.875% is 68,750. A growth
+ * or discount factor, (1 + r)^t or its inverse, is an exact fraction of
+ * BigInts, and so is every sum and product built from one. A figure is
+ * rounded to cents once, at the end, half up on its absolute value as
+ * `formatCents` rounds (so -0.5 cents becomes -1). Floating point never
+ * decides a figure.
  */
 
-/** Basis points in one whole (100%). */
-const WHOLE = 10_000n;
+/** Millionths in one whole (100%). */
+const WHOLE = 1_000_000n;
+
+/** The millionths in one whole, 100%: a `Rate` of `RATE_SCALE` is 100%. */
+export const RATE_SCALE = 1_000_000;
+
+declare const millionths: unique symbol;
+
+/**
+ * A rate or a percentage, as a whole number of millionths of one (a
+ * hundredth of a basis point): 6.875% is 68,750 and 100% is 1,000,000. The
+ * type is a number marked as a rate, so a plain number, such as a rate in
+ * basis points as Entrypad held rates before 1.0, isn't taken for one. Make
+ * one with `toRate`, or read one with `parsePercent`.
+ */
+export type Rate = number & { readonly [millionths]: true };
+
+/** A whole number of millionths as a `Rate`. Throws a RangeError for anything else. */
+export function toRate(value: number): Rate {
+  if (!Number.isSafeInteger(value)) throw new RangeError(`A rate must be a whole number of millionths: ${value}`);
+  return (value === 0 ? 0 : value) as Rate;
+}
 
 /** An exact fraction: `den` is positive and the fraction is in lowest terms. */
 export interface Fraction {
@@ -63,10 +84,10 @@ export function cents(amount: number): Fraction {
   return { num: BigInt(amount), den: 1n };
 }
 
-/** A rate in basis points as a fraction of one: 825 is 825/10000. */
-export function rate(bp: number): Fraction {
-  if (!Number.isSafeInteger(bp)) throw new RangeError(`Basis points must be a whole number: ${bp}`);
-  return fraction(BigInt(bp), WHOLE);
+/** A rate as a fraction of one: 6.875% (68,750 millionths) is 11/160. */
+export function rate(r: Rate): Fraction {
+  if (!Number.isSafeInteger(r)) throw new RangeError(`A rate must be a whole number of millionths: ${r}`);
+  return fraction(BigInt(r), WHOLE);
 }
 
 /**
@@ -128,16 +149,21 @@ export function formatDecimal(value: Fraction, places: number): string {
   return value.num < 0n && q !== 0n ? `-${text}` : text;
 }
 
+/** Throws unless the rate is a whole number of millionths above -100%. */
+function aboveMinusWhole(r: Rate): void {
+  if (!Number.isSafeInteger(r) || r <= -RATE_SCALE) throw new RangeError(`A rate must be a whole number of millionths above -100%: ${r}`);
+}
+
 /**
- * (1 + r)^t for a rate in basis points and a whole number of periods; a
- * negative t gives the discount factor. Throws for a rate of -100% or
- * lower, where the factor is zero or has no meaning.
+ * (1 + r)^t for a rate and a whole number of periods; a negative t gives
+ * the discount factor. Throws for a rate of -100% or lower, where the
+ * factor is zero or has no meaning.
  */
-export function growthFactor(bp: number, periods: number): Fraction {
-  if (!Number.isSafeInteger(bp) || bp <= -10_000) throw new RangeError(`A rate must be a whole number of basis points above -100%: ${bp}`);
+export function growthFactor(r: Rate, periods: number): Fraction {
+  aboveMinusWhole(r);
   if (!Number.isSafeInteger(periods)) throw new RangeError(`Periods must be a whole number: ${periods}`);
   const t = BigInt(Math.abs(periods));
-  const up = fraction((WHOLE + BigInt(bp)) ** t, WHOLE ** t);
+  const up = fraction((WHOLE + BigInt(r)) ** t, WHOLE ** t);
   return periods < 0 ? div(ONE, up) : up;
 }
 
@@ -163,8 +189,8 @@ export function isqrt(n: bigint): bigint {
  * Entrypad can hold, so a figure rounded once from it is the same as one
  * rounded from the true value.
  */
-export function halfGrowthFactor(bp: number): Fraction {
-  return halfGrowthBounds(bp).low;
+export function halfGrowthFactor(r: Rate): Fraction {
+  return halfGrowthBounds(r).low;
 }
 
 /**
@@ -173,22 +199,22 @@ export function halfGrowthFactor(bp: number): Fraction {
  * is at least `low` and below `high`. When the root is exact to that many
  * places, `high` is `low` itself.
  */
-export function halfGrowthBounds(bp: number, places: number = ROOT_PLACES): { low: Fraction; high: Fraction } {
-  if (!Number.isSafeInteger(bp) || bp <= -10_000) throw new RangeError(`A rate must be a whole number of basis points above -100%: ${bp}`);
+export function halfGrowthBounds(r: Rate, places: number = ROOT_PLACES): { low: Fraction; high: Fraction } {
+  aboveMinusWhole(r);
   const scale = 10n ** BigInt(places);
-  // sqrt((10000 + bp) / 10000) = sqrt(10000 + bp) / 100.
-  const square = (WHOLE + BigInt(bp)) * scale * scale;
+  // sqrt((1,000,000 + r) / 1,000,000) = sqrt(1,000,000 + r) / 1,000.
+  const square = (WHOLE + BigInt(r)) * scale * scale;
   const root = isqrt(square);
-  const low = fraction(root, scale * 100n);
-  return { low, high: root * root === square ? low : fraction(root + 1n, scale * 100n) };
+  const low = fraction(root, scale * 1000n);
+  return { low, high: root * root === square ? low : fraction(root + 1n, scale * 1000n) };
 }
 
 /**
  * The mid-year discount factor, 1 / (1 + r)^(t - 0.5): cash that arrives in
  * the middle of year t rather than at its end.
  */
-export function midYearDiscountFactor(bp: number, periods: number): Fraction {
-  return mul(halfGrowthFactor(bp), discountFactor(bp, periods));
+export function midYearDiscountFactor(r: Rate, periods: number): Fraction {
+  return mul(halfGrowthFactor(r), discountFactor(r, periods));
 }
 
 /**
@@ -251,44 +277,47 @@ function crossCompare(a: Fraction, b: Fraction): -1 | 0 | 1 {
 }
 
 /** 1 / (1 + r)^t: what one dollar t periods from now is worth today. */
-export function discountFactor(bp: number, periods: number): Fraction {
-  return growthFactor(bp, -periods);
+export function discountFactor(r: Rate, periods: number): Fraction {
+  return growthFactor(r, -periods);
 }
 
-/** The exact present value of integer cents received `periods` from now, discounted at `bp`. */
-export function presentValue(amount: number, bp: number, periods: number): Fraction {
-  return mul(cents(amount), discountFactor(bp, periods));
+/** The exact present value of integer cents received `periods` from now, discounted at `r`. */
+export function presentValue(amount: number, r: Rate, periods: number): Fraction {
+  return mul(cents(amount), discountFactor(r, periods));
 }
 
 /** The exact share of an amount at a rate: 15% of 1,200,000.00 is 180,000.00. */
-export function applyRate(amount: Fraction | number, bp: number): Fraction {
-  return mul(typeof amount === "number" ? cents(amount) : amount, rate(bp));
+export function applyRate(amount: Fraction | number, r: Rate): Fraction {
+  return mul(typeof amount === "number" ? cents(amount) : amount, rate(r));
 }
 
-export type PercentResult = { ok: true; bp: number } | { ok: false; problem: string };
+export type PercentResult = { ok: true; rate: Rate } | { ok: false; problem: string };
 
 const PERCENT = /^([+-]?)(\d+)(?:\.(\d+))?%$/;
 
+/** The decimal places of a percent a rate can be written to: 6.875% has three, 6.8751% four. */
+export const PERCENT_PLACES = 4;
+
 /**
- * Reads a percentage as written in a model, e.g. 8%, 8.25%, 2.5% or -2%,
- * into basis points. A rate goes to a hundredth of a percent at most.
+ * Reads a percentage as written in a model, e.g. 8%, 6.875%, 2.5% or -2%,
+ * into a `Rate`. A rate goes to a ten-thousandth of a percent at most.
  */
 export function parsePercent(text: string): PercentResult {
   const t = text.trim();
   if (!t.endsWith("%")) return { ok: false, problem: "needs a % sign, e.g. 8%" };
   const m = PERCENT.exec(t);
-  if (!m) return { ok: false, problem: "isn't a percentage, e.g. 8% or 8.25%" };
+  if (!m) return { ok: false, problem: "isn't a percentage, e.g. 8% or 6.875%" };
   const [, minus, whole, decimals = ""] = m;
-  if (decimals.length > 2) return { ok: false, problem: "goes beyond a hundredth of a percent; write it to two places at most, e.g. 8.25%" };
-  const bp = Number(whole) * 100 + Number(decimals.padEnd(2, "0"));
-  if (!Number.isSafeInteger(bp)) return { ok: false, problem: "is too large" };
-  return { ok: true, bp: minus === "-" && bp !== 0 ? -bp : bp };
+  if (decimals.length > PERCENT_PLACES) return { ok: false, problem: "goes beyond a ten-thousandth of a percent; write it to four places at most, e.g. 6.875%" };
+  const r = Number(whole) * 10_000 + Number(decimals.padEnd(PERCENT_PLACES, "0"));
+  if (!Number.isSafeInteger(r)) return { ok: false, problem: "is too large" };
+  return { ok: true, rate: toRate(minus === "-" ? -r : r) };
 }
 
-/** Writes basis points as a percentage with no trailing zeros: 825 is "8.25%", 250 is "2.5%", 800 is "8%". */
-export function formatPercent(bp: number): string {
-  if (!Number.isSafeInteger(bp)) throw new RangeError(`Basis points must be a whole number: ${bp}`);
-  const a = Math.abs(bp);
-  const frac = String(a % 100).padStart(2, "0").replace(/0+$/, "");
-  return `${bp < 0 ? "-" : ""}${Math.floor(a / 100)}${frac ? `.${frac}` : ""}%`;
+/** Writes a rate as a percentage with no trailing zeros: 6.875% for 68,750, 8.25%, 2.5%, 8%. */
+export function formatPercent(r: Rate): string {
+  if (!Number.isSafeInteger(r)) throw new RangeError(`A rate must be a whole number of millionths: ${r}`);
+  const a = Math.abs(r);
+  const frac = String(a % 10_000).padStart(PERCENT_PLACES, "0").replace(/0+$/, "");
+  return `${r < 0 ? "-" : ""}${Math.floor(a / 10_000)}${frac ? `.${frac}` : ""}%`;
 }

@@ -5,6 +5,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { leasesOf } from "../lease/read.js";
 import { LeaseSchedule, nudgeLease } from "./index.js";
+import { toRate } from "../rates.js";
+
+/** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */
+const bp = (n: number) => toRate(n * 100);
 
 registerPack(intermediatePack);
 afterAll(() => unregisterPack(intermediatePack.id));
@@ -84,12 +88,12 @@ describe("LeaseSchedule", () => {
     const [van, car] = leasesOf(book());
     expect(nudgeLease(van!, "payment", 1).payment).toBe(111_000);
     expect(nudgeLease(van!, "payment", -1_000).payment).toBe(1_000);
-    expect(nudgeLease(van!, "rate", 1).rate).toBe(725);
-    expect(nudgeLease(van!, "rate", 1, 100).rate).toBe(800);
-    expect(nudgeLease({ ...van!, rate: 713 }, "rate", 1).rate).toBe(725);
-    expect(nudgeLease({ ...van!, rate: 713 }, "rate", -1).rate).toBe(700);
-    expect(nudgeLease(van!, "rate", -100).rate).toBe(0);
-    expect(nudgeLease(van!, "rate", 1_000).rate).toBe(3_000);
+    expect(nudgeLease(van!, "rate", 1).rate).toBe(bp(725));
+    expect(nudgeLease(van!, "rate", 1, bp(100)).rate).toBe(bp(800));
+    expect(nudgeLease({ ...van!, rate: bp(713) }, "rate", 1).rate).toBe(bp(725));
+    expect(nudgeLease({ ...van!, rate: bp(713) }, "rate", -1).rate).toBe(bp(700));
+    expect(nudgeLease(van!, "rate", -100).rate).toBe(bp(0));
+    expect(nudgeLease(van!, "rate", 1_000).rate).toBe(bp(3_000));
     // Annual payments: a year at a time, never past the van's 6-year life.
     expect(nudgeLease(van!, "term", 1).term).toBe(72);
     expect(nudgeLease(van!, "term", 5).term).toBe(72);
@@ -109,6 +113,6 @@ describe("LeaseSchedule", () => {
     const text = 'lease "Tight" payment 1,000 annually in arrears term 2 years rate 5% from 2026-01-01 incentive 1,859.41\n';
     const lease = leasesOf(parse(text).book)[0]!;
     expect(nudgeLease(lease, "rate", 1)).toBe(lease);
-    expect(nudgeLease(lease, "rate", -1).rate).toBe(475);
+    expect(nudgeLease(lease, "rate", -1).rate).toBe(bp(475));
   });
 });

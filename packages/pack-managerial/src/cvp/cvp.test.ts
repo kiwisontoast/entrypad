@@ -68,7 +68,7 @@ describe("reading a cvp block", () => {
     const d = model.data;
     expect(d.single).toBe(true);
     expect(d.products.map((p) => [p.name, dollarsOf(p.price), dollarsOf(p.variableCost), p.mix])).toEqual([["Ridgeline Snowshoes", 120, 78, undefined]]);
-    expect([d.fixedCosts, d.sales, d.target, d.tax, d.capacity]).toEqual([21_000_000, { kind: "units", units: 7_000 }, { cents: 4_500_000, afterTax: true }, 2_500, 9_000]);
+    expect([d.fixedCosts, d.sales, d.target, d.tax, d.capacity]).toEqual([21_000_000, { kind: "units", units: 7_000 }, { cents: 4_500_000, afterTax: true }, 250_000, 9_000]);
     expect(RIDGELINE.slice(d.products[0]!.sources.price.from, d.products[0]!.sources.price.to)).toBe("120");
     expect(RIDGELINE.slice(d.sources.fixedCosts.from, d.sources.fixedCosts.to)).toBe("210,000");
     expect(RIDGELINE.slice(d.sources.sales!.from, d.sources.sales!.to)).toBe("7,000");

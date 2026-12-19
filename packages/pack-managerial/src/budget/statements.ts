@@ -6,7 +6,7 @@
  * printed and the balance sheet balances by construction.
  */
 import { cents, mul, rate } from "../exact.js";
-import type { Fraction } from "../exact.js";
+import type { Fraction, Rate } from "../exact.js";
 import { roundTo } from "../footing.js";
 import type { Unit } from "../footing.js";
 
@@ -27,8 +27,7 @@ export interface StatementInputs {
   /** Interest expense for the year: paid, plus any accrued at year end. */
   interest: number;
   interestPayable: number;
-  /** Basis points. */
-  taxRate: number;
+  taxRate: Rate;
   /** Year-end balances from the cash budget and the schedules. */
   cash: number;
   receivables: number;

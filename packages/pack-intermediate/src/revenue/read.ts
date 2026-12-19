@@ -16,7 +16,7 @@ import { formatCents, isRealDate, matchAccount, parseAmount, readFullDate, token
 import { MAX_CENTS, withinMaxCents } from "@entrypad/core/exact";
 import type { Account, BlockReader, PackLine, ReadContext, SourceRange, Span, Token } from "@entrypad/core";
 import { isoDate } from "../dates.js";
-import { parsePercent } from "../rates.js";
+import { parseBp } from "../rates.js";
 import { revenueKeyword } from "./keyword.js";
 import { residualSsp } from "./allocate.js";
 import { contractFigures } from "./balances.js";
@@ -422,7 +422,7 @@ export function readContract(
       const dateTokens: Token[] = [];
       while (j < items.length && !(PERCENT.test(items[j]!.text) && !items[j]!.quoted)) dateTokens.push(items[j++]!);
       const pctText = pctToken.text.replace(/,$/, "");
-      const p = parsePercent(pctText);
+      const p = parseBp(pctText);
       if (!p.ok) {
         flag(at(line, pctToken.span), `"${pctText}" ${p.problem}`, "invalid-amount");
         return undefined;
@@ -474,7 +474,7 @@ export function readContract(
         return undefined;
       }
       const amount = amountOf(line, [amountToken], "amount", { zero: true });
-      const p = parsePercent(pctToken.text);
+      const p = parseBp(pctToken.text);
       if (!p.ok) flag(at(line, pctToken.span), `"${pctToken.text}" ${p.problem}`, "invalid-amount");
       else if (p.bp <= 0 || p.bp > 10_000) flag(at(line, pctToken.span), `A likelihood of ${pctToken.text} is outside 0% to 100%`);
       if (amount !== undefined && p.ok) outcomes.push({ amount, bp: p.bp, sources: { amount: at(line, amountToken.span), bp: at(line, pctToken.span) } });

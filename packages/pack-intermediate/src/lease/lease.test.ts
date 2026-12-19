@@ -9,6 +9,10 @@ import { formatLease, leaseLineChanges, leasesOf, withLease } from "./read.js";
 import type { Lease } from "./read.js";
 import { leasePortions, leaseSchedule, leaseYears, periodicRate, spread } from "./schedule.js";
 import { leaseSettings } from "./settings.js";
+import { toRate } from "../rates.js";
+
+/** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */
+const bp = (n: number) => toRate(n * 100);
 
 // Registered as the file loads, since some describe blocks read their text when they are collected.
 registerPack(intermediatePack);
@@ -42,7 +46,7 @@ describe("the lease line", () => {
       frequency: "monthly",
       timing: "arrears",
       term: 60,
-      rate: 525,
+      rate: bp(525),
       from: "2026-01-31",
       type: "operating",
       fairValue: 90_000_000,
@@ -50,7 +54,7 @@ describe("the lease line", () => {
       transfersOwnership: true,
       purchaseOption: 1_000_000,
       specialized: true,
-      escalation: 300,
+      escalation: bp(300),
       initialDirectCosts: 150_000,
       incentive: 600_000,
       account: "operating-lease-liability",
@@ -70,7 +74,7 @@ describe("the lease line", () => {
   it("takes its parts in any order, quarterly payments and terms in months", () => {
     const { found, leases } = findings('lease "Copier" from 2026-01-31 rate 8% term 24 months payment 600 quarterly in arrears');
     expect(found).toEqual([]);
-    expect(leases[0]).toMatchObject({ payment: 60_000, frequency: "quarterly", timing: "arrears", term: 24, rate: 800, from: "2026-01-31" });
+    expect(leases[0]).toMatchObject({ payment: 60_000, frequency: "quarterly", timing: "arrears", term: 24, rate: bp(800), from: "2026-01-31" });
     expect(findings('lease "A" payment 100 monthly term 2.5 years rate 0% from 2026-01-01').leases[0]!.term).toBe(30);
   });
 
@@ -96,7 +100,7 @@ describe("the lease line", () => {
       [`lease "Van" ${base.replace("5 years", "30 months")}`, [["unreadable-line", "With annually payments, the term must be a whole number of years", "30 months"]]],
       [`lease "Van" ${base.replace("7%", "7")}`, [["unreadable-line", 'The rate "7" needs a % sign, e.g. 8%', "7"]]],
       [`lease "Van" ${base.replace("7%", "-7%")}`, [["unreadable-line", 'The rate "-7%" is negative', "-7%"]]],
-      [`lease "Van" ${base.replace("7%", "7.125%")}`, [["unreadable-line", 'The rate "7.125%" goes beyond a hundredth of a percent; write it to two places at most, e.g. 8.25%', "7.125%"]]],
+      [`lease "Van" ${base.replace("7%", "7.12555%")}`, [["unreadable-line", 'The rate "7.12555%" goes beyond a ten-thousandth of a percent; write it to four places at most, e.g. 6.875%', "7.12555%"]]],
       [`lease "Van" ${base.replace("2026-01-01", "2026-02-30")}`, [["invalid-date", '"2026-02-30" isn\'t a real date with a year, e.g. from 2026-01-01', "2026-02-30"]]],
       [`lease "Van" ${base} type capital`, [["unreadable-line", '"capital" isn\'t a lease type. Write type finance or type operating.', "capital"]]],
       [`lease "Van" ${base} fair-value 0`, [["invalid-amount", 'The fair value "0" is zero', "0"]]],
@@ -162,7 +166,7 @@ describe("rewriting a lease line", () => {
 
   it("rewrites only the values a visual changed", () => {
     expect(rewrite({ payment: 51_000 })).toBe(text.replace("payment 500", "payment 510"));
-    expect(rewrite({ rate: 625 })).toBe(text.replace("rate 6%", "rate 6.25%"));
+    expect(rewrite({ rate: bp(625) })).toBe(text.replace("rate 6%", "rate 6.25%"));
     expect(rewrite({ term: 48 })).toBe(text.replace("term 36 months", "term 48 months"));
     expect(rewrite({ type: "finance" })).toBe(text.replace("type operating", "type finance"));
   });
@@ -172,7 +176,7 @@ describe("rewriting a lease line", () => {
     const w = leasesOf(read(t).book)[0]!;
     expect(rewrite({ type: "operating" }, t, w)).toBe(`${VAN} type operating\n`);
     expect(rewrite({ term: 72 }, t, w)).toBe(t.replace("term 5 years", "term 6 years"));
-    expect(rewrite({ rate: 650, payment: 120_000 }, t, w)).toBe(t.replace("rate 7%", "rate 6.5%").replace("1,100", "1,200"));
+    expect(rewrite({ rate: bp(650), payment: 120_000 }, t, w)).toBe(t.replace("rate 7%", "rate 6.5%").replace("1,100", "1,200"));
   });
 
   it("writes the whole line afresh when anything else changed", () => {
@@ -182,7 +186,7 @@ describe("rewriting a lease line", () => {
   });
 
   it("carries a visual's change into the text through bookChanges", () => {
-    const next = withLease(r.book, { ...was, rate: 650 });
+    const next = withLease(r.book, { ...was, rate: bp(650) });
     expect(applyChanges(text, bookChanges(text, r.book, next, r.resolved))).toBe(text.replace("rate 6%", "rate 6.5%"));
   });
 });
@@ -881,7 +885,7 @@ open Common Stock 10,000
 
 describe("settings", () => {
   it("are read with their defaults", () => {
-    expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, commencementPayment: "investing", graceDays: 7, rateStep: 25, grain: "year" });
-    expect(leaseSettings(resolveSettings({ lease: { rateStep: "1%", graceDays: 3 } } as never).settings)).toMatchObject({ rateStep: 100, graceDays: 3 });
+    expect(leaseSettings()).toEqual({ timing: "advance", majorPart: 7_500, substantiallyAll: 9_000, shortTerm: false, commencementPayment: "investing", graceDays: 7, rateStep: bp(25), grain: "year" });
+    expect(leaseSettings(resolveSettings({ lease: { rateStep: "1%", graceDays: 3 } } as never).settings)).toMatchObject({ rateStep: bp(100), graceDays: 3 });
   });
 });

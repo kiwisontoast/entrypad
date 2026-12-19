@@ -7,6 +7,10 @@ import { bondLineChanges, bondsOf, bondValueSpans, formatBond, withBond } from "
 import type { Bond } from "./read.js";
 import { couponPayment, priceFromYield, solveRate } from "./rate.js";
 import { bondAt, bondSchedule, periodFraction, spread } from "./schedule.js";
+import { toRate } from "../rates.js";
+
+/** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */
+const bp = (n: number) => toRate(n * 100);
 
 const read = (text: string) => parse(text);
 const SERIES_A = 'bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01';
@@ -31,7 +35,7 @@ describe("the bond line", () => {
       id: "term-bonds",
       name: "Term bonds",
       face: 20_000_000,
-      coupon: 600,
+      coupon: bp(600),
       price: 19_400_000,
       costs: 300_000,
       term: 120,
@@ -55,8 +59,8 @@ describe("the bond line", () => {
       id: "series-a-notes",
       name: "Series A notes",
       face: 10_000_000,
-      coupon: 800,
-      yield: 1000,
+      coupon: bp(800),
+      yield: bp(1000),
       term: 60,
       payments: "semiannually",
       from: "2026-01-01",
@@ -65,7 +69,7 @@ describe("the bond line", () => {
   });
 
   it("reads a term in months, annual coupons, a zero coupon and a sale date between interest dates", () => {
-    expect(one('bond "Notes" face 10,000 coupon 0% yield 6% term 36 months payments annually from 2026-01-31').bond).toMatchObject({ term: 36, coupon: 0, payments: "annually" });
+    expect(one('bond "Notes" face 10,000 coupon 0% yield 6% term 36 months payments annually from 2026-01-31').bond).toMatchObject({ term: 36, coupon: bp(0), payments: "annually" });
     expect(one('bond "Mortgage bonds" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 issued 2026-04-01').bond).toMatchObject({ issued: "2026-04-01" });
     // A yield equal to the coupon rate prices the bonds at par, so they can be sold between interest dates.
     expect(one('bond "Mortgage bonds" face 50,000 coupon 6% yield 6% term 10 years payments semiannually from 2026-01-01 issued 2026-04-01').diagnostics).toEqual([]);
@@ -85,7 +89,7 @@ describe("the bond line", () => {
     ['bond "Notes" face -100 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01', "invalid-amount", 'The face amount "-100" is negative'],
     ['bond "Notes" face 100,000 coupon 8 yield 10% term 5 years payments semiannually from 2026-01-01', "invalid-amount", 'The coupon "8" needs a % sign', "8"],
     ['bond "Notes" face 100,000 coupon -1% yield 10% term 5 years payments semiannually from 2026-01-01', "invalid-amount", 'The coupon "-1%" is negative'],
-    ['bond "Notes" face 100,000 coupon 8% yield 8.125% term 5 years payments semiannually from 2026-01-01', "invalid-amount", "goes beyond a hundredth of a percent"],
+    ['bond "Notes" face 100,000 coupon 8% yield 8.12555% term 5 years payments semiannually from 2026-01-01', "invalid-amount", "goes beyond a ten-thousandth of a percent"],
     ['bond "Notes" face 100,000 coupon 8% yield 10% price 92,000 term 5 years payments semiannually from 2026-01-01', "unreadable-line", "gives both a yield and a price", "92,000"],
     ['bond "Notes" face 100,000 coupon 8% term 5 years payments semiannually from 2026-01-01', "unreadable-line", "has no yield or price"],
     ['bond "Notes" face 100,000 coupon 8% price 0 term 5 years payments semiannually from 2026-01-01', "invalid-amount", 'The price "0" is zero'],
@@ -158,9 +162,9 @@ describe("a bond too large to show", () => {
 
   it("has no schedule, rather than throwing, when a visual's change makes it too large", () => {
     const bond = one(SERIES_A).bond!;
-    expect(() => bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 3000, yield: 0 })).not.toThrow();
-    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 3000, yield: 0 })).toBeUndefined();
-    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: 2000, yield: 2000, term: 600 })).toBeUndefined();
+    expect(() => bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: bp(3000), yield: bp(0) })).not.toThrow();
+    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: bp(3000), yield: bp(0) })).toBeUndefined();
+    expect(bondSchedule({ ...bond, face: 8_000_000_000_000_000, coupon: bp(2000), yield: bp(2000), term: 600 })).toBeUndefined();
   });
 });
 
@@ -171,10 +175,10 @@ describe("writing a bond line back", () => {
   const rewrite = (next: Partial<Bond>) => applyChanges(text, bondLineChanges(text, was(), { ...was(), ...next }, read(text).book.chart));
 
   it("rewrites only the values that changed, keeping a term in months", () => {
-    expect(rewrite({ yield: 1025 })).toBe(text.replace("yield 10%", "yield 10.25%"));
-    expect(rewrite({ coupon: 750, face: 12_000_000 })).toBe(text.replace("coupon 8%", "coupon 7.5%").replace("face 100,000", "face 120,000"));
+    expect(rewrite({ yield: bp(1025) })).toBe(text.replace("yield 10%", "yield 10.25%"));
+    expect(rewrite({ coupon: bp(750), face: 12_000_000 })).toBe(text.replace("coupon 8%", "coupon 7.5%").replace("face 100,000", "face 120,000"));
     expect(rewrite({ term: 72 })).toBe(text.replace("term 60 months", "term 72 months"));
-    expect(bondLineChanges(text, was(), { ...was(), yield: 1025 }, []).length).toBe(1);
+    expect(bondLineChanges(text, was(), { ...was(), yield: bp(1025) }, []).length).toBe(1);
   });
 
   it("moves, adds and removes retirements in place", () => {
@@ -214,7 +218,7 @@ describe("writing a bond line back", () => {
 
   it("carries a visual's change into the text through bookChanges", () => {
     const r = read(text);
-    const after: Book = withBond(r.book, { ...bondsOf(r.book)[0]!, coupon: 825 });
+    const after: Book = withBond(r.book, { ...bondsOf(r.book)[0]!, coupon: bp(825) });
     expect(applyChanges(text, bookChanges(text, r.book, after))).toBe(text.replace("coupon 8%", "coupon 8.25%"));
   });
 
@@ -231,14 +235,14 @@ describe("the schedule", () => {
 
   it("prices from the yield by discounting each payment, and agrees with the closed form", () => {
     // 4,000 × (1 - 1.05^-10) / 0.05 + 100,000 × 1.05^-10 = 92,278.27.
-    expect(priceFromYield(400_000, 10_000_000, 10, 1000, 2)).toBe(9_227_827);
-    expect(priceFromYield(400_000, 10_000_000, 10, 800, 2)).toBe(10_000_000);
-    expect(priceFromYield(0, 1_000_000, 3, 0, 1)).toBe(1_000_000);
+    expect(priceFromYield(400_000, 10_000_000, 10, bp(1000), 2)).toBe(9_227_827);
+    expect(priceFromYield(400_000, 10_000_000, 10, bp(800), 2)).toBe(10_000_000);
+    expect(priceFromYield(0, 1_000_000, 3, bp(0), 1)).toBe(1_000_000);
   });
 
   it("works out the coupon per period on the face, rounded once", () => {
-    expect(couponPayment(10_000_000, 800, 2)).toBe(400_000);
-    expect(couponPayment(333_333, 725, 2)).toBe(12_083);
+    expect(couponPayment(10_000_000, bp(800), 2)).toBe(400_000);
+    expect(couponPayment(333_333, bp(725), 2)).toBe(12_083);
   });
 
   it("solves the effective rate exactly at par, and refuses rates outside 0% to 100% a period", () => {
@@ -249,14 +253,14 @@ describe("the schedule", () => {
   });
 
   it("keeps a bond issued at par at face, with interest equal to the coupon", () => {
-    const s = bondSchedule(bond({ yield: 800 }))!;
+    const s = bondSchedule(bond({ yield: bp(800) }))!;
     expect(s.rows.every((r) => r.opening === 10_000_000 && r.interest === 400_000 && r.amortization === 0)).toBe(true);
   });
 
   it("absorbs rounding in the final period, within what half a cent a period can grow to", () => {
     for (const y of [1, 250, 499, 725, 1000, 1337, 1999]) {
       for (const [term, payments] of [[24, "semiannually"], [120, "semiannually"], [600, "semiannually"], [30 * 12, "annually"]] as const) {
-        const b = bond({ yield: y, term, payments, face: 12_345_678 });
+        const b = bond({ yield: bp(y), term, payments, face: 12_345_678 });
         const s = bondSchedule(b)!;
         const last = s.rows[s.rows.length - 1]!;
         expect(last.closing).toBe(b.face);

@@ -37,14 +37,16 @@ import {
   mul,
   neg,
   rate,
+  RATE_SCALE,
   ROOT_PLACES,
   roundIfSafe,
   sign,
   sub,
   sum,
+  toRate,
   ZERO,
 } from "@entrypad/core/exact";
-import type { Fraction } from "@entrypad/core/exact";
+import type { Fraction, Rate } from "@entrypad/core/exact";
 import { yearValue } from "./read.js";
 import type { DcfInputs } from "./read.js";
 import { dcfSettings } from "./settings.js";
@@ -53,8 +55,8 @@ export type TerminalMethod = "perpetuity" | "multiple";
 
 /** Changes to try without touching the text: a drag in progress, a grid cell, the method switch. */
 export interface DcfOverrides {
-  wacc?: number;
-  terminalGrowth?: number;
+  wacc?: Rate;
+  terminalGrowth?: Rate;
   multiple?: number;
   method?: TerminalMethod;
   midYear?: boolean;
@@ -63,8 +65,8 @@ export interface DcfOverrides {
 /** One projected year, exactly. */
 export interface ExactYear {
   year: number;
-  growth: number;
-  margin: number;
+  growth: Rate;
+  margin: Rate;
   revenue: Fraction;
   ebit: Fraction;
   da: Fraction;
@@ -86,8 +88,8 @@ export interface ExactYear {
 /** How operating losses are taxed (`dcf.losses`, `dcf.lossLimit`). */
 export interface LossRule {
   losses: "carryforward" | "benefit";
-  /** Basis points of a year's operating income that a loss carried forward can offset. */
-  limit: number;
+  /** The share of a year's operating income that a loss carried forward can offset. */
+  limit: Rate;
 }
 
 /** The base year: the last actual year before the projections. */
@@ -125,8 +127,8 @@ export interface Projection {
 export interface DcfYear {
   year: number;
   /** Basis points. */
-  growth: number;
-  margin: number;
+  growth: Rate;
+  margin: Rate;
   revenue: number;
   ebit: number;
   ebitda: number;
@@ -148,8 +150,8 @@ export interface DcfYear {
 
 export interface DcfTerminal {
   method: TerminalMethod;
-  /** Basis points, for the perpetuity method. */
-  growth?: number;
+  /** For the perpetuity method. */
+  growth?: Rate;
   /** Hundredths of a times, for the exit multiple method. */
   multiple?: number;
   /**
@@ -171,7 +173,7 @@ export interface DcfTerminal {
 }
 
 export interface DcfValuation {
-  wacc: number;
+  wacc: Rate;
   midYear: boolean;
   years: DcfYear[];
   terminal: DcfTerminal;
@@ -181,8 +183,8 @@ export interface DcfValuation {
   netDebt: number;
   equityValue?: number;
   perShare?: number;
-  /** The present value of the terminal value as a share of enterprise value, in basis points. */
-  terminalShare?: number;
+  /** The present value of the terminal value as a share of enterprise value, to a hundredth of a percent. */
+  terminalShare?: Rate;
   /** Set when a figure is too large to show; see `DcfTooLarge`. */
   tooLarge?: DcfTooLarge;
 }
@@ -221,7 +223,7 @@ export const LOSS_LIMIT_FROM = 2021;
  * before 2021, and from 2021 the limit's share, rounded down to the cent.
  * With the benefit rule a loss is taxed at the rate, a negative tax.
  */
-export function taxOn(ebit: Fraction, carried: Fraction, taxRate: number, rule: LossRule, year: number): { tax: Fraction; used: Fraction; added: Fraction; left: Fraction } {
+export function taxOn(ebit: Fraction, carried: Fraction, taxRate: Rate, rule: LossRule, year: number): { tax: Fraction; used: Fraction; added: Fraction; left: Fraction } {
   if (rule.losses === "benefit") return { tax: mul(ebit, rate(taxRate)), used: ZERO, added: ZERO, left: carried };
   if (sign(ebit) <= 0) return { tax: ZERO, used: ZERO, added: neg(ebit), left: sub(carried, ebit) };
   // Income is positive here, so dividing whole cents down is rounding down.
@@ -312,12 +314,12 @@ export function project(inputs: DcfInputs, book?: Book, settings: EntrypadSettin
 
 /** The exact valuation behind the figures. */
 interface ExactValue {
-  wacc: number;
+  wacc: Rate;
   midYear: boolean;
   method: TerminalMethod;
   factors: Fraction[];
   pvs: Fraction[];
-  terminal: { growth?: number; multiple?: number; nextFcf?: Fraction; lossUsed?: Fraction; retaxed?: boolean; ebitda?: Fraction; value?: Fraction; factor: Fraction; pv?: Fraction };
+  terminal: { growth?: Rate; multiple?: number; nextFcf?: Fraction; lossUsed?: Fraction; retaxed?: boolean; ebitda?: Fraction; value?: Fraction; factor: Fraction; pv?: Fraction };
   ev?: Fraction;
 }
 
@@ -326,7 +328,7 @@ interface ExactValue {
  * for mid-year discounting (see `settledAtRoot`); without it, cash flows are
  * discounted from the end of each year.
  */
-function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growth: number | undefined, multiple: number | undefined, root: Fraction | undefined): ExactValue {
+function valueExactly(p: Projection, wacc: Rate, method: TerminalMethod, growth: Rate | undefined, multiple: number | undefined, root: Fraction | undefined): ExactValue {
   const n = p.years.length;
   // Mid-year: 1 / (1 + r)^(t - 0.5) is (1 + r)^0.5 / (1 + r)^t.
   const factor = (t: number) => (root ? mul(root, discountFactor(wacc, t)) : discountFactor(wacc, t));
@@ -335,11 +337,11 @@ function valueExactly(p: Projection, wacc: number, method: TerminalMethod, growt
   const last = p.years[n - 1]!;
   const out: ExactValue = { wacc, midYear: root !== undefined, method, factors, pvs, terminal: { factor: discountFactor(wacc, n) } };
   if (method === "perpetuity") {
-    const g = growth ?? 0;
+    const g = growth ?? toRate(0);
     // A perpetuity follows the cash flows it continues, so it is discounted mid-year too.
     out.terminal = { growth: g, factor: factor(n) };
     // The reader refuses growth of -100% or less, but a drag or a grid column can reach it: no value then.
-    if (g > -10_000) {
+    if (g > -RATE_SCALE) {
       // The year after the last: the final year's cash flow before tax grown
       // once more, then taxed, using whatever loss is still carried forward.
       const grow = growthFactor(g, 1);
@@ -466,7 +468,9 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   // Value per share is the equity value shown over the shares, rounded once
   // more, so the two never disagree, even in sign.
   const perShare = shares ? roundIfSafe(fraction(equityValue, shares)) : undefined;
-  const terminalShare = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
+  // To a hundredth of a percent, as a share is shown.
+  const shareBp = sign(v.ev) > 0 ? roundIfSafe(mul(div(t.pv, v.ev), fraction(10_000))) : undefined;
+  const terminalShare = shareBp === undefined ? undefined : toRate(shareBp * 100);
   Object.assign(terminal, figures, { pv: bridge.parts[1]! });
   return withPresentValues(bridge.parts[0]!, {
     enterpriseValue: bridge.total,
@@ -518,7 +522,7 @@ const withoutFactors = (key: string, value: unknown) => (key === "factor" ? unde
  * discounting (no root) or at a rate whose root is exact, one valuation is
  * enough.
  */
-export function settledAtRoot<T>(wacc: number, midYear: boolean, value: (root: Fraction | undefined) => T, same: (a: T, b: T) => boolean): T {
+export function settledAtRoot<T>(wacc: Rate, midYear: boolean, value: (root: Fraction | undefined) => T, same: (a: T, b: T) => boolean): T {
   if (!midYear) return value(undefined);
   let result = value(halfGrowthBounds(wacc).low);
   // The root is irrational, so the bounds always agree in the end; the limit
@@ -532,9 +536,9 @@ export function settledAtRoot<T>(wacc: number, midYear: boolean, value: (root: F
 }
 
 export interface DcfGrid {
-  /** The WACC of each row, in basis points. */
-  waccs: number[];
-  /** What the columns vary: terminal growth (basis points) or the exit multiple (hundredths). */
+  /** The WACC of each row. */
+  waccs: Rate[];
+  /** What the columns vary: terminal growth (a `Rate`) or the exit multiple (hundredths of a times). */
   axis: "growth" | "multiple";
   columns: number[];
   /** Value per share when the model gives shares, otherwise equity value, in cents; undefined where no value exists or it is too large to show. */
@@ -559,15 +563,15 @@ export function dcfGrid(projection: Projection, settings: EntrypadSettings = def
   const axis = method === "perpetuity" ? "growth" : "multiple";
   const middle = axis === "growth" ? (overrides.terminalGrowth ?? inputs.terminalGrowth ?? 0) : (overrides.multiple ?? inputs.multiple ?? 0);
   const step = axis === "growth" ? s.growthStep : s.multipleStep;
-  const waccs = Array.from({ length: s.gridSize }, (_, k) => wacc + (k - centre) * s.waccStep);
+  const waccs = Array.from({ length: s.gridSize }, (_, k) => toRate(wacc + (k - centre) * s.waccStep));
   const columns = Array.from({ length: s.gridSize }, (_, k) => middle + (k - centre) * step);
   const measure = inputs.shares ? "per-share" : "equity";
   const cells = waccs.map((w) =>
     columns.map((c) => {
       // No value at a rate of -100% or below, and none for a multiple of zero or less: the cell stays empty.
-      if (w <= -10_000 || (axis === "multiple" && c <= 0)) return undefined;
+      if (w <= -RATE_SCALE || (axis === "multiple" && c <= 0)) return undefined;
       const cell = (root: Fraction | undefined) => {
-        const v = valueExactly(projection, w, method, axis === "growth" ? c : undefined, axis === "multiple" ? c : undefined, root);
+        const v = valueExactly(projection, w, method, axis === "growth" ? toRate(c) : undefined, axis === "multiple" ? c : undefined, root);
         if (!v.ev) return undefined;
         // As the value bridge works it out: enterprise value rounded once,
         // less net debt, then per share from that. A value too large to show

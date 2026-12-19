@@ -29,7 +29,7 @@
  *     30/360 days:            =DAYS360(start, end, FALSE)
  */
 import { actualDays, days360, periodDate } from "../dates.js";
-import { cents, fraction, mul, roundHalfUp, sub } from "../rates.js";
+import { cents, fraction, mul, roundHalfUp, sub, toRate } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { Bond } from "./read.js";
 import { couponPayment, priceFromYield, RATE_SCALE, solveRate } from "./rate.js";
@@ -175,7 +175,7 @@ export function periodFraction(start: string, end: string, date: string, perYear
 export function bondPrice(bond: Bond): number {
   if (bond.price !== undefined) return bond.price;
   const perYear = perYearOf(bond);
-  return priceFromYield(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), bond.yield ?? 0, perYear);
+  return priceFromYield(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), bond.yield ?? toRate(0), perYear);
 }
 
 export type BondRate = { ok: true; rate: Fraction; solved?: bigint } | { ok: false; problem: "negative" | "too-high" | "too-large" };
@@ -189,7 +189,8 @@ export type BondRate = { ok: true; rate: Fraction; solved?: bigint } | { ok: fal
 export function bondRate(bond: Bond, carrying?: number): BondRate {
   try {
     const perYear = perYearOf(bond);
-    if (bond.yield !== undefined && !bond.costs) return { ok: true, rate: fraction(bond.yield, 10_000 * perYear) };
+    // The yield is in millionths a year.
+    if (bond.yield !== undefined && !bond.costs) return { ok: true, rate: fraction(bond.yield, 1_000_000 * perYear) };
     const solved = solveRate(couponPayment(bond.face, bond.coupon, perYear), bond.face, periodsOf(bond), carrying ?? bondPrice(bond) - (bond.costs ?? 0));
     if (!solved.ok) return solved;
     return { ok: true, rate: fraction(solved.m, RATE_SCALE), solved: solved.m };
@@ -204,7 +205,7 @@ export function accruedAtIssue(bond: Bond, dayCount: DayCount): number {
   if (!bond.issued) return 0;
   const perYear = perYearOf(bond);
   const f = periodFraction(bond.from, couponDate(bond, 1), bond.issued, perYear, dayCount);
-  return roundHalfUp(mul(fraction(BigInt(bond.face) * BigInt(bond.coupon), 10_000n * BigInt(perYear)), f));
+  return roundHalfUp(mul(fraction(BigInt(bond.face) * BigInt(bond.coupon), 1_000_000n * BigInt(perYear)), f));
 }
 
 /**

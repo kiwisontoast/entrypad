@@ -31,7 +31,8 @@ import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@e
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { periodDate } from "../dates.js";
-import { formatPercent } from "../rates.js";
+import { formatPercent, toRate } from "../rates.js";
+import type { Rate } from "../rates.js";
 import { describeTest, formatShare } from "../lease/classify.js";
 import type { LeaseClassification } from "../lease/classify.js";
 import { formatMonths, leasesOf, MAX_TERM, withLease } from "../lease/read.js";
@@ -83,8 +84,8 @@ const HANDLE_NAMES: Record<Handle, string> = { payment: "First payment", rate: "
 
 const MAX_W = 760;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** The highest rate the handle reaches, in basis points. */
-const MAX_RATE = 3000;
+/** The highest rate the handle reaches, in millionths: 30%. */
+const MAX_RATE = 300_000;
 /** Pixels of drag per rate step. */
 const RATE_PIXELS = 8;
 /** Payments drawn one by one up to this many; beyond it, one bar per lease year. */
@@ -129,11 +130,11 @@ const readable = (lease: Lease) => fitsLease(lease) && commencementFigures(lease
 /**
  * The lease with one handle moved by a number of steps (the arrow keys),
  * within its limits: the payment in `amountStep`s, the rate to the next
- * multiple of `rateStep` in basis points, and the term in whole payment
+ * multiple of `rateStep`, and the term in whole payment
  * periods, never past the asset's life. A change that would make the
  * right-of-use asset negative is refused.
  */
-export function nudgeLease(lease: Lease, handle: Handle, steps: number, rateStep = 25): Lease {
+export function nudgeLease(lease: Lease, handle: Handle, steps: number, rateStep: Rate = toRate(2_500)): Lease {
   let next: Lease;
   if (handle === "term") {
     const per = MONTHS_PER_PERIOD[lease.frequency];
@@ -142,7 +143,7 @@ export function nudgeLease(lease: Lease, handle: Handle, steps: number, rateStep
   } else if (handle === "rate") {
     const target = lease.rate + steps * rateStep;
     const snapped = steps > 0 ? Math.floor(target / rateStep) * rateStep : Math.ceil(target / rateStep) * rateStep;
-    next = { ...lease, rate: Math.max(0, Math.min(MAX_RATE, snapped)) };
+    next = { ...lease, rate: toRate(Math.max(0, Math.min(MAX_RATE, snapped))) };
   } else {
     const step = amountStep(lease.payment, 2);
     next = { ...lease, payment: Math.max(step, lease.payment + steps * step) };
@@ -421,7 +422,7 @@ function testCells(c: LeaseClassification): Cell[] {
  * or down; the rate one `lease.rateStep` for every few pixels; the term one
  * payment period at a time along the chart's fixed scale.
  */
-function dragHandle(d: DragSpecBuilder<LState>, state: LState, lease: Lease, handle: Handle, g: Geometry, rateStep: number): DragSpec<LState> {
+function dragHandle(d: DragSpecBuilder<LState>, state: LState, lease: Lease, handle: Handle, g: Geometry, rateStep: Rate): DragSpec<LState> {
   const { axis } = state;
   const perPeriod = (g.plotRight - g.plotLeft) / axis.periods;
   return d.custom((ctx) => {
@@ -744,7 +745,7 @@ function makeDraggable(
             {money(lease.payment)}
           </text>
         </g>
-        <g id="lease-handle-rate" transform={translate(g.plotRight - 52, g.plotTop - 14)} dragologyZIndex={z("lease-handle-rate")} {...handleAttrs("rate", lease.rate / 100, 0, MAX_RATE / 100, formatPercent(lease.rate))}>
+        <g id="lease-handle-rate" transform={translate(g.plotRight - 52, g.plotTop - 14)} dragologyZIndex={z("lease-handle-rate")} {...handleAttrs("rate", lease.rate / 10_000, 0, MAX_RATE / 10_000, formatPercent(lease.rate))}>
           <title>{`Discount rate, ${formatPercent(lease.rate)} a year${hint("rate", "up or down")}`}</title>
           {hitArea(-52, -hs / 2, 104, hs)}
           <rect transform={translate(-52, -11)} width={104} height={22} rx={11} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />

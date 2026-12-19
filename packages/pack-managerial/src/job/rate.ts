@@ -14,7 +14,7 @@
  */
 import { formatAmount, matchAccount, parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, SourceRange, Token } from "@entrypad/core";
-import { div, fraction, formatPercent, parsePercent, ZERO } from "../exact.js";
+import { div, fraction, formatBp, parseBp, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { formatPercentOf, formatUnitAmount, parseQuantity, parseUnitAmount } from "../quantity.js";
 
@@ -114,7 +114,7 @@ export const overheadRateReader: BlockReader = {
       }
     } else if (rest.length === 3 && isWord(b, "of") && isWord(c, "labor-cost") && !a!.quoted) {
       // 150% of labor-cost
-      const r = parsePercent(a!.text);
+      const r = parseBp(a!.text);
       if (!r.ok) fail(at(header, a!), `The rate "${a!.text}" ${r.problem}`, "invalid-amount");
       else if (r.bp < 0) fail(at(header, a!), `The rate "${a!.text}" can't be negative`, "invalid-amount");
       else {
@@ -225,7 +225,7 @@ export function formatHourlyRate(cents: Fraction): string {
 /** The value written for the rate's token in the text: the rate, the percentage, or the estimated overhead. */
 export function rateValueText(inputs: OverheadRateInputs): string {
   const w = inputs.written;
-  if (w.form === "percent") return formatPercent(w.bp);
+  if (w.form === "percent") return formatBp(w.bp);
   if (w.form === "estimated") return formatAmount(w.overhead);
   return formatHourlyRate(inputs.rate);
 }

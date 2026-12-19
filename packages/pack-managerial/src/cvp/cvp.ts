@@ -10,7 +10,7 @@
  * with the sales basis their shares s_i weight each product's contribution
  * margin ratio.
  */
-import { add, compare, div, fraction, mul, neg, ONE, rate, roundHalfUp, sub, sum, ZERO } from "../exact.js";
+import { add, compare, div, fraction, mul, neg, ONE, rate, roundHalfUp, sub, sum, toRate, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { footTo, roundTo } from "../footing.js";
 import { formatQuantity } from "../quantity.js";
@@ -375,7 +375,7 @@ export function cvpFigures(inputs: CvpInputs, settings?: EntrypadSettings | CvpS
     if (inputs.target) {
       const afterTax = inputs.target.afterTax;
       // T = A / (1 - t) for an after-tax target.
-      const beforeTax = afterTax ? div(toFraction(inputs.target.cents), sub(ONE, rate(inputs.tax ?? 0))) : toFraction(inputs.target.cents);
+      const beforeTax = afterTax ? div(toFraction(inputs.target.cents), sub(ONE, rate(inputs.tax ?? toRate(0)))) : toFraction(inputs.target.cents);
       out.target = part("target", () => ({ ...pointFor(mix, add(fixed, beforeTax), rounding), beforeTax, beforeTaxShown: roundTo(beforeTax, "cent"), afterTax }));
     }
   }

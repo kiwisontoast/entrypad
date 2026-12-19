@@ -11,7 +11,7 @@ registerPack(managerialPack);
 
 It can be registered beside the finance pack. Each area is a block: a keyword line, then lines below it up to the next blank line or directive. Blocks sit in the same `.entrypad` file as a book. Job cost sheets are checked against the book's Work in Process, Finished Goods and Manufacturing Overhead accounts; the other blocks post nothing to it.
 
-Every figure is worked out exactly. Quantities and amounts per unit are read as exact decimals, rates are held as whole basis points, and each figure shown is rounded once, half up.
+Every figure is worked out exactly. Quantities and amounts per unit are read as exact decimals, and each figure shown is rounded once, half up. An interest or tax rate can be written to four decimal places of a percent (`6.875%`); a share, such as a collection rate or an overhead rate on labour cost, to two (`92.5%`).
 
 The blocks have five visuals, which `show` lines ask for: `show cvp`, `show budget`, `show flexible-budget`, `show job-costs` and `show variances`. The editor reads the blocks, underlines what the checks below find in them, and draws every visual the file has something for, those the `show` lines name first; a drag in the editor is written back into the text. In a file with no entries and no opening balances, the editor draws only these; the book's own visuals return with its first entry or opening balance. The embed player draws the one its link or the file's first `show` line names. `@entrypad/markdown`, once the visuals are registered with `registerBlockVisuals(managerialVisuals)` from `@entrypad/pack-managerial/react`, and the Obsidian plugin draw the ones the `show` lines name. A drag in any of those three changes only what the reader sees.
 
@@ -41,7 +41,7 @@ The block's line gives a name in double quotes. The lines below it can come in a
 | `fixed-costs 210,000` | Total fixed costs for the period. Required. |
 | `sales 7,000 units` or `sales 840,000` | The sales level, in units or in sales dollars, for the statement, the margin of safety and operating leverage. Optional. With several products, the units are those of every product together. |
 | `target-profit 45,000` | A profit to reach, before tax. `target-profit 45,000 after-tax` is after tax and needs a `tax` line. Optional. |
-| `tax 25%` | The income tax rate, at least 0% and below 100%, used only to turn an after-tax target into a before-tax one. |
+| `tax 25%` | The income tax rate, at least 0% and below 100% and to four decimal places of a percent at most, used only to turn an after-tax target into a before-tax one. |
 | `capacity 9,000 units` | The most units the business can make and sell in the period, every product together. Optional; it also sets the chart's width. |
 
 Prices and variable costs are amounts per unit, read exactly to four decimal places (`$0.8425` is fine), with or without a dollar sign; a price must be above zero. Fixed costs, sales dollars and the target are read like any amount in an entry, and can't be negative. Units are whole.
@@ -147,9 +147,9 @@ The budget line gives a name in double quotes, the year, and `by quarter` (Q1 to
 | `purchases-paid 50% 50%` | The same for purchases of materials. |
 | `opening cash 20,000 receivables 30,000 payables 6,000 equipment 150,000` | The balance sheet at the start of the year. `loan` and `tax-payable` can be given too, and anything left out is 0. `equipment` is property and equipment, net. |
 | `minimum-cash 15,000` | The cash balance to keep at the end of every period. |
-| `borrow 12% multiple 1,000` | A line of credit at an annual rate, drawn in multiples of the amount given. Without `multiple`, it is drawn in any amount. A period's interest must be less than what it borrows, so the rate must be below 400% a year by quarter and 1200% by month. |
+| `borrow 12% multiple 1,000` | A line of credit at an annual rate, to four decimal places of a percent at most (`borrow 8.375%`), drawn in multiples of the amount given. Without `multiple`, it is drawn in any amount. A period's interest must be less than what it borrows, so the rate must be below 400% a year by quarter and 1200% by month. |
 | `capex 0 70,000 0 0`, `dividends 0 0 0 10,000`, `tax-payments 0 0 0 40,000` | Cash paid each period for equipment, for dividends and for income tax. |
-| `tax 25%` | The income tax rate on the year's income before taxes. |
+| `tax 25%` | The income tax rate on the year's income before taxes, to four decimal places of a percent at most. |
 
 Quantities and amounts per unit are read exactly and can have up to four decimal places, so a material can take 1.75 lb a unit at $0.8425 a pound. Money totals are read as amounts in entries are. A list of figures by period can stop short, in which case its last figure carries on to the end of the year: `capex 0 70,000` would spend 70,000 in each of Q2, Q3 and Q4. A list longer than the year is flagged.
 

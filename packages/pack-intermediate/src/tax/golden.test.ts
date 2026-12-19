@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deferredTaxShorthand } from "../../../../examples/deferred-tax.ts";
 import type { DeferredTaxSample } from "../../../../examples/deferred-tax.ts";
 import { intermediatePack } from "../index.js";
-import { formatPercent } from "../rates.js";
+import { formatBp } from "../rates.js";
 import { deferredTax, deferredTaxForShow, effectiveRate, formatRatio } from "./deferred.js";
 import type { DeferredTaxInputs } from "./read.js";
 
@@ -50,11 +50,11 @@ describe("the deferred tax goldens in examples/deferred-tax.entrypad", () => {
           lossUsed: dollars(y.lossUsed),
           lossCarryforward: dollars(y.lossCarryforward),
           lossAsset: dollars(y.lossAsset),
-          rate: formatPercent(y.rate),
+          rate: formatBp(y.rate),
           currentTax: dollars(y.current),
           balances: y.differenceYears.map((d) => dollars(d.balance)),
           differenceTax: y.differenceYears.map((d) => dollars(d.deferred)),
-          reversals: y.differenceYears.map((d) => d.reversals.map((v) => ({ year: v.year, amount: dollars(v.amount), rate: formatPercent(v.rate) }))),
+          reversals: y.differenceYears.map((d) => d.reversals.map((v) => ({ year: v.year, amount: dollars(v.amount), rate: formatBp(v.rate) }))),
           liability: dollars(y.liability),
           asset: dollars(y.asset),
           allowance: dollars(y.allowance),

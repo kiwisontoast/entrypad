@@ -1,11 +1,13 @@
 import { parseAmount, tokenize } from "@entrypad/core";
 import type { BlockReader, PackLine, ReadContext, SourceRange, Token } from "@entrypad/core";
-import { parsePercent } from "@entrypad/core/exact";
+import { parsePercent, RATE_SCALE, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 
 /**
- * What a `model` block says. Rates are basis points, amounts integer cents
- * and the exit multiple hundredths of a times (8.5x is 850). Lists hold one
- * value per projected year; a shorter list repeats its last value.
+ * What a `model` block says. Rates are `Rate`s (millionths of one), amounts
+ * integer cents and the exit multiple hundredths of a times (8.5x is 850).
+ * Lists hold one value per projected year; a shorter list repeats its last
+ * value.
  */
 export interface DcfInputs {
   /** The first and last projected years. */
@@ -13,17 +15,17 @@ export interface DcfInputs {
   lastYear: number;
   /** Revenue in the base year, the year before the first projected one. Absent when the base year comes from the book. */
   revenue?: number;
-  growth: number[];
+  growth: Rate[];
   /** Below zero in a year with an operating loss. */
-  margin: number[];
-  tax: number;
+  margin: Rate[];
+  tax: Rate;
   /** Shares of revenue. */
-  da: number;
-  capex: number;
+  da: Rate;
+  capex: Rate;
   /** Below zero for a business that collects from its customers before it pays its suppliers. */
-  workingCapital: number;
-  wacc: number;
-  terminalGrowth?: number;
+  workingCapital: Rate;
+  wacc: Rate;
+  terminalGrowth?: Rate;
   multiple?: number;
   /** Net debt in cents; negative for net cash. */
   netDebt: number;
@@ -132,7 +134,7 @@ export const modelReader: BlockReader = {
      * from customers before suppliers are paid) can be negative; the other
      * rates can't.
      */
-    const percent = (line: PackLine, t: Token | undefined, key: string, what: string): number | undefined => {
+    const percent = (line: PackLine, t: Token | undefined, key: string, what: string): Rate | undefined => {
       if (!t) return undefined;
       const read = parsePercent(t.text);
       if (!read.ok) {
@@ -140,33 +142,33 @@ export const modelReader: BlockReader = {
         ok = false;
         return undefined;
       }
-      if (read.bp < 0 && !SIGNED.has(what)) {
+      if (read.rate < 0 && !SIGNED.has(what)) {
         report({ code: "invalid-amount", message: `${what} can't be negative`, target: { source: at(line, t) } });
         ok = false;
         return undefined;
       }
       // Growth of -100% or less leaves nothing to grow, and tax above 100% takes more than the profit.
-      const limit = what === "growth" && read.bp <= -10_000 ? "Growth must be above -100%" : what === "A tax rate" && read.bp > 10_000 ? "A tax rate can't be above 100%" : undefined;
+      const limit = what === "growth" && read.rate <= -RATE_SCALE ? "Growth must be above -100%" : what === "A tax rate" && read.rate > RATE_SCALE ? "A tax rate can't be above 100%" : undefined;
       if (limit) {
         report({ code: "invalid-amount", message: limit, target: { source: at(line, t) } });
         ok = false;
         return undefined;
       }
       sources[key] = at(line, t);
-      return read.bp;
+      return read.rate;
     };
     /** Reads one or more rates, one per projected year. */
-    const percentList = (line: PackLine, tokens: Token[], key: "growth" | "margin", what: string): number[] | undefined => {
+    const percentList = (line: PackLine, tokens: Token[], key: "growth" | "margin", what: string): Rate[] | undefined => {
       if (!tokens.length) return undefined;
       if (tokens.length > count) {
         fail(at(line, tokens[count]!), `The model projects ${count} year${count === 1 ? "" : "s"}, so give at most ${count} rates`);
         ok = false;
         return undefined;
       }
-      const out: number[] = [];
+      const out: Rate[] = [];
       tokens.forEach((t, i) => {
-        const bp = percent(line, t, `${key}.${i}`, what);
-        if (bp !== undefined) out.push(bp);
+        const r = percent(line, t, `${key}.${i}`, what);
+        if (r !== undefined) out.push(r);
       });
       return out.length === tokens.length ? out : undefined;
     };
@@ -336,9 +338,9 @@ export const modelReader: BlockReader = {
       growth: values.growth!,
       margin: values.margin!,
       tax: values.tax!,
-      da: values.da ?? 0,
-      capex: values.capex ?? 0,
-      workingCapital: values.workingCapital ?? 0,
+      da: values.da ?? toRate(0),
+      capex: values.capex ?? toRate(0),
+      workingCapital: values.workingCapital ?? toRate(0),
       wacc: values.wacc!,
       ...(values.terminalGrowth !== undefined && { terminalGrowth: values.terminalGrowth }),
       ...(values.multiple !== undefined && { multiple: values.multiple }),
@@ -357,7 +359,7 @@ function listOf(items: string[]): string {
 }
 
 /** The rate for projected year i (from 0), repeating a short list's last value. */
-export const yearValue = (list: readonly number[], i: number) => list[Math.min(i, list.length - 1)]!;
+export const yearValue = <T extends number>(list: readonly T[], i: number): T => list[Math.min(i, list.length - 1)]!;
 
 /** For tests and tools: the reader's context type. */
 export type { ReadContext };

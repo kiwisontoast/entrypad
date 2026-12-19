@@ -7,7 +7,7 @@ The intermediate accounting pack for [Entrypad](https://entrypad.devshroff.com).
 - `deferred-tax` blocks, for income taxes under ASC 740 over a run of years: taxable income and current tax, the deferred tax on each temporary difference at the enacted rates for the years it reverses in, losses carried forward, and the valuation allowance.
 - `contract` blocks, for revenue from a contract with a customer under ASC 606: the transaction price with any variable consideration, its allocation by standalone selling price, revenue at a point in time, over time or by measured progress, and the contract asset or contract liability at any date.
 
-None of them posts anything. Each works out its schedule as a view, and a hint flags an entry in the book that differs from it. Every figure is worked out exactly: rates are held as whole basis points and present values as fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
+None of them posts anything. Each works out its schedule as a view, and a hint flags an entry in the book that differs from it. Every figure is worked out exactly: rates are written to four decimal places of a percent at most (`4.875%`) and held exactly, present values are fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
 
 ```sh
 npm install @entrypad/pack-intermediate @entrypad/core

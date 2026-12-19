@@ -4,7 +4,7 @@
  */
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../exact.js";
+import { parseBp } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { parseQuantity, parseUnitAmount } from "../quantity.js";
 
@@ -116,7 +116,7 @@ const pick = <T extends string>(value: unknown, choices: readonly T[], fallback:
 
 /** Reads the `variance.*` settings, falling back to each default. */
 export function varianceSettings(settings: EntrypadSettings): VarianceSettings {
-  const share = parsePercent(String(getSetting(settings, "variance.flagShare") ?? "10%"));
+  const share = parseBp(String(getSetting(settings, "variance.flagShare") ?? "10%"));
   const price = parseUnitAmount(String(getSetting(settings, "variance.priceStep") ?? "0.01"));
   const quantity = parseQuantity(String(getSetting(settings, "variance.quantityStep") ?? "10"));
   return {

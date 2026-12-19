@@ -27,7 +27,7 @@ import {
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
-import { applyRate, footCents, formatPercent } from "../rates.js";
+import { applyRate, bpRate, footCents, formatBp } from "../rates.js";
 import { widest } from "./fit.js";
 import { MAX_CENTS } from "@entrypad/core/exact";
 import { deferredTax, deferredTaxIfSafe, effectiveRate, formatRatio } from "../tax/deferred.js";
@@ -328,7 +328,7 @@ function gridFor(year: DeferredTaxYear, names: string[], maxColumns: number): Gr
       : [...all.slice(0, maxColumns - 1).map((y) => ({ label: String(y), years: [y] })), { label: `${all[maxColumns - 1]} on`, years: all.slice(maxColumns - 1) }];
   const rows = year.differenceYears.map((d, i) => {
     const s = Math.sign(d.balance);
-    const parts = d.reversals.map((r) => applyRate(r.amount * s, r.rate));
+    const parts = d.reversals.map((r) => applyRate(r.amount * s, bpRate(r.rate)));
     const footed = footCents(parts, d.deferred).parts;
     const cells = columns.map((c) => {
       const inside = d.reversals.map((r, k) => ({ r, cents: footed[k]! })).filter(({ r }) => c.years.includes(r.year));
@@ -549,7 +549,7 @@ function makeDraggable(
     };
     // Under each figure, the difference reversing and the rate, or the rate alone where both don't fit the column.
     const rateNote = (cell: { amount: number; rates: number[] }) => {
-      const rates = `at ${cell.rates.map(formatPercent).join(", ")}`;
+      const rates = `at ${cell.rates.map(formatBp).join(", ")}`;
       const both = `${formatCents(cell.amount, cell.amount % 100 ? 2 : 0)} ${rates}`;
       return widest([both], 10.5) <= colW - 6 ? both : rates;
     };
@@ -605,7 +605,7 @@ function makeDraggable(
 
         {heading("tax-rates-head", g.rates.top - 16, ["Tax rates: each year's rate, the base rate and rate changes", "Tax rates"])}
         <g id="tax-rates-grid">
-          {axisLines("tax-rates-y", g.rates, [axis.rateMax, axis.rateMax / 2, 0], yRate, (v) => formatPercent(Math.round(v)))}
+          {axisLines("tax-rates-y", g.rates, [axis.rateMax, axis.rateMax / 2, 0], yRate, (v) => formatBp(Math.round(v)))}
           {yearLabels("tax-rates-year", g.rates.top + g.rates.h + 16)}
         </g>
         <path id="tax-rate-path" dragologyZIndex={2} d={ratePath} stroke={theme.accent} strokeWidth={2} fill="none" strokeLinejoin="round" />
@@ -613,22 +613,22 @@ function makeDraggable(
           id="tax-handle-base"
           transform={translate(g.plotLeft + 30, yRate(baseRate.bp))}
           dragologyZIndex={z("tax-handle-base")}
-          {...slider("rate-base", "Base tax rate", baseRate.bp / 100, 0, axis.rateMax / 100, formatPercent(baseRate.bp))}
+          {...slider("rate-base", "Base tax rate", baseRate.bp / 100, 0, axis.rateMax / 100, formatBp(baseRate.bp))}
           {...(editable && { dragologyOnDrag: () => dragValue(d, state, baseRate.bp, perBp, rateStep, [0, Math.min(10_000, axis.rateMax)], true, (v) => withRate(inputs, base, { bp: v })) })}
         >
-          <title>{`Base tax rate, ${formatPercent(baseRate.bp)}, for every year without a rate change${hint("up or down", "it")}`}</title>
+          <title>{`Base tax rate, ${formatBp(baseRate.bp)}, for every year without a rate change${hint("up or down", "it")}`}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8). */}
           {hitArea(-28, -hs / 2, 56, hs)}
           <rect transform={translate(-28, -10)} width={56} height={20} rx={10} fill={theme.surface} stroke={theme.accent} strokeWidth={1.5} />
           <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.ink}>
-            {formatPercent(baseRate.bp)}
+            {formatBp(baseRate.bp)}
           </text>
         </g>
         {inputs.rates.map((r, i) => {
           if (r.from === undefined) return null;
           const id = `tax-handle-change-${i}`;
           const shown = clamp(r.from, first, inputs.lastYear);
-          const label = `${formatPercent(r.bp)} from ${r.from}${r.enacted !== undefined ? `, enacted ${r.enacted}` : ""}`;
+          const label = `${formatBp(r.bp)} from ${r.from}${r.enacted !== undefined ? `, enacted ${r.enacted}` : ""}`;
           return (
             <g
               id={id}
@@ -641,7 +641,7 @@ function makeDraggable(
               {hitArea(-24, -hs / 2, 48, hs)}
               <rect transform={translate(-24, -10)} width={48} height={20} rx={4} fill={theme.accent} />
               <text transform={translate(0, 4)} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={theme.surface}>
-                {formatPercent(r.bp)}
+                {formatBp(r.bp)}
               </text>
               <text transform={translate(0, -15)} textAnchor="middle" fontSize={10.5} fill={theme.muted}>
                 {`from ${r.from}${r.enacted !== undefined && !g.narrow ? `, enacted ${r.enacted}` : ""}`}
@@ -721,7 +721,7 @@ function makeDraggable(
           const fromBook = y.fromBook;
           const value = inputs.pretax.values[i];
           const draggable = editable && typeof value === "number";
-          const text = `${y.year}: pretax income ${money(y.pretax)}${fromBook ? " from the book" : ""}, permanent differences ${money(y.nondeductible - y.taxExempt)}, change in temporary differences ${money(-y.temporary)}, taxable income ${money(y.taxableIncome)}, current tax ${money(y.current)} at ${formatPercent(y.rate)}${y.lossUsed ? `, loss carryforward used ${money(y.lossUsed)}` : ""}${y.lossCarryforward ? `, loss carried forward ${money(y.lossCarryforward)}` : ""}`;
+          const text = `${y.year}: pretax income ${money(y.pretax)}${fromBook ? " from the book" : ""}, permanent differences ${money(y.nondeductible - y.taxExempt)}, change in temporary differences ${money(-y.temporary)}, taxable income ${money(y.taxableIncome)}, current tax ${money(y.current)} at ${formatBp(y.rate)}${y.lossUsed ? `, loss carryforward used ${money(y.lossUsed)}` : ""}${y.lossCarryforward ? `, loss carried forward ${money(y.lossCarryforward)}` : ""}`;
           return [
             <g
               id={id}
@@ -950,7 +950,7 @@ function ScreenReaderTable({ result, name }: { result: DeferredTaxResult; name: 
               <td>{spoken(y.taxableIncome)}</td>
               <td>{spoken(y.lossUsed)}</td>
               <td>{spoken(y.lossCarryforward)}</td>
-              <td>{formatPercent(y.rate)}</td>
+              <td>{formatBp(y.rate)}</td>
               <td>{spoken(y.current)}</td>
               <td>{spoken(y.liability)}</td>
               <td>{spoken(y.asset)}</td>

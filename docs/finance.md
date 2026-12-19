@@ -13,7 +13,7 @@ A model or a project is a block: a keyword line, then lines of assumptions below
 
 The keyword starts a block or a loan only when the name follows it in double quotes, so a posting such as `Project Costs 500` or `Loan Payable 500`, written as a debit at the first column, is still a posting. A keyword line that leaves out the quotes is still read as the block or loan, and flagged with how to write it, when it doesn't end in an amount and one of its other words follows in lower case (`years` for a model, `rate` for a project, any part of a loan line).
 
-Every figure is worked out exactly. Rates are written to a hundredth of a percent (`8.25%`) and held as whole basis points, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
+Every figure is worked out exactly. Rates are written to a ten-thousandth of a percent at most (`6.875%`) and held exactly, as whole millionths, discount factors are exact fractions, and each figure shown is rounded to the cent once, half up.
 
 The editor and the embed player read models, projects and loans, and the editor underlines what the checks below find in them. Each has a visual: `show dcf` draws a model, `show npv` a project and `show loan` a loan. The editor draws every one the file has something for, in the order the `show` lines name them, and writes a drag back into the text. In a file with no entries and no opening balances, the editor draws only these; the book's own visuals return with its first entry or opening balance. The embed player draws the one its link or the book's first `show` line names. `@entrypad/markdown`, once the visuals are registered with `registerBlockVisuals(financeVisuals)`, and the Obsidian plugin draw the ones the `show` lines name. A drag in any of these three changes only what the reader sees.
 
@@ -52,7 +52,7 @@ show dcf
 | `shares <n>` | Shares outstanding, for a value per share. Optional. |
 | `base-year from book "<Name>"` | Takes the base year from the book in the same file (see below). |
 
-Rates are written to a hundredth of a percent at most (`8.25%`), amounts as in a book (`1,200,000` or `1200k`), and a multiple as `8x` or `7.5x`. Each assumption is written once.
+Rates are written to four decimal places of a percent at most (`8.25%` or `6.875%`), amounts as in a book (`1,200,000` or `1200k`), and a multiple as `8x` or `7.5x`. Each assumption is written once.
 
 ### What the model works out
 
@@ -200,7 +200,7 @@ project "Second oven" rate 9%
 show npv
 ```
 
-The project line gives a name in double quotes and the discount rate, written to a hundredth of a percent at most and above -100%. Each line below it is a year written in full and that year's net cash flow. Amounts are read as in entries (commas, cents, `$`, and `k` when `parsing.thousandsSuffix` is on), except that here a negative amount means money going out: a minus sign or parentheses mark an outflow. Lining the amounts up is optional.
+The project line gives a name in double quotes and the discount rate, written to four decimal places of a percent at most and above -100%. Each line below it is a year written in full and that year's net cash flow. Amounts are read as in entries (commas, cents, `$`, and `k` when `parsing.thousandsSuffix` is on), except that here a negative amount means money going out: a minus sign or parentheses mark an outflow. Lining the amounts up is optional.
 
 The first year listed is time 0, the outlay. Every later year is discounted for the number of years after the first, so the years must be in order and each listed once. A year can be left out, and then has no cash flow:
 
@@ -257,7 +257,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years paym
 | `account Notes Payable` | The liability account the loan is carried in. An account name that contains one of the loan line's words (`account`, `interest`, `principal`, `rate`, `term`, `payments`, `from`) goes in double quotes, such as `account "Term Loan"`. |
 | `interest "Bank Loan Interest"` | Optional: the expense account the loan's interest is recorded in. Without it, Interest Expense. It must be an expense account, and like `account` it goes in double quotes when its name contains one of the loan line's words, as `interest "Interest Expense"` does. |
 | `principal 6,000` | The amount borrowed. It must be large enough that each payment comes to at least a cent. |
-| `rate 6%` | The annual interest rate, to a hundredth of a percent at most. It can be `0%`. |
+| `rate 6%` | The annual interest rate, to four decimal places of a percent at most, as a mortgage's `6.875%` is. It can be `0%`. |
 | `term 3 years` | The term, in years or months (`term 36 months`); at most 50 years. With annual payments it must be a whole number of years. |
 | `payments monthly` | `monthly` or `annually`. |
 | `from 2026-01-03` | The date the loan is taken out. |

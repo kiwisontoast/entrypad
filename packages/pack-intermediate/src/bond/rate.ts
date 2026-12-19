@@ -11,16 +11,16 @@
  * there is one such m, and the schedule uses that exact fraction.
  */
 import { fraction, roundHalfUp } from "../rates.js";
-import type { Fraction } from "../rates.js";
+import type { Fraction, Rate } from "../rates.js";
 
-/** Basis points in a whole. */
-const WHOLE = 10_000n;
+/** Millionths in a whole: a rate is a whole number of them. */
+const WHOLE = 1_000_000n;
 /** The bisection's unit: rates are m / 10^14 a period. */
 export const RATE_SCALE = 10n ** 14n;
 
 /** The coupon on a face amount for one period, in cents: face × coupon / q, rounded half up once. */
-export function couponPayment(face: number, couponBp: number, perYear: number): number {
-  return roundHalfUp(fraction(BigInt(face) * BigInt(couponBp), WHOLE * BigInt(perYear)));
+export function couponPayment(face: number, coupon: Rate, perYear: number): number {
+  return roundHalfUp(fraction(BigInt(face) * BigInt(coupon), WHOLE * BigInt(perYear)));
 }
 
 /**
@@ -42,9 +42,9 @@ export function presentValueAt(c: number, F: number, n: number, num: bigint, den
   return fraction(total, up ** BigInt(n));
 }
 
-/** The price from a yield in basis points a year: the coupons and face discounted at the yield over q, rounded once. */
-export function priceFromYield(c: number, F: number, n: number, yieldBp: number, perYear: number): number {
-  return roundHalfUp(presentValueAt(c, F, n, BigInt(yieldBp), WHOLE * BigInt(perYear)));
+/** The price from a yield a year: the coupons and face discounted at the yield over q, rounded once. */
+export function priceFromYield(c: number, F: number, n: number, yieldRate: Rate, perYear: number): number {
+  return roundHalfUp(presentValueAt(c, F, n, BigInt(yieldRate), WHOLE * BigInt(perYear)));
 }
 
 /** Whether the present value at m / 10^14 a period is at least the carrying amount, compared exactly. */

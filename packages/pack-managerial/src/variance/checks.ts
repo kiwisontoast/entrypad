@@ -6,7 +6,7 @@
  */
 import type { Model, ModelSubject, Rule, RuleFinding, SourceRange } from "@entrypad/core";
 import { formatCents } from "@entrypad/core";
-import { formatPercent, fraction, neg, roundHalfUp, sign } from "../exact.js";
+import { formatBp, fraction, neg, roundHalfUp, sign } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { formatPercentOf } from "../quantity.js";
 import type { StandardCostInputs } from "./read.js";
@@ -78,7 +78,7 @@ export const varianceRules: readonly Rule<ModelSubject>[] = [
       const s = varianceSettings(settings);
       const figures = variances(model.data, s);
       const decimals: 0 | 2 = wholeDollars(figures) ? 0 : 2;
-      const share = formatPercent(s.flagShare);
+      const share = formatBp(s.flagShare);
       const out: RuleFinding[] = [];
       for (const f of flaggable(figures, model.data)) {
         if (!exceedsShare(f.variance.cents, s.flagShare, f.standardCost)) continue;

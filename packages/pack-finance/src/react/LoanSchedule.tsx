@@ -25,7 +25,7 @@ import {
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
-import { formatPercent } from "@entrypad/core/exact";
+import { formatPercent, toRate } from "@entrypad/core/exact";
 import { loansOf, MAX_TERM, withLoan } from "../loan/loan.js";
 import type { Loan } from "../loan/loan.js";
 import { loanSchedule, loanYears } from "../loan/schedule.js";
@@ -59,10 +59,10 @@ const HANDLE_NAMES: Record<Handle, string> = { principal: "Principal", rate: "In
 
 const MAX_W = 760;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A rate handle step, in basis points: a quarter of a percent. */
-const RATE_STEP = 25;
-/** The highest rate the handles reach, in basis points. */
-const MAX_RATE = 3000;
+/** A rate handle step, in millionths: a quarter of a percent. */
+const RATE_STEP = 2_500;
+/** The highest rate the handles reach, in millionths: 30%. */
+const MAX_RATE = 300_000;
 /** Pixels of drag per rate step. */
 const RATE_PIXELS = 8;
 
@@ -96,7 +96,7 @@ export function nudgeLoan(loan: Loan, handle: Handle, steps: number): Loan {
     const unit = termUnit(loan);
     return { ...loan, term: Math.max(unit, Math.min(MAX_TERM, loan.term + steps * unit)) };
   }
-  if (handle === "rate") return { ...loan, rate: Math.max(0, Math.min(MAX_RATE, loan.rate + steps * RATE_STEP)) };
+  if (handle === "rate") return { ...loan, rate: toRate(Math.max(0, Math.min(MAX_RATE, loan.rate + steps * RATE_STEP))) };
   const step = amountStep(loan.principal, 2);
   return { ...loan, principal: Math.max(step, loan.principal + steps * step) };
 }
@@ -185,7 +185,7 @@ function dragHandle(d: DragSpecBuilder<LState>, state: LState, loan: Loan, handl
         next = { ...loan, term };
         key = term;
       } else if (handle === "rate") {
-        const rate = Math.max(0, Math.min(MAX_RATE, loan.rate + Math.round((origin.y - y) / RATE_PIXELS) * RATE_STEP));
+        const rate = toRate(Math.max(0, Math.min(MAX_RATE, loan.rate + Math.round((origin.y - y) / RATE_PIXELS) * RATE_STEP)));
         next = { ...loan, rate };
         key = rate;
       } else {
@@ -403,7 +403,7 @@ function makeDraggable(maxWidth: number, at: number | undefined, findings: reado
           id="loan-handle-rate"
           transform={translate(g.plotRight - 52, g.plotTop - 14)}
           dragologyZIndex={z("loan-handle-rate")}
-          {...handleAttrs("rate", loan.rate / 100, 0, MAX_RATE / 100)}
+          {...handleAttrs("rate", loan.rate / 10_000, 0, MAX_RATE / 10_000)}
         >
           <title>{`Interest rate, ${formatPercent(loan.rate)} a year${hint("rate", "up or down")}`}</title>
           {/* The pill is 22 high; its touch area is at least 24 (WCAG 2.5.8). */}

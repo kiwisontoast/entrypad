@@ -10,7 +10,7 @@
  * schedules it feeds, so each schedule adds up as printed and
  * the balance sheet balances to the unit.
  */
-import { add, cents, div, fraction, mul, ONE, rate, sub, sum, ZERO } from "../exact.js";
+import { add, bpRate, cents, div, fraction, mul, ONE, rate, sub, sum, ZERO } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { footGrid, footTo, roundTo } from "../footing.js";
 import type { Unit } from "../footing.js";
@@ -155,7 +155,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     if (!fgEnding) return ZERO;
     if ("units" in fgEnding) return fraction(expand(fgEnding.units, m, 0)[k]!);
     if (k === m - 1 && fg.closing !== undefined) return fraction(fg.closing);
-    const target = mul(nextSales(k), rate(fgEnding.rate));
+    const target = mul(nextSales(k), rate(bpRate(fgEnding.rate)));
     return settings.wholeUnits ? ceil(target) : target;
   });
   const openingFG = K.map((k) => (k === 0 ? fraction(fg.opening) : endingFG[k - 1]!));
@@ -184,7 +184,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     const needs = production.map((p) => mul(p, mat.perUnit));
     const end = mat.ending;
     const list = end && "quantities" in end ? expand(end.quantities, m, ZERO) : undefined;
-    const ending = K.map((k) => (!end ? ZERO : list ? list[k]! : "rate" in end && k < m - 1 ? mul(needs[k + 1]!, rate(end.rate)) : (mat.closing ?? ZERO)));
+    const ending = K.map((k) => (!end ? ZERO : list ? list[k]! : "rate" in end && k < m - 1 ? mul(needs[k + 1]!, rate(bpRate(end.rate))) : (mat.closing ?? ZERO)));
     const opening = K.map((k) => (k === 0 ? mat.opening : ending[k - 1]!));
     const needed = K.map((k) => add(needs[k]!, ending[k]!));
     const purchases = K.map((k) => sub(needed[k]!, opening[k]!));
@@ -291,7 +291,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     ? K.map(() => ZERO)
     : "perUnit" in selling
       ? units.map((u) => mul(u, selling.perUnit))
-      : revenue.map((r) => mul(cents(r), rate(selling.ofSales)));
+      : revenue.map((r) => mul(cents(r), rate(bpRate(selling.ofSales))));
   const sGrid = selling ? footGrid([sVariableExact, moneyList(selling.fixed).map(cents)], unit) : undefined;
   const sVariable = sGrid?.cells[0] ?? zeros();
   const sFixed = sGrid?.cells[1] ?? zeros();
@@ -337,7 +337,7 @@ export function masterBudget(inputs: BudgetInputs, settings: BudgetSettings, nam
     for (const j of K) {
       const row = K.map(() => 0);
       const due = K.filter((k) => k >= j && k - j < rates.length);
-      const parts = due.map((k) => mul(cents(amounts[j]!), rate(rates[k - j]!)));
+      const parts = due.map((k) => mul(cents(amounts[j]!), rate(bpRate(rates[k - j]!))));
       const whole = round(sum(parts));
       let given = 0;
       due.forEach((k, i) => {

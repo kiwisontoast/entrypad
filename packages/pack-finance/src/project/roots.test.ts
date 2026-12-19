@@ -170,8 +170,8 @@ describe("IRRs that sit on or beside the rounding points", () => {
 
   it.each(cases)("%s", (_name, coefficients, want) => {
     const flows = timed(coefficients);
-    expect(irrs(flows)).toEqual(want);
-    expect(sturm.roots(flows, IRR_LOW, IRR_HIGH)).toEqual(want);
+    expect(irrs(flows).map((r) => r / 100)).toEqual(want);
+    expect(sturm.roots(flows, IRR_LOW / 100, IRR_HIGH / 100)).toEqual(want);
   });
 });
 
@@ -192,7 +192,7 @@ describe("the search by Descartes' rule of signs", () => {
         return Math.round((random() - 0.5) * 2_000);
       });
       const flows = timed(amounts);
-      expect(allRoots(flows, IRR_LOW, IRR_HIGH), JSON.stringify(amounts)).toEqual(sturm.roots(flows, IRR_LOW, IRR_HIGH));
+      expect(allRoots(flows, IRR_LOW / 100, IRR_HIGH / 100), JSON.stringify(amounts)).toEqual(sturm.roots(flows, IRR_LOW / 100, IRR_HIGH / 100));
       checked++;
     }
     expect(checked).toBe(200);
@@ -211,7 +211,7 @@ describe("the search by Descartes' rule of signs", () => {
       }
       if (p.some((c) => !Number.isSafeInteger(Number(c)))) continue;
       const flows = timed(p);
-      expect(allRoots(flows, IRR_LOW, IRR_HIGH), p.join(" ")).toEqual(sturm.roots(flows, IRR_LOW, IRR_HIGH));
+      expect(allRoots(flows, IRR_LOW / 100, IRR_HIGH / 100), p.join(" ")).toEqual(sturm.roots(flows, IRR_LOW / 100, IRR_HIGH / 100));
     }
   }, 60_000);
 });

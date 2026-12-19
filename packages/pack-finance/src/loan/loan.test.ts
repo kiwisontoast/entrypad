@@ -3,11 +3,14 @@ import { applyChanges, balanceSheet, bookChanges, cashFlow, defaultSettings, dia
 import type { Book, Diagnostic } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
-import { fraction, roundHalfUp } from "@entrypad/core/exact";
+import { fraction, roundHalfUp, toRate } from "@entrypad/core/exact";
 import { formatLoan, loansOf, withLoan } from "./loan.js";
 import type { Loan } from "./loan.js";
 import { addDays, paymentWindows } from "./check.js";
 import { exactPayment, fitsLoan, loanPortions, loanSchedule, loanYears, paymentDate } from "./schedule.js";
+
+/** A rate in basis points, as these tests write rates: bp(600) is 6%. */
+const bp = (n: number) => toRate(n * 100);
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));
@@ -33,7 +36,7 @@ describe("the loan line", () => {
       name: "Bank loan",
       account: "notes-payable",
       principal: 600_000,
-      rate: 600,
+      rate: bp(600),
       term: 36,
       payments: "monthly",
       from: "2026-01-03",
@@ -46,7 +49,7 @@ describe("the loan line", () => {
       'loan "Van" from 2026-03-31 payments annually term 48 months rate 8.25% principal 30,000 account "Notes Payable"',
     );
     expect(found).toEqual([]);
-    expect(loans[0]).toMatchObject({ account: "notes-payable", principal: 3_000_000, rate: 825, term: 48, payments: "annually", from: "2026-03-31" });
+    expect(loans[0]).toMatchObject({ account: "notes-payable", principal: 3_000_000, rate: bp(825), term: 48, payments: "annually", from: "2026-03-31" });
     expect(findings('loan "A" account Notes Payable principal 1,000 rate 0% term 2.5 years payments monthly from 2026-01-01').loans[0]!.term).toBe(30);
   });
 
@@ -97,7 +100,7 @@ describe("the loan line", () => {
       [line({ principal: "-6,000" }), "invalid-amount", /principal "-6,000" is negative/, "-6,000"],
       [line({ principal: "0" }), "invalid-amount", /is zero/, "0"],
       [line({ rate: "6" }), "invalid-amount", /The rate "6" needs a % sign/, "6"],
-      [line({ rate: "6.125%" }), "invalid-amount", /hundredth of a percent/, "6.125%"],
+      [line({ rate: "6.12555%" }), "invalid-amount", /ten-thousandth of a percent/, "6.12555%"],
       [line({ rate: "-1%" }), "invalid-amount", /is negative/, "-1%"],
       [line({ term: "three years" }), "unreadable-line", /term as a number of years or months/, "term three years"],
       [line({ term: "51 years" }), "unreadable-line", /50 years at most/, "51 years"],
@@ -154,8 +157,8 @@ describe("the loan line", () => {
     const { loans } = findings("loan \"Big\" account Notes Payable principal 9,000,000,000,000 rate 6% term 30 years payments monthly from 2026-01-15");
     const s = loanSchedule(loans[0]!);
     for (const v of [s.payment, s.totalPayments, s.totalInterest, ...s.rows.flatMap((r) => [r.payment, r.interest, r.principal, r.opening, r.closing])]) expect(Number.isSafeInteger(v)).toBe(true);
-    expect(fitsLoan({ principal: 900_000_000_000_000, rate: 600, term: 360, payments: "monthly" })).toBe(true);
-    expect(fitsLoan({ principal: 9_000_000_000_000_000, rate: 600, term: 360, payments: "monthly" })).toBe(false);
+    expect(fitsLoan({ principal: 900_000_000_000_000, rate: bp(600), term: 360, payments: "monthly" })).toBe(true);
+    expect(fitsLoan({ principal: 9_000_000_000_000_000, rate: bp(600), term: 360, payments: "monthly" })).toBe(false);
   });
 
   it("keeps a loan whose account isn't in the chart, and flags the account", () => {
@@ -168,7 +171,7 @@ describe("the loan line", () => {
     const { book } = read(BOOK);
     const loan = loansOf(book)[0]!;
     expect(formatLoan(loan, book.chart)).toBe(LINE);
-    const quoted = { ...loan, account: "Term Loan", rate: 825, term: 30 };
+    const quoted = { ...loan, account: "Term Loan", rate: bp(825), term: 30 };
     expect(formatLoan(quoted, book.chart)).toBe(
       'loan "Bank loan" account "Term Loan" principal 6,000 rate 8.25% term 30 months payments monthly from 2026-01-03',
     );
@@ -190,7 +193,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years pay
     expect(next).toBe(nbsp.replace("term 3 years", "term 4 years"));
     const reread = read(next);
     expect(reread.diagnostics).toEqual([]);
-    expect(loansOf(reread.book)[0]).toMatchObject({ principal: 600_000, rate: 600, term: 48, payments: "monthly" });
+    expect(loansOf(reread.book)[0]).toMatchObject({ principal: 600_000, rate: bp(600), term: 48, payments: "monthly" });
   });
 
   it("rewrites only the values a visual changed", () => {
@@ -198,10 +201,10 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years pay
     const loan = loansOf(book)[0]!;
     const write = (next: Loan) => applyChanges(text, bookChanges(text, book, withLoan(book, next)));
     expect(write({ ...loan, principal: 750_000 })).toBe(text.replace("principal 6,000", "principal 7,500"));
-    expect(write({ ...loan, rate: 725 })).toBe(text.replace("rate 6%", "rate 7.25%"));
+    expect(write({ ...loan, rate: bp(725) })).toBe(text.replace("rate 6%", "rate 7.25%"));
     expect(write({ ...loan, term: 48 })).toBe(text.replace("term 3 years", "term 4 years"));
     expect(write({ ...loan, term: 40 })).toBe(text.replace("term 3 years", "term 40 months"));
-    expect(write({ ...loan, principal: 100, rate: 0 })).toBe(text.replace("principal 6,000 rate 6%", "principal 1 rate 0%"));
+    expect(write({ ...loan, principal: 100, rate: bp(0) })).toBe(text.replace("principal 6,000 rate 6%", "principal 1 rate 0%"));
   });
 
   it("keeps the interest part, and rewrites the line when the interest account changes", () => {
@@ -209,7 +212,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years pay
     const { book } = read(withInterest);
     const loan = loansOf(book)[0]!;
     const write = (next: Loan) => applyChanges(withInterest, bookChanges(withInterest, book, withLoan(book, next)));
-    expect(write({ ...loan, rate: 650 })).toBe(withInterest.replace("rate 6%", "rate 6.5%"));
+    expect(write({ ...loan, rate: bp(650) })).toBe(withInterest.replace("rate 6%", "rate 6.5%"));
     expect(write({ ...loan, interest: "Loan Interest" })).toBe(
       withInterest.replace(LINE + ' interest "Interest Expense"', LINE.replace("principal", 'interest "Loan Interest" principal')),
     );
@@ -249,7 +252,7 @@ const loan = (parts: Partial<Loan>): Loan => ({
   name: "L",
   account: "notes-payable",
   principal: 600_000,
-  rate: 600,
+  rate: bp(600),
   term: 36,
   payments: "monthly",
   from: "2026-01-03",
@@ -259,16 +262,16 @@ const loan = (parts: Partial<Loan>): Loan => ({
 describe("loan schedules", () => {
   it("works out the level payment exactly, as PMT does", () => {
     // 6,000 at 6% over 36 months: 182.5316...
-    expect(roundHalfUp(exactPayment(600_000, 600, 36, "monthly"))).toBe(18_253);
+    expect(roundHalfUp(exactPayment(600_000, bp(600), 36, "monthly"))).toBe(18_253);
     // 200,000 at 6.5% over 30 years: 1,264.136..., so 1,264.14.
-    expect(roundHalfUp(exactPayment(20_000_000, 650, 360, "monthly"))).toBe(126_414);
+    expect(roundHalfUp(exactPayment(20_000_000, bp(650), 360, "monthly"))).toBe(126_414);
     // 10,000 at 5% over 4 years, paid annually: 2,820.118...
-    expect(roundHalfUp(exactPayment(1_000_000, 500, 4, "annually"))).toBe(282_012);
-    expect(exactPayment(100, 0, 3, "monthly")).toEqual(fraction(100, 3));
+    expect(roundHalfUp(exactPayment(1_000_000, bp(500), 4, "annually"))).toBe(282_012);
+    expect(exactPayment(100, bp(0), 3, "monthly")).toEqual(fraction(100, 3));
   });
 
   it("repays the principal exactly, the final payment taking up the rounding", () => {
-    for (const l of [loan({}), loan({ rate: 825, term: 60 }), loan({ principal: 3_333_333, rate: 1999, term: 360 }), loan({ payments: "annually", term: 120, rate: 475 })]) {
+    for (const l of [loan({}), loan({ rate: bp(825), term: 60 }), loan({ principal: 3_333_333, rate: bp(1999), term: 360 }), loan({ payments: "annually", term: 120, rate: bp(475) })]) {
       const s = loanSchedule(l);
       expect(s.rows).toHaveLength(s.periods);
       expect(s.rows.reduce((t, r) => t + r.principal, 0)).toBe(l.principal);
@@ -278,17 +281,17 @@ describe("loan schedules", () => {
         expect(r.closing).toBe(r.opening - r.principal);
         if (k < s.rows.length - 1) expect(r.payment).toBe(s.payment);
         // Interest is the opening balance at the periodic rate, rounded half up.
-        expect(r.interest).toBe(roundHalfUp(fraction(BigInt(r.opening) * BigInt(l.rate), BigInt(l.payments === "monthly" ? 120_000 : 10_000))));
+        expect(r.interest).toBe(roundHalfUp(fraction(BigInt(r.opening) * BigInt(l.rate), BigInt(l.payments === "monthly" ? 12_000_000 : 1_000_000))));
       }
     }
   });
 
   it("always makes as many payments as the term, lowering the payment a cent when rounding up would repay the loan early", () => {
-    const zero = loanSchedule(loan({ principal: 100_000, rate: 0, term: 600 }));
+    const zero = loanSchedule(loan({ principal: 100_000, rate: bp(0), term: 600 }));
     expect(zero.rows).toHaveLength(600);
     expect([zero.payment, zero.rows[598]!.payment, zero.rows[599]!.payment]).toEqual([166, 166, 566]);
-    const high = loanSchedule(loan({ principal: 600_000, rate: 2400, term: 360 }));
-    expect(roundHalfUp(exactPayment(600_000, 2400, 360, "monthly"))).toBe(12_010);
+    const high = loanSchedule(loan({ principal: 600_000, rate: bp(2400), term: 360 }));
+    expect(roundHalfUp(exactPayment(600_000, bp(2400), 360, "monthly"))).toBe(12_010);
     expect(high.rows).toHaveLength(360);
     expect([high.payment, high.rows[359]!.payment]).toEqual([12_009, 51_832]);
     for (const s of [zero, high]) {
@@ -301,13 +304,13 @@ describe("loan schedules", () => {
   });
 
   it("can differ from ROUND(IPMT) by a cent even when the balances agree to the cent", () => {
-    const s = loanSchedule(loan({ principal: 600_000, rate: 650, term: 360, payments: "annually" }));
+    const s = loanSchedule(loan({ principal: 600_000, rate: bp(650), term: 360, payments: "annually" }));
     // On the exact payments the balance before payment 2 is 5,930.5353, and interest on it rounds to 385.48.
     expect([s.rows[1]!.opening, s.rows[1]!.interest]).toEqual([593_054, 38_549]);
   });
 
   it("works through the annual example in the docs", () => {
-    const s = loanSchedule(loan({ principal: 1_000_000, rate: 500, term: 48, payments: "annually", from: "2026-04-20" }));
+    const s = loanSchedule(loan({ principal: 1_000_000, rate: bp(500), term: 48, payments: "annually", from: "2026-04-20" }));
     expect(s.rows.map((r) => [r.date, r.payment, r.interest, r.principal, r.closing])).toEqual([
       ["2027-04-20", 282_012, 50_000, 232_012, 767_988],
       ["2028-04-20", 282_012, 38_399, 243_613, 524_375],
@@ -317,7 +320,7 @@ describe("loan schedules", () => {
   });
 
   it("settles the drift from ROUND(PPMT) in the final payment", () => {
-    const s = loanSchedule(loan({ principal: 30_000_000, rate: 650, term: 360 }));
+    const s = loanSchedule(loan({ principal: 30_000_000, rate: bp(650), term: 360 }));
     expect(s.payment).toBe(189_620);
     // The final payment is 4.71 more than the level payment; its principal is 4.68 more than ROUND(PPMT) gives.
     expect(s.rows[359]!.payment - s.payment).toBe(471);
@@ -325,13 +328,13 @@ describe("loan schedules", () => {
   });
 
   it("splits a zero-rate loan evenly, the last payment taking what is left", () => {
-    const s = loanSchedule(loan({ principal: 100_000, rate: 0, term: 3 }));
+    const s = loanSchedule(loan({ principal: 100_000, rate: bp(0), term: 3 }));
     expect(s.rows.map((r) => [r.payment, r.interest, r.principal])).toEqual([
       [33_333, 0, 33_333],
       [33_333, 0, 33_333],
       [33_334, 0, 33_334],
     ]);
-    expect(loanSchedule(loan({ principal: 200, rate: 0, term: 3 })).rows.map((r) => r.payment)).toEqual([67, 67, 66]);
+    expect(loanSchedule(loan({ principal: 200, rate: bp(0), term: 3 })).rows.map((r) => r.payment)).toEqual([67, 67, 66]);
   });
 
   it("pays on the same day of the month, or the month's last day when it is shorter", () => {

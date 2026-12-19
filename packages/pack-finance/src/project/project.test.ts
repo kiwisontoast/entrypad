@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { projectSamples } from "../../../../examples/projects.ts";
 import type { ProjectSample } from "../../../../examples/projects.ts";
 import { financePack } from "../index.js";
-import { discountFactor, footCents, fraction, mul, roundHalfUp, sum } from "@entrypad/core/exact";
+import { discountFactor, footCents, fraction, mul, roundHalfUp, sum, toRate } from "@entrypad/core/exact";
+import type { Rate } from "@entrypad/core/exact";
 import { projectChanges } from "./edit.js";
 import { discountedPayback, formatIrr, formatIrrs, formatYears, irrs, npv, npvExact, npvProfile, payback, paybackOf, projectFigures, signChanges, timedFlows } from "./figures.js";
 import type { TimedFlow } from "./figures.js";
@@ -24,6 +25,10 @@ const projects = (r: ParseResult) => r.models.filter((m): m is Model<ProjectInpu
 const flows = (...pairs: [number, number][]): TimedFlow[] => pairs.map(([t, amount]) => ({ t, amount }));
 /** Dollars as integer cents. */
 const $ = (d: number) => Math.round(d * 100);
+/** A rate in basis points, as these tests write rates: bp(900) is 9%. */
+const bp = (n: number) => toRate(n * 100);
+/** A rate in basis points, to compare with them. */
+const inBp = (r: Rate) => r / 100;
 const dollars = (cents: number) =>
   `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(cents) / 100).toLocaleString("en-US")}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;
 
@@ -35,7 +40,7 @@ describe("docs/finance.md, projects section", () => {
   const expectations: ((r: ParseResult) => void)[] = [
     (r) => {
       const [p] = projects(r);
-      expect(p).toMatchObject({ name: "Second oven", data: { rate: 900 } });
+      expect(p).toMatchObject({ name: "Second oven", data: { rate: bp(900) } });
       expect(r.shows.map((s) => s.visual)).toEqual(["npv"]);
       const f = projectFigures(p!.data);
       expect([dollars(f.npv!), formatIrrs(f.irrs), formatYears(f.payback!, 1), formatYears(f.discountedPayback!, 1)]).toEqual([
@@ -137,7 +142,7 @@ describe("reading a project block", () => {
     const r = read('project "Kiosk" rate 7.25%\n  2026 ($12,000.50)\n  2027 $5,000\n  2028 8k\n');
     expect(r.diagnostics).toEqual([]);
     expect(projects(r)[0]!.data.flows.map((f) => f.amount)).toEqual([-1_200_050, 500_000, 800_000]);
-    expect(projects(r)[0]!.data.rate).toBe(725);
+    expect(projects(r)[0]!.data.rate).toBe(bp(725));
   });
 
   it("keeps the exact places of every value, for squiggles and write-back", () => {
@@ -161,10 +166,12 @@ describe("reading a project block", () => {
   });
 
   it("flags a rate it can't read, or one at -100% or below", () => {
-    let text = 'project "Oven" rate 9.125%\n  2026 -100\n  2027 120\n';
+    let text = 'project "Oven" rate 9.12555%\n  2026 -100\n  2027 120\n';
     expect(at(text, read(text))).toEqual([
-      ["invalid-amount", '"9.125%" goes beyond a hundredth of a percent; write it to two places at most, e.g. 8.25%', "9.125%"],
+      ["invalid-amount", '"9.12555%" goes beyond a ten-thousandth of a percent; write it to four places at most, e.g. 6.875%', "9.12555%"],
     ]);
+    // Four places are fine.
+    expect(projects(read('project "Oven" rate 9.1255%\n  2026 -100\n  2027 120\n'))[0]!.data.rate).toBe(91_255);
     text = 'project "Oven" rate -100%\n  2026 -100\n  2027 120\n';
     expect(at(text, read(text))).toEqual([["invalid-amount", "A discount rate must be above -100%", "-100%"]]);
   });
@@ -210,10 +217,10 @@ describe("reading a project block", () => {
 describe("NPV", () => {
   it("discounts each flow by its time from the first year, and rounds once", () => {
     // 100 a year for three years at 10%: 90.909... + 82.644... + 75.131... = 248.685..., rounded once to 248.69.
-    expect(npv(flows([0, 0], [1, 10_000], [2, 10_000], [3, 10_000]), 1000)).toBe(24_869);
+    expect(npv(flows([0, 0], [1, 10_000], [2, 10_000], [3, 10_000]), bp(1000))).toBe(24_869);
     // Each present value rounded on its own would add up to 248.68, so the
     // one that lost most in rounding (82.6446 to 82.64) takes the cent.
-    expect(projectFigures({ rate: 1000, flows: [2026, 2027, 2028, 2029].map((year, i) => ({ year, amount: i ? 10_000 : 0, sources: undefined! })), sources: undefined! }).presentValues).toEqual([
+    expect(projectFigures({ rate: bp(1000), flows: [2026, 2027, 2028, 2029].map((year, i) => ({ year, amount: i ? 10_000 : 0, sources: undefined! })), sources: undefined! }).presentValues).toEqual([
       0, 9_091, 8_265, 7_513,
     ]);
   });
@@ -223,14 +230,14 @@ describe("NPV", () => {
     const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
     for (let i = 0; i < 12; i++) {
       const years = 2 + Math.floor(random() * 99);
-      const bp = Math.floor(random() * 30_000);
+      const r = bp(Math.floor(random() * 30_000));
       // Now and then a year is left out.
       let t = -1;
       const f = Array.from({ length: years }, (): TimedFlow => ({ t: (t += t >= 0 && random() < 0.1 ? 2 : 1), amount: Math.round((random() - 0.4) * 1e7) }));
-      const each = f.map((x) => mul(fraction(x.amount), discountFactor(bp, x.t)));
-      expect(npvExact(f, bp)).toEqual(sum(each));
-      expect(npv(f, bp)).toBe(roundHalfUp(sum(each)));
-      const inputs = { rate: bp, flows: f.map((x) => ({ year: 2026 + x.t, amount: x.amount, sources: undefined! })), sources: undefined! };
+      const each = f.map((x) => mul(fraction(x.amount), discountFactor(r, x.t)));
+      expect(npvExact(f, r)).toEqual(sum(each));
+      expect(npv(f, r)).toBe(roundHalfUp(sum(each)));
+      const inputs = { rate: r, flows: f.map((x) => ({ year: 2026 + x.t, amount: x.amount, sources: undefined! })), sources: undefined! };
       expect(projectFigures(inputs).presentValues).toEqual(footCents(each).parts);
     }
   }, 60_000);
@@ -238,69 +245,69 @@ describe("NPV", () => {
   it("is undefined, not a failure, when too large to show, and runs off the profile on its own side", () => {
     // 30 years of income discounted at -90%: each later year is worth ten times the one before.
     const long = flows([0, -5_000_000], ...Array.from({ length: 29 }, (_, i): [number, number] => [i + 1, 400_000]));
-    expect(npv(long, -9_000)).toBeUndefined();
-    expect(npv(long, -1_000)).toBe(75_923_370);
-    expect(npvProfile(long, [-9_000, -1_000])).toEqual([
-      { rate: -9_000, npv: Infinity },
-      { rate: -1_000, npv: 75_923_370 },
+    expect(npv(long, bp(-9_000))).toBeUndefined();
+    expect(npv(long, bp(-1_000))).toBe(75_923_370);
+    expect(npvProfile(long, [bp(-9_000), bp(-1_000)])).toEqual([
+      { rate: bp(-9_000), npv: Infinity },
+      { rate: bp(-1_000), npv: 75_923_370 },
     ]);
-    expect(npvProfile(flows([0, 5_000_000], ...Array.from({ length: 29 }, (_, i): [number, number] => [i + 1, -400_000])), [-9_000])[0]!.npv).toBe(-Infinity);
+    expect(npvProfile(flows([0, 5_000_000], ...Array.from({ length: 29 }, (_, i): [number, number] => [i + 1, -400_000])), [bp(-9_000)])[0]!.npv).toBe(-Infinity);
   });
 
   it("is the plain sum at 0%", () => {
-    expect(npv(flows([0, -$(48_000)], [1, $(14_000)], [2, $(16_000)], [3, $(18_000)], [4, $(12_000)]), 0)).toBe($(12_000));
+    expect(npv(flows([0, -$(48_000)], [1, $(14_000)], [2, $(16_000)], [3, $(18_000)], [4, $(12_000)]), bp(0))).toBe($(12_000));
   });
 });
 
 describe("IRR", () => {
   it("is exact where the zero falls on a whole basis point", () => {
-    expect(irrs(flows([0, -10_000], [1, 11_000]))).toEqual([1000]);
-    expect(irrs(flows([0, -10_000], [1, 10_050]))).toEqual([50]);
-    expect(irrs(flows([0, -10_000], [1, 10_000]))).toEqual([0]);
+    expect(irrs(flows([0, -10_000], [1, 11_000])).map(inBp)).toEqual([1000]);
+    expect(irrs(flows([0, -10_000], [1, 10_050])).map(inBp)).toEqual([50]);
+    expect(irrs(flows([0, -10_000], [1, 10_000])).map(inBp)).toEqual([0]);
   });
 
   it("rounds a zero exactly on the half basis point away from zero, as roundHalfUp does", () => {
     // 20,001 / 20,000 - 1 is 0.005%, half a basis point.
-    expect(irrs(flows([0, -20_000], [1, 20_001]))).toEqual([1]);
-    expect(irrs(flows([0, -20_000], [1, 19_999]))).toEqual([-1]);
+    expect(irrs(flows([0, -20_000], [1, 20_001])).map(inBp)).toEqual([1]);
+    expect(irrs(flows([0, -20_000], [1, 19_999])).map(inBp)).toEqual([-1]);
   });
 
   it("rounds to the nearer basis point either side of the half", () => {
     // 0.0049% and 0.0051%.
-    expect(irrs(flows([0, -1_000_000], [1, 1_000_049]))).toEqual([0]);
-    expect(irrs(flows([0, -1_000_000], [1, 1_000_051]))).toEqual([1]);
+    expect(irrs(flows([0, -1_000_000], [1, 1_000_049])).map(inBp)).toEqual([0]);
+    expect(irrs(flows([0, -1_000_000], [1, 1_000_051])).map(inBp)).toEqual([1]);
   });
 
   it("finds the ends of the range, and nothing beyond them", () => {
-    expect(irrs(flows([0, -10_000], [1, 1]))).toEqual([-9_999]);
-    expect(irrs(flows([0, -10_000], [1, 110_000]))).toEqual([100_000]);
-    expect(irrs(flows([0, -10_000], [1, 110_001]))).toEqual([]);
+    expect(irrs(flows([0, -10_000], [1, 1])).map(inBp)).toEqual([-9_999]);
+    expect(irrs(flows([0, -10_000], [1, 110_000])).map(inBp)).toEqual([100_000]);
+    expect(irrs(flows([0, -10_000], [1, 110_001])).map(inBp)).toEqual([]);
   });
 
   it("has no answer when the flows never change sign", () => {
-    expect(irrs(flows([0, 10_000], [1, 10_000]))).toEqual([]);
-    expect(irrs(flows([0, -10_000], [1, 0]))).toEqual([]);
-    expect(irrs(flows([0, 0], [1, 0]))).toEqual([]);
+    expect(irrs(flows([0, 10_000], [1, 10_000])).map(inBp)).toEqual([]);
+    expect(irrs(flows([0, -10_000], [1, 0])).map(inBp)).toEqual([]);
+    expect(irrs(flows([0, 0], [1, 0])).map(inBp)).toEqual([]);
   });
 
   it("finds every root in the range, in order", () => {
     // Quarry extension: -50,000, 40,000, 40,000, -20,000.
-    expect(irrs(flows([0, -5_000_000], [1, 4_000_000], [2, 4_000_000], [3, -2_000_000]))).toEqual([-5_832, 1_898]);
+    expect(irrs(flows([0, -5_000_000], [1, 4_000_000], [2, 4_000_000], [3, -2_000_000])).map(inBp)).toEqual([-5_832, 1_898]);
     // 10,000 - 50,000x + 60,000x^2 with x = 1 / (1 + r): x is 1/2 or 1/3.
-    expect(irrs(flows([0, 1_000_000], [1, -5_000_000], [2, 6_000_000]))).toEqual([10_000, 20_000]);
+    expect(irrs(flows([0, 1_000_000], [1, -5_000_000], [2, 6_000_000])).map(inBp)).toEqual([10_000, 20_000]);
     // A second root at about 1,045% lies outside the range.
-    expect(irrs(flows([0, -200_000], [1, 2_500_000], [2, -2_400_000]))).toEqual([478]);
+    expect(irrs(flows([0, -200_000], [1, 2_500_000], [2, -2_400_000])).map(inBp)).toEqual([478]);
     // Three roots, at 10%, 20% and 30%: (1.1 - y)(1.2 - y)(1.3 - y) with y = 1 + r, times 1,000.
-    expect(irrs(flows([0, -1_000], [1, 3_600], [2, -4_310], [3, 1_716]))).toEqual([1_000, 2_000, 3_000]);
+    expect(irrs(flows([0, -1_000], [1, 3_600], [2, -4_310], [3, 1_716])).map(inBp)).toEqual([1_000, 2_000, 3_000]);
   });
 
   it("counts a repeated root, where NPV touches zero without changing sign", () => {
     // -(11x - 10)^2: NPV is negative everywhere except exactly 0 at 10%.
-    expect(irrs(flows([0, -10_000], [1, 22_000], [2, -12_100]))).toEqual([1_000]);
+    expect(irrs(flows([0, -10_000], [1, 22_000], [2, -12_100])).map(inBp)).toEqual([1_000]);
     // A triple root at 100%: (1 - 2x)^3 = 1 - 6x + 12x^2 - 8x^3.
-    expect(irrs(flows([0, 1], [1, -6], [2, 12], [3, -8]))).toEqual([10_000]);
+    expect(irrs(flows([0, 1], [1, -6], [2, 12], [3, -8])).map(inBp)).toEqual([10_000]);
     // A repeated root off the basis point grid still rounds: -(x - 0.9)^2 * 100 has its root at 11.111...%.
-    expect(irrs(flows([0, -81], [1, 180], [2, -100]))).toEqual([1_111]);
+    expect(irrs(flows([0, -81], [1, 180], [2, -100])).map(inBp)).toEqual([1_111]);
   });
 
   it("counts sign changes, skipping zeros", () => {
@@ -339,7 +346,7 @@ describe("payback", () => {
 
   it("discounts each flow first for discounted payback", () => {
     // At 100%: -100, then 100/2 = 50, then 200/4 = 50: cumulative reaches 0 at the end of year 2.
-    expect(discountedPayback(flows([0, -100], [1, 100], [2, 200]), 10_000)).toEqual(fraction(2));
+    expect(discountedPayback(flows([0, -100], [1, 100], [2, 200]), bp(10_000))).toEqual(fraction(2));
   });
 });
 
@@ -347,8 +354,8 @@ describe("settings", () => {
   it("reads the payback places and the rate step from set lines", () => {
     const r = parse('set project.paybackDecimals 3\nset project.rateStep 0.1%\n\nproject "Oven" rate 9%\n  2026 -100\n  2027 120\n');
     expect(r.diagnostics).toEqual([]);
-    expect(projectSettings(r.resolved)).toEqual({ paybackDecimals: 3, rateStep: 10 });
-    expect(projectSettings(defaultSettings())).toEqual({ paybackDecimals: 1, rateStep: 25 });
+    expect(projectSettings(r.resolved)).toEqual({ paybackDecimals: 3, rateStep: bp(10) });
+    expect(projectSettings(defaultSettings())).toEqual({ paybackDecimals: 1, rateStep: bp(25) });
     expect(parse("set project.rateStep 0.3%").diagnostics.map((d) => d.code)).toEqual(["unknown-setting"]);
   });
 
@@ -389,7 +396,7 @@ describe("projectChanges", () => {
   };
 
   it("rewrites only a changed rate", () => {
-    expect(withData((d) => ({ ...d, rate: 1075 }))).toBe(text.replace("rate 9%", "rate 10.75%"));
+    expect(withData((d) => ({ ...d, rate: bp(1075) }))).toBe(text.replace("rate 9%", "rate 10.75%"));
   });
 
   it("rewrites a changed amount, keeping the column's right edge", () => {
@@ -405,9 +412,9 @@ describe("projectChanges", () => {
   });
 
   it("round-trips through the parser", () => {
-    const next = withData((d) => ({ ...d, rate: 1250, flows: d.flows.map((f) => ({ ...f, amount: f.amount * 2 })) }));
+    const next = withData((d) => ({ ...d, rate: bp(1250), flows: d.flows.map((f) => ({ ...f, amount: f.amount * 2 })) }));
     const again = projects(parse(next))[0]!.data;
-    expect([again.rate, again.flows.map((f) => f.amount)]).toEqual([1250, [-9_600_000, 2_800_000, 3_200_000]]);
+    expect([again.rate, again.flows.map((f) => f.amount)]).toEqual([bp(1250), [-9_600_000, 2_800_000, 3_200_000]]);
   });
 
   it("keeps a right edge and an indentation written with non-breaking spaces", () => {

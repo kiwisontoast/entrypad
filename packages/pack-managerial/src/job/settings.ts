@@ -1,6 +1,6 @@
 import { getSetting } from "@entrypad/core";
 import type { EntrypadSettings, PackCheck, PackSetting } from "@entrypad/core";
-import { parsePercent } from "../exact.js";
+import { parseBp } from "../exact.js";
 import { parseUnitAmount } from "../quantity.js";
 
 const GROUP = "Job costing";
@@ -99,9 +99,9 @@ export function jobSettings(settings: EntrypadSettings): JobSettings {
   const text = (key: string, fallback: string) => String(getSetting(settings, key) ?? fallback);
   const disposal = text("job.disposal", "cogs") === "prorate" ? "prorate" : "cogs";
   const prorateBasis = text("job.prorateBasis", "applied-overhead") === "ending-balances" ? "ending-balances" : "applied-overhead";
-  const share = parsePercent(text("job.materialShare", "5%"));
+  const share = parseBp(text("job.materialShare", "5%"));
   const step = parseUnitAmount(text("job.rateStep", "0.25"));
-  const percent = parsePercent(text("job.percentStep", "5%"));
+  const percent = parseBp(text("job.percentStep", "5%"));
   return {
     disposal,
     prorateBasis,

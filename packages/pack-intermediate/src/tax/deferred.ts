@@ -21,7 +21,7 @@
 import { defaultSettings, incomeStatement } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model, Show } from "@entrypad/core";
 import { withinMaxCents } from "@entrypad/core/exact";
-import { applyRate, div, formatDecimal, fraction, mul, roundHalfUp, sum } from "../rates.js";
+import { applyRate, bpRate, div, formatDecimal, fraction, mul, roundHalfUp, sum } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { balanceAt, differenceTracks, reversalSchedule } from "./differences.js";
 import { taxSettings } from "./settings.js";
@@ -134,7 +134,7 @@ export function bookPretaxIncome(book: Book): number {
 function measure(track: DifferenceTrack, rates: readonly TaxRate[], t: number, known: number): { reversals: MeasuredReversal[]; deferred: number } {
   const s = Math.sign(balanceAt(track, t));
   const reversals = reversalSchedule(track, t).map((r) => ({ ...r, rate: rateAt(rates, r.year, known) }));
-  const exact = sum(reversals.map((r) => applyRate(r.amount * s, r.rate)));
+  const exact = sum(reversals.map((r) => applyRate(r.amount * s, bpRate(r.rate))));
   return { reversals, deferred: roundHalfUp(exact) };
 }
 
@@ -182,10 +182,10 @@ function lossAssetAt(loss: number, t: number, taxable: readonly number[], first:
   for (let k = t + 1; k < first + taxable.length && rest > 0; k++) {
     const income = taxable[k - first]!;
     const use = income > 0 ? Math.min(rest, room(income, k, limit)) : 0;
-    if (use) parts.push(applyRate(use, rateAt(rates, k, known)));
+    if (use) parts.push(applyRate(use, bpRate(rateAt(rates, k, known))));
     rest -= use;
   }
-  if (rest > 0) parts.push(applyRate(rest, rateAt(rates, Math.max(t, first + taxable.length - 1) + 1, known)));
+  if (rest > 0) parts.push(applyRate(rest, bpRate(rateAt(rates, Math.max(t, first + taxable.length - 1) + 1, known))));
   return roundHalfUp(sum(parts));
 }
 
@@ -249,7 +249,7 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
     const taxableIncome = taxable[i]!;
     const lossUsed = losses.used[i]!;
     const rate = rateAt(rates, t, t);
-    const current = taxableIncome > 0 ? roundHalfUp(applyRate(taxableIncome - lossUsed, rate)) : 0;
+    const current = taxableIncome > 0 ? roundHalfUp(applyRate(taxableIncome - lossUsed, bpRate(rate))) : 0;
 
     const measured = tracks.map((track) => measure(track, rates, t, t));
     const differenceYears = tracks.map((track, d) => ({ balance: balanceAt(track, t), change: changes[d]!, ...measured[d]! }));

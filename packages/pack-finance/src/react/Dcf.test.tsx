@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { toRate } from "@entrypad/core/exact";
 import { parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model } from "@entrypad/core";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,6 +12,9 @@ import { dcfCases } from "../../../../examples/dcf.ts";
 import { cents, div, growthFactor, halfGrowthFactor, mul, roundHalfUp } from "@entrypad/core/exact";
 import type { Fraction } from "@entrypad/core/exact";
 import { Dcf, nudgeModel, statementLines } from "./Dcf.js";
+
+/** A rate in basis points, as these tests write rates: bp(910) is 9.1%. */
+const bp = (n: number) => toRate(n * 100);
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));
@@ -106,47 +110,47 @@ describe("nudgeModel", () => {
   // Read in each test, once the pack is registered.
   const model = { get data() { return read(PLAN).model.data; } };
   it("moves a rate by a tenth of a percent, ten with Shift", () => {
-    expect(nudgeModel(model.data, "wacc", 1).wacc).toBe(910);
-    expect(nudgeModel(model.data, "wacc", -10).wacc).toBe(800);
+    expect(nudgeModel(model.data, "wacc", 1).wacc).toBe(bp(910));
+    expect(nudgeModel(model.data, "wacc", -10).wacc).toBe(bp(800));
   });
   it("keeps rates within their limits", () => {
-    expect(nudgeModel({ ...model.data, tax: 5 }, "tax", -1).tax).toBe(0);
+    expect(nudgeModel({ ...model.data, tax: bp(5) }, "tax", -1).tax).toBe(bp(0));
     // A one-rate list applies to every year, so its first point moves them all.
-    expect(nudgeModel(model.data, "margin.0", -3000).margin).toEqual([-10_000]);
+    expect(nudgeModel(model.data, "margin.0", -3000).margin).toEqual([-10_000].map(bp));
   });
   it("takes the operating margin and working capital below zero, as the text can", () => {
-    expect(nudgeModel(model.data, "margin.0", -1000).margin).toEqual([-8500]);
-    expect(nudgeModel(model.data, "working-capital", -200).workingCapital).toBe(-1000);
-    expect(nudgeModel(model.data, "working-capital", -2000).workingCapital).toBe(-10_000);
+    expect(nudgeModel(model.data, "margin.0", -1000).margin).toEqual([-8500].map(bp));
+    expect(nudgeModel(model.data, "working-capital", -200).workingCapital).toBe(bp(-1000));
+    expect(nudgeModel(model.data, "working-capital", -2000).workingCapital).toBe(bp(-10_000));
   });
   it("never pulls a value written beyond a limit back to the limit in one step", () => {
-    const deep = { ...model.data, margin: [-15_000], workingCapital: 12_000 };
-    expect(nudgeModel(deep, "margin.0", 1).margin).toEqual([-14_990]);
-    expect(nudgeModel(deep, "margin.0", -1).margin).toEqual([-15_000]);
-    expect(nudgeModel(deep, "working-capital", -1).workingCapital).toBe(11_990);
-    expect(nudgeModel(deep, "working-capital", 1).workingCapital).toBe(12_000);
+    const deep = { ...model.data, margin: [bp(-15_000)], workingCapital: bp(12_000) };
+    expect(nudgeModel(deep, "margin.0", 1).margin).toEqual([-14_990].map(bp));
+    expect(nudgeModel(deep, "margin.0", -1).margin).toEqual([-15_000].map(bp));
+    expect(nudgeModel(deep, "working-capital", -1).workingCapital).toBe(bp(11_990));
+    expect(nudgeModel(deep, "working-capital", 1).workingCapital).toBe(bp(12_000));
   });
   it("moves one year's growth, filling out the list", () => {
-    expect(nudgeModel(model.data, "growth.3", 10).growth).toEqual([800, 800, 800, 900]);
+    expect(nudgeModel(model.data, "growth.3", 10).growth).toEqual([800, 800, 800, 900].map(bp));
   });
   it("moves by the step dcf.dragStep gives, and the exit multiple by the same number as a multiple", () => {
-    expect(nudgeModel(model.data, "wacc", 1, 25).wacc).toBe(925);
-    expect(nudgeModel(model.data, "wacc", -10, 1).wacc).toBe(890);
+    expect(nudgeModel(model.data, "wacc", 1, bp(25)).wacc).toBe(bp(925));
+    expect(nudgeModel(model.data, "wacc", -10, bp(1)).wacc).toBe(bp(890));
     const multiple = { ...model.data, multiple: 750 };
-    expect(nudgeModel(multiple, "multiple", 1, 100).multiple).toBe(850);
-    expect(nudgeModel(multiple, "multiple", 1, 1).multiple).toBe(751);
+    expect(nudgeModel(multiple, "multiple", 1, bp(100)).multiple).toBe(850);
+    expect(nudgeModel(multiple, "multiple", 1, bp(1)).multiple).toBe(751);
   });
 });
 
 describe("dcf.dragStep", () => {
   it("is 0.1% unless a file sets it", () => {
-    expect(dcfSettings(read(PLAN).result.resolved).dragStep).toBe(10);
+    expect(dcfSettings(read(PLAN).result.resolved).dragStep).toBe(bp(10));
     expect(dcfSettings(read(`set dcf.dragStep 0.25%
 
-${PLAN}`).result.resolved).dragStep).toBe(25);
+${PLAN}`).result.resolved).dragStep).toBe(bp(25));
     expect(dcfSettings(read(`set dcf.dragStep 1%
 
-${PLAN}`).result.resolved).dragStep).toBe(100);
+${PLAN}`).result.resolved).dragStep).toBe(bp(100));
   });
 });
 
@@ -155,12 +159,12 @@ describe("the working capital line", () => {
   const label = (lines: ReturnType<typeof statementLines>) => lines.filter((l) => l.id.startsWith("nwc")).map((l) => [l.id, l.label, l.amount, l.base]);
 
   it("reads as an increase, taken away, when working capital rises", () => {
-    expect(label(statementLines(year(), false, 2500, undefined, false, 900, 1))).toEqual([["nwc", "Increase in working capital", -960_000, undefined]]);
+    expect(label(statementLines(year(), false, bp(2500), undefined, false, bp(900), 1))).toEqual([["nwc", "Increase in working capital", -960_000, undefined]]);
   });
 
   it("reads as a decrease, added as a source of cash, when it falls", () => {
     const falling = { ...year(), deltaNwc: -500_000 };
-    expect(label(statementLines(falling, false, 2500, undefined, false, 900, 1))).toEqual([["nwc", "Decrease in working capital", 500_000, undefined]]);
+    expect(label(statementLines(falling, false, bp(2500), undefined, false, bp(900), 1))).toEqual([["nwc", "Decrease in working capital", 500_000, undefined]]);
   });
 
   it("gives the projected year and the book's base year a line each when they move apart", () => {
@@ -171,7 +175,7 @@ ${LINKED}`);
     // The book's working capital fell over 2026; the model's rises in 2027.
     expect(bk.deltaNwc).toBeLessThan(0);
     expect(d.years[0]!.deltaNwc).toBeGreaterThan(0);
-    expect(label(statementLines(d.years[0]!, false, 2100, bk, false, 1125, 1))).toEqual([
+    expect(label(statementLines(d.years[0]!, false, bp(2100), bk, false, bp(1125), 1))).toEqual([
       ["nwc", "Increase in working capital", -d.years[0]!.deltaNwc, undefined],
       ["nwc-base", "Decrease in working capital", undefined, -bk.deltaNwc],
     ]);
@@ -179,7 +183,7 @@ ${LINKED}`);
 
   it("shares one line when both moved the same way", () => {
     const bk = { name: "", revenue: 0, operatingIncome: 0, da: 0, capex: 0, nwc: 0, deltaNwc: 100 };
-    expect(label(statementLines(year(), false, 2500, bk, false, 900, 1))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
+    expect(label(statementLines(year(), false, bp(2500), bk, false, bp(900), 1))).toEqual([["nwc", "Increase in working capital", -960_000, -100]]);
   });
 });
 
@@ -187,7 +191,7 @@ describe("a loss year's statement", () => {
   const lines = (text: string, bk?: Parameters<typeof statementLines>[3], at = 0, narrow = false) => {
     const { model, result } = read(text);
     const year = dcf(model, result.book, result.resolved).years[at]!;
-    return statementLines(year, false, model.data.tax, bk, narrow, 1200, at + 1)
+    return statementLines(year, false, model.data.tax, bk, narrow, bp(1200), at + 1)
       .filter((l) => ["ebit", "tax", "nopat", "nwc"].includes(l.id))
       .map((l) => [l.label, l.amount]);
   };
@@ -320,15 +324,15 @@ describe("project with a base year already read", () => {
 });
 
 /**
- * What "÷ base^exp" divides by, as the pack works it: the base read as
- * basis points, and a half power as the whole power over the square root
- * carried to 30 places.
+ * What "÷ base^exp" divides by, as the pack works it: the base read as a
+ * rate in millionths, and a half power as the whole power over the square
+ * root carried to 30 places.
  */
 function divisor(base: string, exp: string): Fraction {
   const [whole, frac = ""] = base.split(".");
-  const bp = (Number(whole) - 1) * 10_000 + Number(frac.padEnd(4, "0"));
+  const r = toRate((Number(whole) - 1) * 1_000_000 + Number(frac.padEnd(6, "0")));
   const t = Math.ceil(Number(exp));
-  return exp.endsWith(".5") ? div(growthFactor(bp, t), halfGrowthFactor(bp)) : growthFactor(bp, t);
+  return exp.endsWith(".5") ? div(growthFactor(r, t), halfGrowthFactor(r)) : growthFactor(r, t);
 }
 
 /** Every golden model, and 300 more with varied rates, revenue in cents and lengths, half of them mid-year. */
@@ -377,7 +381,7 @@ describe("the discount, written as a division", () => {
       if (d.terminal.value !== undefined) {
         const n = d.years.length;
         const midYear = d.midYear && d.terminal.method === "perpetuity";
-        const by = divisor(statementLines(d.years[n - 1]!, false, 0, undefined, false, d.wacc, n).find((l) => l.id === "factor")!.power!.base, midYear ? `${n - 1}.5` : String(n));
+        const by = divisor(statementLines(d.years[n - 1]!, false, bp(0), undefined, false, d.wacc, n).find((l) => l.id === "factor")!.power!.base, midYear ? `${n - 1}.5` : String(n));
         expect(mul(d.terminal.factor, by)).toEqual({ num: 1n, den: 1n });
         expect(Math.abs(roundHalfUp(div(cents(d.terminal.value), by)) - d.terminal.pv!)).toBeLessThanOrEqual(1);
         pairs++;
@@ -397,7 +401,7 @@ describe("the discount, written as a division", () => {
     const apart = d.years.map((y, i) => roundHalfUp(div(cents(y.fcf), divisor("1.09", String(i + 1)))) - y.pv);
     expect(apart).toEqual([0, 0, 1, 0, -1]);
     d.years.forEach((y, i) => {
-      const pv = statementLines(y, false, 2500, undefined, false, 900, i + 1).find((l) => l.id === "pv")!;
+      const pv = statementLines(y, false, bp(2500), undefined, false, bp(900), i + 1).find((l) => l.id === "pv")!;
       expect(pv.label).toBe(apart[i] ? "Present value (a cent of rounding)" : "Present value");
     });
     // The terminal value's present value is footed into enterprise value too: 2,643,974.24 ÷ 1.09⁵ is 1,718,401.84, shown as .85.
@@ -413,7 +417,7 @@ describe("the discount, written as a division", () => {
   it("writes the mid-year powers with a half", () => {
     const { model, result } = read(`set dcf.midYear on\n\n${PLAN}`);
     const d = dcf(model, result.book, result.resolved);
-    const line = statementLines(d.years[1]!, true, 2500, undefined, false, 900, 2).find((l) => l.id === "factor")!;
+    const line = statementLines(d.years[1]!, true, bp(2500), undefined, false, bp(900), 2).find((l) => l.id === "factor")!;
     expect(line.label).toBe("Divided by (1 + WACC), mid-year");
     expect(line.power).toEqual({ base: "1.09", exp: "1.5" });
     expect(mul(d.years[1]!.factor, divisor("1.09", "1.5"))).toEqual({ num: 1n, den: 1n });
@@ -424,7 +428,7 @@ describe("values the grid and the visual can't show", () => {
   it("leaves grid cells empty for terminal growth at or below -100%", () => {
     const { model, result } = read(`set dcf.growthStep 1%\n\n${PLAN.replace("terminal growth 2.5%", "terminal growth -99%")}`);
     const grid = dcfGrid(project(model.data), result.resolved);
-    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700]);
+    expect(grid.columns).toEqual([-10_100, -10_000, -9_900, -9_800, -9_700].map(bp));
     for (const row of grid.cells) {
       expect(row[0]).toBeUndefined();
       expect(row[1]).toBeUndefined();
@@ -440,7 +444,7 @@ describe("values the grid and the visual can't show", () => {
     const { model, result } = read(HUGE.replace("terminal growth 2.5%", "terminal growth 7.99%"));
     const grid = dcfGrid(project(model.data), result.resolved);
     // The 8% row is a basis point above 7.99% growth: too large. The model's own 9% row is not.
-    expect(grid.waccs[1]).toBe(800);
+    expect(grid.waccs[1]).toBe(bp(800));
     expect(grid.cells[1]![2]).toBeUndefined();
     expect(grid.cells[2]![2]).toBeTypeOf("number");
   });

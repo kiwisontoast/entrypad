@@ -6,11 +6,19 @@
 - By the direct method, an operating lease's payments have a line of their own, "Cash paid for operating leases", just before other operating cash paid.
 - An operating lease's payment is an operating activity on "Cash paid for operating leases" when its entry has no tag, and so is a payment recorded in one entry with the period's lease cost.
 
+### Changed
+
+- A lease's rate and escalation and a bond's coupon and yield can be written to four decimal places of a percent (`coupon 4.875%`). A bond's price still matches Excel's `ROUND(PV(...), 2)`: 98,062.81 for a 10-year 4.875% bond on $100,000 priced to yield 5.125%. Tax rates, the lease classification thresholds, progress and likelihoods are shares, still read to a hundredth of a percent.
+
 ### Fixed
 
 - `formatBond` and `formatLease` write each double quote in a name, or in an account name, twice, so the line reads back as written. Before, a name holding a double quote was written as a line that read differently or not at all.
 - A `deferred-tax` block whose figures, with the book's pretax income, come to more than $90,071,992,547,409.91 is flagged `deferred-tax-too-large` (error), and the `DeferredTax` visual says it can't be drawn. Before, working it out threw. `deferredTaxIfSafe` gives the figures, or undefined when they are too large.
 - A `contract` block whose figures come to more than $90,071,992,547,409.91 is flagged `contract-too-large` (error) and read as no contract, rather than throwing when its revenue was worked out.
+
+### Breaking changes
+
+- `Bond.coupon`, `Bond.yield`, `Lease.rate` and `Lease.escalation` are a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points, and so are the rate `couponPayment` and `priceFromYield` take, `bondSettings().rateStep`, `leaseSettings().rateStep` and the steps `nudgeBond` and `nudgeLease` take. Code that passed a number of basis points fails to compile; multiply by 100 and use `toRate`, or read the rate with `parsePercent`.
 
 ## 0.1.0
 

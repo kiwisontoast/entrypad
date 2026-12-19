@@ -30,9 +30,9 @@ import type { DcfBase, DcfGrid, DcfValuation, DcfYear, Projection, TerminalMetho
 import { withYearRate } from "../dcf/edit.js";
 import { formatMultiple, yearValue } from "../dcf/read.js";
 import type { DcfInputs } from "../dcf/read.js";
-import { dcfSettings } from "../dcf/settings.js";
-import { cents, mul, roundHalfUp } from "@entrypad/core/exact";
-import type { Fraction } from "@entrypad/core/exact";
+import { dcfSettings, multipleDragStep } from "../dcf/settings.js";
+import { cents, mul, RATE_SCALE, roundHalfUp, toRate } from "@entrypad/core/exact";
+import type { Fraction, Rate } from "@entrypad/core/exact";
 import { formatPercent } from "@entrypad/core/exact";
 
 export interface DcfProps extends InteractionProps, StaticProps {
@@ -62,10 +62,10 @@ export interface DcfProps extends InteractionProps, StaticProps {
 
 /**
  * One step of a rate handle (a press of an arrow key, Shift moves ten) is
- * `dcf.dragStep`, 0.1% by default, in basis points; the exit multiple moves
- * by the same number in hundredths of a times (0.1x).
+ * `dcf.dragStep`, 0.1% by default; the exit multiple moves by the same
+ * share in times (0.1x, see `multipleDragStep`).
  */
-const DEFAULT_STEP = 10;
+const DEFAULT_STEP = toRate(1_000);
 /** Pixels of pointer travel per step on an assumption chip. */
 const PX_PER_STEP = 4;
 
@@ -92,7 +92,7 @@ const CHIP_TITLES: Record<ChipKey, string> = {
   multiple: "Exit multiple of the last year's EBITDA",
 };
 
-/** A chip's value in the inputs: basis points, or hundredths of a times for the multiple. */
+/** A chip's value in the inputs: a `Rate` (millionths), or hundredths of a times for the multiple. */
 function chipValue(inputs: DcfInputs, key: ChipKey): number | undefined {
   switch (key) {
     case "tax":
@@ -114,27 +114,32 @@ function chipValue(inputs: DcfInputs, key: ChipKey): number | undefined {
 
 function withChip(inputs: DcfInputs, key: ChipKey, value: number): DcfInputs {
   const field = key === "working-capital" ? "workingCapital" : key === "terminal-growth" ? "terminalGrowth" : key;
-  return { ...inputs, [field]: value };
+  return { ...inputs, [field]: key === "multiple" ? value : toRate(value) };
 }
 
-/** What a chip's value can be: the reader's own limits, and a ceiling so a slip of the pointer can't run away. */
+/** What a chip's value can be: the reader's own limits, and a ceiling so a slip of the pointer can't run away. Rates in millionths, the multiple in hundredths. */
 function chipLimits(key: ChipKey): [number, number] {
   switch (key) {
     case "terminal-growth":
-      return [-5_000, 5_000];
+      return [-500_000, 500_000];
     case "multiple":
       return [1, 10_000];
     case "wacc":
-      return [0, 5_000];
+      return [0, 500_000];
     // Below zero for a business that collects from its customers before it pays its suppliers.
     case "working-capital":
-      return [-10_000, 10_000];
+      return [-RATE_SCALE, RATE_SCALE];
     default:
-      return [0, 10_000];
+      return [0, RATE_SCALE];
   }
 }
 
-const showChip = (key: ChipKey, value: number) => (key === "multiple" ? formatMultiple(value) : formatPercent(value));
+/** A chip's step: the drag step, which for the exit multiple is the same share in times. */
+const chipStep = (key: ChipKey, step: Rate) => (key === "multiple" ? multipleDragStep(step) : step);
+/** A chip's value as its slider reports it: a percentage, or the multiple in times. */
+const chipNow = (key: HandleKey, value: number) => (key === "multiple" ? value / 100 : value / 10_000);
+
+const showChip = (key: ChipKey, value: number) => (key === "multiple" ? formatMultiple(value) : formatPercent(toRate(value)));
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Moves from `now` to `to` within the limits, never pulling a value written beyond them back to the limit in one go. */
@@ -142,23 +147,23 @@ const within = (now: number, to: number, lo: number, hi: number) => clamp(to, Ma
 
 /**
  * The inputs with one handle moved by a number of steps (the arrow keys),
- * within its limits. `step` is `dcf.dragStep` in basis points (hundredths of
- * a times for the exit multiple).
+ * within its limits. `step` is `dcf.dragStep`; the exit multiple moves by
+ * the same share in times.
  */
-export function nudgeModel(inputs: DcfInputs, handle: HandleKey, steps: number, step: number = DEFAULT_STEP): DcfInputs {
+export function nudgeModel(inputs: DcfInputs, handle: HandleKey, steps: number, step: Rate = DEFAULT_STEP): DcfInputs {
   if (handle.includes(".")) {
     const [series, at] = handle.split(".") as ["growth" | "margin", string];
     const year = Number(at);
     const now = yearValue(inputs[series], year);
     // Growth stays above -100%; a margin can be a loss as large as revenue.
-    const lo = series === "growth" ? -9_900 : -10_000;
-    return withYearRate(inputs, series, year, within(now, now + steps * step, lo, 10_000));
+    const lo = series === "growth" ? -990_000 : -RATE_SCALE;
+    return withYearRate(inputs, series, year, toRate(within(now, now + steps * step, lo, RATE_SCALE)));
   }
   const key = handle as ChipKey;
   const now = chipValue(inputs, key);
   if (now === undefined) return inputs;
   const [lo, hi] = chipLimits(key);
-  return withChip(inputs, key, within(now, now + steps * step, lo, hi));
+  return withChip(inputs, key, within(now, now + steps * chipStep(key, step), lo, hi));
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +176,7 @@ const CELL_H = 26;
 
 /** The scales of the charts, fixed for the length of a drag so a handle stays under the pointer. */
 interface Frame {
-  /** The rates chart, in basis points. */
+  /** The rates chart, in millionths. */
   rates: { lo: number; hi: number };
   /** The free cash flow bars, in cents. */
   fcf: { lo: number; hi: number };
@@ -180,7 +185,7 @@ interface Frame {
   /** The value bridge, in cents. */
   bridge: { lo: number; hi: number };
   /** The assumptions the sensitivity grid is centered on: the model's own, not a drag's. */
-  centre: { wacc: number; growth?: number; multiple?: number };
+  centre: { wacc: Rate; growth?: Rate; multiple?: number };
 }
 
 interface DState {
@@ -330,8 +335,9 @@ function intern<T>(value: T): T {
 function frameFor(inputs: DcfInputs, v: DcfValuation): Frame {
   const n = inputs.lastYear - inputs.firstYear + 1;
   const rates = Array.from({ length: n }, (_, i) => [yearValue(inputs.growth, i), yearValue(inputs.margin, i)]).flat();
-  const lo = Math.min(0, Math.floor((Math.min(...rates) - 250) / 500) * 500);
-  const hi = Math.max(lo + 1_000, Math.ceil((Math.max(...rates) + 500) / 500) * 500);
+  // To the nearest 5% below and above, with room to drag, and at least 10% tall.
+  const lo = Math.min(0, Math.floor((Math.min(...rates) - 25_000) / 50_000) * 50_000);
+  const hi = Math.max(lo + 100_000, Math.ceil((Math.max(...rates) + 50_000) / 50_000) * 50_000);
   const flows = v.years.flatMap((y) => [y.fcf, y.pv]);
   const fcf = scale(Math.min(...flows), Math.max(...flows), 1.25);
   const bridgeValues = [v.pvCashFlows, v.enterpriseValue ?? 0, v.equityValue ?? 0];
@@ -370,10 +376,10 @@ interface Power {
   exp: string;
 }
 
-function power(bp: number, years: number, midYear: boolean): Power {
-  const digits = String(10_000 + bp).padStart(5, "0");
-  const frac = digits.slice(-4).replace(/0+$/, "");
-  return { base: `${digits.slice(0, -4)}${frac ? `.${frac}` : ""}`, exp: midYear ? `${years - 1}.5` : String(years) };
+function power(r: Rate, years: number, midYear: boolean): Power {
+  const digits = String(RATE_SCALE + r).padStart(7, "0");
+  const frac = digits.slice(-6).replace(/0+$/, "");
+  return { base: `${digits.slice(0, -6)}${frac ? `.${frac}` : ""}`, exp: midYear ? `${years - 1}.5` : String(years) };
 }
 
 /** Text with exponents in it, as the segments of a <text>: an exponent is raised and smaller, and the text after it comes back down. */
@@ -682,7 +688,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         // ("Cannot lerp prop aria-label"). It never blends data- attributes,
         // so the name goes there and the visual's shell copies it across.
         ...mirroredAria("label", key.includes(".") ? `${key.startsWith("growth") ? "Revenue growth" : "Operating margin"}, ${inputs.firstYear + Number(key.split(".")[1])}` : CHIP_NAMES[key as ChipKey]),
-        "aria-valuenow": valueNow / 100,
+        "aria-valuenow": chipNow(key, valueNow),
         dragologyOnDrag: spec,
       }),
     });
@@ -716,7 +722,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
           id={id}
           transform={translate(x, y)}
           dragologyZIndex={z(id)}
-          {...handleAttrs(key, value, () => valueDrag(d, state, value, PX_PER_STEP, step, lo, hi, (next) => withChip(inputs, key, next), ok))}
+          {...handleAttrs(key, value, () => valueDrag(d, state, value, PX_PER_STEP, chipStep(key, step), lo, hi, (next) => withChip(inputs, key, next), ok))}
         >
           <title>{`${CHIP_TITLES[key]}, ${showChip(key, value)}${hint}`}</title>
           <rect width={g.chips.w} height={CHIP_H} rx={6} fill={dragging ? theme.accentSoft : theme.canvas} stroke={o.editable ? theme.accent : theme.border} strokeWidth={1} />
@@ -738,11 +744,11 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
       const r = g.rates;
       const slot = (r.right - r.left) / n;
       const xAt = (i: number) => r.left + (i + 0.5) * slot;
-      const pxPerBp = (r.bottom - r.top) / (frame.rates.hi - frame.rates.lo);
-      const yAt = (bp: number) => r.bottom - (clamp(bp, frame.rates.lo, frame.rates.hi) - frame.rates.lo) * pxPerBp;
+      const pxPerUnit = (r.bottom - r.top) / (frame.rates.hi - frame.rates.lo);
+      const yAt = (v: number) => r.bottom - (clamp(v, frame.rates.lo, frame.rates.hi) - frame.rates.lo) * pxPerUnit;
       parts.push(
         part("dcf-rates-chart", [g, frame.rates, n, inputs.firstYear], () => {
-          const every = frame.rates.hi - frame.rates.lo > 4_000 ? 1_000 : 500;
+          const every = frame.rates.hi - frame.rates.lo > 400_000 ? 100_000 : 50_000;
           const ticks: number[] = [];
           // From a multiple of the step, so one tick is always at zero.
           for (let t = Math.ceil(frame.rates.lo / every) * every; t <= frame.rates.hi; t += every) ticks.push(t);
@@ -760,7 +766,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               <g transform={translate(0, yAt(t))}>
                 <line x1={r.left} x2={r.right} y1={0} y2={0} stroke={t === 0 ? theme.ink : theme.border} strokeWidth={t === 0 ? 1 : 0.75} />
                 <text transform={translate(r.left - 8, 4)} textAnchor="end" fontSize={11} fill={theme.muted} style={TABULAR}>
-                  {formatPercent(t)}
+                  {formatPercent(toRate(t))}
                 </text>
               </g>
             )),
@@ -795,7 +801,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         values.forEach((bp, i) => {
           const key: PointKey = `${series}.${i}`;
           const id = `dcf-point-${series}-${i}`;
-          const lo = Math.max(series === "growth" ? -9_900 : -10_000, frame.rates.lo);
+          const lo = Math.max(series === "growth" ? -990_000 : -RATE_SCALE, frame.rates.lo);
           const written = i < list.length;
           const year = inputs.firstYear + i;
           parts.push(
@@ -804,7 +810,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
               transform={translate(xAt(i), yAt(bp))}
               dragologyZIndex={z(id)}
               data-entrypad-point={key}
-              {...handleAttrs(key, bp, () => valueDrag(d, state, bp, step * pxPerBp, step, lo, frame.rates.hi, (next) => withYearRate(inputs, series, i, next), ok))}
+              {...handleAttrs(key, bp, () => valueDrag(d, state, bp, step * pxPerUnit, step, lo, frame.rates.hi, (next) => withYearRate(inputs, series, i, toRate(next)), ok))}
             >
               <title>{`${series === "growth" ? "Revenue growth" : "Operating margin"} in ${year}, ${formatPercent(bp)}${written ? "" : " (the last rate written, repeated)"}${hint}`}</title>
               {hitArea(-o.pointArea / 2, -o.pointArea / 2, o.pointArea, o.pointArea)}
@@ -914,12 +920,12 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         const nextText = v.terminal.retaxed || v.terminal.lossUsed
           ? `the ${inputs.lastYear + 1} free cash flow, ${nextFcf} (the ${inputs.lastYear} cash flow before tax, grown once more, then taxed at ${formatPercent(inputs.tax)}${v.terminal.lossUsed ? ` after ${money(v.terminal.lossUsed)} of loss carryforward` : ""})`
           : `the ${inputs.lastYear} free cash flow grown once more, ${nextFcf}`;
-        const methodText = state.method === "perpetuity" ? `Perpetuity growing at ${formatPercent(v.terminal.growth ?? 0)}` : `${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA`;
+        const methodText = state.method === "perpetuity" ? `Perpetuity growing at ${formatPercent(v.terminal.growth ?? toRate(0))}` : `${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA`;
         const tvTitle =
           tvValue === undefined
             ? "No terminal value: terminal growth must be below the WACC"
             : state.method === "perpetuity"
-              ? `Terminal value ${money(tvValue)}: ${nextText}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? 0)}). Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`
+              ? `Terminal value ${money(tvValue)}: ${nextText}, divided by the WACC less terminal growth (${formatPercent(v.wacc)} - ${formatPercent(v.terminal.growth ?? toRate(0))}). Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`
               : `Terminal value ${money(tvValue)}: ${formatMultiple(v.terminal.multiple ?? 0)} the ${inputs.lastYear} EBITDA of ${money(v.terminal.ebitda ?? 0)}. Present value ${money(tvPv ?? 0)}: the terminal value divided by ${by.base} to the power ${by.exp}${pvNote}.`;
         const tvBars: [string, number | undefined, string, Seg[]][] = [
           ["dcf-tv-value", tvValue, `In ${inputs.lastYear}`, []],
@@ -1154,7 +1160,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
         const hi = Math.max(...values);
         const what = grid.measure === "per-share" ? "Value per share" : "Equity value";
         const across = grid.axis === "growth" ? "terminal growth" : "exit multiple";
-        const showCol = (c: number) => (grid.axis === "growth" ? formatPercent(c) : formatMultiple(c));
+        const showCol = (c: number) => (grid.axis === "growth" ? formatPercent(toRate(c)) : formatMultiple(c));
         // On two lines when it is wider than the drawing, as on a phone; the second sits above the grid's column heads.
         const hint = fixedLines(stale ? "Recalculated when you let go" : `WACC down the side, ${across} across${o.editable ? ". Click a cell to use it." : ""}`, g.right - g.left, 11.5, 2);
         return [
@@ -1290,7 +1296,7 @@ function operatingLabel(projected: number, based: number | undefined, narrow: bo
  * loss carried forward that reduced it, or a benefit where a loss is taxed
  * at the rate (`dcf.losses` set to `benefit`).
  */
-function taxLabel(year: DcfYear, tax: number, narrow: boolean): string {
+function taxLabel(year: DcfYear, tax: Rate, narrow: boolean): string {
   if (year.lossAdded > 0) return "No taxes: loss carried forward";
   if (year.lossUsed > 0) return narrow ? "Taxes, after loss carryforward" : `Taxes at ${formatPercent(tax)}, after ${money(year.lossUsed)} of loss carryforward`;
   return `${year.tax < 0 ? "Tax benefit" : "Taxes"} at ${formatPercent(tax)}`;
@@ -1307,7 +1313,7 @@ function taxLabel(year: DcfYear, tax: number, narrow: boolean): string {
  * in opposite directions, each gets its own line, so every figure sits under
  * the label that describes it.
  */
-export function statementLines(year: DcfYear, midYear: boolean, tax: number, bk: DcfBase["book"] | undefined, narrow: boolean, wacc: number, t: number): StatementLine[] {
+export function statementLines(year: DcfYear, midYear: boolean, tax: Rate, bk: DcfBase["book"] | undefined, narrow: boolean, wacc: Rate, t: number): StatementLine[] {
   const projected = year.deltaNwc;
   const based = bk?.deltaNwc;
   const together = based === undefined || projected === 0 || based === 0 || Math.sign(projected) === Math.sign(based);
@@ -1493,7 +1499,7 @@ export function Dcf(props: DcfProps): ReactElement {
     const grid = figures(inputs, method, frameOf(inputs, method).centre).grid;
     if (grid.cells[r]?.[c] === undefined) return;
     const column = grid.columns[c]!;
-    const next = { ...inputs, wacc: grid.waccs[r]!, ...(grid.axis === "growth" ? { terminalGrowth: column } : { multiple: column }) };
+    const next: DcfInputs = { ...inputs, wacc: grid.waccs[r]!, ...(grid.axis === "growth" ? { terminalGrowth: toRate(column) } : { multiple: column }) };
     if (figures.showable(next, method)) change(next);
   };
   const pointAt = (target: EventTarget | null) => {
