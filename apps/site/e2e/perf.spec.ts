@@ -345,6 +345,69 @@ test.describe("drag performance", () => {
     });
   }
 
+  // Typing into an amount on the full-year book (245 entries), with the
+  // window short enough that the entry cards and everything below them are
+  // out of sight. Counts rather than times, so a loaded machine can't make
+  // it fail: the text is read once a keystroke; React commits at most twice
+  // a keystroke, since a typed change redraws without animating (an
+  // animation took about eight commits a keystroke); and the visuals out of
+  // sight draw nothing until typing pauses, then once (a draw and the
+  // engine's measuring draw), rather than after every keystroke.
+  test.describe("typing on the full-year book", () => {
+    test.use({ viewport: { width: 1280, height: 1000 } });
+
+    test("redraws the visuals in view once a keystroke, without animating, and the others once typing pauses", async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __commits: number };
+        w.__commits = 0;
+        (window as unknown as Record<string, unknown>).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+          supportsFiber: true,
+          renderers: new Map(),
+          inject: () => 1,
+          checkDCE: () => {},
+          onScheduleFiberRoot: () => {},
+          onCommitFiberRoot: () => void w.__commits++,
+          onCommitFiberUnmount: () => {},
+          onPostCommitFiberRoot: () => {},
+        };
+      });
+      await page.goto("/editor/?example=bakery-2026");
+      await page.waitForFunction(() => window.__editor !== undefined);
+      await page.locator("#cards svg [id^='frame-']").first().waitFor();
+      const settled = () => expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
+      await settled();
+      const offScreen = ["cards", "statement-flow", "schedule"];
+      for (const id of offScreen) expect(await page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top), id).toBeGreaterThan(1200);
+      await page.locator(".cm-content").click();
+      // The Supplies amount of January's flour entry, selected to type over.
+      await page.evaluate(() => {
+        const text = window.__editor.text();
+        const at = text.indexOf("2,350", text.indexOf("Jan 4  Flour"));
+        window.__editor.select(at, at + 5);
+      });
+      await settled();
+      const counts = () =>
+        page.evaluate(() => ({ renders: window.__editor.renders(), reads: window.__editor.reads(), commits: (window as unknown as { __commits: number }).__commits }));
+      const drew = (from: { renders: Record<string, number> }, to: { renders: Record<string, number> }, name: string) => (to.renders[name] ?? 0) - (from.renders[name] ?? 0);
+
+      const before = await counts();
+      await page.keyboard.type("2400", { delay: 50 });
+      const typed = await counts();
+      await settled();
+      const after = await counts();
+
+      expect(typed.reads - before.reads).toBe(4);
+      expect(typed.commits - before.commits).toBeLessThanOrEqual(8);
+      expect(drew(before, typed, "t-accounts")).toBeGreaterThan(0);
+      expect(drew(before, typed, "t-accounts")).toBeLessThanOrEqual(8);
+      for (const name of offScreen) {
+        expect(drew(before, after, name), name).toBeGreaterThan(0);
+        expect(drew(before, after, name), name).toBeLessThanOrEqual(2);
+      }
+      await expect(page.locator("#cards")).toContainText("2,400");
+    });
+  });
+
   // The pick-up on a phone (from the touch editing review, 8 December 2026): a finger
   // presses a posting and moves a little, with the CPU at 4x. Measured: the longest task
   // before the second frame after the move, and how many React commits it took and how

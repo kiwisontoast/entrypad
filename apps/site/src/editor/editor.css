@@ -225,6 +225,13 @@ select:hover {
   font-size: 12px;
 }
 
+/* What an empty visual says in place of its drawing, such as the T-accounts of a book with no entries yet. */
+.visual-empty {
+  margin: 4px 16px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .visual-failed {
   margin: 0;
   padding: 10px 12px;

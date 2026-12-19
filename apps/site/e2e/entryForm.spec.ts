@@ -316,15 +316,18 @@ test.describe("entry form with a keyboard", () => {
 
     await page.keyboard.press("Alt+N");
     await page.keyboard.type("Owner invests");
-    // Enter moves on to the next field.
+    // Enter moves on to the next field: the line's account, where Enter opens the picker, then its amount.
     await page.keyboard.press("Enter");
-    await expect(page.locator(".line-amount").nth(0)).toBeFocused();
-    await page.locator(".line-account").nth(0).click();
+    await expect(page.locator(".line-account").nth(0)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#picker-search")).toBeFocused();
     await page.keyboard.type("cash");
     await page.keyboard.press("Enter");
     await expect(page.locator(".line-amount").nth(0)).toBeFocused();
     await page.keyboard.type("10,000");
-    await page.locator(".line-account").nth(1).click();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".line-account").nth(1)).toBeFocused();
+    await page.keyboard.press("Enter");
     await page.keyboard.type("common stock");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Control+Enter");

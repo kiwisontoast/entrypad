@@ -34,6 +34,8 @@ export interface ImportHooks {
   status: (message: string) => void;
   /** Opens a `.entrypad` file in place of the current book. */
   open: (name: string, text: string) => void;
+  /** Whether a touch layout is in use, where undo is a button rather than a key. */
+  touch: () => boolean;
 }
 
 /** What the book being edited says about reading the rows: its settings, chart and period. */
@@ -166,8 +168,8 @@ export function dataRows(r: RowImport): number {
   return r.rows.slice(r.headerRow === undefined ? 0 : r.headerRow + 1).filter((row) => !isBlankRow(row)).length;
 }
 
-/** What the status line says once an import is in. */
-export function importedMessage(request: Pick<ImportRequest, "kind" | "name">, result: Imported): string {
+/** What the status line says once an import is in: how to undo it is a key on the desktop, the Undo button on touch layouts. */
+export function importedMessage(request: Pick<ImportRequest, "kind" | "name">, result: Imported, touch = false): string {
   const entries = plural(result.book.entries.length, "entry", "entries");
   const from = request.name ? ` from ${request.name}` : "";
   const what =
@@ -175,7 +177,7 @@ export function importedMessage(request: Pick<ImportRequest, "kind" | "name">, r
       ? `Converted ${plural(dataRows(result as RowImport), "row")}${from} into ${entries}`
       : `Imported ${entries}${from}`;
   const check = result.diagnostics.length ? `, with ${plural(result.diagnostics.length, "note")} to check` : "";
-  return `${what}${check}. Press ${undoKey()} to undo.`;
+  return `${what}${check}. ${touch ? "Tap Undo to take it out again." : `Press ${undoKey()} to undo.`}`;
 }
 
 /**
@@ -274,7 +276,7 @@ export function importInput(hooks: ImportHooks): Extension {
         } else {
           insertImport(view, from, to, rows, hooks.settings());
           track("import-rows");
-          hooks.status(importedMessage({ kind: "rows" }, rows));
+          hooks.status(importedMessage({ kind: "rows" }, rows, hooks.touch()));
         }
         return true;
       },

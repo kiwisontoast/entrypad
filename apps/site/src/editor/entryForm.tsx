@@ -31,6 +31,8 @@ import {
 } from "./entryDraft.js";
 import type { Draft, DraftLine, NewAccount } from "./entryDraft.js";
 import type { TouchLayout } from "./layout.js";
+import { Toast } from "./toast.js";
+import type { ToastMessage } from "./toast.js";
 import "./entryForm.css";
 
 /**
@@ -67,6 +69,13 @@ interface Props {
   onClose: () => void;
   /** Called after a save or a delete, with a note for the toast and the date of the entry saved. */
   onSaved: (note: string, date?: string) => void;
+  /**
+   * The note after a save, shown inside the form while it stays open (with
+   * `entryForm.afterSave` set to `new-entry`): outside a modal dialog its
+   * Undo could be neither seen nor reached.
+   */
+  toast?: ToastMessage | undefined;
+  onToastDone?: () => void;
 }
 
 const NEW_ID = "new-entry";
@@ -86,7 +95,7 @@ function compose(text: string, steps: ((text: string) => TextChange[])[]): { set
   return { set, text: current };
 }
 
-export function EntryForm({ request, view, analysis, settings, layout, onClose, onSaved }: Props) {
+export function EntryForm({ request, view, analysis, settings, layout, onClose, onSaved, toast, onToastDone }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(analysis);
   const book: Book = opened.book;
@@ -98,6 +107,12 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
   const [draft, setDraft] = useState<Draft>(() =>
     existing ? draftFromEntry(existing, book.chart) : blankDraft(newEntryDate(book, settings.entryForm.newEntryDate)),
   );
+  // A new entry's draft as it opened: until it changes, or Save is pressed, the form shows no findings,
+  // since an empty entry has no lines yet and saying so before anything is typed helps nobody.
+  const fresh = useRef(draft);
+  // Only a note from a save made in this form shows in it: an older one's Undo would change the text under it.
+  const openedAt = useRef(Date.now());
+  const note = toast && toast.id >= openedAt.current ? toast : undefined;
   const [added, setAdded] = useState<NewAccount[]>([]);
   const [picking, setPicking] = useState<number | undefined>(undefined);
   const [menu, setMenu] = useState<number | undefined>(undefined);
@@ -126,9 +141,11 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
     const entries = existing ? book.entries.map((e) => (e.id === existing.id ? deferred : e)) : [...book.entries, deferred];
     return { ...book, chart, entries };
   }, [book, chart, existing, deferred]);
+  const pristine = !existing && draft === fresh.current;
+  const untouched = pristine && !showProblems;
   const findings = useMemo(
-    () => (settings.display.showDiagnostics ? diagnose(preview, rs).filter((f) => f.target.entry === draftId && !QUIET.has(f.code)) : []),
-    [preview, rs, draftId, settings.display.showDiagnostics],
+    () => (settings.display.showDiagnostics && !untouched ? diagnose(preview, rs).filter((f) => f.target.entry === draftId && !QUIET.has(f.code)) : []),
+    [preview, rs, draftId, settings.display.showDiagnostics, untouched],
   );
 
   useEffect(() => {
@@ -212,6 +229,12 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
   const dispatch = (set: ChangeSet) => view.dispatch({ changes: set, userEvent: "input.entrypad.form", annotations: isolateHistory.of("full") });
 
   const save = () => {
+    // Nothing entered yet: say what the entry needs, rather than writing an empty one.
+    if (pristine) {
+      setShowProblems(true);
+      requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(".line-account")?.focus());
+      return;
+    }
     if (problems.size || dateProblem) {
       setShowProblems(true);
       requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
@@ -231,7 +254,9 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
       setEntryId(undefined);
       setAdded([]);
       setShowProblems(false);
-      setDraft(blankDraft(written.date ?? newEntryDate(next.book, settings.entryForm.newEntryDate)));
+      const blank = blankDraft(written.date ?? newEntryDate(next.book, settings.entryForm.newEntryDate));
+      fresh.current = blank;
+      setDraft(blank);
       requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("#entry-memo")?.focus());
       return;
     }
@@ -414,6 +439,8 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
                 <button
                   type="button"
                   className="line-account"
+                  // A field Enter moves to from the one before, as it does to the amount; Enter on it opens the picker.
+                  data-field
                   // The visible text starts the name (WCAG 2.5.3).
                   aria-label={`${line.account || "Choose account"}, account for line ${n}`}
                   aria-invalid={!!problem?.account}
@@ -518,6 +545,26 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
         </div>
       </form>
 
+      {/* On the page from the moment the form opens, so a screen reader hears the note when it comes. */}
+      {onToastDone && (
+        <Toast
+          toast={
+            note?.undo
+              ? {
+                  ...note,
+                  // The form is open on a new entry, so it reads the text again after the undo; nothing it holds came from the old text.
+                  undo: () => {
+                    note.undo!();
+                    setOpened(analyse(view.state.doc.toString(), settings));
+                  },
+                }
+              : note
+          }
+          seconds={settings.entryForm.toastSeconds}
+          onDone={onToastDone}
+          fallbackFocus={() => dialog.current?.querySelector("#entry-memo")}
+        />
+      )}
       {pickingLine && (
         <AccountPicker
           chart={chart}

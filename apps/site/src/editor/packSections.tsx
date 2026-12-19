@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import { forVisuals } from "./analyse.js";
 import type { Analysis } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
+import { useLagging } from "./offscreen.js";
+import type { Versioned } from "./offscreen.js";
 import { isVisualName, track } from "../metrics.js";
 
 /**
@@ -28,12 +30,12 @@ export function packFile(analysis: Analysis): PackFile {
   return { book: kept.book, models: kept.models, settings: kept.resolved };
 }
 
-/** How many times each pack visual has drawn a state, by section name, for the browser tests. */
+/** How many times each visual has drawn a state, by section name, for the browser tests. */
 const renders: Record<string, number> = {};
 const counters = new Map<string, () => void>();
 
-/** The function a pack visual calls each time it draws, the same one on every render. */
-function countRenders(name: string): () => void {
+/** The function a visual calls each time it draws, the same one on every render. */
+export function countRenders(name: string): () => void {
   let count = counters.get(name);
   if (!count) counters.set(name, (count = () => void (renders[name] = (renders[name] ?? 0) + 1)));
   return count;
@@ -55,15 +57,26 @@ export function packSections(analysis: Analysis): string[] {
   return [...new Set([...named, ...drawable])];
 }
 
-export interface PackSectionProps {
-  name: string;
+/** What a pack section draws from, numbered so the newer of two can be told apart (see useLagging). */
+export interface PackInputs extends Versioned {
   analysis: Analysis;
   settings: EntrypadSettings;
   at: number | undefined;
   width: number;
+}
+
+export interface PackSectionProps {
+  name: string;
+  /** The latest inputs, drawn while the section is in view. */
+  inputs: PackInputs;
+  /** The inputs once typing has paused, drawn while it is out of sight (see useSettled). */
+  settled: PackInputs;
+  /** Out of sight wherever it is: on a phone, while another tab is shown. */
+  hidden: boolean;
   interaction: InteractionProps;
   shareLink: () => string;
-  onBookChange: (book: Book) => void;
+  /** A drag's new book, with the book the visual drew it from, so a change to an older book is refused. */
+  onBookChange: (base: Book, book: Book) => void;
   onModelChange: (visual: PackVisual, model: Model, next: unknown) => void;
 }
 
@@ -73,9 +86,12 @@ export interface PackSectionProps {
  * menu above it picks one; it starts on the one the first `show` line
  * names.
  */
-export function PackSection({ name, analysis, settings, at, width, interaction, shareLink, onBookChange, onModelChange }: PackSectionProps) {
+export function PackSection({ name, inputs: latest, settled, hidden, interaction, shareLink, onBookChange, onModelChange }: PackSectionProps) {
   const visual = PACK_VISUALS[name]!;
   const ref = useRef<HTMLElement>(null);
+  // Out of sight, the section waits for typing to pause and then redraws without animating, as the book's visuals do.
+  const { inputs, animate } = useLagging(ref, latest, settled, hidden);
+  const { analysis, settings, at, width } = inputs;
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const file = packFile(analysis);
   const subjects = visual.subjects(file);
@@ -115,13 +131,14 @@ export function PackSection({ name, analysis, settings, at, width, interaction, 
         },
         onBookChange: (book) => {
           dragged();
-          onBookChange(book);
+          onBookChange(file.book, book);
         },
         ...stepAt,
         showDiagnostics: display.showDiagnostics,
         diagnostics: forVisuals(analysis).findings,
         maxWidth: width,
         ...interaction,
+        animateChanges: animate && interaction.animateChanges !== false,
         onRenderState: countRenders(name),
       })}
       <ExportMenu

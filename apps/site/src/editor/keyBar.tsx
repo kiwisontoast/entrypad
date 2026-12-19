@@ -5,7 +5,7 @@ import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { formatDate, keepYears, lineSideChange, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, EntrypadSettings, Side, TextChange } from "@entrypad/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { track } from "../metrics.js";
 import { newEntryDate } from "./entryDraft.js";
 import { textEvents } from "./touchText.js";
@@ -108,64 +108,91 @@ function KeyIcon({ d }: { d: string }) {
 
 export function KeyBar({ view, book, settings }: Props) {
   const [, tick] = useState(0);
+  const bar = useRef<HTMLDivElement>(null);
+  // Shown while the text has the focus, or the bar itself does (a keyboard user who tabs into it). It waits a
+  // frame before going, so the focus moving from the text to one of its keys doesn't take the key away mid-move.
+  const [shown, setShown] = useState(view.hasFocus);
+  const check = useRef(() => {});
   useEffect(() => {
-    const on = () => tick((n) => n + 1);
+    let frame = 0;
+    check.current = () => {
+      cancelAnimationFrame(frame);
+      if (view.hasFocus) setShown(true);
+      else frame = requestAnimationFrame(() => setShown(view.hasFocus || !!bar.current?.contains(document.activeElement)));
+    };
+    const on = () => {
+      tick((n) => n + 1);
+      check.current();
+    };
     textEvents.addEventListener("change", on);
-    return () => textEvents.removeEventListener("change", on);
-  }, []);
-  if (!view.hasFocus) return null;
+    return () => {
+      cancelAnimationFrame(frame);
+      textEvents.removeEventListener("change", on);
+    };
+  }, [view]);
 
   const setSide = (side: Side) => {
     const changes = lineSideChange(view.state.doc.toString(), view.state.selection.main.head, side, settings);
     if (changes.length) view.dispatch({ changes, userEvent: "input.keybar" });
   };
-  const here = settings.display.showDiagnostics ? findingsAt(view) : [];
+  const here = shown && settings.display.showDiagnostics ? findingsAt(view) : [];
   const finding = here[0];
 
   return (
-    // Any key counts as a use of the key bar (repeats within two seconds count once); never which key.
-    <div
-      className="key-bar"
-      role="toolbar"
-      aria-label="Keys"
-      onClick={(e) => {
-        if ((e.target as Element).closest("button")) track("key-bar");
-      }}
-    >
-      {finding && (
-        <div className="key-finding" data-severity={finding.severity} role="status">
-          <span className="key-finding-text">{finding.message}</span>
-          {finding.actions?.map((a) => (
-            <button key={a.name} type="button" className="key-fix" {...keepFocus} onClick={() => a.apply(view, finding.from, finding.to)}>
-              {a.name}
+    <>
+      {shown && (
+        // Any key counts as a use of the key bar (repeats within two seconds count once); never which key.
+        // A group rather than a toolbar: Tab moves through its keys, as through the page's other controls.
+        <div
+          ref={bar}
+          className="key-bar"
+          role="group"
+          aria-label="Keys"
+          onBlur={() => check.current()}
+          onClick={(e) => {
+            if ((e.target as Element).closest("button")) track("key-bar");
+          }}
+        >
+          {finding && (
+            <div className="key-finding" data-severity={finding.severity}>
+              <span className="key-finding-text">{finding.message}</span>
+              {finding.actions?.map((a) => (
+                <button key={a.name} type="button" className="key-fix" {...keepFocus} onClick={() => a.apply(view, finding.from, finding.to)}>
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="key-row">
+            <button type="button" id="key-dr" {...keepFocus} onClick={() => setSide("dr")}>
+              Dr
             </button>
-          ))}
+            <button type="button" id="key-cr" {...keepFocus} onClick={() => setSide("cr")}>
+              Cr
+            </button>
+            <button type="button" id="key-indent" className="icon" aria-label="Indent" title="Indent" {...keepFocus} onClick={() => indentMore(view)}>
+              <KeyIcon d="M3 5h14M9 10h8M3 15h14M3 8l3 2-3 2" />
+            </button>
+            <button type="button" id="key-outdent" className="icon" aria-label="Outdent" title="Outdent" {...keepFocus} onClick={() => indentLess(view)}>
+              <KeyIcon d="M3 5h14M9 10h8M3 15h14M6 8l-3 2 3 2" />
+            </button>
+            {/* "New" on the key, "New entry" to a screen reader: the visible word starts the name (WCAG 2.5.3). */}
+            <button type="button" id="key-new-entry" aria-label="New entry" title="New entry" {...keepFocus} onClick={() => insertEntry(view, book, settings)}>
+              New
+            </button>
+            <button type="button" id="key-undo" className="icon" aria-label="Undo" title="Undo" {...keepFocus} onClick={() => undo(view)}>
+              <KeyIcon d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H8" />
+            </button>
+            <button type="button" id="key-done" {...keepFocus} onClick={() => view.contentDOM.blur()}>
+              Done
+            </button>
+          </div>
         </div>
       )}
-      <div className="key-row">
-        <button type="button" id="key-dr" {...keepFocus} onClick={() => setSide("dr")}>
-          Dr
-        </button>
-        <button type="button" id="key-cr" {...keepFocus} onClick={() => setSide("cr")}>
-          Cr
-        </button>
-        <button type="button" id="key-indent" className="icon" aria-label="Indent" title="Indent" {...keepFocus} onClick={() => indentMore(view)}>
-          <KeyIcon d="M3 5h14M9 10h8M3 15h14M3 8l3 2-3 2" />
-        </button>
-        <button type="button" id="key-outdent" className="icon" aria-label="Outdent" title="Outdent" {...keepFocus} onClick={() => indentLess(view)}>
-          <KeyIcon d="M3 5h14M9 10h8M3 15h14M6 8l-3 2 3 2" />
-        </button>
-        {/* "New" on the key, "New entry" to a screen reader: the visible word starts the name (WCAG 2.5.3). */}
-        <button type="button" id="key-new-entry" aria-label="New entry" title="New entry" {...keepFocus} onClick={() => insertEntry(view, book, settings)}>
-          New
-        </button>
-        <button type="button" id="key-undo" className="icon" aria-label="Undo" title="Undo" {...keepFocus} onClick={() => undo(view)}>
-          <KeyIcon d="M7 4 3 8l4 4M3.5 8H12a5 5 0 0 1 0 10H8" />
-        </button>
-        <button type="button" id="key-done" {...keepFocus} onClick={() => view.contentDOM.blur()}>
-          Done
-        </button>
-      </div>
-    </div>
+      {/* The finding under the cursor, said as it changes: the region is on the page before the bar is. */}
+      <p className="visually-hidden" id="key-finding-status" role="status">
+        {finding?.message ?? ""}
+      </p>
+    </>
   );
 }

@@ -2,7 +2,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { ChangeSet } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { accountChanges, applyChanges, entryChanges, formatAmount, lineSideChange, matchAccount, OPENING_ENTRY_ID, parse } from "@entrypad/core";
-import type { EntrypadSettings } from "@entrypad/core";
+import type { Book, EntrypadSettings } from "@entrypad/core";
 import { reclassify, useHighlight } from "@entrypad/react";
 import type { TapTarget } from "@entrypad/react";
 import { useEffect, useRef, useState } from "react";
@@ -27,18 +27,38 @@ import type { FormRequest } from "./entryForm.js";
  * Escape, Close or a click anywhere outside it puts it away.
  */
 
+/** How the bar closed: after one of its changes, put away by Escape or Close, or by a click elsewhere (which keeps the focus it gave). */
+export type BarClose = "changed" | "dismissed" | "outside";
+
 interface Props {
   target: TapTarget;
   analysis: Analysis;
   settings: EntrypadSettings;
   view: EditorView;
-  onClose: () => void;
+  onClose: (how: BarClose) => void;
   onEdit: (request: FormRequest) => void;
+  /** After a change the bar made, with a note saying what it did, for the note with Undo. */
+  onChanged: (note: string) => void;
   /** On the desktop it floats over the bottom of the window rather than the bottom of the panes. */
   floating?: boolean;
 }
 
-export function ActionBar({ target, analysis, settings, view, onClose, onEdit, floating = false }: Props) {
+/**
+ * What the bar says about its line: the entry's date and memo, and the
+ * line's account, side and amount. The editor reads it out through a live
+ * region of its own, which is on the page before the bar opens.
+ */
+export function describeTarget(book: Book, target: TapTarget): { where: string; what?: string } | undefined {
+  const entry = book.entries.find((e) => e.id === target.entry);
+  if (!entry) return undefined;
+  const line = target.line === undefined ? undefined : entry.lines[target.line];
+  const name = (id: string) => book.chart.find((a) => a.id === id)?.name ?? id;
+  const where = `${shortDate(entry.date)}, ${entry.memo || "no memo"}`;
+  if (!line) return { where };
+  return { where, what: `${name(line.account)}, ${line.side === "dr" ? "debit" : "credit"} ${line.blank && !line.inferred ? "blank" : formatAmount(line.amount)}` };
+}
+
+export function ActionBar({ target, analysis, settings, view, onClose, onEdit, onChanged, floating = false }: Props) {
   const { book, resolved } = analysis;
   const store = useHighlight();
   const [moving, setMoving] = useState(false);
@@ -62,11 +82,11 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
   useEffect(() => {
     if (moving) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current();
+      if (e.key === "Escape") close.current("dismissed");
     };
     const onClick = (e: MouseEvent) => {
       if (!(e.target instanceof Node) || bar.current?.contains(e.target)) return;
-      close.current();
+      close.current("outside");
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("click", onClick);
@@ -77,7 +97,7 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
   }, [moving]);
 
   if (!entry) return null;
-  const name = (id: string) => book.chart.find((a) => a.id === id)?.name ?? id;
+  const said = describeTarget(book, target)!;
   const current = () => view.state.doc.toString() === analysis.text;
   const dispatch = (set: ChangeSet) => {
     if (!set.empty) view.dispatch({ changes: set, userEvent: "input.entrypad.tap", annotations: isolateHistory.of("full") });
@@ -88,7 +108,8 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
     const changes = lineSideChange(analysis.text, line.source.line.from, line.side === "dr" ? "cr" : "dr", settings);
     dispatch(ChangeSet.of(changes, analysis.text.length));
     track("action-bar:flip");
-    onClose();
+    onChanged(line.side === "dr" ? "Changed to a credit" : "Changed to a debit");
+    onClose("changed");
   };
 
   /** Moves the line to an account, adding the account to the chart first when it is new. */
@@ -108,17 +129,16 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
     const changes = entryChanges(text, entry.id, resolveAccounts(moved, chart, resolved), settings);
     dispatch(set.compose(ChangeSet.of(changes, text.length)));
     track("action-bar:move");
-    onClose();
+    onChanged(`Moved to ${accountName}`);
+    onClose("changed");
   };
 
-  const where = `${shortDate(entry.date)}, ${entry.memo || "no memo"}`;
-  const what = line ? `${name(line.account)}, ${line.side === "dr" ? "debit" : "credit"} ${line.blank && !line.inferred ? "blank" : formatAmount(line.amount)}` : undefined;
-
   return (
-    <div ref={bar} className={floating ? "action-bar floating" : "action-bar"} role="toolbar" aria-label="Selected line">
-      <p className="action-what" role="status">
-        <span>{where}</span>
-        {what && <span className="action-line">{what}</span>}
+    // A group rather than a toolbar: Tab moves through its buttons, as through the page's other controls.
+    <div ref={bar} className={floating ? "action-bar floating" : "action-bar"} role="group" aria-label="Selected line">
+      <p className="action-what">
+        <span>{said.where}</span>
+        {said.what && <span className="action-line">{said.what}</span>}
       </p>
       <div className="action-buttons">
         <button
@@ -154,7 +174,7 @@ export function ActionBar({ target, analysis, settings, view, onClose, onEdit, f
             </button>
           </>
         )}
-        <button type="button" id="action-close" aria-label="Close" onClick={onClose}>
+        <button type="button" id="action-close" aria-label="Close" onClick={() => onClose("dismissed")}>
           ✕
         </button>
       </div>

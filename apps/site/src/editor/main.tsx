@@ -1,14 +1,14 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory, undo } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands";
 import { forceLinting, lintGutter, linter, lintKeymap } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
-import { exportHledger, monthOfEntry, resolveSettings } from "@entrypad/core";
+import { entryMonths, exportHledger, monthOfEntry, OPENING_ENTRY_ID, resolveSettings } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model } from "@entrypad/core";
 import type { TapTarget } from "@entrypad/react";
 import { CashFlow, EntryCards, Equation, HighlightProvider, Schedule, SettingsPanel, StatementFlow, TAccount, theme, TrialBalance } from "@entrypad/react";
 import type { PackVisual } from "@entrypad/react";
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import bikes from "../../../../examples/spoke-and-chain-bikes.entrypad?raw";
@@ -19,11 +19,11 @@ import copperline from "../../../../examples/copperline-fabrication-2027.entrypa
 import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import "../typography.js";
-import { analyse, forVisuals, lintDiagnostics, writeBook, writeChanges } from "./analyse.js";
+import { analyse, forVisuals, lintDiagnostics, readCount, writeBook, writeChanges } from "./analyse.js";
 import { ExportMenu, slug } from "./exportMenu.js";
-import { useLagging } from "./offscreen.js";
+import { useLagging, useSettled } from "./offscreen.js";
 import { ImportDialog } from "./importDialog.js";
-import { PACK_VISUALS, PackSection, packRenders, packSections } from "./packSections.js";
+import { countRenders, PACK_VISUALS, PackSection, packRenders, packSections } from "./packSections.js";
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
@@ -33,7 +33,8 @@ import { shorthandLanguage } from "./language.js";
 import { RIDGELINE, SECOND_OVEN } from "../samples.js";
 import { isExampleId, startMetrics, track } from "../metrics.js";
 import type { ExampleId, VisualName } from "../metrics.js";
-import { ActionBar } from "./actionBar.js";
+import { ActionBar, describeTarget } from "./actionBar.js";
+import { lineElement, refocus } from "./focus.js";
 import { EntriesList } from "./entriesList.js";
 import { EntryForm } from "./entryForm.js";
 import type { FormRequest } from "./entryForm.js";
@@ -41,6 +42,7 @@ import { Problems } from "./problems.js";
 import { STATUS_SECONDS, Toast } from "./toast.js";
 import type { ToastMessage } from "./toast.js";
 import { useKeyboardInset } from "./keyboardInset.js";
+import { useSystemReducedMotion } from "../motion.js";
 import { shownTab, TouchBar, useMoreMenu, useTouchLayout } from "./layout.js";
 import type { Tab } from "./layout.js";
 import { KeyBar } from "./keyBar.js";
@@ -196,6 +198,18 @@ const byReader = (tr: Transaction) =>
   tr.isUserEvent("undo") ||
   tr.isUserEvent("redo");
 
+/**
+ * Whether a change is the reader typing or deleting in the text, as opposed
+ * to a paste, a drop, undo, or a change from a visual, the form or a fix.
+ * The visuals redraw a typed change straight away rather than animating it:
+ * a keystroke rarely moves anything, and on a long book the animation's
+ * frames cost more than the keystroke itself.
+ */
+const typed = (tr: Transaction) =>
+  (tr.isUserEvent("input") && !tr.isUserEvent("input.paste") && !tr.isUserEvent("input.drop") && !tr.isUserEvent("input.entrypad")) ||
+  tr.isUserEvent("delete") ||
+  tr.isUserEvent("move.line");
+
 /** The month (`YYYY-MM`) of the entry the cursor is in, if it is in one. */
 function cursorMonth(state: EditorState, settings: EntrypadSettings): string | undefined {
   // The page reads the same text straight after, so this parse is reused (see analyse).
@@ -225,8 +239,12 @@ declare global {
       analysis: () => Analysis;
       /** Puts the cursor (or a selection) in the text, as a reader would. */
       select: (from: number, to?: number) => void;
-      /** How many times each pack visual (`dcf`, `npv`, `loan`) has drawn, to tell whether a keystroke redrew it. */
+      /** How many times each visual (`t-accounts`, `cards`, `statement-flow`, `schedule`, and each pack visual by name) has drawn a state, to tell whether a keystroke redrew it. */
       renders: () => Record<string, number>;
+      /** How many times the text has been read and checked. */
+      reads: () => number;
+      /** Whether every visual has caught up with the text, those out of sight included (see useSettled), so a test can tell nothing more will redraw. */
+      settled: () => boolean;
     };
   }
 }
@@ -296,6 +314,8 @@ function App() {
   // text kept here must match it exactly, or drags can't find their entries.
   // It also starts the copy kept in the tab; later changes reach that copy through the update listener.
   const [text, setText] = useState(() => (kept.text = (restored?.text ?? EXAMPLES[firstExample]?.text ?? EXAMPLES.bakery!.text).replace(/\r\n?/g, "\n")));
+  // Whether the text's last change was typed (see `typed`), so the visuals redraw it without animating.
+  const [typing, setTyping] = useState(false);
   const [example, setExample] = useState(() =>
     restored && (restored.example === "file" || EXAMPLES[restored.example]) ? restored.example : EXAMPLES[firstExample] ? firstExample : "bakery",
   );
@@ -325,9 +345,10 @@ function App() {
   const scheduleEl = useRef<HTMLElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [shareStatus, setShareStatus] = useState(sharedRefusal ?? "");
+  // The status and how many times one has been said, so the same words said twice are a new element, heard twice.
+  const [shareStatus, setShareStatus] = useState({ text: sharedRefusal ?? "", n: 0 });
   // Says a status: in the share status, and on phones and tablets in the note at the bottom too (set below, once the layout is known).
-  const sayRef = useRef<(message: string) => void>(setShareStatus);
+  const sayRef = useRef<(message: string) => void>(() => {});
   const [importRequest, setImportRequest] = useState<ImportRequest | undefined>(undefined);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -342,6 +363,7 @@ function App() {
       setExample("file");
       sayRef.current(`Opened ${name}.`);
     },
+    touch: () => touchRef.current !== undefined,
   }).current;
 
   const analysis = analyse(text, settings);
@@ -373,7 +395,7 @@ function App() {
   // The share status is in the More sheet on phones and tablets, where it can't be seen or announced
   // while the sheet is closed, so then the note at the bottom says it as well (WCAG 4.1.3).
   sayRef.current = (message: string) => {
-    setShareStatus(message);
+    setShareStatus((was) => ({ text: message, n: was.n + 1 }));
     if (touch !== undefined && !more.open) setToast({ id: Date.now(), text: message, seconds: Math.max(settings.entryForm.toastSeconds, STATUS_SECONDS) });
   };
   const say = useCallback((message: string) => sayRef.current(message), []);
@@ -386,6 +408,16 @@ function App() {
   const [tapped, setTapped] = useState<TapTarget | undefined>(undefined);
   const tapRef = useRef<(target: TapTarget) => void>(() => {});
   const onTap = useCallback((target: TapTarget) => tapRef.current(target), []);
+  // The visual the tapped line is in, so the focus can go back to the line when the bar closes.
+  const tapSection = useRef<string | undefined>(undefined);
+  // Where the focus goes when the entry form closes and the element it was opened from has gone (the action bar's Edit entry).
+  const formReturn = useRef<(() => Element | null) | undefined>(undefined);
+  /** The note with Undo, after a change the reader made outside the text: a form save, or an action bar change. */
+  const undoNote = (text: string) => {
+    const view = viewRef.current;
+    if (!view) return;
+    setToast({ id: Date.now(), text, after: view.state.doc.toString(), undo: () => undo(view) });
+  };
   // The entries list follows the month of the entry last saved.
   const [savedMonth, setSavedMonth] = useState<string | undefined>(undefined);
   const openForm = (request: FormRequest = {}) => {
@@ -421,6 +453,7 @@ function App() {
               kept.text = update.state.doc.toString();
               keepSoon();
               setText(kept.text);
+              setTyping(update.transactions.some(typed));
             }
             // Typing in, or moving to, an entry of another month brings the cards to that month.
             if ((update.docChanged || update.selectionSet) && update.transactions.some(byReader)) {
@@ -449,6 +482,8 @@ function App() {
         view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true, userEvent: "select" });
       },
       renders: packRenders,
+      reads: readCount,
+      settled: () => caughtUp.current && drewText.current === view.state.doc.toString(),
     };
     return () => {
       narrow.removeEventListener("change", rewrap);
@@ -507,8 +542,32 @@ function App() {
       openForm({ entryId: entry.id });
     }
   };
+  // Undo and redo reach the text from anywhere in the editor: a visual just dragged in, the action bar,
+  // the header. Inside the text CodeMirror handles them; other fields keep their own; a sheet over the
+  // page (the entry form, Problems, an import) keeps the text as it is.
+  const historyKeys = useRef<(e: KeyboardEvent) => void>(() => {});
+  historyKeys.current = (e: KeyboardEvent) => {
+    const view = viewRef.current;
+    if (!view || e.defaultPrevented || e.altKey) return;
+    const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
+    const key = e.key.toLowerCase();
+    const command = key === "z" ? (e.shiftKey ? redo : undo) : key === "y" && !mac && !e.shiftKey ? redo : undefined;
+    if (!command) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (target && (view.dom.contains(target) || target.closest("input, textarea, select, [contenteditable]"))) return;
+    if (form || importRequest || problems || document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    // The visual redraws what had the focus; it goes back to the element of the same id.
+    const id = document.activeElement?.id;
+    command(view);
+    if (id) refocus(() => document.getElementById(id));
+  };
   useEffect(() => {
-    const on = (e: KeyboardEvent) => shortcuts.current(e);
+    const on = (e: KeyboardEvent) => {
+      shortcuts.current(e);
+      historyKeys.current(e);
+    };
     document.addEventListener("keydown", on);
     return () => document.removeEventListener("keydown", on);
   }, []);
@@ -717,14 +776,34 @@ function App() {
     if (latest) setCardsMonth(monthOfEntry(book.entries, latest.id));
   };
   const display = settings.display;
+  // Reduced motion (display.motion, by default the device's own setting): the visuals draw each change at once.
+  const systemReduced = useSystemReducedMotion();
+  const reduced = display.motion === "reduced" || (display.motion === "system" && systemReduced);
+  // The page's own motion (the sheets sliding in) follows the setting too (editor.css, touch.css).
+  useEffect(() => {
+    if (display.motion === "reduced") document.documentElement.dataset.motion = "reduced";
+    else delete document.documentElement.dataset.motion;
+  }, [display.motion]);
+  // Whether the visuals animate a change to what they draw: never with reduced motion, and not when it is
+  // the text just typed. A later change with the text as it is (a step through the entries, say) animates.
+  const drewText = useRef(text);
+  const animated = !reduced && !(typing && drewText.current !== text);
+  useLayoutEffect(() => {
+    drewText.current = text;
+  });
   // One function for the life of the page, so a redraw of the editor doesn't hand every visual a new prop (see useLagging).
   // A click on a card line on the desktop always shows the bar; touch.tapAction is for touch layouts.
-  tapRef.current = (target: TapTarget) =>
-    touch && settings.touch.tapAction === "edit" ? openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) }) : setTapped(target);
+  tapRef.current = (target: TapTarget) => {
+    tapSection.current = document.activeElement?.closest(".visuals section[id]")?.id;
+    if (touch && settings.touch.tapAction === "edit") openForm({ entryId: target.entry, ...(target.line !== undefined && { line: target.line }) });
+    else setTapped(target);
+  };
   const interaction = {
     staticPartsAsComponents: display.staticPartsAsComponents,
     singlePointerDrags: display.singlePointerDrags,
     touchScroll: display.touchScroll,
+    // Off for a typed change; each section also turns it off while out of sight (see useLagging).
+    animateChanges: animated,
     // Touch layouts: finger drags can be turned off, handles get touch-sized areas, and a tap offers the drags' changes.
     fingerDrags: settings.touch.dragging,
     ...(touch && {
@@ -732,6 +811,10 @@ function App() {
       onSelect: onTap,
     }),
   };
+  // On phones and tablets the cards open on the book's latest month, as the entries list does: that is where new
+  // entries go, and the two panes beside each other then show the same entries. The desktop opens on the first.
+  const latestMonth = useMemo(() => entryMonths(visual.book.entries.filter((e) => e.id !== OPENING_ENTRY_ID)).at(-1)?.key, [visual.book]);
+  const shownMonth = cardsMonth ?? (touch ? latestMonth : undefined);
   // Everything the visuals draw from. Each section draws the latest of these
   // while it is in view; out of view it catches up in the background.
   const inputs = useMemo(
@@ -743,22 +826,34 @@ function App() {
       tAccounts,
       tbAccounts,
       at: shownAt,
-      month: cardsMonth,
+      month: shownMonth,
       width,
       display,
       cashFlowMethod: shownCashFlowMethod,
       grain: shownGrain,
       asset: shownAsset,
     }),
-    [visual.book, visual.findings, visual.resolved, tAccounts, tbAccounts, shownAt, cardsMonth, width, display, shownCashFlowMethod, shownGrain, shownAsset],
+    [visual.book, visual.findings, visual.resolved, tAccounts, tbAccounts, shownAt, shownMonth, width, display, shownCashFlowMethod, shownGrain, shownAsset],
   );
-  const { inputs: eq } = useLagging(equationEl, inputs);
-  const { inputs: ta, animate: taAnimate } = useLagging(tAccountsEl, inputs);
-  const { inputs: ec, animate: ecAnimate } = useLagging(cardsEl, inputs);
-  const { inputs: tb } = useLagging(trialBalanceEl, inputs);
-  const { inputs: sf, animate: sfAnimate } = useLagging(statementFlowEl, inputs);
-  const { inputs: cf, animate: cfAnimate } = useLagging(cashFlowEl, inputs);
-  const { inputs: sc, animate: scAnimate } = useLagging(scheduleEl, inputs);
+  // What the sections out of sight draw: the inputs once typing has paused (see useSettled). On a phone the
+  // visuals are out of sight altogether while another tab is shown, such as the text being typed in.
+  const settled = useSettled(inputs);
+  const visualsHidden = touch === "phone" && shown !== "visuals";
+  const { inputs: eq } = useLagging(equationEl, inputs, settled, visualsHidden);
+  const { inputs: ta, animate: taAnimate } = useLagging(tAccountsEl, inputs, settled, visualsHidden);
+  const { inputs: ec, animate: ecAnimate } = useLagging(cardsEl, inputs, settled, visualsHidden);
+  const { inputs: tb } = useLagging(trialBalanceEl, inputs, settled, visualsHidden);
+  const { inputs: sf, animate: sfAnimate } = useLagging(statementFlowEl, inputs, settled, visualsHidden);
+  const { inputs: cf, animate: cfAnimate } = useLagging(cashFlowEl, inputs, settled, visualsHidden);
+  const { inputs: sc, animate: scAnimate } = useLagging(scheduleEl, inputs, settled, visualsHidden);
+  // The pack visuals draw from the whole analysis (their model blocks as well as the book), and lag the same way.
+  const packInputs = useMemo(() => ({ version: ++inputsVersion, analysis, settings, at: shownAt, width }), [analysis, settings, shownAt, width]);
+  const packSettled = useSettled(packInputs);
+  // For the browser tests: whether the sections out of sight have caught up too.
+  const caughtUp = useRef(true);
+  useLayoutEffect(() => {
+    caughtUp.current = settled === inputs && packSettled === packInputs;
+  });
 
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.filter((f) => f.severity === "warning").length;
@@ -804,6 +899,10 @@ function App() {
             <button type="button" id="status" className={errors ? "has-errors" : ""} aria-haspopup="dialog" onClick={() => setProblems(true)}>
               {statusText}
             </button>
+            {/* A button isn't a live region, so the count is said from here as it changes, as the desktop's status line does (WCAG 4.1.3). */}
+            <span className="visually-hidden" id="status-live" role="status">
+              {statusText}
+            </span>
             {more.button}
           </div>
         )}
@@ -904,7 +1003,7 @@ function App() {
               Copy embed link
             </button>
             <span id="share-status" role="status">
-              {shareStatus}
+              <span key={shareStatus.n}>{shareStatus.text}</span>
             </span>
           </span>
           <span className="step">
@@ -974,57 +1073,72 @@ function App() {
               </section>
               <section id="t-accounts" ref={tAccountsEl} aria-label="T-accounts">
                 <Guarded part="t-accounts" text={text} resetKeys={redraw}>
-                  <TAccount
-                    book={ta.book}
-                    onBookChange={dragIn("t-accounts", ta.book)}
-                    {...(ta.at !== undefined && { at: ta.at })}
-                    {...(ta.tAccounts && { accounts: ta.tAccounts })}
-                    showDiagnostics={ta.display.showDiagnostics}
-                    diagnostics={ta.findings}
-                    maxWidth={ta.width}
-                    {...interaction}
-                    animateChanges={taAnimate}
-                  />
-                  <ExportMenu
-                    section={tAccountsEl}
-                    name="T-accounts"
-                    fileName={slug(book.name ?? "book", "t-accounts")}
-                    settings={settings}
-                    count={count}
-                    oneMonth={oneMonth}
-                    shareLink={shareLink}
-                    renderAt={(n) => <TAccount book={visual.book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
-                  />
+                  {/* An empty book draws no T-accounts, so it says so, and there is nothing to export. */}
+                  {ta.book.entries.length === 0 && !ta.tAccounts ? (
+                    <p className="visual-empty">No T-accounts yet. Add an entry and each account it posts to shows up here.</p>
+                  ) : (
+                    <>
+                      <TAccount
+                        book={ta.book}
+                        onBookChange={dragIn("t-accounts", ta.book)}
+                        {...(ta.at !== undefined && { at: ta.at })}
+                        {...(ta.tAccounts && { accounts: ta.tAccounts })}
+                        showDiagnostics={ta.display.showDiagnostics}
+                        diagnostics={ta.findings}
+                        maxWidth={ta.width}
+                        {...interaction}
+                        animateChanges={taAnimate && animated}
+                        onRenderState={countRenders("t-accounts")}
+                      />
+                      <ExportMenu
+                        section={tAccountsEl}
+                        name="T-accounts"
+                        fileName={slug(book.name ?? "book", "t-accounts")}
+                        settings={settings}
+                        count={count}
+                        oneMonth={oneMonth}
+                        shareLink={shareLink}
+                        renderAt={(n) => <TAccount book={visual.book} at={n} {...(tAccounts && { accounts: tAccounts })} maxWidth={width} />}
+                      />
+                    </>
+                  )}
                 </Guarded>
               </section>
               <section id="cards" ref={cardsEl} aria-label="Journal entries">
                 <Guarded part="cards" text={text} resetKeys={redraw}>
-                  <EntryCards
-                    book={ec.book}
-                    onBookChange={dragIn("entry-cards", ec.book)}
-                    {...(ec.at !== undefined && { at: ec.at })}
-                    byMonth={ec.display.cardsByMonth}
-                    {...(ec.month !== undefined && { month: ec.month })}
-                    onMonthChange={setCardsMonth}
-                    showDiagnostics={ec.display.showDiagnostics}
-                    diagnostics={ec.findings}
-                    maxWidth={ec.width}
-                    {...interaction}
-                    // On the desktop a click on a card line shows the action bar too, so flipping takes two
-                    // deliberate clicks and a stray one changes nothing (WCAG 2.5.7).
-                    {...(!touch && { onSelect: onTap })}
-                    animateChanges={ecAnimate}
-                  />
-                  <ExportMenu
-                    section={cardsEl}
-                    name="journal entries"
-                    fileName={slug(book.name ?? "book", "entries")}
-                    settings={settings}
-                    count={count}
-                    oneMonth={oneMonth}
-                    shareLink={shareLink}
-                    renderAt={(n) => <EntryCards book={visual.book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
-                  />
+                  {ec.book.entries.length === 0 ? (
+                    <p className="visual-empty">No entries yet. Each entry you add shows up here as a card.</p>
+                  ) : (
+                    <>
+                      <EntryCards
+                        book={ec.book}
+                        onBookChange={dragIn("entry-cards", ec.book)}
+                        {...(ec.at !== undefined && { at: ec.at })}
+                        byMonth={ec.display.cardsByMonth}
+                        {...(ec.month !== undefined && { month: ec.month })}
+                        onMonthChange={setCardsMonth}
+                        showDiagnostics={ec.display.showDiagnostics}
+                        diagnostics={ec.findings}
+                        maxWidth={ec.width}
+                        {...interaction}
+                        // On the desktop a click on a card line shows the action bar too, so flipping takes two
+                        // deliberate clicks and a stray one changes nothing (WCAG 2.5.7).
+                        {...(!touch && { onSelect: onTap })}
+                        animateChanges={ecAnimate && animated}
+                        onRenderState={countRenders("cards")}
+                      />
+                      <ExportMenu
+                        section={cardsEl}
+                        name="journal entries"
+                        fileName={slug(book.name ?? "book", "entries")}
+                        settings={settings}
+                        count={count}
+                        oneMonth={oneMonth}
+                        shareLink={shareLink}
+                        renderAt={(n) => <EntryCards book={visual.book} at={n} byMonth={display.cardsByMonth} maxWidth={width} />}
+                      />
+                    </>
+                  )}
                 </Guarded>
               </section>
               <section id="trial-balance" ref={trialBalanceEl} aria-label="Trial balance">
@@ -1059,7 +1173,8 @@ function App() {
                     footColumns={sf.display.footColumns}
                     maxWidth={sf.width}
                     {...interaction}
-                    animateChanges={sfAnimate}
+                    animateChanges={sfAnimate && animated}
+                    onRenderState={countRenders("statement-flow")}
                   />
                   <ExportMenu
                     section={statementFlowEl}
@@ -1086,7 +1201,7 @@ function App() {
                     diagnostics={cf.findings}
                     maxWidth={cf.width}
                     {...interaction}
-                    animateChanges={cfAnimate}
+                    animateChanges={cfAnimate && animated}
                   />
                   <ExportMenu
                     section={cashFlowEl}
@@ -1116,7 +1231,8 @@ function App() {
                       diagnostics={sc.findings}
                       maxWidth={sc.width}
                       {...interaction}
-                      animateChanges={scAnimate}
+                      animateChanges={scAnimate && animated}
+                      onRenderState={countRenders("schedule")}
                     />
                     <ExportMenu
                       section={scheduleEl}
@@ -1137,13 +1253,12 @@ function App() {
             <Guarded key={name} part={name} text={text} resetKeys={redraw}>
               <PackSection
                 name={name}
-                analysis={analysis}
-                settings={settings}
-                at={shownAt}
-                width={width}
+                inputs={packInputs}
+                settled={packSettled}
+                hidden={visualsHidden}
                 interaction={interaction}
                 shareLink={shareLink}
-                onBookChange={(next) => onBookChange(visual.book, next)}
+                onBookChange={onBookChange}
                 onModelChange={onModelChange}
               />
             </Guarded>
@@ -1156,13 +1271,30 @@ function App() {
             analysis={analysis}
             settings={settings}
             view={viewRef.current}
-            onClose={() => setTapped(undefined)}
+            onClose={(how) => {
+              const target = tapped;
+              const section = tapSection.current;
+              setTapped(undefined);
+              // Back to the line the bar was for, as it is drawn now (WCAG 2.4.3); a click elsewhere keeps the focus it gave.
+              if (how !== "outside") refocus(() => lineElement(target.entry, target.line, section));
+            }}
+            onChanged={undoNote}
             onEdit={(request) => {
+              const target = tapped;
+              const section = tapSection.current;
+              formReturn.current = () => lineElement(target.entry, target.line, section);
               setTapped(undefined);
               openForm(request);
             }}
           />
         )}
+        {/* What the action bar is for, said as it opens: the region is on the page before the bar is. */}
+        <p className="visually-hidden" id="action-status" role="status">
+          {(() => {
+            const said = tapped && describeTarget(book, tapped);
+            return said ? `${said.where}${said.what ? `. ${said.what}` : ""}` : "";
+          })()}
+        </p>
       </main>
       {touch && !plain && settings.touch.keyBar && viewRef.current && <KeyBar view={viewRef.current} book={book} settings={settings} />}
       {touch && (
@@ -1174,7 +1306,13 @@ function App() {
         </TouchBar>
       )}
       </div>
-      <Toast toast={toast} seconds={settings.entryForm.toastSeconds} onDone={() => setToast(undefined)} />
+      {/* While the entry form is open, its note shows inside it (see EntryForm). */}
+      <Toast
+        toast={form ? undefined : toast}
+        seconds={settings.entryForm.toastSeconds}
+        onDone={() => setToast(undefined)}
+        fallbackFocus={() => (touch ? document.getElementById("undo") : viewRef.current?.contentDOM)}
+      />
       {form && viewRef.current && (
         <EntryForm
           key={form.n}
@@ -1183,15 +1321,21 @@ function App() {
           analysis={analysis}
           settings={settings}
           layout={touch}
-          onClose={() => setForm(undefined)}
+          onClose={() => {
+            setForm(undefined);
+            // The dialog gives the focus back to what opened it; when that has gone, to the line it was opened
+            // for, or else to New entry (WCAG 2.4.3).
+            const back = formReturn.current;
+            formReturn.current = undefined;
+            refocus(() => back?.() ?? document.getElementById("new-entry"));
+          }}
           onSaved={(note, date) => {
             if (date) setSavedMonth(date.slice(0, 7));
-            setToast({
-              id: Date.now(),
-              text: note,
-              ...(note !== "No changes" && viewRef.current && { after: viewRef.current.state.doc.toString(), undo: () => viewRef.current && undo(viewRef.current) }),
-            });
+            if (note === "No changes") setToast({ id: Date.now(), text: note });
+            else undoNote(note);
           }}
+          toast={toast}
+          onToastDone={() => setToast(undefined)}
         />
       )}
       {problems && viewRef.current && (
@@ -1215,6 +1359,7 @@ function App() {
           request={importRequest}
           view={viewRef.current}
           settings={settings}
+          touch={touch !== undefined}
           onDone={(status) => {
             setImportRequest(undefined);
             if (status) say(status);

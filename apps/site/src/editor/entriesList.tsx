@@ -109,7 +109,8 @@ export function EntriesList({ book, findings, onOpen, follow }: Props) {
     <div className="entries" onKeyDown={onKeyDown}>
       {months.length > 1 && index !== -1 && (
         <div className="entries-months" role="group" aria-label="Month">
-          <button type="button" id="entries-prev-month" aria-label="Previous month" disabled={!prev} onClick={() => prev && pick(prev.key)}>
+          {/* aria-disabled rather than disabled at the first or last month: a disabled button would drop the focus to the page. */}
+          <button type="button" id="entries-prev-month" aria-label="Previous month" aria-disabled={!prev || undefined} onClick={() => prev && pick(prev.key)}>
             ←
           </button>
           <select id="entries-month" aria-label="Month to show" value={month} onChange={(e) => pick(e.target.value)}>
@@ -119,7 +120,7 @@ export function EntriesList({ book, findings, onOpen, follow }: Props) {
               </option>
             ))}
           </select>
-          <button type="button" id="entries-next-month" aria-label="Next month" disabled={!next} onClick={() => next && pick(next.key)}>
+          <button type="button" id="entries-next-month" aria-label="Next month" aria-disabled={!next || undefined} onClick={() => next && pick(next.key)}>
             →
           </button>
         </div>

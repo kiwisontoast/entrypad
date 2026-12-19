@@ -26,6 +26,9 @@ export interface Analysis extends ParseResult {
 }
 
 let last: { text: string; settings: EntrypadSettings; analysis: Analysis } | undefined;
+/** How many times a text has been read and checked, for the browser tests: once per change to the text. */
+let reads = 0;
+export const readCount = () => reads;
 
 const inTextOrder = (a: Diagnostic, b: Diagnostic) => (a.target.source?.from ?? Infinity) - (b.target.source?.from ?? Infinity);
 
@@ -54,6 +57,7 @@ export function analyse(text: string, settings: EntrypadSettings): Analysis {
   if (last && last.text === text && last.settings === settings) return last.analysis;
   let analysis: Analysis;
   let result: ParseResult | undefined;
+  reads++;
   try {
     fault("reading", text);
     result = parse(text, settings);

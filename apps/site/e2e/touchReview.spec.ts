@@ -208,9 +208,11 @@ test.describe("touch editing review, tablet", () => {
     await page.locator("#action-flip").tap();
     await expect.poll(() => text(page)).not.toBe(saved);
     // The note's Undo is for the save it reports; once something else has changed the text it goes,
-    // so it can never undo the later edit by mistake. The bar's Undo undoes the latest change.
-    await expect(page.locator("#toast-undo")).toHaveCount(0);
-    await page.locator("#undo").tap();
+    // so it can never undo the later edit by mistake. The flip leaves a note of its own, whose Undo
+    // undoes the flip, the latest change, as the bar's Undo does.
+    await expect(page.locator(".toast-body")).not.toContainText("Entry added");
+    await expect(page.locator(".toast-body")).toContainText("Changed to a");
+    await page.locator("#toast-undo").tap();
     await expect.poll(() => text(page)).toBe(saved);
     expect(start).not.toContain("Toast check");
   });

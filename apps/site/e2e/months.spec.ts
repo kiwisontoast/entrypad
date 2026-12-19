@@ -175,11 +175,12 @@ test.describe("entry cards by month", () => {
       }
     });
 
-    test("tapping next changes the month, and a finger still flips a card line", async ({ page }) => {
+    test("the cards open on the latest month, as the entries list does; tapping previous changes the month, and a finger still flips a card line", async ({ page }) => {
       await openEditor(page);
-      await page.locator("[data-entrypad-month-step='next']").tap();
-      await expect(monthSelect(page)).toHaveValue("2026-02");
-      const id = (await idsIn(page, "2026-02"))[0]!;
+      await expect(monthSelect(page)).toHaveValue("2026-12");
+      await page.locator("[data-entrypad-month-step='previous']").tap();
+      await expect(monthSelect(page)).toHaveValue("2026-11");
+      const id = (await idsIn(page, "2026-11"))[0]!;
       const credit = (await page.evaluate((i) => window.__editor.book().entries.find((e) => e.id === i)!.lines.map((l) => l.side), id)).indexOf("cr");
       const line = page.locator(`#cl-${id}-${credit}`);
       await line.scrollIntoViewIfNeeded();

@@ -1,14 +1,18 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 /**
  * Visuals scrolled out of sight don't hold up typing. A keystroke redraws
- * the visuals in view straight away, as before; the others catch up in the
- * background (React's deferred rendering, which gives way to the next
- * keystroke), and redraw afresh instead of animating, since nobody would see
- * the animation. One scrolled back into view is already up to date, or
- * brought up to date at once, without animating from what it showed before.
+ * the visuals in view straight away, as before; the others wait until the
+ * text has been still for a moment (`QUIET_MS`), then catch up in the
+ * background (a React transition, which gives way to the next keystroke),
+ * and redraw afresh instead of animating, since nobody would see the
+ * animation. One scrolled back into view is already up to date, or brought
+ * up to date at once, without animating from what it showed before.
  */
+
+/** How long the text must be still before visuals out of sight redraw. Nobody sees them, so nobody sees the wait. */
+export const QUIET_MS = 400;
 
 /**
  * Whether an element is on screen or close to it, or holds the focus (a
@@ -62,17 +66,33 @@ export interface Versioned {
 }
 
 /**
- * What a visual in a section should draw now. In view, that's the latest
- * inputs, animated as usual. Out of view, it's the latest the background
- * rendering has reached (never older than what the visual already shows),
- * drawn without animating; and when a visual comes back into view with
- * older inputs, the latest are drawn without animating too.
+ * The inputs once they have stopped changing for `ms`: what visuals out of
+ * sight draw (see useLagging). Typing keeps putting the update off, so a
+ * burst of keystrokes costs the visuals out of sight nothing until it ends.
+ * O(1) per render.
  */
-export function useLagging<T extends Versioned>(section: RefObject<HTMLElement | null>, inputs: T): { inputs: T; animate: boolean } {
-  const visible = useInView(section);
-  const later = useDeferredValue(inputs);
+export function useSettled<T>(inputs: T, ms = QUIET_MS): T {
+  const [settled, setSettled] = useState(inputs);
+  useEffect(() => {
+    if (Object.is(settled, inputs)) return;
+    const timer = setTimeout(() => startTransition(() => setSettled(() => inputs)), ms);
+    return () => clearTimeout(timer);
+  }, [inputs, settled, ms]);
+  return settled;
+}
+
+/**
+ * What a visual in a section should draw now. In view, that's the latest
+ * inputs, animated as usual. Out of view, it's the settled inputs (see
+ * useSettled), never older than what the visual already shows, drawn
+ * without animating; and when a visual comes back into view with older
+ * inputs, the latest are drawn without animating too. `hidden` puts it out
+ * of view whatever its place: on a phone, while another tab is shown.
+ */
+export function useLagging<T extends Versioned>(section: RefObject<HTMLElement | null>, inputs: T, settled: T, hidden = false): { inputs: T; animate: boolean } {
+  const visible = useInView(section) && !hidden;
   const drawn = useRef({ inputs, visible });
-  const shown = visible ? inputs : later.version >= drawn.current.inputs.version ? later : drawn.current.inputs;
+  const shown = visible ? inputs : settled.version >= drawn.current.inputs.version ? settled : drawn.current.inputs;
   const animate = visible && drawn.current.visible;
   useLayoutEffect(() => {
     drawn.current = { inputs: shown, visible };

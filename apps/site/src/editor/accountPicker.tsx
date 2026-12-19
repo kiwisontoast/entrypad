@@ -143,8 +143,9 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
           {canAdd && adding && !confirming && (
             <div role="group" aria-label={`Type of ${typed}`} className="picker-types">
               <span>{`What kind of account is ${typed}?`}</span>
-              {TYPES.map((t) => (
-                <button key={t} type="button" data-type={t} onClick={() => setConfirming(t)}>
+              {/* Focus moves to the first type, as the button that showed them goes away (WCAG 2.4.3). */}
+              {TYPES.map((t, i) => (
+                <button key={t} type="button" data-type={t} autoFocus={i === 0} onClick={() => setConfirming(t)}>
                   {TYPE_LABELS[t]}
                 </button>
               ))}

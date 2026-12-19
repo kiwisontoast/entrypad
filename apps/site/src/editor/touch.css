@@ -3,7 +3,8 @@
  * here is scoped to `.app[data-layout]` other than "desktop", so the desktop
  * editor looks exactly as it did. The app fills the visible part of the
  * screen above any on-screen keyboard (see keyboardInset.ts); the header
- * has a fixed height so nothing below it moves when the fonts arrive.
+ * and the notice have a least height, so nothing below them moves when the
+ * fonts arrive, and grow with larger text rather than cutting it off.
  */
 
 .app:not([data-layout="desktop"]) {
@@ -50,17 +51,16 @@
   min-width: 44px;
 }
 
-/* The notice stays on every page, at a fixed height so the header below it never moves. */
+/* The notice stays on every page, at least this tall so the header below it doesn't move as the fonts arrive. */
 .app:not([data-layout="desktop"]) .dev-note {
-  height: 40px;
+  min-height: 40px;
   padding: 4px 12px;
-  overflow: hidden;
   font-size: 12px;
   line-height: 16px;
 }
 
 .app[data-layout="phone"] .dev-note {
-  height: 56px;
+  min-height: 56px;
 }
 
 /* A note about the page (a link that couldn't be read, a failure) floats over the top, outside the grid. */
@@ -76,18 +76,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 56px;
+  min-height: 56px;
   padding: 0 8px 0 12px;
 }
 
+/* A long book name wraps rather than being cut off, as larger text would make it (WCAG 1.4.4). */
 .app:not([data-layout="desktop"]) h1 {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-size: 18px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .touch-head {
@@ -300,7 +300,7 @@
   font-weight: 600;
 }
 
-.touch-bar button:disabled {
+.touch-bar button[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
@@ -395,8 +395,9 @@
   color: var(--muted);
 }
 
+/* Unless the device or the editor's Animation setting (display.motion) asks for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .app:not([data-layout="desktop"]) .controls[data-open] {
+  :root:not([data-motion="reduced"]) .app:not([data-layout="desktop"]) .controls[data-open] {
     animation: sheet-in 160ms ease-out;
   }
 }
@@ -433,7 +434,7 @@
   min-width: 0;
 }
 
-.entries-months button:disabled {
+.entries-months button[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }

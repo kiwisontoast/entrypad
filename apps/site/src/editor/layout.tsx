@@ -2,7 +2,7 @@ import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import type { EntrypadSettings } from "@entrypad/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 
 /**
  * The editor's layouts for phones and tablets. The desktop
@@ -89,10 +89,26 @@ export function TouchBar({ layout, tab, onTab, view, children }: BarProps) {
   const shown = shownTab(layout, tab);
   const canUndo = view ? undoDepth(view.state) > 0 : false;
   const canRedo = view ? redoDepth(view.state) > 0 : false;
+  const tabs = tabsFor(layout);
+  /**
+   * The tabs as a tab list is used from the keyboard: Tab reaches the
+   * selected one only, and the arrow keys (either pair, since the rail on a
+   * phone on its side runs down), Home and End choose and focus another.
+   */
+  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const at = tabs.indexOf(shown);
+    const to =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? at + 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : undefined;
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length]!;
+    onTab(next);
+    e.currentTarget.querySelector<HTMLElement>(`#tab-${next}`)?.focus();
+  };
   return (
     <nav className="touch-bar" aria-label="Editor">
-      <div className="touch-tabs" role="tablist" aria-label="Show">
-        {tabsFor(layout).map((t) => (
+      <div className="touch-tabs" role="tablist" aria-label="Show" aria-orientation={layout === "landscape" ? "vertical" : "horizontal"} onKeyDown={onTabKey}>
+        {tabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -100,6 +116,7 @@ export function TouchBar({ layout, tab, onTab, view, children }: BarProps) {
             id={`tab-${t}`}
             aria-selected={shown === t}
             aria-controls={`pane-${t}`}
+            tabIndex={shown === t ? 0 : -1}
             className="touch-tab"
             onClick={() => onTab(t)}
           >
@@ -109,10 +126,11 @@ export function TouchBar({ layout, tab, onTab, view, children }: BarProps) {
       </div>
       <div className="touch-actions">
         {children}
-        <button type="button" id="undo" className="icon" aria-label="Undo" title="Undo" disabled={!canUndo} {...keepFocus} onClick={() => view && undo(view)}>
+        {/* aria-disabled rather than disabled when there is nothing to undo or redo: a disabled button would drop the focus. */}
+        <button type="button" id="undo" className="icon" aria-label="Undo" title="Undo" aria-disabled={!canUndo || undefined} {...keepFocus} onClick={() => view && canUndo && undo(view)}>
           <ArrowIcon />
         </button>
-        <button type="button" id="redo" className="icon" aria-label="Redo" title="Redo" disabled={!canRedo} {...keepFocus} onClick={() => view && redo(view)}>
+        <button type="button" id="redo" className="icon" aria-label="Redo" title="Redo" aria-disabled={!canRedo || undefined} {...keepFocus} onClick={() => view && canRedo && redo(view)}>
           <ArrowIcon redo />
         </button>
       </div>

@@ -69,9 +69,11 @@ export interface ImportDialogProps {
   settings: EntrypadSettings;
   /** Called with the status line to show, or nothing when the import was cancelled. */
   onDone: (status?: string) => void;
+  /** A touch layout is in use, so the status points to the Undo button rather than a key. */
+  touch?: boolean;
 }
 
-export function ImportDialog({ request, view, settings, onDone }: ImportDialogProps) {
+export function ImportDialog({ request, view, settings, onDone, touch = false }: ImportDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   // The book as it stood when the dialog opened: nothing else can change it while the dialog is up.
@@ -142,7 +144,7 @@ export function ImportDialog({ request, view, settings, onDone }: ImportDialogPr
   const insert = () => {
     insertImport(view, request.from, request.to, result, settings);
     track(request.kind === "rows" ? "import-rows" : "import-journal");
-    close(importedMessage(request, result));
+    close(importedMessage(request, result, touch));
   };
 
   // Tab and Shift+Tab stay inside the dialog.

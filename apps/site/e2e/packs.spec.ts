@@ -143,8 +143,8 @@ test.describe("finance visuals in the editor", () => {
     await expect(page.locator("#dx-project")).toHaveCount(1);
     await page.evaluate(() => window.__editor.setText(`; A note above the project, long enough to move it well down the text\n${window.__editor.text()}`));
     await expect.poll(() => editorText(page)).toContain("A note above");
-    // Long enough for the visual to have redrawn, had it been going to.
-    await page.waitForTimeout(600);
+    // Every visual has drawn the new text, so the squiggle is where it will stay.
+    await expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
     await expect(page.locator("#dx-project")).toHaveCount(1);
   });
 
@@ -153,7 +153,11 @@ test.describe("finance visuals in the editor", () => {
     await openEditor(page, `${book}\n${MODEL}\n${OVEN}`);
     await expect(page.locator("#dcf svg").first()).toBeVisible();
     await expect(page.locator("#npv svg")).toBeVisible();
-    const renders = () => page.evaluate(() => window.__editor.renders());
+    // The two pack visuals' draws: the book's own visuals redraw for a change to the book, as they should.
+    const renders = async () => {
+      const { dcf, npv } = await page.evaluate(() => window.__editor.renders());
+      return { dcf, npv };
+    };
     /** Replaces the characters of `find` from `from` to `to` by typing `keys`, as a reader would. */
     const typeOver = async (find: string, from: number, to: number, keys: string) => {
       await page.evaluate(
@@ -165,8 +169,8 @@ test.describe("finance visuals in the editor", () => {
       );
       await page.keyboard.type(keys);
     };
-    // Long enough for a visual to have redrawn, had it been going to.
-    const settle = () => page.waitForTimeout(700);
+    // Until every visual, out of sight or not, has drawn the text as it now reads: a redraw would have happened by then.
+    const settle = () => expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
     await settle();
     const start = await renders();
     expect(start.dcf).toBeGreaterThan(0);
@@ -448,8 +452,8 @@ test.describe("intermediate visuals in the editor and the embed player", () => {
     await expect(page.locator("#dx-contract")).toHaveCount(1);
     for (const name of ["lease", "bond", "deferred-tax", "contract"]) await expect(section(page, name).locator("svg").first()).toBeVisible();
     const renders = () => page.evaluate(() => window.__editor.renders());
-    // Long enough for a visual to have redrawn, had it been going to.
-    const settle = () => page.waitForTimeout(700);
+    // Until every visual, out of sight or not, has drawn the text as it now reads: a redraw would have happened by then.
+    const settle = () => expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
     await settle();
     const start = await renders();
     for (const name of ["lease", "bond", "deferred-tax", "contract"]) expect(start[name], name).toBeGreaterThan(0);
@@ -503,8 +507,8 @@ test.describe("managerial visuals in the editor between keystrokes", () => {
     const names = ["cvp", "budget", "flexible-budget", "job-costs", "variances"];
     for (const name of names) await expect(page.locator(`#${name} svg`).first()).toBeVisible();
     const renders = () => page.evaluate(() => window.__editor.renders());
-    // Long enough for a visual to have redrawn, had it been going to.
-    const settle = () => page.waitForTimeout(700);
+    // Until every visual, out of sight or not, has drawn the text as it now reads: a redraw would have happened by then.
+    const settle = () => expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
     await settle();
     const start = await renders();
     for (const name of names) expect(start[name], name).toBeGreaterThan(0);

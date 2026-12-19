@@ -42,7 +42,7 @@ The draggable visuals (`TAccount`, `EntryCards`, `StatementFlow`, `CashFlow` and
 | `touchScroll` | `true` | A finger on an empty part of the visual scrolls the page; a finger on something draggable drags it. |
 | `singlePointerDrags` | `true` | One finger per drag; a second finger is ignored, and a drag the browser cancels is dropped. |
 | `staticPartsAsComponents` | `true` | Draw the parts that don't move once, which keeps drags smooth on slower devices. |
-| `animateChanges` | `true` | Animate the change when a prop such as `book` changes the drawing. Off, the visual redraws straight away, which costs less. The editor turns it off for visuals scrolled out of view. |
+| `animateChanges` | `true` | Animate the change when a prop such as `book` changes the drawing. Off, the visual redraws straight away, which costs less. The editor turns it off for visuals scrolled out of view, for a change typed in the text, and when reduced motion is asked for (the `display.motion` setting, which follows the device's by default). The packs' visuals take it too. |
 | `staticRender` | `false` | Draw plain SVG with no drag engine, for rendering on a server. Nothing can be dragged. |
 | `fingerDrags` | `true` | Drag with a finger. When `false`, a finger on something draggable scrolls the page instead; clicks, taps and the mouse still work. |
 | `targetSize` | none | The touch area of each draggable line, in pixels (24, 32 or 44, say). Postings, card lines, statement figures and cash flow lines are spaced that far apart, and never under 24, so each area is its whole row and neighbours never overlap. Without it, the visual keeps its desktop spacing. |

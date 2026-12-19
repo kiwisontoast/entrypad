@@ -48,12 +48,13 @@
   border-right: 0;
 }
 
+/* Unless the device or the editor's Animation setting (display.motion) asks for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .entry-form[data-sheet="bottom"][open] {
+  :root:not([data-motion="reduced"]) .entry-form[data-sheet="bottom"][open] {
     animation: form-up 180ms ease-out;
   }
 
-  .entry-form[data-sheet="side"][open] {
+  :root:not([data-motion="reduced"]) .entry-form[data-sheet="side"][open] {
     animation: form-in 180ms ease-out;
   }
 }
@@ -106,14 +107,20 @@
   cursor: pointer;
 }
 
+/* A field's edge at 3:1 against the white around it, so it can be told where to type (WCAG 1.4.11). */
 .entry-form input,
 .account-picker input {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border, #868e96);
   border-radius: 6px;
   background: #fff;
   color: var(--ink);
+}
+
+/* The account is chosen in a field of its own, so it has a field's edge too. */
+.entry-form .line-account {
+  border-color: var(--field-border, #868e96);
 }
 
 .entry-form :is(input, button):focus-visible,
