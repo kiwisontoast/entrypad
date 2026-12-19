@@ -296,7 +296,7 @@ describe("the schedule", () => {
       expect(s.rows[39]!.closing).toBe(1_000_000_000_000);
       // $20,000,000,000,000 at 1% over 50 years: the rate to 10^-14 a period spans 18 cents of interest on
       // this carrying amount, and rounding at it put the first period's interest 8 cents short of the true rate's.
-      const big = bondSchedule(bond({ face: 2_000_000_000_000_000, coupon: 100, yield: undefined, price: 1_861_234_567_890_123, term: 600 }))!;
+      const big = bondSchedule(bond({ face: 2_000_000_000_000_000, coupon: bp(100), yield: undefined, price: 1_861_234_567_890_123, term: 600 }))!;
       expect(big.periods).toBe(100);
       checkRows(big.rows, finely(10_000_000_000_000n, 2_000_000_000_000_000n, 100, 1_861_234_567_890_123n));
     });
@@ -399,7 +399,7 @@ describe("the schedule", () => {
 
   it("has a coupon period's whole interest accrued by the end of its last day, by either day count", () => {
     // $1,000,000 of 6% bonds at par: 30,000.00 a half year.
-    const par = (from: string) => bond({ face: 100_000_000, coupon: 600, yield: undefined, price: 100_000_000, term: 120, from });
+    const par = (from: string) => bond({ face: 100_000_000, coupon: bp(600), yield: undefined, price: 100_000_000, term: 120, from });
     const accrued = (from: string, dayCount: "30/360" | "actual/actual", date: string, options = {}) => bondAt(bondSchedule(par(from), { dayCount })!, date, options).couponToDate;
     // The period from 1 July 2026 to the 1 January 2027 coupon ends with 31 December: 184 days, all accrued
     // by the end of it. Up to that day but not for it, as a settlement takes it, is 183/184: 29,836.96.
@@ -425,7 +425,7 @@ describe("the schedule", () => {
   it("reaches the face left at the end of the day before maturity after a retirement in the final period", () => {
     // At a yield of 3.42%, the rest of the final period's amortisation on the 60,000 left, pro rata, comes to a cent
     // short of face, 59,999.99; the final period takes the rounding, and so does the position.
-    const s = bondSchedule(bond({ yield: 342, retire: [{ face: 4_000_000, on: "2030-09-01", price: 3_900_000 }] }), { dayCount: "actual/actual" })!;
+    const s = bondSchedule(bond({ yield: bp(342), retire: [{ face: 4_000_000, on: "2030-09-01", price: 3_900_000 }] }), { dayCount: "actual/actual" })!;
     expect(s.rows[9]!.closing).toBe(6_000_000);
     expect(bondAt(s, "2030-12-31")).toMatchObject({ face: 6_000_000, carrying: 6_000_000, couponToDate: s.rows[9]!.coupon, interestToDate: s.rows[9]!.interest });
   });

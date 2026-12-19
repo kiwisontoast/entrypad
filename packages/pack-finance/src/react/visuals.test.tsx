@@ -58,7 +58,7 @@ describe("financeVisuals, the finance pack's show names", () => {
     const changed: [Model, unknown][] = [];
     const drawn = financeVisuals.dcf.render({ file, subject: String(file.models.indexOf(model)), onModelChange: (m, next) => changed.push([m, next]) }) as ReactElement<{ onChange?: (next: DcfInputs) => void; onModelChange?: unknown }>;
     expect(drawn.props.onModelChange).toBeUndefined();
-    const next = { ...model.data, wacc: model.data.wacc + 10 };
+    const next = { ...model.data, wacc: toRate(model.data.wacc + 1_000) };
     drawn.props.onChange!(next);
     expect(changed).toEqual([[model, next]]);
   });

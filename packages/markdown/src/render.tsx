@@ -159,6 +159,5 @@ export function renderBlock(source: string, options: BlockOptions = {}): string 
   const width = widthOf(options.width);
   const parsed = parse(source, options.settings);
   const parts = visualsFor(parsed).map((v) => `<div class="entrypad-visual" data-visual="${escapeHtml(v)}">${visualMarkup(v, parsed, width)}</div>`);
-  return `<figure class="entrypad" ${FIGURE_MARKER} data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>
-`;
+  return `<figure class="entrypad" ${FIGURE_MARKER} data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
 }
