@@ -9,7 +9,7 @@ const fileTable = doc.slice(0, doc.indexOf(EDITOR));
 const editorTable = doc.slice(doc.indexOf(EDITOR), doc.indexOf("\n## ", doc.indexOf(EDITOR)));
 const rows = (text: string) => [...text.matchAll(/^\| `([a-z][A-Za-z]*\.[A-Za-z]+)` \|/gm)].map((m) => m[1]!);
 /** The app settings documented in the editor table, by key or group: every setting in them is listed there. */
-const EDITOR_GROUPS = ["autofix.suggestNearestAccount", "touch.", "entryForm."];
+const EDITOR_GROUPS = ["autofix.suggest", "touch.", "entryForm."];
 
 describe("docs/shorthand.md", () => {
   it("documents every setting a book file can carry", () => {

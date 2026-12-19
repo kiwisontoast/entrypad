@@ -1,12 +1,14 @@
 import { matchAccount, normaliser } from "../accounts.js";
 import { groupsFor, isGroupFor } from "../groups.js";
-import type { Diagnostic, DiagnosticCode } from "../diagnostics.js";
+import type { Diagnostic, DiagnosticCode, DiagnosticFix } from "../diagnostics.js";
+import { formatCents } from "../money.js";
 import { defaultSettings, parseSettingText, setSetting, settingSpec } from "../settings.js";
 import type { EntrypadSettings, SettingValue } from "../settings.js";
 import { defaultChart, packBlockReaders, packDirectiveReaders, registeredPacks } from "../packs.js";
 import type { PackLine, ReadContext } from "../packs.js";
 import type { Account, AccountType, Book, Entry, EntryTag, Line, Model, Side, SourceRange } from "../types.js";
-import { looksLikeAmount, parseAmount } from "./amount.js";
+import { looksLikeAmount, misformedAmount, parseAmount } from "./amount.js";
+import type { MisformedAmount } from "./amount.js";
 import { readAssetLines } from "./asset.js";
 import { readBookLine } from "./bookLine.js";
 import { splitHeader } from "./header.js";
@@ -70,6 +72,7 @@ interface Finding {
   code: DiagnosticCode | (string & {});
   message: string;
   target: Diagnostic["target"];
+  fixes?: DiagnosticFix[];
 }
 type Report = (f: Finding) => void;
 
@@ -406,17 +409,25 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   const opening: Line[] = [];
   let openingSource: SourceRange | undefined;
 
-  /** Reads an amount onto a line, applying `parsing.negativeAmounts`. */
-  const readAmount = (line: ClassifiedLine, span: Span | undefined, l: Line, target: Diagnostic["target"]) => {
+  /**
+   * Reads an amount onto a line, applying `parsing.negativeAmounts`. An
+   * amount whose meaning is plain though it can't be read as written, such
+   * as `1.234,56` (`misformed`, found by the caller, or `12,5`), is flagged
+   * with how to write it, and with a fix that writes it so when
+   * `autofix.suggestAmountFormat` is on.
+   */
+  const readAmount = (line: ClassifiedLine, span: Span | undefined, l: Line, target: Diagnostic["target"], misformed?: MisformedAmount) => {
     if (!span) {
       l.blank = true;
       return;
     }
     const word = line.text.slice(span.from, span.to);
     const source = abs(line, span);
-    const result = parseAmount(word, s);
-    if (!result.ok) {
-      report({ code: "invalid-amount", message: `"${word}" ${result.problem}`, target: { ...target, source } });
+    const result = misformed ? undefined : parseAmount(word, s);
+    if (!result?.ok) {
+      const plain = misformed ?? misformedAmount(word, s);
+      const fix = plain && s.autofix.suggestAmountFormat && target.entry !== undefined && target.line !== undefined ? amountFix(target.entry, target.line, plain.cents) : undefined;
+      report({ code: "invalid-amount", message: `"${word}" ${plain?.problem ?? (result as { problem: string }).problem}`, target: { ...target, source }, ...(fix && { fixes: [fix] }) });
       l.blank = true;
       return;
     }
@@ -448,15 +459,19 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       report({ code: "unreadable-line", message: read.problem, target: { entry: entry.id, source: abs(line, span) } });
       return undefined;
     }
-    const { name, nameSpan, amount } = read.value;
-    const account = matchAccount(name, book.chart, s);
+    let { name, nameSpan, amount } = read.value;
+    let account = matchAccount(name, book.chart, s);
+    // An amount written as in another country, or with a sign or currency code, isn't shaped like one, so it
+    // ends up in the name. When the name then matches no account, take it out and flag it.
+    const tail = !account && !amount ? misformedTail(line.text, nameSpan, s) : undefined;
+    if (tail) [name, nameSpan, amount, account] = [tail.name, tail.nameSpan, tail.amount, matchAccount(tail.name, book.chart, s)];
     const l: Line = {
       account: account?.id ?? name,
       side,
       amount: 0,
       source: { line: abs(line, span), account: abs(line, nameSpan), ...(amount && { amount: abs(line, amount) }) },
     };
-    readAmount(line, amount, l, { entry: entry.id, line: entry.lines.length });
+    readAmount(line, amount, l, { entry: entry.id, line: entry.lines.length }, tail?.misformed);
     return l;
   };
 
@@ -614,14 +629,28 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       report({ code: "unreadable-line", message: form, target: { entry: OPENING_ENTRY_ID, source: abs(line, content(line)) } });
       return;
     }
-    const account = matchAccount(name.name, book.chart, s);
+    let accountName = name.name;
+    let account = matchAccount(accountName, book.chart, s);
+    let amountSpan = amount;
+    const tail = !account && !amount && !side ? misformedTail(line.text, nameSpan, s) : undefined;
+    if (tail) {
+      [accountName, nameSpan, amountSpan, account] = [tail.name, tail.nameSpan, tail.amount, matchAccount(tail.name, book.chart, s)];
+      const sideWord = lastWord(line.text, nameSpan);
+      if (sideWord && /^(dr|cr)$/i.test(line.text.slice(sideWord.word.from, sideWord.word.to))) {
+        side = line.text.slice(sideWord.word.from, sideWord.word.to).toLowerCase() as Side;
+        nameSpan = sideWord.rest;
+        const plain = readName(line.text, nameSpan);
+        accountName = plain.ok ? plain.name : line.text.slice(nameSpan.from, nameSpan.to);
+        account = matchAccount(accountName, book.chart, s);
+      }
+    }
     const l: Line = {
-      account: account?.id ?? name.name,
+      account: account?.id ?? accountName,
       side: side ?? (account?.normal === "credit" ? "cr" : "dr"),
       amount: 0,
-      source: { line: abs(line, content(line)), account: abs(line, nameSpan), ...(amount && { amount: abs(line, amount) }) },
+      source: { line: abs(line, content(line)), account: abs(line, nameSpan), ...(amountSpan && { amount: abs(line, amountSpan) }) },
     };
-    readAmount(line, amount, l, { entry: OPENING_ENTRY_ID, line: opening.length });
+    readAmount(line, amountSpan, l, { entry: OPENING_ENTRY_ID, line: opening.length }, tail?.misformed);
     opening.push(l);
     const range = abs(line, content(line));
     openingSource = openingSource ? { from: openingSource.from, to: range.to } : range;
@@ -729,6 +758,51 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
     if (severity !== "off") diagnostics.push({ severity, ...f });
   }
   return { book, models, diagnostics, shows, settings: own, resolved: s };
+}
+
+/** The fix that writes a line's amount as `cents`. */
+function amountFix(entryId: string, index: number, cents: number): DiagnosticFix {
+  return {
+    label: `Change to ${formatCents(cents, cents % 100 ? 2 : 0)}`,
+    apply: (book) => ({
+      ...book,
+      entries: book.entries.map((e) =>
+        e.id === entryId ? { ...e, lines: e.lines.map((l, i) => (i === index ? { account: l.account, side: l.side, amount: cents, ...(l.source && { source: l.source }) } : l)) } : e,
+      ),
+    }),
+  };
+}
+
+/**
+ * An amount at the end of a name, written so it isn't shaped like one:
+ * `Cash 1.234,56`, `Cash +500` or `Cash 500 USD`. Gives the name without
+ * it, where the amount is, and what it stands for; undefined when the name
+ * doesn't end that way, or nothing would be left of it.
+ */
+function misformedTail(text: string, nameSpan: Span, settings: EntrypadSettings): { name: string; nameSpan: Span; amount: Span; misformed: MisformedAmount } | undefined {
+  const last = lastWord(text, nameSpan);
+  if (!last) return undefined;
+  const word = text.slice(last.word.from, last.word.to);
+  let rest = last.rest;
+  let amount = last.word;
+  let misformed: MisformedAmount | undefined;
+  if (/^usd$/i.test(word)) {
+    const number = lastWord(text, last.rest);
+    if (!number) return undefined;
+    const written = text.slice(number.word.from, number.word.to);
+    const read = parseAmount(written, settings);
+    const cents = read.ok && !read.negative ? read.cents : misformedAmount(written, settings)?.cents;
+    if (cents === undefined) return undefined;
+    const plain = formatCents(cents, cents % 100 ? 2 : 0);
+    misformed = { cents, problem: `has a currency code. Amounts are in US dollars and written without one, as in ${plain}.` };
+    rest = number.rest;
+    amount = { from: number.word.from, to: last.word.to };
+  } else {
+    misformed = misformedAmount(word, settings);
+  }
+  if (!misformed) return undefined;
+  const name = readName(text, rest);
+  return name.ok ? { name: name.name, nameSpan: rest, amount, misformed } : undefined;
 }
 
 /**

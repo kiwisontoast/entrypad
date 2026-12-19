@@ -55,6 +55,8 @@ export interface EntrypadSettings {
     inferBlankAmount: boolean;
     /** Offer the nearest account name for an unknown one. */
     suggestNearestAccount: boolean;
+    /** Offer an amount written as in another country, or with a plus sign or currency code, as the shorthand writes it. */
+    suggestAmountFormat: boolean;
   };
   diagnostics: Record<DiagnosticCode, Severity>;
   schedules: {
@@ -261,7 +263,7 @@ function coreDefaults(): EntrypadSettings {
       duplicateBook: "last-wins",
     },
     accounts: { ignoreCase: true, collapseSpaces: true, matchAliases: true, matchIds: true },
-    autofix: { inferBlankAmount: true, suggestNearestAccount: true },
+    autofix: { inferBlankAmount: true, suggestNearestAccount: true, suggestAmountFormat: true },
     diagnostics: { ...diagnosticDefaults },
     schedules: { firstMonth: "full-month", fiscalYearStart: "period" },
     hledger: {
@@ -504,6 +506,14 @@ export const settingsSpec: readonly SettingSpec[] = [
     group: "Automatic fixes",
     label: "Suggest the nearest account name",
     description: "Offer a fix for an account name that isn't in the chart.",
+    scope: "app",
+    ...onOff,
+  },
+  {
+    key: "autofix.suggestAmountFormat",
+    group: "Automatic fixes",
+    label: "Suggest how to write an amount",
+    description: "Offer a fix for an amount written with a comma for cents (1.234,56 or 12,5), a plus sign or a currency code, writing it as 1,234.56.",
     scope: "app",
     ...onOff,
   },

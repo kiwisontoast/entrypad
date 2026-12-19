@@ -14,6 +14,7 @@
 - `keyword-in-entry` (error): a line inside an entry that starts at the first column with a directive or block word and one of its words, such as `lease expense`, is read as that directive or block, which ends the entry (and a block takes the lines below it). It is now flagged as such, rather than leaving the postings below it lost without a word.
 - `FormatOptions.source`: the text a book was read from, from which `format` copies the packs' lines and blocks.
 - `readDateMark` and `inferYear`, which read a date at the start of a line and give a date without a year its year as the parser does, with the `DateMark`, `WrittenDate` and `YearContext` types.
+- Setting `autofix.suggestAmountFormat` (on): offer the fix for such an amount. `misformedAmount` reads one.
 
 ### Changed
 
@@ -35,6 +36,7 @@
 - `accountChanges`, and the edits that put the first `open` or `asset` lines above the first entry, write after a byte order mark at the start of the text. Before, the new lines went in front of it, and the entry that had followed it could no longer be read.
 - A year before 1000 is written with four digits (`Jan 3, 0999`), as the parser reads it. Before, `Jan 3, 999` was written, which read as a different date or not at all.
 - `format` keeps the registered packs' directive lines and blocks, such as a `loan` line or a DCF `model`, word for word in their places among the entries, when it is given the text the book was read from (`FormatOptions.source`). Before, it dropped every one of them, though its description promised a round trip.
+- An amount written as in many other countries, with periods grouping thousands and a comma for cents (`1.234,56`, `12,5`), or with a plus sign (`+500`) or a currency code (`500 USD`), is flagged `invalid-amount` with how to write it and a fix that writes it so (`1,234.56`). Before, `Cash 1.234,56`, `Cash +500` and `Cash 500 USD` were read as postings to accounts of those names, and `12,5` was only said to have misplaced commas. The amount is taken out of the name only when the whole name isn't an account in the chart. `open` lines are read the same way.
 
 ### Breaking changes
 

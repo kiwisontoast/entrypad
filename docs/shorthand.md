@@ -126,6 +126,7 @@ cr Notes Payable 4,000
 - Commas group thousands, and a period marks the decimal point. At most two decimal places are allowed.
 - A `$` before the number and a `k` or `K` after it are optional. A `k` amount still allows at most two decimal places after the multiplication.
 - Amounts are always positive. The side comes from indentation or `dr`/`cr`, never from a sign. A negative or parenthesised amount, such as `-500` or `(500)`, is read as 500 on the side the line already has, and the line is flagged.
+- An amount written as in many other countries, with periods grouping thousands and a comma for cents (`1.234,56`, `12,5`), or with a plus sign (`+500`) or a currency code (`500 USD`), isn't read. When the rest of the line isn't an account name in the chart, the line is read with that account and no amount, and flagged `invalid-amount` with how to write it (`1,234.56`) and a fix that writes it so.
 - Entrypad stores every amount as an integer number of cents, so totals never pick up rounding errors.
 
 ### Leaving one amount blank
@@ -527,6 +528,7 @@ These settings belong to the editor on your own device, not to a book, so a `set
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `autofix.suggestNearestAccount` | `on` | An account name that isn't in the chart gets a fix offering the nearest name in it. |
+| `autofix.suggestAmountFormat` | `on` | An amount written with a comma for cents, a plus sign or a currency code gets a fix that writes it as the shorthand does. |
 | `touch.layout` | `auto` | The editor's layout for phones and tablets. `auto` uses it when the main pointer is a finger; `touch` always uses it; `desktop` never does. |
 | `touch.startTab` | `entries` | What a phone opens on: `entries` (the entries, with the entry form a tap away), `new-entry` (the form for a new entry, already open), `visuals` or `text`. A tablet opens on the entries for `new-entry` and `visuals`. |
 | `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
@@ -674,7 +676,7 @@ Diagnostics from the parser itself:
 | --- | --- | --- |
 | `unreadable-line` | error | A line fits none of the line types, e.g. a posting line before the first entry header |
 | `keyword-in-entry` | error | A line in an entry starts at the first column with a directive or block word and one of its words, such as `lease expense`, so it is read as that line and ends the entry |
-| `invalid-amount` | error | An amount has more than two decimal places or misplaced commas |
+| `invalid-amount` | error | An amount has more than two decimal places or misplaced commas, or is written with a comma for cents (`1.234,56`, `12,5`), a plus sign (`+500`) or a currency code (`500 USD`); for those it says how to write it, with a fix |
 | `invalid-date` | error | A date doesn't exist (`Feb 30`) or can't be read |
 | `negative-amount` | warning | An amount is written as negative or in parentheses |
 | `unknown-tag` | warning | A tag isn't one of the five recognised tags |

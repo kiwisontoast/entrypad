@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultSettings, setSetting } from "../settings.js";
 import type { SettingValue } from "../settings.js";
 import type { Line } from "../types.js";
+import { applyChanges, bookChanges } from "../edit.js";
 import { parse } from "./parse.js";
 
 const s = (key?: string, value?: SettingValue) =>
@@ -198,6 +199,62 @@ describe("blank amounts", () => {
     const r = read(text);
     expect(r.book.entries[0]!.lines[1]).toMatchObject({ blank: true, inferred: true, amount: 300_000 });
     expect(r.diagnostics.map((d) => [d.code, slice(text, d.target.source)])).toEqual([["invalid-amount", "3,00,0"]]);
+  });
+});
+
+describe("amounts written as in another country, or with a sign or currency code", () => {
+  const entry = (posting: string) => `Jan 3 Sale\n  ${posting}\n      Service Revenue\n`;
+  const found = (text: string, settings = s()) =>
+    read(text, settings).diagnostics.map((d) => [d.code, slice(text, d.target.source), d.message, (d.fixes ?? []).map((f) => f.label)]);
+
+  it("takes the amount out of the account name and says how to write it, with a fix", () => {
+    for (const [posting, written, message, fix] of [
+      ["Cash 1.234,56", "1.234,56", "uses periods to group thousands and a comma for cents. Amounts use commas for thousands and a period for cents, as in 1,234.56.", "Change to 1,234.56"],
+      ["Cash +500", "+500", "has a plus sign. Amounts are always positive, and indentation or dr and cr set the side, so write 500.", "Change to 500"],
+      ["Cash +$1,000.50", "+$1,000.50", "has a plus sign. Amounts are always positive, and indentation or dr and cr set the side, so write 1,000.50.", "Change to 1,000.50"],
+      ["Cash 500 USD", "500 USD", "has a currency code. Amounts are in US dollars and written without one, as in 500.", "Change to 500"],
+      ["Cash $1,200.50 usd", "$1,200.50 usd", "has a currency code. Amounts are in US dollars and written without one, as in 1,200.50.", "Change to 1,200.50"],
+    ] as const) {
+      const text = entry(posting);
+      expect(found(text), posting).toEqual([["invalid-amount", written, `"${written}" ${message}`, [fix]]]);
+      expect(read(text).book.entries[0]!.lines[0]).toMatchObject({ account: "cash", blank: true });
+    }
+  });
+
+  it("says how to write an amount with a comma for cents that is shaped like one", () => {
+    const text = entry("Cash 12,5");
+    expect(found(text)).toEqual([["invalid-amount", "12,5", '"12,5" uses a comma for cents. Amounts use commas for thousands and a period for cents, as in 12.50.', ["Change to 12.50"]]]);
+    // A misplaced comma that isn't a decimal comma keeps the plain message.
+    expect(found(entry("Cash 1,00,0"))).toEqual([["invalid-amount", "1,00,0", '"1,00,0" has misplaced commas', []]]);
+  });
+
+  it("writes the amount as asked when the fix is applied", () => {
+    const text = entry("Cash 1.234,56");
+    const r = read(text);
+    const fixed = r.diagnostics[0]!.fixes![0]!.apply(r.book);
+    expect(applyChanges(text, bookChanges(text, r.book, fixed, undefined, { today }))).toBe(entry("Cash 1,234.56"));
+  });
+
+  it("reads an opening balance the same way", () => {
+    const text = "open Cash 1.234,56\nopen Common Stock 1,234.56\n";
+    const r = read(text);
+    expect(r.book.entries[0]!.lines.map((l) => [l.account, l.side, l.blank ?? false])).toEqual([
+      ["cash", "dr", true],
+      ["common-stock", "cr", false],
+    ]);
+    expect(found(text).map((f) => f[1])).toEqual(["1.234,56"]);
+    expect(read("open Cash cr +500\n").book.entries[0]!.lines.map((l) => [l.account, l.side])).toEqual([["cash", "cr"]]);
+  });
+
+  it("leaves a name that is an account in the chart, or that the amount alone would leave empty, as it is", () => {
+    const chart = 'account "Reserve 500 USD" asset\naccount "Bonds +500" asset\n';
+    expect(found(`${chart}${entry("Reserve 500 USD 100")}`)).toEqual([]);
+    expect(found(`${chart}${entry("Bonds +500")}`).map((f) => f[0])).toEqual([]);
+    expect(read(entry("+500")).book.entries[0]!.lines[0]!.account).toBe("+500");
+  });
+
+  it("offers no fix with autofix.suggestAmountFormat off", () => {
+    expect(found(entry("Cash 1.234,56"), s("autofix.suggestAmountFormat", false))[0]![3]).toEqual([]);
   });
 });
 
