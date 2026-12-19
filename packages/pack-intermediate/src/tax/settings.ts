@@ -41,6 +41,7 @@ export const taxChecks: readonly PackCheck[] = [
     label: "The book's deferred tax balances or income tax expense at its year end differ from its deferred-tax block",
   },
   { code: "deferred-tax-allowance", severity: "warning", label: "A valuation allowance is larger than the gross deferred tax asset" },
+  { code: "deferred-tax-too-large", severity: "error", label: "A deferred tax block's figures are too large to show" },
 ];
 
 /** The deferred tax settings as numbers: the rate step and the loss limit in basis points. */

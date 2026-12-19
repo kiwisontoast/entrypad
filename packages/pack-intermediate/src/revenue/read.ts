@@ -12,13 +12,16 @@
  * lines; the pack does steps 3 to 5 (price.ts, allocate.ts, recognize.ts)
  * and the contract balances (balances.ts). It posts nothing.
  */
-import { isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatCents, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { MAX_CENTS, withinMaxCents } from "@entrypad/core/exact";
 import type { Account, BlockReader, PackLine, ReadContext, SourceRange, Span, Token } from "@entrypad/core";
 import { isoDate } from "../dates.js";
 import { parsePercent } from "../rates.js";
 import { revenueKeyword } from "./keyword.js";
 import { residualSsp } from "./allocate.js";
+import { contractFigures } from "./balances.js";
 import { revenueSettings } from "./settings.js";
+import type { RevenueOptions } from "./settings.js";
 import { transactionPrice } from "./price.js";
 
 /** When an obligation is satisfied: at a point in time, evenly over a range, or by measured progress. */
@@ -606,7 +609,22 @@ export function readContract(
       return undefined;
     }
   }
+  // Every figure must be one Entrypad can show exactly; otherwise nothing is worked out from the block.
+  if (!fitsContract(data, revenueSettings(settings))) {
+    flag(whole(header), `This contract's figures come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, so they aren't worked out`, "contract-too-large");
+    return undefined;
+  }
   return { name, data };
+}
+
+/** True when the contract's figures work out with every one Entrypad can show exactly. */
+export function fitsContract(data: ContractInputs, options: RevenueOptions): boolean {
+  try {
+    return withinMaxCents(contractFigures(data, options));
+  } catch (e) {
+    if (e instanceof RangeError) return false;
+    throw e;
+  }
 }
 
 /** A percentage in basis points as text, e.g. "92.5%". */

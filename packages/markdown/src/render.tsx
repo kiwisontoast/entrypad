@@ -114,6 +114,22 @@ export function blockVisual(visual: BlockVisual | (string & {}), parsed: ParseRe
   }
 }
 
+/** What a visual that fails to draw shows instead, so one bad block doesn't stop the rest of the page. */
+export const FAILED_NOTE = "This visual couldn't be drawn.";
+
+/**
+ * One visual as static markup, or the failure note when drawing it throws.
+ * The visuals flag what they can't draw rather than throwing, but a block
+ * on a page is the author's text, so nothing in it may stop the page.
+ */
+function visualMarkup(v: string, parsed: ParseResult, width: number): string {
+  try {
+    return renderToStaticMarkup(blockVisual(v, parsed, parsed.book, width));
+  } catch {
+    return `<p class="entrypad-failed" role="note">${FAILED_NOTE}</p>`;
+  }
+}
+
 /** Text made safe to put in HTML, between tags or in a quoted attribute. */
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -134,8 +150,6 @@ const widthOf = (width: unknown) => (typeof width === "number" && Number.isFinit
 export function renderBlock(source: string, options: BlockOptions = {}): string {
   const width = widthOf(options.width);
   const parsed = parse(source, options.settings);
-  const parts = visualsFor(parsed).map(
-    (v) => `<div class="entrypad-visual" data-visual="${v}">${renderToStaticMarkup(blockVisual(v, parsed, parsed.book, width))}</div>`,
-  );
+  const parts = visualsFor(parsed).map((v) => `<div class="entrypad-visual" data-visual="${escapeHtml(v)}">${visualMarkup(v, parsed, width)}</div>`);
   return `<figure class="entrypad" data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
 }

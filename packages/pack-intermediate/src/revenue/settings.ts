@@ -40,6 +40,7 @@ export const revenueSettingSpecs: readonly PackSetting[] = [
 export const revenueChecks: readonly PackCheck[] = [
   { code: "contract-mismatch", severity: "hint", label: "A contract's balances, or an obligation's revenue for a month, differ in the book" },
   { code: "contract-variable-method", severity: "hint", label: "A variable line names a method other than the one its outcomes suggest" },
+  { code: "contract-too-large", severity: "error", label: "A contract's figures are too large to show" },
 ];
 
 /** What a contract's figures depend on beyond its own lines. */

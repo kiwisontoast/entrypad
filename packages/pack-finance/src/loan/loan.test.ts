@@ -7,7 +7,7 @@ import { fraction, roundHalfUp } from "@entrypad/core/exact";
 import { formatLoan, loansOf, withLoan } from "./loan.js";
 import type { Loan } from "./loan.js";
 import { addDays, paymentWindows } from "./check.js";
-import { exactPayment, loanPortions, loanSchedule, loanYears, paymentDate } from "./schedule.js";
+import { exactPayment, fitsLoan, loanPortions, loanSchedule, loanYears, paymentDate } from "./schedule.js";
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));
@@ -137,6 +137,25 @@ describe("the loan line", () => {
       expect(found[0]![1], text).toMatch(message);
       if (flagged) expect(found[0]![2], text).toBe(flagged);
     }
+  });
+
+  it("flags a loan whose payments are too large to show, and reads it as no loan, never throwing", () => {
+    const message = "The payments over this loan's term come to more than $90,071,992,547,409.91, the most Entrypad can show, so no schedule is drawn";
+    for (const [principal, rate, term] of [
+      ["90,000,000,000,000", "10%", "30 years"],
+      ["90,000,000,000,000", "99999.99%", "1 year"],
+      ["1,000,000,000,000", "99999.99%", "30 years"],
+    ]) {
+      const { loans, found } = findings(`loan "Big" account Notes Payable principal ${principal} rate ${rate} term ${term} payments monthly from 2026-01-15`);
+      expect(loans).toEqual([]);
+      expect(found).toEqual([["loan-too-large", message, principal]]);
+    }
+    // Just inside the limit, the schedule's every figure is a safe whole number of cents.
+    const { loans } = findings("loan \"Big\" account Notes Payable principal 9,000,000,000,000 rate 6% term 30 years payments monthly from 2026-01-15");
+    const s = loanSchedule(loans[0]!);
+    for (const v of [s.payment, s.totalPayments, s.totalInterest, ...s.rows.flatMap((r) => [r.payment, r.interest, r.principal, r.opening, r.closing])]) expect(Number.isSafeInteger(v)).toBe(true);
+    expect(fitsLoan({ principal: 900_000_000_000_000, rate: 600, term: 360, payments: "monthly" })).toBe(true);
+    expect(fitsLoan({ principal: 9_000_000_000_000_000, rate: 600, term: 360, payments: "monthly" })).toBe(false);
   });
 
   it("keeps a loan whose account isn't in the chart, and flags the account", () => {

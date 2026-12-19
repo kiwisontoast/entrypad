@@ -223,6 +223,8 @@ Five checks look at what the figures mean:
 - `budget-below-minimum` (warning): a period ends below `minimum-cash` when there is no borrow line to cover it, or below zero when there is no minimum. A borrow line without `minimum-cash` is never drawn, so it doesn't silence the warning.
 - `budget-loan-outstanding` (hint): the line of credit isn't repaid by the end of the year.
 
+A budget whose figures would come to more than $90,071,992,547,409.91, the most Entrypad can show exactly, is flagged `budget-too-large` on its first line, and nothing is worked out from it.
+
 This budget collects only 95% of its sales, so a warning says so:
 
 ```
@@ -726,6 +728,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `budget-negative-production` | warning | A period's production, or a material's purchases, come out negative: opening inventory is more than the period needs. |
 | `budget-below-minimum` | warning | With no `borrow` line, a period's cash ends below `minimum-cash`, or below zero when the budget has no minimum. |
 | `budget-loan-outstanding` | hint | The line of credit isn't repaid by the end of the year. |
+| `budget-too-large` | error | A budget whose figures come to more than $90,071,992,547,409.91, the most Entrypad can show; nothing is worked out from it. |
 | `job-wip-mismatch` | warning | Work in Process in the book differs from the cost of the jobs in process, at the opening or at the end of the period. The finding sits on the date the difference arose. |
 | `job-finished-goods-mismatch` | warning | Finished Goods in the book differs from the cost of the finished jobs not yet sold, at the opening or at the end of the period. The finding sits on the date the difference arose. |
 | `job-applied-mismatch` | warning | The overhead the book has applied (credits to Manufacturing Overhead) differs from the jobs' applied overhead at the end of the period. The finding sits on the date the difference arose. |

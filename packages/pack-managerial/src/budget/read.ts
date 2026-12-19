@@ -1,8 +1,12 @@
-import { parseAmount, tokenize } from "@entrypad/core";
+import { formatCents, parseAmount, tokenize } from "@entrypad/core";
+import { MAX_CENTS, withinMaxCents } from "@entrypad/core/exact";
 import type { BlockReader, PackBlock, PackLine, ReadContext, SourceRange, Token } from "@entrypad/core";
 import { parsePercent } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { parseQuantity, parseUnitAmount, parseWhole } from "../quantity.js";
+import { masterBudget } from "./master.js";
+import { budgetSettings } from "./settings.js";
+import type { BudgetSettings } from "./settings.js";
 
 /** A master budget runs for one calendar year by quarter or by month. */
 export type BudgetGrain = "quarter" | "month";
@@ -526,5 +530,23 @@ function readBudget(block: PackBlock, context: ReadContext) {
     tax: inputs.tax ?? 0,
     sources,
   };
+  // Every figure must be one Entrypad can show exactly; otherwise nothing is worked out from the block.
+  if (!fitsBudget(data, budgetSettings(context.settings))) {
+    fail(lineRange(header), `This budget's figures come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, so it isn't worked out`, "budget-too-large");
+    return undefined;
+  }
   return { name, data };
+}
+
+/**
+ * True when the master budget works out with every figure one Entrypad can
+ * show exactly. A budget with larger figures would throw or lose cents.
+ */
+export function fitsBudget(data: BudgetInputs, settings: BudgetSettings): boolean {
+  try {
+    return withinMaxCents(masterBudget(data, settings));
+  } catch (e) {
+    if (e instanceof RangeError) return false;
+    throw e;
+  }
 }

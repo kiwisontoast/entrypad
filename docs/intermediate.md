@@ -611,7 +611,7 @@ The company loses 100,000 in 2026 and pays no tax. Its later years use the loss 
 | 2028 | 60,000.00 | 48,000.00 | 12,000.00 | 3,000.00 | 3,000.00 | 12,000.00 | 15,000.00 | 25.00% |
 | 2029 | 90,000.00 | 12,000.00 | 0.00 | 19,500.00 | 0.00 | 3,000.00 | 22,500.00 | 25.00% |
 
-The valuation allowance is entered by hand, as its balance at each year end: whether it is more likely than not that a deferred tax asset will be realised, the carryforward's included, is a judgement the block doesn't make. A `deferred-tax-allowance` warning flags a year whose allowance is above the gross deferred tax asset it reduces.
+The valuation allowance is entered by hand, as its balance at each year end: whether it is more likely than not that a deferred tax asset will be realised, the carryforward's included, is a judgement the block doesn't make. A `deferred-tax-allowance` warning flags a year whose allowance is above the gross deferred tax asset it reduces. A block whose figures come to more than $90,071,992,547,409.91, the most Entrypad can show exactly, is flagged `deferred-tax-too-large`, and the visual says so instead of drawing it.
 
 ### Matching the book
 
@@ -866,7 +866,9 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond-straight-line` | hint | Straight-line interest expense that differs from the effective interest figure by more than `bond.straightLineTolerance` in some period |
 | `deferred-tax-mismatch` | hint | The book's deferred tax liability, asset or allowance at its period end, or its income tax expense for the period, differs from its deferred-tax block |
 | `deferred-tax-allowance` | warning | A valuation allowance larger than the gross deferred tax asset it reduces |
+| `deferred-tax-too-large` | error | A deferred-tax block whose figures, with the book's pretax income, come to more than $90,071,992,547,409.91, the most Entrypad can show; none of them are shown |
 | `contract-mismatch` | hint | A contract asset or contract liability balance at the book's latest month end, or an obligation's revenue for a month, that differs from the contract |
 | `contract-variable-method` | hint | A variable line that names a method other than the one its number of outcomes suggests |
+| `contract-too-large` | error | A contract whose figures come to more than $90,071,992,547,409.91, the most Entrypad can show; nothing is worked out from it |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

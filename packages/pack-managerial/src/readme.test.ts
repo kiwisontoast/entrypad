@@ -218,8 +218,8 @@ describe("README.md", () => {
     expect(rows.flatMap((r) => codes(r[2]!)).sort()).toEqual(checks.map((c) => c.code).sort());
 
     const by = (severity: string) => checks.filter((c) => c.severity === severity).map((c) => c.code);
-    expect(by("error")).toEqual(["cvp-no-break-even", "cvp-too-large", "job-no-rate"]);
-    expect(table).toContain("`cvp-no-break-even`, `cvp-too-large` and `job-no-rate` are errors");
+    expect(by("error")).toEqual(["cvp-no-break-even", "cvp-too-large", "budget-too-large", "job-no-rate"]);
+    expect(table).toContain("`cvp-no-break-even`, `cvp-too-large`, `budget-too-large` and `job-no-rate` are errors");
     expect(by("warning").sort()).toEqual(
       [
         "job-wip-mismatch",
@@ -237,8 +237,10 @@ describe("README.md", () => {
       "The three `job-...-mismatch` checks, the four budget checks on rates, production and cash, `cvp-negative-margin` and `cvp-over-capacity` are warnings, and the rest are hints",
     );
     expect(checks.filter((c) => c.code.startsWith("budget-") && c.severity === "warning")).toHaveLength(4);
+    // 0.1.0 had nineteen checks; budget-too-large came after.
     expect(changelog).toContain("and nineteen checks");
-    expect(checks).toHaveLength(19);
+    expect(changelog).toContain("`budget-too-large`");
+    expect(checks).toHaveLength(20);
   });
 
   it("names every visual by the show name managerialVisuals uses", () => {

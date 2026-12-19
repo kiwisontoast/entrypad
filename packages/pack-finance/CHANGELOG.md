@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `fitsLoan`, which says whether every figure of a loan's schedule can be shown exactly, and the check `loan-too-large`.
+
 ### Fixed
 
 - `formatLoan` writes each double quote in a loan's name, or in an account name, twice. Before, a loan named `Joe "Big" loan` was written so that it no longer read as a loan, and vanished from the text after a visual changed it.
+- A loan whose payments over its term come to more than $90,071,992,547,409.91, the most Entrypad can show, is flagged `loan-too-large` (error) and read as no loan. Before, such a line threw "The amount is too large to show" while the book was read, or gave totals that had lost cents.
 
 ## 0.1.0
 

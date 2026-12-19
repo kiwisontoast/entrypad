@@ -15,6 +15,7 @@
 - `FormatOptions.source`: the text a book was read from, from which `format` copies the packs' lines and blocks.
 - `readDateMark` and `inferYear`, which read a date at the start of a line and give a date without a year its year as the parser does, with the `DateMark`, `WrittenDate` and `YearContext` types.
 - Setting `autofix.suggestAmountFormat` (on): offer the fix for such an amount. `misformedAmount` reads one.
+- `withinMaxCents` in `@entrypad/core/exact`: whether every number in a value worked out in cents is one Entrypad can show exactly.
 
 ### Changed
 

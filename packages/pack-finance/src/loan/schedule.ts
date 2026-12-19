@@ -36,7 +36,7 @@
  * ROUND(PPMT) gives, and the payment 4.71 more than the others).
  */
 import { daysInMonth } from "@entrypad/core";
-import { fraction, roundHalfUp } from "@entrypad/core/exact";
+import { fraction, MAX_CENTS, roundHalfUp, roundIfSafe } from "@entrypad/core/exact";
 import type { Fraction } from "@entrypad/core/exact";
 import type { Loan } from "./loan.js";
 
@@ -167,6 +167,19 @@ function rowsFor(loan: Loan, periods: number, payment: number): LoanRow[] | unde
     balance -= principal;
   }
   return rows;
+}
+
+/**
+ * True when every figure of the loan's schedule is one Entrypad can show
+ * exactly: the payments over the term come to at most `MAX_CENTS`, with a
+ * payment to spare for the last one, which takes up the rounding before it.
+ * A `loan` line that fails this is flagged `loan-too-large` and read as no
+ * loan, so `loanSchedule` is never asked for one.
+ */
+export function fitsLoan(loan: Pick<Loan, "principal" | "rate" | "term" | "payments">): boolean {
+  const periods = periodsOf(loan);
+  const payment = roundIfSafe(exactPayment(loan.principal, loan.rate, periods, loan.payments));
+  return payment !== undefined && BigInt(payment) * BigInt(periods + 1) <= BigInt(MAX_CENTS);
 }
 
 /**

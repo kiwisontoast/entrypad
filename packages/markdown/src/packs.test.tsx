@@ -61,6 +61,18 @@ describe("pack visuals in entrypad blocks", () => {
     expect(renderBlock(OVEN.replace("show npv", "show npv: Second Oven"))).toContain("Net present value, Second oven");
   });
 
+  it("shows the failure note for a visual that throws, and draws the others", () => {
+    const broken = { ...financeVisuals.npv, render: () => { throw new RangeError("The amount is too large to show"); } } satisfies PackVisual;
+    registerBlockVisuals({ broken });
+    try {
+      const html = renderBlock(`${OVEN}show broken\nshow t-accounts\n`);
+      expect(html).toContain(`<div class="entrypad-visual" data-visual="broken"><p class="entrypad-failed" role="note">This visual couldn't be drawn.</p></div>`);
+      expect(html).toContain('data-visual="t-accounts"><div role="img" aria-label="T-accounts"');
+    } finally {
+      unregisterBlockVisuals({ broken });
+    }
+  });
+
   it("refuses a pack visual named like one of core's", () => {
     const fake = { ...financeVisuals.npv, label: "Fake" } satisfies PackVisual;
     expect(() => registerBlockVisuals({ "t-accounts": fake })).toThrow(/core's visuals/);
@@ -78,6 +90,12 @@ describe("pack visuals in entrypad blocks", () => {
 });
 
 describe("the intermediate pack's visuals in entrypad blocks", () => {
+  it("says a deferred tax block too large to show can't be drawn, rather than throwing", () => {
+    const block = 'deferred-tax "Huge" years 2026..2027\npretax-income 90,000,000,000,000 90,000,000,000,000\nrate 21%\ndifference "Depreciation" 90,000,000,000,000 0\n\nshow deferred-tax\n';
+    const html = renderBlock(block);
+    expect(html).toContain("Huge can&#x27;t be drawn: its figures come to more than $90,071,992,547,409.91");
+  });
+
   const BLOCK = `book "Copperline Fabrication" period 2026-01-01..2026-12-31
 lease "Delivery van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 fair-value 5,000 life 6 years
 bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments semiannually from 2026-01-01

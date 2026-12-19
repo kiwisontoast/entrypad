@@ -23,7 +23,10 @@ export const loanPart: PackPart = {
       default: GRACE_DAYS,
     },
   ],
-  checks: [{ code: "loan-mismatch", severity: "hint", label: "A loan payment's interest or principal differs from the loan's schedule" }],
+  checks: [
+    { code: "loan-mismatch", severity: "hint", label: "A loan payment's interest or principal differs from the loan's schedule" },
+    { code: "loan-too-large", severity: "error", label: "A loan's payments are too large to show" },
+  ],
   directives: [loanReader],
   visuals: ["loan"],
   bookRules: [loanMismatch],

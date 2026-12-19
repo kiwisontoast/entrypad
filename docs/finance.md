@@ -262,7 +262,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years paym
 | `payments monthly` | `monthly` or `annually`. |
 | `from 2026-01-03` | The date the loan is taken out. |
 
-Every part but `interest` is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it.
+Every part but `interest` is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. Nor is one from a loan whose payments over its term come to more than $90,071,992,547,409.91, the most Entrypad can show: a `loan-too-large` error says so.
 
 ### The schedule
 
@@ -396,5 +396,6 @@ These settings can be written in a file with `set`, like the core settings in th
 | `project-no-irr` | hint | A project's NPV is never zero from -99.99% to 1,000%, so it shows no IRR |
 | `project-too-large` | error | A project's NPV or a present value at its rate is more than $90,071,992,547,409.91, too large to show |
 | `loan-mismatch` | hint | A loan payment whose interest or principal in the book differs from the loan's schedule, or isn't recorded |
+| `loan-too-large` | error | A loan whose payments over its term come to more than $90,071,992,547,409.91, too large to show; no schedule is drawn from its line |
 
 Each check's severity can be changed with `set diagnostics.<code> <severity>`, as in the shorthand reference.

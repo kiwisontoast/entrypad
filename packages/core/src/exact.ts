@@ -86,6 +86,26 @@ export function roundHalfUp(value: Fraction): number {
  */
 export const MAX_CENTS = Number.MAX_SAFE_INTEGER;
 
+/**
+ * True when every number in a value worked out in cents (a number, or the
+ * arrays and objects it holds, walked through) is at most `MAX_CENTS`
+ * either way, so none has lost precision and each can be shown exactly.
+ * BigInts, as in a `Fraction`, are exact at any size and aren't checked.
+ */
+export function withinMaxCents(value: unknown): boolean {
+  const seen = new Set<object>();
+  const walk = (v: unknown): boolean => {
+    if (typeof v === "number") return Math.abs(v) <= MAX_CENTS;
+    if (v === null || typeof v !== "object" || seen.has(v)) return true;
+    seen.add(v);
+    if (Array.isArray(v)) return v.every(walk);
+    if (v instanceof Map) return [...v.values()].every(walk);
+    if (v instanceof Set) return [...v].every(walk);
+    return Object.values(v).every(walk);
+  };
+  return walk(value);
+}
+
 /** Rounds as `roundHalfUp` does, or gives undefined when the result is more than `MAX_CENTS` either way. */
 export function roundIfSafe(value: Fraction): number | undefined {
   const q = (2n * abs(value.num) + value.den) / (2n * value.den);

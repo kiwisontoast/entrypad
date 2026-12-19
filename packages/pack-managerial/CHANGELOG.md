@@ -9,6 +9,7 @@
 ### Fixed
 
 - A job line's date before the year 1000 is written with four digits, as it is read.
+- A `budget` block whose figures come to more than $90,071,992,547,409.91 is flagged `budget-too-large` (error) on its first line and read as no budget. Before, working the master budget out threw "Cents must be a whole number", or gave totals that had lost cents.
 
 ## 0.1.0
 

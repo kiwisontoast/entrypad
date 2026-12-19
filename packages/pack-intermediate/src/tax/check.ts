@@ -7,7 +7,8 @@
  */
 import { formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, Entry, Line, Model, ModelSubject, Rule, RuleFinding } from "@entrypad/core";
-import { deferredTax, deferredTaxModels } from "./deferred.js";
+import { MAX_CENTS } from "@entrypad/core/exact";
+import { deferredTax, deferredTaxIfSafe, deferredTaxModels } from "./deferred.js";
 import type { DeferredTaxResult } from "./deferred.js";
 import type { DeferredTaxInputs, TaxAccounts } from "./read.js";
 
@@ -19,15 +20,25 @@ export const usd = (cents: number) => `${cents < 0 ? "-" : ""}$${formatCents(Mat
 
 const isTax = (m: Model): m is Model<DeferredTaxInputs> => m.kind === "deferred-tax";
 
-/** The block's figures, worked out once per model, book and settings for all three rules. */
-const results = new WeakMap<Model, { book: Book; settings: unknown; result: DeferredTaxResult }>();
-function resultOf(model: Model<DeferredTaxInputs>, book: Book, settings: Parameters<typeof deferredTax>[2]): DeferredTaxResult {
+/** The block's figures, worked out once per model, book and settings for all the rules; undefined when they are too large to show. */
+const results = new WeakMap<Model, { book: Book; settings: unknown; result: DeferredTaxResult | undefined }>();
+function resultOf(model: Model<DeferredTaxInputs>, book: Book, settings: Parameters<typeof deferredTax>[2]): DeferredTaxResult | undefined {
   const cached = results.get(model);
   if (cached && cached.book === book && cached.settings === settings) return cached.result;
-  const result = deferredTax(model.data, book, settings);
+  const result = deferredTaxIfSafe(model.data, book, settings);
   results.set(model, { book, settings, result });
   return result;
 }
+
+/** `deferred-tax-too-large`: a block whose figures, with the book's pretax income, are too large to show. */
+export const deferredTaxTooLarge: Rule<ModelSubject> = {
+  code: "deferred-tax-too-large",
+  severity: "error",
+  check({ model, book }, { settings }) {
+    if (!isTax(model) || resultOf(model, book, settings)) return [];
+    return [{ message: `This block's figures come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, so they aren't worked out`, target: { source: model.data.sources.header } }];
+  },
+};
 
 /** A figure the mismatch check compares: the block's and the book's, in the account the block names. */
 interface Compared {
@@ -68,7 +79,9 @@ export const deferredTaxMismatch: Rule<ModelSubject> = {
     );
     if (shared) return [];
 
-    const figures = resultOf(model, book, settings).years[year - inputs.firstYear]!;
+    const result = resultOf(model, book, settings);
+    if (!result) return [];
+    const figures = result.years[year - inputs.firstYear]!;
     // Debits less credits by account: balances to the period end, and the period's activity outside closing entries.
     const balances = new Map<string, number>();
     const activity = new Map<string, number>();
@@ -157,7 +170,7 @@ export const deferredTaxAllowance: Rule<ModelSubject> = {
   check({ model, book }, { settings }) {
     if (!isTax(model) || !model.data.allowance) return [];
     const allowance = model.data.allowance;
-    return resultOf(model, book, settings).years.flatMap((y, i) =>
+    return (resultOf(model, book, settings)?.years ?? []).flatMap((y, i) =>
       y.allowance > y.asset
         ? [
             {
@@ -170,4 +183,4 @@ export const deferredTaxAllowance: Rule<ModelSubject> = {
   },
 };
 
-export const taxRules: readonly Rule<ModelSubject>[] = [deferredTaxMismatch, deferredTaxAllowance];
+export const taxRules: readonly Rule<ModelSubject>[] = [deferredTaxMismatch, deferredTaxAllowance, deferredTaxTooLarge];

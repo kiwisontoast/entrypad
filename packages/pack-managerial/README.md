@@ -157,11 +157,11 @@ Each area has its own settings, written in a file with `set`, and its own checks
 | Area | Settings | Checks |
 | --- | --- | --- |
 | Cost-volume-profit | `cvp.unitRounding`, `cvp.mixBasis`, `cvp.chart`, `cvp.ratioDecimals`, `cvp.priceStep`, `cvp.fixedStep`, `cvp.unitStep` | `cvp-no-break-even`, `cvp-negative-margin`, `cvp-below-break-even`, `cvp-over-capacity`, `cvp-too-large` |
-| Budgets | `budget.decimals`, `budget.costing`, `budget.interest`, `budget.wholeUnits`, `budget.repayInMultiples`, `budget.unitStep`, `budget.cashStep` | `budget-collections-total`, `budget-payments-total`, `budget-negative-production`, `budget-below-minimum`, `budget-loan-outstanding` |
+| Budgets | `budget.decimals`, `budget.costing`, `budget.interest`, `budget.wholeUnits`, `budget.repayInMultiples`, `budget.unitStep`, `budget.cashStep` | `budget-collections-total`, `budget-payments-total`, `budget-negative-production`, `budget-below-minimum`, `budget-loan-outstanding`, `budget-too-large` |
 | Job costing | `job.disposal`, `job.prorateBasis`, `job.materialShare`, `job.rateStep`, `job.percentStep` | `job-wip-mismatch`, `job-finished-goods-mismatch`, `job-applied-mismatch`, `job-overhead-open`, `job-misapplied-share`, `job-no-rate`, `job-no-hours` |
 | Standard costs | `variance.materialsPrice`, `variance.style`, `variance.overheadAnalysis`, `variance.flagShare`, `variance.priceStep`, `variance.quantityStep` | `variance-large`, `variance-missing-actual` |
 
-`cvp-no-break-even`, `cvp-too-large` and `job-no-rate` are errors: each means a figure can't be worked out. The three `job-...-mismatch` checks, the four budget checks on rates, production and cash, `cvp-negative-margin` and `cvp-over-capacity` are warnings, and the rest are hints; `set diagnostics.<code> <severity>` changes any of them. Where it can, a job check offers a fix: the entries missing on the date a difference arose, or the entry that disposes of overhead. The settings ending in `Step` set how far a drag or an arrow key moves a handle in the visuals.
+`cvp-no-break-even`, `cvp-too-large`, `budget-too-large` and `job-no-rate` are errors: each means a figure can't be worked out. The three `job-...-mismatch` checks, the four budget checks on rates, production and cash, `cvp-negative-margin` and `cvp-over-capacity` are warnings, and the rest are hints; `set diagnostics.<code> <severity>` changes any of them. Where it can, a job check offers a fix: the entries missing on the date a difference arose, or the entry that disposes of overhead. The settings ending in `Step` set how far a drag or an arrow key moves a handle in the visuals.
 
 ## Visuals
 

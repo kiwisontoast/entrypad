@@ -29,7 +29,8 @@ import { memo, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { applyRate, footCents, formatPercent } from "../rates.js";
 import { widest } from "./fit.js";
-import { deferredTax, effectiveRate, formatRatio } from "../tax/deferred.js";
+import { MAX_CENTS } from "@entrypad/core/exact";
+import { deferredTax, deferredTaxIfSafe, effectiveRate, formatRatio } from "../tax/deferred.js";
 import type { DeferredTaxResult, DeferredTaxYear } from "../tax/deferred.js";
 import type { DeferredTaxInputs } from "../tax/read.js";
 import { taxSettings } from "../tax/settings.js";
@@ -996,6 +997,20 @@ function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
  * gets the new inputs, for `deferredTaxChanges` to write back.
  */
 export function DeferredTax(props: DeferredTaxProps) {
+  const settings = props.settings ?? DEFAULTS;
+  const fits = useMemo(() => deferredTaxIfSafe(props.model.data, props.book, settings) !== undefined, [props.model.data, props.book, settings]);
+  if (!fits) {
+    const theme = resolveTheme(props.theme);
+    return (
+      <div role="note" style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0" }}>
+        {`${props.model.name ?? "This deferred tax block"} can't be drawn: its figures come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show.`}
+      </div>
+    );
+  }
+  return <DeferredTaxChart {...props} />;
+}
+
+function DeferredTaxChart(props: DeferredTaxProps) {
   const { model, book, onChange, showDiagnostics = false, controls = true, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;

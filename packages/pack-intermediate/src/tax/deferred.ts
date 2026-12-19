@@ -20,6 +20,7 @@
  */
 import { defaultSettings, incomeStatement } from "@entrypad/core";
 import type { Book, EntrypadSettings, Model, Show } from "@entrypad/core";
+import { withinMaxCents } from "@entrypad/core/exact";
 import { applyRate, div, formatDecimal, fraction, mul, roundHalfUp, sum } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import { balanceAt, differenceTracks, reversalSchedule } from "./differences.js";
@@ -193,6 +194,21 @@ function lossAssetAt(loss: number, t: number, taxable: readonly number[], first:
  * for `book` pretax income and linked assets; `settings` for the book's
  * depreciation schedules (`schedules.firstMonth`).
  */
+/**
+ * As `deferredTax`, or undefined when a figure would be more than
+ * `MAX_CENTS` either way, too large to show exactly: `deferred-tax-too-large`
+ * flags the block, and the visual says so instead of drawing it.
+ */
+export function deferredTaxIfSafe(inputs: DeferredTaxInputs, book?: Book, settings: EntrypadSettings = defaultSettings()): DeferredTaxResult | undefined {
+  try {
+    const result = deferredTax(inputs, book, settings);
+    return withinMaxCents(result) ? result : undefined;
+  } catch (e) {
+    if (e instanceof RangeError) return undefined;
+    throw e;
+  }
+}
+
 export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: EntrypadSettings = defaultSettings()): DeferredTaxResult {
   const tracks = differenceTracks(inputs, book, settings);
   const { rates } = inputs;

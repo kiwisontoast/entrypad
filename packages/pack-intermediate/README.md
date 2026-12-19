@@ -105,10 +105,10 @@ Each area has its own settings, written in a file with `set`, and its own checks
 | --- | --- | --- |
 | Leases | `lease.timing`, `lease.majorPart`, `lease.substantiallyAll`, `lease.shortTerm`, `lease.commencementPayment`, `lease.graceDays`, `lease.rateStep` | `lease-classification`, `lease-mismatch`, `lease-too-large` |
 | Bonds | `bond.amortization`, `bond.straightLineTolerance`, `bond.dayCount`, `bond.accruedInterest`, `bond.graceDays`, `bond.rateStep` | `bond-mismatch`, `bond-straight-line`, `bond-too-large` |
-| Deferred tax | `deferredTax.lossLimit`, `deferredTax.rateStep` | `deferred-tax-mismatch`, `deferred-tax-allowance` |
-| Contracts | `revenue.variableMethod`, `revenue.overTimeBasis` | `contract-mismatch`, `contract-variable-method` |
+| Deferred tax | `deferredTax.lossLimit`, `deferredTax.rateStep` | `deferred-tax-mismatch`, `deferred-tax-allowance`, `deferred-tax-too-large` |
+| Contracts | `revenue.variableMethod`, `revenue.overTimeBasis` | `contract-mismatch`, `contract-variable-method`, `contract-too-large` |
 
-The four `-mismatch` checks compare the book with each schedule, and most of what they find comes with a fix that corrects the entry or adds the missing one. The two `-too-large` checks are errors, `deferred-tax-allowance` is a warning, and the rest are hints; `set diagnostics.<code> <severity>` changes any of them. The 75% and 90% thresholds for a lease's term and present value are common practice rather than bright lines, so `lease.majorPart` and `lease.substantiallyAll` let a file use others. `display.leaseGrain` is an app setting: whether the lease visual's table shows lease years or payment periods.
+The four `-mismatch` checks compare the book with each schedule, and most of what they find comes with a fix that corrects the entry or adds the missing one. The four `-too-large` checks are errors, `deferred-tax-allowance` is a warning, and the rest are hints; `set diagnostics.<code> <severity>` changes any of them. The 75% and 90% thresholds for a lease's term and present value are common practice rather than bright lines, so `lease.majorPart` and `lease.substantiallyAll` let a file use others. `display.leaseGrain` is an app setting: whether the lease visual's table shows lease years or payment periods.
 
 ## Visuals
 

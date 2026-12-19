@@ -9,10 +9,10 @@
  * It posts nothing. Its schedule is a view (see schedule.ts), and the
  * `loan-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
-import { formatPercent, parsePercent } from "@entrypad/core/exact";
-import { loanSchedule } from "./schedule.js";
+import { formatPercent, MAX_CENTS, parsePercent } from "@entrypad/core/exact";
+import { fitsLoan, loanSchedule } from "./schedule.js";
 
 export type LoanPayments = "monthly" | "annually";
 
@@ -250,6 +250,11 @@ export function readLoan(line: PackLine, { book, settings, report }: ReadContext
   // A principal of a few cents spread over many payments would pay nothing each time.
   const periods = payments === "monthly" ? term! : term! / 12;
   const probe: Loan = { id: "", name, account: "", principal: principal!, rate: rate!, term: term!, payments: payments!, from: from! };
+  // Every figure must be one Entrypad can show exactly; otherwise nothing is drawn from the line.
+  if (!fitsLoan(probe)) {
+    flag("loan-too-large", `The payments over this loan's term come to more than $${formatCents(MAX_CENTS, 2)}, the most Entrypad can show, so no schedule is drawn`, principalSpan);
+    return undefined;
+  }
   if (loanSchedule(probe).payment <= 0) {
     flag("invalid-amount", `The principal is too small for ${periods} payments: each payment would round to $0.00`, principalSpan);
     return undefined;

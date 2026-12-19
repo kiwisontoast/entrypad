@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `renderBlock` shows "This visual couldn't be drawn." in place of a visual that throws, and draws the block's other visuals, so one bad block can't stop a page from building.
+
 ## 0.2.0
 
 Needs `@entrypad/core` 0.2 and `@entrypad/react` 0.2.

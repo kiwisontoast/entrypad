@@ -95,6 +95,7 @@ export const budgetChecks: readonly PackCheck[] = [
   { code: "budget-negative-production", severity: "warning", label: "A budget's production or material purchases come out negative" },
   { code: "budget-below-minimum", severity: "warning", label: "A budget's cash ends a period below its minimum, with no line of credit" },
   { code: "budget-loan-outstanding", severity: "hint", label: "A budget's line of credit isn't repaid by year end" },
+  { code: "budget-too-large", severity: "error", label: "A budget's figures are too large to show" },
 ];
 
 export interface BudgetSettings {

@@ -44,6 +44,6 @@ export { projectForShow } from "./project/show.js";
 export { CURRENT_PORTION, LONG_TERM_PORTION, loanBalanceSheetParts } from "./loan/balanceSheet.js";
 export { formatLoan, loanKeywords, loanLineChanges, loansOf, loanValueSpans, withLoan } from "./loan/loan.js";
 export type { Loan, LoanPayments } from "./loan/loan.js";
-export { exactPayment, loanPortions, loanSchedule, loanYears, paymentDate, periodsOf } from "./loan/schedule.js";
+export { exactPayment, fitsLoan, loanPortions, loanSchedule, loanYears, paymentDate, periodsOf } from "./loan/schedule.js";
 export type { LoanPortions, LoanRow, LoanSchedule, LoanYear } from "./loan/schedule.js";
 export { loanMismatch } from "./loan/check.js";

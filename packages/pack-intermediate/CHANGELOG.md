@@ -9,6 +9,8 @@
 ### Fixed
 
 - `formatBond` and `formatLease` write each double quote in a name, or in an account name, twice, so the line reads back as written. Before, a name holding a double quote was written as a line that read differently or not at all.
+- A `deferred-tax` block whose figures, with the book's pretax income, come to more than $90,071,992,547,409.91 is flagged `deferred-tax-too-large` (error), and the `DeferredTax` visual says it can't be drawn. Before, working it out threw. `deferredTaxIfSafe` gives the figures, or undefined when they are too large.
+- A `contract` block whose figures come to more than $90,071,992,547,409.91 is flagged `contract-too-large` (error) and read as no contract, rather than throwing when its revenue was worked out.
 
 ## 0.1.0
 
