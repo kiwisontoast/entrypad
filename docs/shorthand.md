@@ -254,7 +254,7 @@ What a `show` line changes depends on where the book is drawn:
 
 - An `entrypad` code block in Markdown (`@entrypad/markdown`) draws the visuals its `show` lines name, in order, and T-accounts when there are none.
 - The embed player draws one visual: the one its link names, or else the first one a `show` line names, or else T-accounts.
-- The editor always draws all of its visuals in the same order, the depreciation schedule only when the book has an asset. There, `show` lines choose the accounts in the T-accounts and the trial balance and the cash flow statement's method, and the first one sets the visual an embed link opens with.
+- The editor draws all of its visuals in the same order, the depreciation schedule only when the book has an asset. A file with no entries and no opening balances, only a pack's blocks, shows the pack's visuals alone, and the book's own visuals return with its first entry or opening balance. In the editor, `show` lines choose the accounts in the T-accounts and the trial balance and the cash flow statement's method, and the first one sets the visual an embed link opens with.
 
 ### `set`
 

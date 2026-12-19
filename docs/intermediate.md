@@ -22,7 +22,7 @@ The pack adds these accounts to the default chart while it is registered, so a b
 | Account | Type | Statement group | Also matches |
 | --- | --- | --- | --- |
 | `Operating Lease Right-of-Use Asset` | asset | other assets | `Operating ROU Asset` |
-| `Finance Lease Right-of-Use Asset` | asset | property, plant, and equipment | `Finance ROU Asset` |
+| `Finance Lease Right-of-Use Asset` | asset | property, plant and equipment | `Finance ROU Asset` |
 | `Operating Lease Liability` | liability | long-term liabilities | |
 | `Finance Lease Liability` | liability | long-term liabilities | |
 | `Operating Lease Cost` | expense | operating expenses | `Lease Expense` |
@@ -190,7 +190,7 @@ The pop-up stand costs 1,000.00 a month for six months, with nothing on the bala
 - Commencement's window runs from the commencement date to the grace days after it (the `lease.graceDays` setting, 7 by default), or to the day before the first period ends if that is sooner.
 - Each period's window ends on the day the period ends (when its payment falls due) plus the grace days, or on the day before the next period ends if that is sooner, and starts the day after the window before it.
 
-So entries recording a month's lease cost on its last day and the payment on the 1st of the next month both count toward that month. In each window, by net movements:
+So entries recording a month's lease cost on its last day and the payment on the 1st of the next month both count towards that month. In each window, by net movements:
 
 - **At commencement**, the right-of-use asset's net debits are the right-of-use asset, and the liability's net credits are the liability.
 - **In each period**, the liability's net debits are the payment less the interest or accretion. A finance lease's interest account has that period's interest, and an operating lease's cost account has its single cost. The right-of-use asset's net credits are the amortisation.
@@ -222,6 +222,7 @@ Feb 20 Counter sales
 ```
 
 Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below), and any initial direct costs in an entry of their own, tagged as investing. In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, where an operating lease's payments belong. For a period running past the book's last day, it adds only what has accrued by then.
+Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending 1 February 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below). In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, where an operating lease's payments belong. For a period running past the book's last day, it adds only what has accrued by then.
 
 A finance lease paid in advance makes its first payment at commencement, and how that payment is presented on the cash flow statement varies in practice. PwC's guide to financial statement presentation (section 6.8.16.1) classifies a finance lease prepayment as investing, since it acquires the right-of-use asset before the lease liability is recorded, and accepts financing as well. Entrypad presents it as investing by default, as a payment for the right-of-use asset. With `set lease.commencementPayment financing` the fix tags it as financing instead, with the lease's principal payments. An entry the book records itself goes where its own tag puts it, and an untagged one is read as investing, from its debit to the right-of-use asset.
 
@@ -407,7 +408,7 @@ Dec 31 Accrue interest [adjusting]
     Interest Payable            4,000.00
 ```
 
-Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, the hint would say that the schedule has $4,613.91 of interest expense for the coupon due July 1, 2026, and that the book records $4,600.00 in Interest Expense for it. Its fix changes the interest to the scheduled amount and moves the discount line with it. A coupon not recorded by the end of its window gets a fix that adds the scheduled entry, and an issue or a retirement recorded in one entry that differs gets a fix that rewrites the entry to match the schedule.
+Had the 1 July entry recorded 4,600.00 of interest and 600.00 of amortisation, the hint would say that the schedule has $4,613.91 of interest expense for the coupon due 1 July 2026, and that the book records $4,600.00 in Interest Expense for it. Its fix changes the interest to the scheduled amount and moves the discount line with it. A coupon not recorded by the end of its window gets a fix that adds the scheduled entry, and an issue or a retirement recorded in one entry that differs gets a fix that rewrites the entry to match the schedule.
 
 ### The visual
 
@@ -817,7 +818,7 @@ The mooring runs for 365 days from 1 March 2026, and 306 of them have passed by 
 
 ### Contract balances
 
-A contract's position at a date is the revenue recognised to date less the consideration paid or due to date, as one net figure per contract (ASC 606-10-45-1 to 45-3). A positive position is a contract asset, a negative one a contract liability. The consideration paid or due is the larger of the amount billed and the amount collected, since a contract liability arises when the customer pays or the payment falls due, whichever is earlier (ASC 606-10-45-2). The receivable is the amount billed less the amount collected, and never goes below nil: cash received before a bill is part of the contract liability instead. A date's own bills, collections and points in time count toward it.
+A contract's position at a date is the revenue recognised to date less the consideration paid or due to date, as one net figure per contract (ASC 606-10-45-1 to 45-3). A positive position is a contract asset, a negative one a contract liability. The consideration paid or due is the larger of the amount billed and the amount collected, since a contract liability arises when the customer pays or the payment falls due, whichever is earlier (ASC 606-10-45-2). The receivable is the amount billed less the amount collected, and never goes below nil: cash received before a bill is part of the contract liability instead. A date's own bills, collections and points in time count towards it.
 
 ```entrypad
 contract "Deposit" price 12,000 from 2026-01-01
@@ -891,13 +892,13 @@ These settings can be written in a file with `set`, like the core settings in th
 | `lease.substantiallyAll` | `90%` | A present value at or above this share of the fair value points to a finance lease (`75%` to `100%` in steps of 5%) |
 | `lease.shortTerm` | `off` | Keep leases of 12 months or less with no purchase option off the balance sheet |
 | `lease.commencementPayment` | `investing` | Where the entry a fix adds puts a finance lease's payment at commencement on the cash flow statement: `investing` or `financing` |
-| `lease.graceDays` | 7 | How many days after a lease payment's due date an entry still counts toward that period (0 to 31), unless the next period ends first |
+| `lease.graceDays` | `7` | How many days after a lease payment's due date an entry still counts towards that period (0 to 31), unless the next period ends first |
 | `lease.rateStep` | `0.25%` | How far a lease's rate handle moves per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 | `bond.amortization` | `effective-interest` | How a bond's discount or premium is amortised: `effective-interest` or `straight-line` |
 | `bond.straightLineTolerance` | `1%` | With straight-line, interest expense further than this from the effective interest figure in any period is flagged: `0.5%`, `1%`, `2%`, `5%` or `10%` |
 | `bond.dayCount` | `30/360` | The day count for interest between coupon dates: `30/360` or `actual/actual` |
 | `bond.accruedInterest` | `interest-payable` | Where the accrued interest buyers pay on bonds sold between interest dates is credited: `interest-payable` or `interest-expense` |
-| `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
+| `bond.graceDays` | `7` | How many days after an issue, coupon or retirement date an entry still counts towards it (0 to 31), unless the next one falls first |
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
 | `deferredTax.lossLimit` | `80%` | The share of a year's taxable income that losses arising from 2018 on can offset, in tax years from 2021 on: `80%` or `100%` |
 | `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |

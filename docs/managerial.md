@@ -9,7 +9,7 @@ import { managerialPack } from "@entrypad/pack-managerial";
 registerPack(managerialPack);
 ```
 
-It can be registered beside the finance pack. Each area is a block: a keyword line, then lines below it up to the next blank line or directive. Blocks sit in the same `.entrypad` file as a book. Job cost sheets are checked against the book's Work in Process, Finished Goods and Manufacturing Overhead accounts; the other blocks post nothing to it.
+It can be registered beside the finance and intermediate packs. Each area is a block: a keyword line, then lines below it up to the next blank line or directive. Blocks sit in the same `.entrypad` file as a book. Job cost sheets are checked against the book's Work in Process, Finished Goods and Manufacturing Overhead accounts; the other blocks post nothing to it.
 
 Every figure is worked out exactly. Quantities and amounts per unit are read as exact decimals, and each figure shown is rounded once, half up. An interest or tax rate can be written to four decimal places of a percent (`6.875%`); a share, such as a collection rate or an overhead rate on labour cost, to two (`92.5%`).
 
@@ -213,7 +213,7 @@ The balance sheet is the year's last ending cash, the receivables and payables t
 
 `set budget.costing variable` costs units by variable costing instead. Inventory then carries only materials, labour and variable overhead (25.00 a unit for Hilltop), fixed overhead is an expense of the year, and the income statement takes the contribution format: sales, variable cost of goods sold and variable selling expenses give the contribution margin (280,800), and fixed overhead and fixed selling expenses come off it. Hilltop's operating income is 172,800, which is 221 less than under absorption costing: the 20 more units in finished goods at the end of the year than at the start carry 20 x 30,000 / 2,710 = 221.40 of fixed overhead forward under absorption costing. Opening finished goods are valued at the variable unit cost, since a `cost` written for them is an absorption cost.
 
-#### Checks
+#### Checks on a master budget
 
 Five checks look at what the figures mean:
 
