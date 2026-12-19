@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `BondSchedule`, `ContractRevenue`, `DeferredTax` and `LeaseSchedule` take `animateChanges`. Off, a change is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 - By the direct method, interest paid on a finance lease is interest paid (`Pack.cashFlowClasses`).
 - By the direct method, an operating lease's payments have a line of their own, "Cash paid for operating leases", just before other operating cash paid.
 - An operating lease's payment is an operating activity on "Cash paid for operating leases" when its entry has no tag, and so is a payment recorded in one entry with the period's lease cost.

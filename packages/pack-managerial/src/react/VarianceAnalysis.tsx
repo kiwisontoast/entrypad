@@ -20,6 +20,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
   wrapLines,
 } from "@entrypad/react/pack-kit";
@@ -986,7 +987,7 @@ const buttonStyle = (theme: Theme): CSSProperties => ({
  * `standardCostChanges` to write back.
  */
 export function VarianceAnalysis(props: VarianceAnalysisProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const s = useMemo(() => varianceSettings(settings), [settings]);
@@ -1044,6 +1045,8 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
   const label = `Standard cost variances, ${name}`;
   const table = <ScreenReaderTable name={name} figures={figures} />;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) {
     return (
       <div style={{ display: "inline-block", position: "relative", maxWidth: "100%" }}>
@@ -1063,7 +1066,7 @@ export function VarianceAnalysis(props: VarianceAnalysisProps) {
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<VState>
-            key={`${epoch}-${shape}`}
+            key={`${epoch}-${shape}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

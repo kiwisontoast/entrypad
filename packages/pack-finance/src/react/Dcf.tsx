@@ -19,6 +19,7 @@ import {
   translate,
   useDragReporter,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -1371,7 +1372,7 @@ const meaning = ({ sources: _s, ...rest }: DcfInputs) => JSON.stringify(rest);
  * rounded to the cent once.
  */
 export function Dcf(props: DcfProps): ReactElement {
-  const { model, onModelChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus, onRenderState } = props;
+  const { model, onModelChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus, onRenderState } = props;
   const theme = resolveTheme(props.theme);
   // A host reads its text again after every change, so the book and the
   // settings arrive as new objects even when only the model changed. Kept
@@ -1583,6 +1584,8 @@ export function Dcf(props: DcfProps): ReactElement {
       </div>
     );
   }
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   const button = (pressed: boolean, disabled: boolean): CSSProperties => ({
@@ -1628,7 +1631,7 @@ export function Dcf(props: DcfProps): ReactElement {
             </div>
           )}
           <DraggableRenderer<DState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

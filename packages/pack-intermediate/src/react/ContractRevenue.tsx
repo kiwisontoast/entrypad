@@ -21,6 +21,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -1046,7 +1047,7 @@ function useSameFindings(next: readonly Diagnostic[]): readonly Diagnostic[] {
  * inputs, for `contractChanges` to write back.
  */
 export function ContractRevenue(props: ContractRevenueProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus, asOf } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus, asOf } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const options = useMemo(() => revenueSettings(settings), [settings]);
@@ -1113,6 +1114,8 @@ export function ContractRevenue(props: ContractRevenueProps) {
   const label = `Revenue from the contract, ${name}`;
   const tables = <Tables name={name} inputs={inputs} figures={figures} asOf={asOf} />;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model, asOf], animateChanges);
   if (props.staticRender) {
     return (
       <div style={{ display: "inline-block", maxWidth: "100%", position: "relative" }}>
@@ -1127,7 +1130,7 @@ export function ContractRevenue(props: ContractRevenueProps) {
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<CState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

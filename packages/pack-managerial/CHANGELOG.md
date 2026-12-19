@@ -15,6 +15,7 @@
 ### Breaking changes
 
 - `BudgetInputs.tax`, `BudgetInputs.borrow.rate`, `CreditTerms.rate`, the budget statements' `taxRate` and `CvpInputs.tax` are a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points.
+- `CvpChart`, `FlexibleBudget`, `JobCostFlow`, `MasterBudget` and `VarianceAnalysis` take `animateChanges`. Off, a change is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 
 ## 0.1.0
 

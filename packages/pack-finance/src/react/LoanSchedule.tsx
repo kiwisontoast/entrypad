@@ -19,6 +19,7 @@ import {
   useDragReporter,
   useFindings,
   useLatest,
+  useRedrawKey,
   viewBook,
   VisualShell,
 } from "@entrypad/react/pack-kit";
@@ -533,7 +534,7 @@ function ScreenReaderTable({ loan, grain, date }: { loan: Loan; grain: LoanGrain
  * always show cents, since a loan is paid to the cent.
  */
 export function LoanSchedule(props: LoanScheduleProps) {
-  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const loans = loansOf(book);
   const [chosen, setChosen] = useState<string | undefined>(props.loan);
@@ -618,6 +619,8 @@ export function LoanSchedule(props: LoanScheduleProps) {
     cursor: "pointer",
   });
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([book, at], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, `Loan schedule, ${loan.name}`);
 
   return (
@@ -658,7 +661,7 @@ export function LoanSchedule(props: LoanScheduleProps) {
             </div>
           )}
           <DraggableRenderer<LState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

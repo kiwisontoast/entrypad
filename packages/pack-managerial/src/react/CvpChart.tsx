@@ -21,6 +21,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -991,7 +992,7 @@ const EMPTY_BOOK: Book = { chart: [], entries: [], settings: { standard: "us-gaa
  * `onChange` gets the new inputs, for `cvpChanges` to write back.
  */
 export function CvpChart(props: CvpChartProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const inputs = model.data;
@@ -1073,6 +1074,8 @@ export function CvpChart(props: CvpChartProps) {
   // The drawing's height depends on the panel and the product table; draw once to measure it the same way the draggable does.
   const height = useMemo(() => drawnHeight(maxWidth, inputs, figures, opts), [maxWidth, inputs, figures, opts]);
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, label);
 
   const button = (pressed: boolean): CSSProperties => ({
@@ -1097,7 +1100,7 @@ export function CvpChart(props: CvpChartProps) {
             ))}
           </div>
           <DraggableRenderer<CState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

@@ -25,6 +25,7 @@ import {
   useFindings,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   viewBook,
   VisualShell,
   wrapLines,
@@ -915,7 +916,7 @@ function ScreenReaderTable({ s }: { s: Schedule }) {
  * in the book. Figures always show cents.
  */
 export function BondSchedule(props: BondScheduleProps) {
-  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? defaultSettings();
   const { amortization, dayCount, rateStep } = bondSettings(settings);
@@ -1002,6 +1003,8 @@ export function BondSchedule(props: BondScheduleProps) {
     cursor: "pointer",
   });
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([book, at], animateChanges);
   if (props.staticRender) {
     const svg: ReactElement = staticSvg(draggable, state, g.width, height, theme, label);
     return (
@@ -1040,7 +1043,7 @@ export function BondSchedule(props: BondScheduleProps) {
             </div>
           )}
           <DraggableRenderer<BState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

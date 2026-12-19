@@ -20,6 +20,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -766,7 +767,7 @@ function signature(state: JState): string {
  * `jobChanges` to write back.
  */
 export function JobCostFlow(props: JobCostFlowProps) {
-  const { book, models, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { book, models, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const store = useHighlight();
@@ -843,6 +844,8 @@ export function JobCostFlow(props: JobCostFlowProps) {
   const height = heightOf(g, state.axis.areaH);
   const label = `Job costs, ${book.name ?? "jobs"}`;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([book, models], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, label);
 
   const change = (next: JState | undefined, message: string, selector: string) => {
@@ -900,7 +903,7 @@ export function JobCostFlow(props: JobCostFlowProps) {
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<JState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

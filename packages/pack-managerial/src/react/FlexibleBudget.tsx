@@ -20,6 +20,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -378,7 +379,7 @@ const DEFAULTS = defaultSettings();
  * `flexibleBudgetChanges` to write back.
  */
 export function FlexibleBudget(props: FlexibleBudgetProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const s = useMemo(() => budgetSettings(settings), [settings]);
@@ -431,6 +432,8 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
   const state = useMemo<FState>(() => ({ inputs, span }), [inputs, span]);
   const label = `Flexible budget, ${name}`;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   const tables = tablesOf(budget);
@@ -439,7 +442,7 @@ export function FlexibleBudget(props: FlexibleBudgetProps) {
       {(epoch) => (
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <DraggableRenderer<FState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

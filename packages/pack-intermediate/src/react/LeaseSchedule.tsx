@@ -23,6 +23,7 @@ import {
   useFindings,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   viewBook,
   VisualShell,
   wrapLines,
@@ -915,7 +916,7 @@ function ScreenReaderTable({ s, grain, date }: { s: Schedule; grain: LeaseGrain;
  * line in the book. Figures always show cents.
  */
 export function LeaseSchedule(props: LeaseScheduleProps) {
-  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { book, onBookChange, showDiagnostics = false, at, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const opts = useMemo(() => leaseSettings(props.settings), [props.settings]);
   // A lease too large to show is reported where it is written, and has nothing to draw.
@@ -1009,6 +1010,8 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const label = `Lease schedule, ${lease.name}`;
   const table = <ScreenReaderTable s={schedule} grain={grain} date={date} />;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([book, at], animateChanges);
   if (props.staticRender) {
     return (
       <div style={{ display: "inline-block", position: "relative", maxWidth: "100%" }}>
@@ -1056,7 +1059,7 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
             </div>
           )}
           <DraggableRenderer<LState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

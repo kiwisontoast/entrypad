@@ -22,6 +22,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -1011,7 +1012,7 @@ export function DeferredTax(props: DeferredTaxProps) {
 }
 
 function DeferredTaxChart(props: DeferredTaxProps) {
-  const { model, book, onChange, showDiagnostics = false, controls = true, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, book, onChange, showDiagnostics = false, controls = true, maxWidth = 1200, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const inputs = model.data;
@@ -1107,6 +1108,8 @@ function DeferredTaxChart(props: DeferredTaxProps) {
   const label = `Deferred tax, ${name}`;
   const table = <ScreenReaderTable result={result} name={name} />;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model, book], animateChanges);
   if (props.staticRender) {
     return (
       <div style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
@@ -1141,7 +1144,7 @@ function DeferredTaxChart(props: DeferredTaxProps) {
             </div>
           )}
           <DraggableRenderer<TState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}

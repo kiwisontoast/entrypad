@@ -20,6 +20,7 @@ import {
   useDragReporter,
   useFocusKeeper,
   useLatest,
+  useRedrawKey,
   VisualShell,
 } from "@entrypad/react/pack-kit";
 import type { Draggable, DragSpec, DragSpecBuilder, LayeredSvgx, Svgx } from "@entrypad/react/pack-kit";
@@ -744,7 +745,7 @@ function neighbours(links: Record<string, string[]>): Map<string, Set<string>> {
  * it feeds.
  */
 export function MasterBudget(props: MasterBudgetProps) {
-  const { model, onChange, showDiagnostics = false, maxWidth = 1200, parts = "all", singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, onDragStatus } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, parts = "all", singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus } = props;
   const theme = resolveTheme(props.theme);
   const settings = props.settings ?? DEFAULTS;
   const s = useMemo(() => budgetSettings(settings), [settings]);
@@ -861,6 +862,8 @@ export function MasterBudget(props: MasterBudgetProps) {
   const state = useMemo<MBState>(() => ({ inputs, axis, expanded, period: Math.min(period, m - 1) }), [inputs, axis, expanded, period, m]);
   const label = `Master budget, ${name}`;
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, height, theme, label);
 
   const money = (c: number) => formatMoney(c, budget.decimals);
@@ -871,7 +874,7 @@ export function MasterBudget(props: MasterBudgetProps) {
         <div ref={wrapper} style={{ width: g.width, maxWidth: "100%", position: "relative" }}>
           <style>{css}</style>
           <DraggableRenderer<MBState>
-            key={epoch}
+            key={`${epoch}.${redraw}`}
             draggable={draggable}
             state={state}
             width={g.width}
