@@ -229,10 +229,15 @@ test.describe("cost-volume-profit chart", () => {
     const g = golden("Northgate Print Shop");
     await expect(value(page, "ratio")).toHaveText(g.marginRatio);
     await expect(value(page, "income")).toHaveText(shown(g.level!.income, true));
-    await expect(value(page, "safety")).toHaveText(g.marginOfSafety!.percent);
-    await expect(value(page, "safety-units")).toHaveText(g.marginOfSafety!.units);
+    // Every negative figure in parentheses, the percentage and the units as well as the money.
+    await expect(value(page, "safety")).toHaveText(shown(g.marginOfSafety!.percent));
+    await expect(value(page, "safety-units")).toHaveText(shown(g.marginOfSafety!.units));
     await expect(value(page, "safety-dollars")).toHaveText(shown(g.marginOfSafety!.dollars));
     await expect(value(page, "leverage")).toHaveText("N/A");
+    // The screen reader's table says the loss as a negative figure rather than in parentheses.
+    const said = (label: string) => page.locator("#cvp tr").filter({ has: page.locator(`th:text-is("${label}")`) }).locator("td").first();
+    await expect(said("Operating income")).toHaveText(`negative ${g.level!.income.slice(1).replace(/\.00$/, "")}`);
+    await expect(said("Margin of safety")).toHaveText(`negative ${g.marginOfSafety!.percent.slice(1)}`);
     await expect(page.locator("#cvp-dx title")).toContainText("are below break-even sales of 200,000");
 
     await handle(page, "mix-0").focus();

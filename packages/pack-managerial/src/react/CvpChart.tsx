@@ -178,7 +178,14 @@ const money = (cents: number, decimals: 0 | 2) => formatCents(cents, decimals);
 /** Integer cents to the cent, as sales dollars at a point are shown. */
 const dollars = (cents: number) => formatCents(cents, 2);
 const perUnit = (cents: Fraction) => formatUnitAmount(cents, unitPlaces(cents));
-const signedUnits = (units: Fraction) => formatQuantity(units);
+/**
+ * A figure with a sign written as the visual writes money: a negative one in
+ * parentheses, (11.11%) and (580) as (20,000.00) is, so the figures beside
+ * one another never mix two styles.
+ */
+const bracketed = (text: string) => (text.startsWith("-") ? `(${text.slice(1)})` : text);
+/** A figure as a screen reader should say it: a negative one, in parentheses or with a minus, as "negative 9,200". */
+const spoken = (text: string) => text.replace(/^\((.+)\)$/, "negative $1").replace(/^-(?=\d)/, "negative ");
 /** A mix weight as the block writes it: whole units, a percentage, or a plain weight. From the value, so it follows a drag. */
 const mixText = (inputs: CvpInputs, mix: Fraction) => (inputs.mixPercent ? formatPercentOf(mix) : formatQuantity(mix));
 
@@ -240,10 +247,10 @@ function panelRows(inputs: CvpInputs, f: CvpFigures, opts: CvpSettings): PanelRo
   if (level) {
     const m = f.marginOfSafety;
     const none = missing("break-even");
-    row("safety", "Margin of safety", m ? formatPercentOf(m.ratio) : none);
-    row("safety-units", "In units", m ? signedUnits(m.units) : none, "", "sub");
+    row("safety", "Margin of safety", m ? bracketed(formatPercentOf(m.ratio)) : none);
+    row("safety-units", "In units", m ? bracketed(formatQuantity(m.units)) : none, "", "sub");
     row("safety-dollars", "In sales dollars", m ? dollars(m.dollars) : none, "", "sub");
-    row("leverage", "Operating leverage", f.leverage ? formatRatio(f.leverage, opts.ratioDecimals) : "N/A");
+    row("leverage", "Operating leverage", f.leverage ? bracketed(formatRatio(f.leverage, opts.ratioDecimals)) : "N/A");
   }
   return rows;
 }
@@ -717,12 +724,12 @@ function makeDraggable(
         )}
         {levelUnits !== undefined && be && f.marginOfSafety && (beOn || levelUnits <= X) && (
           <g id="cvp-safety" dragologyZIndex={3}>
-            <title>{`Margin of safety: ${formatQuantity(f.marginOfSafety.units)} units, ${dollars(f.marginOfSafety.dollars)}, ${formatPercentOf(f.marginOfSafety.ratio)} of sales`}</title>
+            <title>{`Margin of safety: ${spoken(formatQuantity(f.marginOfSafety.units))} units, ${spoken(dollars(f.marginOfSafety.dollars))}, ${spoken(formatPercentOf(f.marginOfSafety.ratio))} of sales`}</title>
             <line x1={xAt(beUnits)} x2={xAt(levelUnits)} y1={g.plotTop + 11} y2={g.plotTop + 11} stroke={theme.ink} strokeWidth={1} />
             <line x1={xAt(beUnits)} x2={xAt(beUnits)} y1={g.plotTop + 7} y2={g.plotTop + 15} stroke={theme.ink} strokeWidth={1} />
             <line x1={xAt(levelUnits)} x2={xAt(levelUnits)} y1={g.plotTop + 7} y2={g.plotTop + 15} stroke={theme.ink} strokeWidth={1} />
             <text transform={translate((xAt(beUnits) + xAt(levelUnits)) / 2, g.plotTop + 4)} textAnchor="middle" fontSize={10.5} fill={theme.ink} {...halo}>
-              {`Margin of safety ${formatQuantity(f.marginOfSafety.units)}`}
+              {`Margin of safety ${bracketed(formatQuantity(f.marginOfSafety.units))}`}
             </text>
           </g>
         )}
@@ -937,8 +944,9 @@ function ScreenReaderTables({ name, inputs, f, opts }: { name: string; inputs: C
           {rows.map((r) => (
             <tr key={r.key}>
               <th scope="row">{r.label}</th>
-              <td>{r.value}</td>
-              {f.basis === "single" && f.level && <td>{r.value2}</td>}
+              {/* Said as "negative 9,200": a screen reader skips the parentheses the drawing puts round a loss. */}
+              <td>{spoken(r.value)}</td>
+              {f.basis === "single" && f.level && <td>{spoken(r.value2)}</td>}
             </tr>
           ))}
         </tbody>
@@ -968,7 +976,7 @@ function ScreenReaderTables({ name, inputs, f, opts }: { name: string; inputs: C
                 <td>{f.breakEven ? formatQuantity(f.breakEven.products[i]!.units) : "None"}</td>
                 <td>{f.breakEven ? dollars(f.breakEven.products[i]!.sales) : "None"}</td>
                 {f.level && <td>{formatQuantity(f.level.productUnits[i]!)}</td>}
-                {f.level && <td>{formatCents(f.level.products[i]!.margin, 2)}</td>}
+                {f.level && <td>{spoken(formatCents(f.level.products[i]!.margin, 2))}</td>}
               </tr>
             ))}
           </tbody>
