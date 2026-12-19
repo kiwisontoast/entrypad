@@ -47,8 +47,11 @@ async function openVisuals(page: Page): Promise<void> {
   await page.locator("#loan").evaluate((el) => el.scrollIntoView());
 }
 
+/** The book's loan, with its rate in basis points (the pack holds it in millionths), as these tests write rates. */
 const loan = (page: Page) =>
-  page.evaluate(() => (window.__visuals.yearBook().directives!.loan![0] as { principal: number; rate: number; term: number }));
+  page
+    .evaluate(() => window.__visuals.yearBook().directives!.loan![0] as { principal: number; rate: number; term: number })
+    .then((l) => ({ ...l, rate: l.rate / 100 }));
 /** The visible line with the current and long-term portions. */
 const portions = (page: Page) => page.locator("#loan-portions text");
 
