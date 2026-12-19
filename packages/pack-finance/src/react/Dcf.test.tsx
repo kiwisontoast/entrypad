@@ -404,7 +404,7 @@ describe("the discount, written as a division", () => {
       const pv = statementLines(y, false, bp(2500), undefined, false, bp(900), i + 1).find((l) => l.id === "pv")!;
       expect(pv.label).toBe(apart[i] ? "Present value (a cent of rounding)" : "Present value");
     });
-    // The terminal value's present value is footed into enterprise value too: 2,643,974.24 ÷ 1.09⁵ is 1,718,401.84, shown as .85.
+    // The terminal value's present value is the exact terminal value times the factor, rounded once, 1,718,401.85: the shown 2,643,974.24 ÷ 1.09⁵ is 1,718,401.84.
     expect(roundHalfUp(div(cents(d.terminal.value!), divisor("1.09", "5"))) - d.terminal.pv!).toBe(-1);
     const html = renderToStaticMarkup(<Dcf model={model} settings={result.resolved} staticRender />);
     expect(html).toContain("divided by 1.09 to the power 1, is a present value of 113,064.22.");
