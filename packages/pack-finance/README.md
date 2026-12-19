@@ -90,6 +90,7 @@ formatYears(figures.discountedPayback!, 1); // "3.9"
 | `loansOf(book)` and `loanSchedule(loan)` | A book's loans, and a loan's level payment and the interest and principal of each payment |
 | `loanYears(schedule)` | The payments grouped by calendar year |
 | `loanPortions(schedule, date)` | The principal due within a year of a date, and the rest |
+| `fitsLoan(loan)` | Whether a loan's schedule is small enough to show: its figures stay within the largest amount Entrypad can draw |
 | `modelChanges` and `projectChanges` | The changes that write a visual's new inputs into the text |
 
 ## Visuals
