@@ -28,3 +28,9 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Node's types follow the oldest Node the packages support (`.nvmrc` and
+      # `engines`), so a new major waits until that minimum moves.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
