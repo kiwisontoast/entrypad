@@ -1,3 +1,4 @@
+import { quoted } from "@entrypad/core";
 import type { Account, AccountType, EntrypadSettings } from "@entrypad/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
@@ -49,7 +50,7 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
   const ordered = useMemo(() => orderedAccounts(chart, settings.entryForm.accountOrder, recent), [chart, settings.entryForm.accountOrder, recent]);
   const { matches, exact } = useMemo(() => searchAccounts(query, ordered, chart, settings), [query, ordered, chart, settings]);
   const typed = query.trim().replace(/\s+/g, " ");
-  const canAdd = typed.length > 0 && !exact && !typed.includes('"');
+  const canAdd = typed.length > 0 && !exact;
 
   const close = () => {
     dialog.current?.close();
@@ -153,7 +154,7 @@ export function AccountPicker({ chart, recent, settings, initial, onPick, onClos
           {canAdd && confirming && (
             <div role="group" aria-label="Add a new account" className="picker-confirm">
               <span id="picker-confirm-line">
-                This adds the line <code>{`account "${typed}" ${confirming}`}</code> to the book.
+                This adds the line <code>{`account ${quoted(typed)} ${confirming}`}</code> to the book.
               </span>
               {/* Focus moves here, as the type buttons it replaces go away; a screen reader reads the line with it. */}
               <button

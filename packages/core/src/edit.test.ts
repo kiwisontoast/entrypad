@@ -628,9 +628,14 @@ describe("accountChanges", () => {
     expect(add("", "Supplies", "expense")).toBe('account "Supplies" expense\n');
   });
 
-  it("refuses names it can't write", () => {
+  it("refuses an empty name", () => {
     expect(accountChanges("", { name: "  ", type: "asset" })).toEqual([]);
-    expect(accountChanges("", { name: 'The "Big" Van', type: "asset" })).toEqual([]);
+  });
+
+  it("writes each double quote in a name twice, so the line reads back as that name", () => {
+    const out = add('book "Shop"\n', 'The "Big" Van');
+    expect(out).toBe('book "Shop"\naccount "The ""Big"" Van" asset\n');
+    expect(read(out).chart.find((a) => a.name === 'The "Big" Van')?.type).toBe("asset");
   });
 
   it("tidies spaces in the name and keeps CRLF line endings", () => {

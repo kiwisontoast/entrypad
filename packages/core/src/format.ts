@@ -229,7 +229,7 @@ export function format(book: Book, options: FormatOptions = {}): string {
 
   const head: string[] = [];
   if (book.name !== undefined || book.period) {
-    head.push(`book "${book.name ?? ""}"${book.period ? ` period ${book.period.start}..${book.period.end}` : ""}`);
+    head.push(`book ${quoted(book.name ?? "")}${book.period ? ` period ${book.period.start}..${book.period.end}` : ""}`);
   }
   head.push(...fileSettingLines(settings));
   for (const account of book.chart) {

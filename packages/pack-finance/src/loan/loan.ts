@@ -9,7 +9,7 @@
  * It posts nothing. Its schedule is a view (see schedule.ts), and the
  * `loan-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, formatTerm, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "@entrypad/core/exact";
 import { loanSchedule } from "./schedule.js";
@@ -313,17 +313,17 @@ export function loanValueSpans(lineText: string): Partial<Record<Keyword, Span>>
 
 const nameOf = (account: string, chart: readonly Account[]) => chart.find((a) => a.id === account)?.name ?? account;
 
-/** An account name as a loan line writes it: quoted when it holds one of the line's words. */
+/** An account name as a loan line writes it: quoted when it holds one of the line's words or a double quote, with each double quote inside written twice. */
 function shownName(account: string, chart: readonly Account[]): string {
   const name = nameOf(account, chart);
   const clashes = name.split(/\s+/).some((w) => (loanKeywords as readonly string[]).includes(w.toLowerCase()));
-  return (clashes || name !== name.trim()) && !name.includes('"') ? `"${name}"` : name;
+  return clashes || name !== name.trim() || name.includes('"') ? quoted(name) : name;
 }
 
 /** Writes a `loan` line with every part spelled out, in a fixed order; `interest` only when the loan names its account. */
 export function formatLoan(loan: Loan, chart: readonly Account[]): string {
   const interest = loan.interest !== undefined ? ` interest ${shownName(loan.interest, chart)}` : "";
-  return `loan "${loan.name}" account ${shownName(loan.account, chart)}${interest} principal ${formatAmount(loan.principal)} rate ${formatPercent(loan.rate)} term ${formatTerm(loan.term)} payments ${loan.payments} from ${loan.from}`;
+  return `loan ${quoted(loan.name)} account ${shownName(loan.account, chart)}${interest} principal ${formatAmount(loan.principal)} rate ${formatPercent(loan.rate)} term ${formatTerm(loan.term)} payments ${loan.payments} from ${loan.from}`;
 }
 
 /**

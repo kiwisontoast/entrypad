@@ -145,7 +145,7 @@ describe("the lease line", () => {
   });
 
   it("is written back the way it is read", () => {
-    for (const line of [VAN, CAR, 'lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 5 years rate 5% from 2026-01-01 initial-direct-costs 1,500 incentive 6,000 fair-value 900,000 life 40 years account "Finance Lease Liability" expense Rent']) {
+    for (const line of [VAN, CAR, `lease "Joe's ""Big"" van" payment 1,100 annually in advance term 5 years rate 7% from 2026-01-01 account "Van ""A"" Liability"`,'lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 5 years rate 5% from 2026-01-01 initial-direct-costs 1,500 incentive 6,000 fair-value 900,000 life 40 years account "Finance Lease Liability" expense Rent']) {
       const r = read(`${line}\n`);
       const lease = leasesOf(r.book)[0]!;
       const again = leasesOf(read(`${formatLease(lease, r.book.chart)}\n`).book)[0]!;

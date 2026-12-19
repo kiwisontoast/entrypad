@@ -9,6 +9,7 @@
 - Settings `cashFlow.suppliersAndEmployees` (`combined` or `separate`) and `cashFlow.reconciliation`.
 - `Pack.cashFlowClasses` (with `CashFlowClassGroup`, `CashFlowNature` and `CashFlowLine`): a pack can say what the operating cash against its accounts is for, by the direct method, when their names don't, or give that cash a line of its own just before other operating cash paid. Each `CashClass` has a `label`, and its `class` can be a pack line's id.
 - `keepYears`: the changes that keep each entry's year when text is inserted above it, such as an import or a new entry's date line. An entry whose date has no year, and whose year the insertion would change, gets the year written into its date.
+- `quoted`, which puts a name in double quotes and writes each double quote inside it twice, as the shorthand reads it.
 
 ### Fixed
 
@@ -18,6 +19,8 @@
 - An asset's life can be 100 years at most, and units of production can be used up to 100 years after the asset is placed in service. A longer one is flagged and the asset left out. A schedule has a row for every month, so a life of thousands of years could stall a page or run out of memory. `MAX_ASSET_LIFE` is the limit in months.
 - A memo or account name holding a non-breaking space is quoted whenever the parser, which reads that space as an ordinary one, would read it differently. A memo such as "Transfer: checking / savings" pasted from a web page was written as it was and read back as a one-line entry with two extra postings. An entry that `bookChanges` or `entryChanges` writes afresh is also read back first, and its memo goes in double quotes if that is what it takes to read as asked.
 - `exportHledger` writes a memo that starts with `(`, `*` or `!` after an empty code, `()`, so hledger reads all of it as the description. Before, hledger took text in parentheses at the start of a memo as the transaction code, and a leading `*` or `!` as a status mark, so a memo such as "(To record depreciation for January)" was lost. `importHledger` reads that form back to the same memo and, as hledger does, counts a code only when a space comes before it.
+- The `book` line reads two double quotes inside its name as one, as every other quoted name does, and `format` writes a name holding a double quote that way. Before, `book "Joe ""Big"" Books"` couldn't be read, and a book named with a double quote was written as a line that couldn't be read back.
+- `accountChanges` adds an account whose name holds a double quote, writing the quote twice. Before, it added nothing.
 
 ### Breaking changes
 

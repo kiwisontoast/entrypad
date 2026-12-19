@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `formatLoan` writes each double quote in a loan's name, or in an account name, twice. Before, a loan named `Joe "Big" loan` was written so that it no longer read as a loan, and vanished from the text after a visual changed it.
+
 ## 0.1.0
 
 First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.

@@ -172,6 +172,14 @@ account "Delivery Vans" asset group property-plant-equipment
     ]);
   });
 
+  it("writes each double quote in the book's name twice, so it reads back", () => {
+    const text = 'book "Joe ""Big"" Books" period 2026-01-01..2026-12-31\n';
+    const book = read(text).book;
+    expect(book.name).toBe('Joe "Big" Books');
+    expect(format(book)).toBe(text);
+    expect(format({ ...book, name: '"Quoted"' })).toBe('book """Quoted""" period 2026-01-01..2026-12-31\n');
+  });
+
   it("uses CRLF when asked", () => {
     expect(format(read("Jan 1 x\n  Cash 1\n    Common Stock 1\n").book, { newline: "\r\n" })).toContain("\r\n  Cash");
   });

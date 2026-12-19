@@ -6,6 +6,10 @@
 - By the direct method, an operating lease's payments have a line of their own, "Cash paid for operating leases", just before other operating cash paid.
 - An operating lease's payment is an operating activity on "Cash paid for operating leases" when its entry has no tag, and so is a payment recorded in one entry with the period's lease cost.
 
+### Fixed
+
+- `formatBond` and `formatLease` write each double quote in a name, or in an account name, twice, so the line reads back as written. Before, a name holding a double quote was written as a line that read differently or not at all.
+
 ## 0.1.0
 
 First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2 and React 19, which are optional peers, so the calculations install without React.

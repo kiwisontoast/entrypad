@@ -5,12 +5,16 @@ import { parse } from "./parse.js";
 
 const today = new Date(2026, 5, 1);
 
-/** The expression the book line was read with until December 2026. It backtracks quadratically; the tests compare against it on short lines only. */
-const OLD_BOOK_LINE = /^book[ \t]+"([^"]*)"(?:[ \t]+period[ \t]+(.+?)[ \t]*\.\.[ \t]*(.+?))?[ \t]*$/i;
+/**
+ * The expression the book line was read with until December 2026, with the name
+ * taking doubled quotes as it has since. It backtracks quadratically; the tests
+ * compare against it on short lines only.
+ */
+const OLD_BOOK_LINE = /^book[ \t]+"((?:[^"]|"")*)"(?:[ \t]+period[ \t]+(.+?)[ \t]*\.\.[ \t]*(.+?))?[ \t]*$/i;
 
 const old = (text: string) => {
   const m = OLD_BOOK_LINE.exec(text);
-  return m ? { name: m[1], start: m[2], end: m[3] } : undefined;
+  return m ? { name: m[1]!.replace(/""/g, '"'), start: m[2], end: m[3] } : undefined;
 };
 const now = (text: string) => {
   const m = readBookLine(text);
@@ -35,6 +39,12 @@ describe("readBookLine", () => {
     expect(readBookLine('book "B"')).toEqual({ name: "B" });
     expect(readBookLine('book "B" period 2026-01-01')).toBeUndefined();
     expect(readBookLine('book B period 2026-01-01..2026-01-31')).toBeUndefined();
+  });
+
+  it("reads two double quotes in the name as one, as every quoted name does", () => {
+    expect(readBookLine('book "Joe ""Big"" Books" period 2026-01-01..2026-12-31')).toEqual({ name: 'Joe "Big" Books', start: "2026-01-01", end: "2026-12-31" });
+    expect(readBookLine('book """Quoted"""')).toEqual({ name: '"Quoted"' });
+    expect(readBookLine('book "a"b"')).toBeUndefined();
   });
 
   it("gives exactly what the old expression gave, on awkward lines", () => {
@@ -63,6 +73,9 @@ describe("readBookLine", () => {
       'book "x" y',
       'book ""',
       'book "a"b"',
+      'book "a""b"',
+      'book """" period a..b',
+      'book "a""" x',
       'book\t"x"\tperiod\ta\t..\tb\t',
       'BOOK "x" Period a..b',
       'bookx "x"',
@@ -73,7 +86,7 @@ describe("readBookLine", () => {
 
   it("gives exactly what the old expression gave, on 50,000 generated lines", () => {
     const next = random(20261207);
-    const pieces = ["book", "Book", "BOOK", " ", " ", "\t", '"', '"x"', "period", "PERIOD", ".", "..", "...", "a", "1", "2026-01-01", "-", "\u2028", "\r", ","];
+    const pieces = ["book", "Book", "BOOK", " ", " ", "\t", '"', '"x"', '""',"period", "PERIOD", ".", "..", "...", "a", "1", "2026-01-01", "-", "\u2028", "\r", ","];
     const pick = () => pieces[Math.floor(next() * pieces.length)]!;
     for (let n = 0; n < 50_000; n++) {
       // Half the lines start like a real book line, so most of them reach the period.
@@ -108,6 +121,7 @@ describe("reading time", () => {
       "book period without dots": `book "x" period ${"a ".repeat(20_000)}\n`,
       "book period of dots": `book "x" period ${".".repeat(40_000)}\n`,
       "unclosed book name": `book "${spaces}\n`,
+      "book name of quotes": `book ${'"'.repeat(40_001)}\n`,
       account: `account "A"${spaces}asset${spaces}x\n`,
       "account name unclosed": `account "${spaces}\n`,
       asset: `asset "Oven" account Equipment cost 1${spaces}x\n`,

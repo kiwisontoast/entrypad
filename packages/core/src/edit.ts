@@ -1,5 +1,5 @@
 import { matchAccount } from "./accounts.js";
-import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatOpenLine, formatPostings, postingText, quoteName } from "./format.js";
+import { formatAmount, formatAsset, formatDate, formatEntry, formatHeader, formatLife, formatOpening, formatOpenLine, formatPostings, postingText, quoted, quoteName } from "./format.js";
 import type { EntryContext, PostingText } from "./format.js";
 import { packDirectiveReaders } from "./packs.js";
 import { parseAmount } from "./parse/amount.js";
@@ -1231,7 +1231,8 @@ export function editEntry(
  * `account "<Name>" <type>`. It goes after the last `account` line, or
  * else after the `book` line, or else at the top of the text. Nothing
  * changes when the chart already has the account with that type, or when
- * the name is empty or holds a double quote (which the line can't carry).
+ * the name is empty. A double quote in the name is written twice, as the
+ * line reads it.
  *
  * O(n) in the length of the text.
  */
@@ -1242,10 +1243,10 @@ export function accountChanges(
   options: ParseOptions = {},
 ): TextChange[] {
   const name = account.name.trim().replace(/\s+/g, " ");
-  if (!name || name.includes('"')) return [];
+  if (!name) return [];
   const r = reading(text, settings, options);
   if (matchAccount(name, r.book.chart, r.resolved)?.type === account.type) return [];
-  const line = `account "${name}" ${account.type}`;
+  const line = `account ${quoted(name)} ${account.type}`;
   let after = -1;
   let book = -1;
   r.lines.forEach((_, i) => {

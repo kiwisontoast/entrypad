@@ -39,7 +39,7 @@ export { daysInMonth, isRealDate, readFullDate } from "./parse/date.js";
 export type { Span, Token } from "./parse/tokens.js";
 export { editDistance, matchAccount, suggestAccounts } from "./accounts.js";
 export { entryTags, knownVisuals, OPENING_ENTRY_ID, parse, visuals } from "./parse/parse.js";
-export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, formatTerm, quoteName } from "./format.js";
+export { format, formatAmount, formatAsset, formatDate, formatEntry, formatLife, formatOpening, formatShow, formatTerm, quoted, quoteName } from "./format.js";
 export type { EntryContext, FormatOptions } from "./format.js";
 export { accountChanges, applyChanges, bookChanges, editEntry, entryChanges, keepYears, lineSideChange } from "./edit.js";
 export { allBookRules, bookRules, diagnose, diagnoseModels } from "./diagnose.js";

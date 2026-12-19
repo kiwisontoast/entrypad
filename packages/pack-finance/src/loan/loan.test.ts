@@ -207,6 +207,22 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years pay
     );
     expect(bookChanges(months, book, withLoan(book, { ...loan }))).toEqual([]);
   });
+
+  it("keeps a name with double quotes in it, writing each one twice", () => {
+    const quotes = 'book "x" period 2026-01-01..2026-12-31\nloan "Joe ""Big"" loan" account Notes Payable principal 6,000 rate 6% term 3 years payments monthly from 2026-01-03\n';
+    const { book } = read(quotes);
+    const loan = loansOf(book)[0]!;
+    expect(loan.name).toBe('Joe "Big" loan');
+    const next = applyChanges(quotes, bookChanges(quotes, book, withLoan(book, { ...loan, from: "2026-02-03" })));
+    expect(next).toBe(quotes.replace("from 2026-01-03", "from 2026-02-03"));
+    const reread = read(next);
+    expect(reread.diagnostics).toEqual([]);
+    expect(loansOf(reread.book).map((l) => [l.name, l.from])).toEqual([['Joe "Big" loan', "2026-02-03"]]);
+    // An account name holding a double quote is quoted too, or the line would read a quoted word out of it.
+    expect(formatLoan({ ...loan, account: 'The "Main" Loan' }, book.chart)).toBe(
+      'loan "Joe ""Big"" loan" account "The ""Main"" Loan" principal 6,000 rate 6% term 3 years payments monthly from 2026-01-03',
+    );
+  });
 });
 
 const loan = (parts: Partial<Loan>): Loan => ({

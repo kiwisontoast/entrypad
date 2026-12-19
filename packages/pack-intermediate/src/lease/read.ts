@@ -8,7 +8,7 @@
  * (schedule.ts) are views, and the `lease-mismatch` check compares the
  * book's entries with them.
  */
-import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "../rates.js";
 import { leaseKeyword } from "./keyword.js";
@@ -435,17 +435,17 @@ export function leaseValueSpans(lineText: string): LeaseSpans | undefined {
 
 const nameOf = (account: string, chart: readonly Account[]) => chart.find((a) => a.id === account)?.name ?? account;
 
-/** An account name as a lease line writes it: quoted when it holds one of the line's words. */
+/** An account name as a lease line writes it: quoted when it holds one of the line's words or a double quote, with each double quote inside written twice. */
 function shownName(account: string, chart: readonly Account[]): string {
   const name = nameOf(account, chart);
   const clashes = name.split(/\s+/).some((w) => (leaseWords as readonly string[]).includes(w.toLowerCase()));
-  return (clashes || name !== name.trim()) && !name.includes('"') ? `"${name}"` : name;
+  return clashes || name !== name.trim() || name.includes('"') ? quoted(name) : name;
 }
 
 /** Writes a `lease` line with every part it has spelled out, in a fixed order, including its timing. */
 export function formatLease(lease: Lease, chart: readonly Account[]): string {
   const parts = [
-    `lease "${lease.name}"`,
+    `lease ${quoted(lease.name)}`,
     `payment ${formatAmount(lease.payment)} ${lease.frequency} in ${lease.timing}`,
     lease.escalation !== undefined && `escalation ${formatPercent(lease.escalation)}`,
     `term ${formatMonths(lease.term)}`,

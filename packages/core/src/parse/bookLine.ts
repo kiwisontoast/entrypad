@@ -5,7 +5,8 @@ export interface BookLine {
   end?: string;
 }
 
-const HEAD = /^book[ \t]+"([^"]*)"/i;
+/** The keyword and the quoted name, in which two double quotes stand for one. */
+const HEAD = /^book[ \t]+"((?:[^"]|"")*)"/i;
 const PERIOD = /[ \t]+period[ \t]+/iy;
 /** The characters `.` doesn't match in a regular expression without the `s` flag. */
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
@@ -13,11 +14,13 @@ const isBlank = (ch: string | undefined) => ch === " " || ch === "\t";
 
 /**
  * Reads `book "Name"`, optionally followed by `period <start>..<end>`, and
- * returns undefined when the line has another shape.
+ * returns undefined when the line has another shape. Inside the quotes, two
+ * double quotes stand for one, as in every quoted name.
  *
- * The result is exactly what this regular expression gave:
+ * The result is exactly what this regular expression gives, with each pair
+ * of double quotes in the name made one:
  *
- *     /^book[ \t]+"([^"]*)"(?:[ \t]+period[ \t]+(.+?)[ \t]*\.\.[ \t]*(.+?))?[ \t]*$/i
+ *     /^book[ \t]+"((?:[^"]|"")*)"(?:[ \t]+period[ \t]+(.+?)[ \t]*\.\.[ \t]*(.+?))?[ \t]*$/i
  *
  * That expression backtracked over runs of spaces, so a long line took time
  * growing with the square of its length (40,000 spaces took about a second,
@@ -27,7 +30,7 @@ const isBlank = (ch: string | undefined) => ch === " " || ch === "\t";
 export function readBookLine(text: string): BookLine | undefined {
   const head = HEAD.exec(text);
   if (!head) return undefined;
-  const name = head[1]!;
+  const name = head[1]!.replace(/""/g, '"');
   const after = head[0].length;
   const period = readPeriod(text, after);
   if (period) return { name, ...period };

@@ -7,7 +7,7 @@
  * It posts nothing. The schedule is a view (schedule.ts), and the
  * `bond-mismatch` check compares the book's entries with it.
  */
-import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, readFullDate, tokenize } from "@entrypad/core";
+import { formatAmount, formatCents, formatTerm, isRealDate, matchAccount, parseAmount, quoted, readFullDate, tokenize } from "@entrypad/core";
 import type { Account, Book, DirectiveReader, PackLine, ReadContext, SourceRange, Span, TextChange, Token } from "@entrypad/core";
 import { formatPercent, parsePercent } from "../rates.js";
 import { bondKeyword } from "./keyword.js";
@@ -485,11 +485,11 @@ export function bondValueSpans(lineText: string): BondSpans | undefined {
 
 const nameOf = (account: string, chart: readonly Account[]) => chart.find((a) => a.id === account)?.name ?? account;
 
-/** An account name as a bond line writes it: quoted when it holds one of the line's words. */
+/** An account name as a bond line writes it: quoted when it holds one of the line's words or a double quote, with each double quote inside written twice. */
 function shownName(account: string, chart: readonly Account[]): string {
   const name = nameOf(account, chart);
   const clashes = name.split(/\s+/).some((w) => (bondWords as readonly string[]).includes(w.toLowerCase()));
-  return (clashes || name !== name.trim()) && !name.includes('"') ? `"${name}"` : name;
+  return clashes || name !== name.trim() || name.includes('"') ? quoted(name) : name;
 }
 
 const retireText = (r: BondRetire) => `${formatAmount(r.face)} on ${r.on} for ${formatAmount(r.price)}`;
@@ -501,7 +501,7 @@ export function formatBond(bond: Bond, chart: readonly Account[]): string {
   const issued = bond.issued ? ` issued ${bond.issued}` : "";
   const retire = (bond.retire ?? []).map((r) => ` retire ${retireText(r)}`).join("");
   const accounts = ACCOUNT_PARTS.map((k) => (bond[k] !== undefined ? ` ${k} ${shownName(bond[k]!, chart)}` : "")).join("");
-  return `bond "${bond.name}" face ${formatAmount(bond.face)} coupon ${formatPercent(bond.coupon)} ${pricing}${costs} term ${formatTerm(bond.term)} payments ${bond.payments} from ${bond.from}${issued}${retire}${accounts}`;
+  return `bond ${quoted(bond.name)} face ${formatAmount(bond.face)} coupon ${formatPercent(bond.coupon)} ${pricing}${costs} term ${formatTerm(bond.term)} payments ${bond.payments} from ${bond.from}${issued}${retire}${accounts}`;
 }
 
 /**

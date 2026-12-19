@@ -201,6 +201,17 @@ describe("writing a bond line back", () => {
     }
   });
 
+  it("keeps a name with double quotes in it, writing each one twice", () => {
+    const line = 'bond "The ""Blue"" notes" face 50,000 coupon 6% price 50,000 term 10 years payments semiannually from 2026-01-01 account "Bonds ""A"" Payable"';
+    const t = `book "Notes" period 2026-01-01..2026-12-31\naccount "Bonds ""A"" Payable" liability\n${line}\n`;
+    const r = read(t);
+    const bond = bondsOf(r.book)[0]!;
+    expect(bond.name).toBe('The "Blue" notes');
+    expect(formatBond(bond, r.book.chart)).toBe(line);
+    const moved = applyChanges(t, bookChanges(t, r.book, withBond(r.book, { ...bond, from: "2026-02-01" })));
+    expect(bondsOf(read(moved).book).map((b) => [b.name, b.from])).toEqual([['The "Blue" notes', "2026-02-01"]]);
+  });
+
   it("carries a visual's change into the text through bookChanges", () => {
     const r = read(text);
     const after: Book = withBond(r.book, { ...bondsOf(r.book)[0]!, coupon: 825 });
