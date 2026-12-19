@@ -28,6 +28,22 @@ describe("FlexibleBudget, drawn statically", () => {
     expect(html).not.toContain("Flexible budget performance report");
   });
 
+  it("keeps each row's label beside its figures, under three-line headings, wherever they fit, and stacks them only where they don't", () => {
+    /** The heights of a report row's label and its first figure, from the drawing. */
+    const row = (maxWidth: number) => {
+      const html = renderToStaticMarkup(<FlexibleBudget model={flexible("Hilltop assembly, March 2027")} maxWidth={maxWidth} staticRender />);
+      const at = /id="fb-report-revenue"[^>]*>.*?<text transform="translate\([\d.]+,\s*([\d.]+)\)\s*"[^>]*>Revenue<\/text><text transform="translate\([\d.]+,\s*([\d.]+)\)/.exec(html)!;
+      return { label: Number(at[1]), figure: Number(at[2]), shortHeads: html.includes(">spending<") };
+    };
+    // The editor's visuals column in a 1000 pixel window is about 600 wide: the labels stay inline there.
+    expect(row(600)).toEqual({ label: 13, figure: 13, shortHeads: true });
+    for (const width of [700, 800, 900]) expect(row(width), String(width)).toMatchObject({ label: 13, figure: 13 });
+    expect(row(900).shortHeads).toBe(false);
+    // On a phone the figures need the whole width, so each label goes above them.
+    const phone = row(390);
+    expect(phone.figure).toBeGreaterThan(phone.label);
+  });
+
   it("fits a phone", () => {
     const html = renderToStaticMarkup(<FlexibleBudget model={flexible("Hilltop assembly, March 2027")} maxWidth={390} staticRender />);
     expect(html).toMatch(/width="390"/);

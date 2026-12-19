@@ -78,32 +78,39 @@ interface Table {
 
 /**
  * The tables' columns: beside the row labels, each as wide as the widest
- * heading or figure, when they all fit across; otherwise (narrow) the
- * labels go on a line of their own above the figures, which share the
- * width, under shorter headings.
+ * heading or figure, when they all fit across. Failing that, still beside
+ * the labels, under the shorter headings of three lines, each column as
+ * wide as its widest figure or heading line (`short`). Only when even those
+ * don't fit (`narrow`) do the labels go on a line of their own above the
+ * figures, which share the width.
  */
-function columnsFor(width: number, tables: readonly Table[]): { narrow: boolean; colW: number } {
+function columnsFor(width: number, tables: readonly Table[]): { narrow: boolean; short: boolean; colW: number } {
   const cols = Math.max(1, ...tables.map((t) => t.heads.length));
   const inner = width - 2 * 24 - 8;
   const cellsOf = (t: Table) => t.rows.flatMap((r) => t.cells(r.id));
   const labelW = 18 + widest(tables.flatMap((t) => t.rows.map((r) => r.label)), 12, true) + 10;
-  const need = Math.max(...tables.flatMap((t) => t.heads.map((h, c) => Math.max(widest(h.wide, 10.5, true), widest(cellsOf(t).filter((_, k) => k % t.heads.length === c), 12, true)))), 40) + 10;
-  if (labelW + cols * need <= inner) return { narrow: false, colW: Math.max(need, Math.min(124, (inner - labelW) / cols)) };
-  return { narrow: true, colW: (width - 2 * 16 - 8) / cols };
+  const need = (heads: "wide" | "narrow", gap: number) =>
+    Math.max(...tables.flatMap((t) => t.heads.map((h, c) => Math.max(widest(h[heads], 10.5, true), widest(cellsOf(t).filter((_, k) => k % t.heads.length === c), 12, true)))), 40) + gap;
+  const wide = need("wide", 10);
+  if (labelW + cols * wide <= inner) return { narrow: false, short: false, colW: Math.max(wide, Math.min(124, (inner - labelW) / cols)) };
+  const close = need("narrow", 8);
+  if (labelW + cols * close <= inner) return { narrow: false, short: true, colW: Math.min(124, (inner - labelW) / cols) };
+  return { narrow: true, short: true, colW: (width - 2 * 16 - 8) / cols };
 }
 
 function geometry(maxWidth: number, budget: Flexible) {
   const width = Math.max(320, Math.min(MAX_W, Math.floor(maxWidth)));
-  const { narrow, colW } = columnsFor(width, tablesOf(budget));
+  const { narrow, short, colW } = columnsFor(width, tablesOf(budget));
   const pad = narrow ? 16 : 24;
   const rowH = narrow ? 31 : 20;
-  const headH = narrow ? 54 : 46;
+  // Room for three heading lines under the shorter headings.
+  const headH = short ? 54 : 46;
   const heights = [...(budget.levels.length ? [budget.rows.length] : []), ...(budget.report ? [budget.report.rows.length] : [])].map((rows) => headH + rows * rowH + 16);
   /** Where each table starts: the levels, then the report. */
   const tableTops = heights.map((_, i) => 84 + heights.slice(0, i).reduce((a, b) => a + b, 0));
   const chartTop = 84 + heights.reduce((a, b) => a + b, 0) + 34;
   const chartH = narrow ? 130 : 160;
-  return { width, narrow, colW, pad, rowH, headH, tableTops, chartTop, chartH, height: chartTop + chartH + 70 + pad };
+  return { width, narrow, short, colW, pad, rowH, headH, tableTops, chartTop, chartH, height: chartTop + chartH + 70 + pad };
 }
 
 interface TitleProps {
@@ -263,7 +270,7 @@ function makeDraggable(
                   {/* Always three lines, the unused ones empty, so each heading has the same children whatever the width. */}
                   {[0, 1, 2].map((i) => (
                     <text transform={translate(0, 18 + i * 12.5)} textAnchor="end" fontSize={g.narrow ? 9.5 : 10.5} fontWeight={600} fill={theme.muted}>
-                      {(g.narrow ? h.narrow : h.wide)[i] ?? ""}
+                      {(g.short ? h.narrow : h.wide)[i] ?? ""}
                     </text>
                   ))}
                 </g>
