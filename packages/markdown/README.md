@@ -110,7 +110,7 @@ The plugins are built on a few functions a host can use directly, as the Obsidia
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning: a breaking change to its main entry, `@entrypad/markdown`, comes only in a new major version.
+From version 1.0.0, this package follows semantic versioning: a breaking change to its main entry, `@entrypad/markdown`, or to `@entrypad/markdown/client` comes only in a new major version.
 
 ## Licence
 

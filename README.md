@@ -115,6 +115,7 @@ From version 1.0.0, Entrypad follows semantic versioning. A breaking change to a
 
 - the main entry of every package: `entrypad`, `@entrypad/core`, `@entrypad/react`, `@entrypad/export`, `@entrypad/markdown` and the three packs;
 - each pack's `/react` entry, such as `@entrypad/pack-finance/react`;
+- `@entrypad/markdown/client`, which brings a rendered page's figures to life;
 - `@entrypad/core/exact`, the exact arithmetic the packs build on;
 - the `Pack` interface, which a pack written outside this repo implements.
 
