@@ -165,7 +165,7 @@ Clicking a free cash flow bar, or pressing Enter or Space on it, opens that year
 
 One step is `dcf.dragStep` (0.1% by default) and Shift moves ten. An operating margin point and the working capital handle go below zero, as far as -100%. The tax rate, D&A, capital spending and the WACC stop at zero. A value written beyond a handle's range moves a step at a time from where it is. The exit multiple moves by the same number as a multiple, so a step of 0.1% moves it 0.1x. While a drag changes the projection, the sensitivity grid keeps the figures the drag started from, dimmed, and is worked out again when the drag ends. A drag or a key press never reaches a value whose figures are too large to show (terminal growth a few basis points under the WACC for a very large business, say): it holds at the last value that can be shown, or steps past to the next one. A model whose own figures are too large draws a note saying so in place of the visual.
 
-Each change is handed back through `onModelChange`, and `modelChanges` writes it into the text, rewriting only the value that changed. A list of growth or margin rates is filled out when a later year changes, and trimmed again when the change is undone.
+Each change is handed back through `onChange`, and `modelChanges` writes it into the text, rewriting only the value that changed. A list of growth or margin rates is filled out when a later year changes, and trimmed again when the change is undone.
 
 ```tsx
 import { applyChanges, parse, registerPack } from "@entrypad/core";
@@ -180,7 +180,7 @@ const model = result.models.find((m) => m.kind === "model");
   model={model}
   book={result.book}
   settings={result.resolved}
-  onModelChange={(inputs) => setText(applyChanges(text, modelChanges(text, model, inputs)))}
+  onChange={(inputs) => setText(applyChanges(text, modelChanges(text, model, inputs)))}
 />;
 ```
 

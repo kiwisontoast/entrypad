@@ -83,7 +83,7 @@ const dcf: PackVisual = {
         model={model}
         book={props.file.book}
         settings={props.file.settings}
-        {...(onModelChange && { onModelChange: (next: DcfInputs) => onModelChange(model, next) })}
+        {...(onModelChange && { onChange: (next: DcfInputs) => onModelChange(model, next) })}
         {...(controls !== undefined && { controls })}
         {...rest}
       />

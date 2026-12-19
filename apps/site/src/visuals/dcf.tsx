@@ -89,7 +89,7 @@ export function DcfSection({ width }: { width: number }) {
           settings={parsed.resolved}
           showDiagnostics
           maxWidth={width}
-          onModelChange={(next) => setText((t) => applyChanges(t, modelChanges(t, model, next)))}
+          onChange={(next) => setText((t) => applyChanges(t, modelChanges(t, model, next)))}
           onDragStatus={(s) => (status.current = s)}
           onRenderState={() => {
             if (window.__dcf) window.__dcf.renders++;

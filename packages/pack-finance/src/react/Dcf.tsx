@@ -42,7 +42,7 @@ export interface DcfProps extends InteractionProps, StaticProps {
   /** The book in the same file, which a model with `base-year from book` takes its base year from. */
   book?: Book;
   /** Called with the model's new assumptions when a drag, a key press or a grid cell changes them. Without it the visual is read-only. Write them back with `modelChanges`. */
-  onModelChange?: (inputs: DcfInputs) => void;
+  onChange?: (inputs: DcfInputs) => void;
   /** The settings the model was read with (`ParseResult.resolved`), for the `dcf.*` settings. Defaults to the default settings. */
   settings?: EntrypadSettings;
   /** Draw the model's findings as squiggles. */
@@ -1367,14 +1367,14 @@ const meaning = ({ sources: _s, ...rest }: DcfInputs) => JSON.stringify(rest);
  * the value bridge to equity value and value per share, and a sensitivity
  * grid. Drag an assumption or a year's growth or margin point (or focus it
  * and use the arrow keys) and everything follows; the change goes to the
- * model's text through `onModelChange`. A free cash flow bar opens into a
+ * model's text through `onChange`. A free cash flow bar opens into a
  * small cash flow statement; for a model linked to its book, the base year's
  * lines light up the matching rows of the book's `CashFlow` inside the same
  * `HighlightProvider`. Every figure comes from the pack's exact arithmetic,
  * rounded to the cent once.
  */
 export function Dcf(props: DcfProps): ReactElement {
-  const { model, onModelChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus, onRenderState } = props;
+  const { model, onChange, showDiagnostics = false, maxWidth = 1200, controls = true, singlePointerDrags = true, touchScroll = true, staticPartsAsComponents = true, animateChanges = true, onDragStatus, onRenderState } = props;
   const theme = resolveTheme(props.theme);
   // A host reads its text again after every change, so the book and the
   // settings arrive as new objects even when only the model changed. Kept
@@ -1389,7 +1389,7 @@ export function Dcf(props: DcfProps): ReactElement {
   modelRef.current = model;
   const renderRef = useRef(onRenderState);
   renderRef.current = onRenderState;
-  const editable = onModelChange !== undefined && !props.staticRender;
+  const editable = onChange !== undefined && !props.staticRender;
   const store = useHighlight();
   const report = useDragReporter(store, onDragStatus);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -1493,7 +1493,7 @@ export function Dcf(props: DcfProps): ReactElement {
   const change = (next: DcfInputs, focus?: string) => {
     if (meaning(next) === meaning(inputs)) return;
     if (focus) focusNext.current = focus;
-    onModelChange?.(next);
+    onChange?.(next);
   };
   const toggleYear = (i: number) => {
     focusNext.current = `[data-entrypad-year="${i}"]`;
@@ -1575,7 +1575,7 @@ export function Dcf(props: DcfProps): ReactElement {
   // The same functions on every render, or Dragology would redraw the whole visual each time (see useLatest).
   const onDropState = useLatest((s: DState) => {
     dropped.current = s;
-    if (meaning(s.inputs) !== meaning(inputs)) onModelChange?.(s.inputs);
+    if (meaning(s.inputs) !== meaning(inputs)) onChange?.(s.inputs);
   });
   const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 

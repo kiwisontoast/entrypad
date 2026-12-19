@@ -52,6 +52,17 @@ show npv
 `;
 
 describe("financeVisuals, the finance pack's show names", () => {
+  it("hands a dcf drag to Dcf's onChange, the name every block visual uses, and back as the model's new inputs", () => {
+    const file = fileOf(TWO);
+    const model = file.models.find((m) => m.kind === "model") as Model<DcfInputs>;
+    const changed: [Model, unknown][] = [];
+    const drawn = financeVisuals.dcf.render({ file, subject: String(file.models.indexOf(model)), onModelChange: (m, next) => changed.push([m, next]) }) as ReactElement<{ onChange?: (next: DcfInputs) => void; onModelChange?: unknown }>;
+    expect(drawn.props.onModelChange).toBeUndefined();
+    const next = { ...model.data, wacc: model.data.wacc + 10 };
+    drawn.props.onChange!(next);
+    expect(changed).toEqual([[model, next]]);
+  });
+
   it("names each visual a show line can ask for, and every one is a visual the pack registers", () => {
     expect(Object.keys(financeVisuals)).toEqual(["dcf", "npv", "loan"]);
     for (const name of Object.keys(financeVisuals)) expect(financePack.visuals).toContain(name);

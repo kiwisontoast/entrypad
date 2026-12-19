@@ -108,7 +108,7 @@ export function Finance({ initial }: { initial: string }) {
 }
 ```
 
-A drag comes back as a new book or new inputs, and `bookChanges`, `projectChanges` and `modelChanges` (for `Dcf`) write it into the text, rewriting only the values that changed. Leave out `onBookChange`, `onChange` or `onModelChange` and a visual is read-only. With `staticRender`, each draws plain SVG with no browser APIs, for rendering on a server. Every drag has a keyboard equivalent.
+A drag comes back as a new book or new inputs, and `bookChanges`, `projectChanges` and `modelChanges` (for `Dcf`) write it into the text, rewriting only the values that changed. Leave out `onBookChange` or `onChange` and a visual is read-only. With `staticRender`, each draws plain SVG with no browser APIs, for rendering on a server. Every drag has a keyboard equivalent.
 
 ## Markdown and other hosts
 

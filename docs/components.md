@@ -163,7 +163,7 @@ A `model` block's valuation: its assumptions as handles, free cash flow by year 
 | --- | --- | --- |
 | `model` | `Model<DcfInputs>` | The `model` block, from `parse(text).models`. |
 | `book` | `Book` | The book in the same file, which a model with `base-year from book` takes its base year from. |
-| `onModelChange` | `(inputs: DcfInputs) => void` | Called with the model's new assumptions when a drag, a key press or a grid cell changes them. `modelChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
+| `onChange` | `(inputs: DcfInputs) => void` | Called with the model's new assumptions when a drag, a key press or a grid cell changes them. `modelChanges(text, model, inputs)` gives the text changes that write them back. Leave it out and the visual is read-only. |
 | `settings` | `EntrypadSettings` | The settings the text was read with, for the `dcf.*` settings. |
 | `controls` | `boolean` | Show the terminal value method switch. On by default; exports leave it out. |
 | `method` | `"perpetuity"` or `"multiple"` | The terminal value method to show. By default, the model's own. |
