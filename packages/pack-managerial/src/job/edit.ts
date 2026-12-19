@@ -25,7 +25,7 @@ const NO_SOURCE = { line: { from: 0, to: 0 }, date: { from: 0, to: 0 } };
 export function writeJobDate(iso: string, period: Book["period"], settings: EntrypadSettings): string {
   const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
   const short = `${SHORT[month - 1]} ${day}`;
-  return period && yearFor(month, day, { period }, settings) === year ? short : `${short}, ${year}`;
+  return period && yearFor(month, day, { period }, settings) === year ? short : `${short}, ${String(year).padStart(4, "0")}`;
 }
 
 /**

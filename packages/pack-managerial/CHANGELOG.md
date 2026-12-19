@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A job line's date before the year 1000 is written with four digits, as it is read.
+
 ## 0.1.0
 
 First release. `@entrypad/core` 0.2 is a peer dependency. The visuals also need `@entrypad/react` 0.2.1 (or a later 0.2 release) and React 19, which are optional peers, so the calculations install without React.

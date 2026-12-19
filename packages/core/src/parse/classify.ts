@@ -98,9 +98,11 @@ export interface ClassifiedLine extends SourceLine {
   end: number;
   keyword?: DirectiveKeyword;
   /**
-   * For a posting at the first column that starts with a keyword needing a
-   * quoted name (`book Sunrise Bakery`): that keyword, so that a line
-   * outside any entry can be told how to start the keyword's line.
+   * For a line at the first column that starts with a keyword needing a
+   * quoted name but has none: that keyword. On a posting (`book Sunrise
+   * Bakery`), so that a line outside any entry can be told how to start the
+   * keyword's line; on a directive read for one of its words (`lease
+   * expense`), so that one inside an entry can be told why it ended it.
    */
   unquoted?: DirectiveKeyword;
   date?: DateMark;
@@ -145,7 +147,10 @@ export function classifyLine(line: SourceLine, settings: ReadSettings): Classifi
     const word = /^[A-Za-z][A-Za-z-]*(?=[ \t])/.exec(text)?.[0];
     const keyword = word?.toLowerCase();
     const rule = keyword === undefined ? undefined : keywordRule(keyword);
-    if (rule && startsKeywordLine(rule, text, word!.length, end)) return { ...base, end, kind: "directive", keyword };
+    if (rule && startsKeywordLine(rule, text, word!.length, end)) {
+      const bare = rule.named && text[skipSpaces(text, word!.length, end)] !== '"';
+      return { ...base, end, kind: "directive", keyword, ...(bare && { unquoted: keyword }) };
+    }
     if (rule?.named) unquoted = keyword;
     const date = readDateMark(text.slice(0, end), settings);
     if (date) return { ...base, end, kind: "header", date };

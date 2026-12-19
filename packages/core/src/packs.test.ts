@@ -265,9 +265,37 @@ describe("pack keywords that need a quoted name", () => {
   });
 
   it("hands a line missing its quotes to the reader when it uses the keyword's own words, so the reader can say how to write it", () => {
-    const result = read(`${chart}\nJan 5 x\n  Cash 100\nlease Van payment 500 term 36 months\n`);
+    const result = read(`${chart}\nlease Van payment 500 term 36 months\n`);
     expect(result.diagnostics.map((d) => d.message)).toEqual(['Write it as: lease "Name" payment 500']);
+  });
+
+  it("says why such a line inside an entry ends it, as a finding of its own", () => {
+    const text = `${chart}\nJan 5 x\n  Cash 100\nlease payment\n    Lease Liability 100\n`;
+    const result = read(text);
+    expect(result.diagnostics.map((d) => [d.code, text.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
+      ["unreadable-line", "lease payment"],
+      ["keyword-in-entry", "lease payment"],
+      ["unreadable-line", "Lease Liability 100"],
+    ]);
+    expect(result.diagnostics[1]!.message).toBe(
+      'This line starts with "lease" at the first column, so it\'s read as a lease line instead of a posting, and the entry above ends here. Indent a posting, or put its account name in double quotes.',
+    );
+    expect(result.diagnostics[1]!.target.entry).toBe("e1");
+  });
+
+  it("flags a block's line inside an entry, which takes the postings below it, rather than losing them without a word", () => {
+    const text = `${chart}\nJan 5 x\n  Cash 100\nContract price\n    Lease Liability 100\n`;
+    const result = read(text);
     expect(result.book.entries[0]!.lines).toHaveLength(1);
+    const found = result.diagnostics.find((d) => d.code === "keyword-in-entry")!;
+    expect(text.slice(found.target.source!.from, found.target.source!.to)).toBe("Contract price");
+    expect(found.message).toBe(
+      'This line starts with "Contract" at the first column, so it and the lines below it, up to a blank line, are read as a contract block instead of postings in the entry above. Indent a posting, or put its account name in double quotes.',
+    );
+    expect(found.severity).toBe("error");
+    // Outside an entry, or with its quoted name, it's no finding of this kind.
+    expect(read(`${chart}\nContract price\n  x\n`).diagnostics.map((d) => d.code)).not.toContain("keyword-in-entry");
+    expect(read(`${chart}\nJan 5 x\n  Cash 100\ncontract "Boat" price 3\n`).diagnostics.map((d) => d.code)).not.toContain("keyword-in-entry");
   });
 
   it("tells a line missing its quotes and the keyword's words, outside any entry, how to start the keyword's line", () => {

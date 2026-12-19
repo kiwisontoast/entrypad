@@ -399,6 +399,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   readAssetLines(lines, book, s, report);
   const { models, consumed } = readPackLines(lines, book, s, report);
 
+  const blockKeywords = new Set(registeredPacks().flatMap((p) => (p.blocks ?? []).map((b) => b.keyword)));
   const currentYear = (options.today ?? new Date()).getFullYear();
   let previousYear: number | undefined;
   let current: Building | undefined;
@@ -594,12 +595,14 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   const readOpen = (line: ClassifiedLine) => {
     const span = { from: skipSpaces(line.text, line.start + "open".length, line.end), to: line.end };
     const form = "Write an opening balance as: open <Account> <amount>, with dr or cr before the amount for an abnormal balance";
-    const split = lastWord(line.text, span);
-    if (!split || !looksLikeAmount(line.text.slice(split.word.from, split.word.to))) {
+    if (span.from >= span.to) {
       report({ code: "unreadable-line", message: form, target: { entry: OPENING_ENTRY_ID, source: abs(line, content(line)) } });
       return;
     }
-    let nameSpan = split.rest;
+    // The amount can be left blank, as on a posting line: the one blank balance is filled in.
+    const split = lastWord(line.text, span);
+    const amount = split && looksLikeAmount(line.text.slice(split.word.from, split.word.to)) ? split.word : undefined;
+    let nameSpan = amount ? split!.rest : span;
     let side: Side | undefined;
     const sideWord = lastWord(line.text, nameSpan);
     if (sideWord && /^(dr|cr)$/i.test(line.text.slice(sideWord.word.from, sideWord.word.to))) {
@@ -616,12 +619,31 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       account: account?.id ?? name.name,
       side: side ?? (account?.normal === "credit" ? "cr" : "dr"),
       amount: 0,
-      source: { line: abs(line, content(line)), account: abs(line, nameSpan), amount: abs(line, split.word) },
+      source: { line: abs(line, content(line)), account: abs(line, nameSpan), ...(amount && { amount: abs(line, amount) }) },
     };
-    readAmount(line, split.word, l, { entry: OPENING_ENTRY_ID, line: opening.length });
+    readAmount(line, amount, l, { entry: OPENING_ENTRY_ID, line: opening.length });
     opening.push(l);
     const range = abs(line, content(line));
     openingSource = openingSource ? { from: openingSource.from, to: range.to } : range;
+  };
+
+  /**
+   * A keyword line without its quoted name, such as `lease expense`, right
+   * below an entry's lines: probably a posting at the first column, which
+   * the keyword line takes instead, ending the entry (and, for a block,
+   * taking the lines below it too).
+   */
+  const keywordInEntry = (line: ClassifiedLine) => {
+    const keyword = line.unquoted!;
+    const block = blockKeywords.has(keyword);
+    const taken = block
+      ? `so it and the lines below it, up to a blank line, are read as a ${keyword} block instead of postings in the entry above`
+      : `so it's read as a ${keyword} line instead of a posting, and the entry above ends here`;
+    report({
+      code: "keyword-in-entry",
+      message: `This line starts with "${line.text.slice(line.start, line.start + keyword.length)}" at the first column, ${taken}. Indent a posting, or put its account name in double quotes.`,
+      target: { entry: current!.entry.id, source: abs(line, content(line)) },
+    });
   };
 
   const readShow = (line: ClassifiedLine) => {
@@ -664,6 +686,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       case "comment":
         break;
       case "directive":
+        if (current && line.unquoted !== undefined) keywordInEntry(line);
         finish();
         if (line.keyword === "open") readOpen(line);
         else if (line.keyword === "show") readShow(line);

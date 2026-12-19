@@ -82,7 +82,11 @@ function normalised(line: Line): { side: Side; amount: number } {
     : { side: line.side, amount: line.amount };
 }
 
-/** Writes a date, leaving the year out when a reader would infer the same one. */
+/**
+ * Writes a date, leaving the year out when a reader would infer the same
+ * one. A year is always written with four digits (`Jan 3, 0999`), as the
+ * parser reads it.
+ */
 export function formatDate(iso: string, ctx: EntryContext): string {
   const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
   const short = `${MONTHS[month - 1]} ${day}`;
@@ -94,7 +98,7 @@ export function formatDate(iso: string, ctx: EntryContext): string {
     { ...(ctx.period && { period: ctx.period }), ...(ctx.previousYear !== undefined && { previousYear: ctx.previousYear }), currentYear: NONE },
     ctx.settings,
   );
-  return inferred === year ? short : `${short}, ${year}`;
+  return inferred === year ? short : `${short}, ${String(year).padStart(4, "0")}`;
 }
 
 /**
@@ -148,16 +152,17 @@ export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): st
 
 /**
  * Writes one opening balance as an `open` line, naming a side only when it
- * isn't the account's normal one. An `open` line can't leave its amount
- * blank, so a blank one is written as its filled-in amount, or 0.
+ * isn't the account's normal one. A blank balance the parser filled in is
+ * written as its amount; one it couldn't fill in (one of two or more
+ * blanks) is written blank, so `ambiguous-blank` still flags it.
  */
 export function formatOpenLine(line: Line, chart: readonly Account[], settings: EntrypadSettings = defaultSettings()): string {
   const { side, amount } = normalised(line);
   const account = chart.find((a) => a.id === line.account);
   const normal: Side = account?.normal === "credit" ? "cr" : "dr";
   const name = quoteName(nameOf(line.account, chart), { sideWordLast: true, endOfLineComments: settings.parsing.endOfLineComments });
-  const shown = line.blank && !line.inferred ? 0 : amount;
-  return `open ${name}${side === normal ? "" : ` ${side}`} ${formatAmount(shown)}`;
+  const shown = line.blank && !line.inferred ? "" : ` ${formatAmount(amount)}`;
+  return `open ${name}${side === normal ? "" : ` ${side}`}${shown}`;
 }
 
 /** Writes the opening balances as `open` lines (see `formatOpenLine`). */

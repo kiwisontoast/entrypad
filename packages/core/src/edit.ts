@@ -9,7 +9,7 @@ import { formatMemo, splitHeader } from "./parse/header.js";
 import type { ClassifiedLine } from "./parse/classify.js";
 import { OPENING_ENTRY_ID, parse } from "./parse/parse.js";
 import type { ParseOptions } from "./parse/parse.js";
-import { normalizeSpaces, splitLines } from "./parse/text.js";
+import { BYTE_ORDER_MARK, normalizeSpaces, splitLines } from "./parse/text.js";
 import type { SourceLine } from "./parse/text.js";
 import { backSpaces, skipSpaces } from "./parse/tokens.js";
 import { defaultSettings } from "./settings.js";
@@ -39,7 +39,9 @@ export function applyChanges(text: string, changes: readonly TextChange[]): stri
 }
 
 // A line break is LF, CRLF or a lone CR, as the parser reads it (see splitLines).
-const lineStart = (text: string, at: number) => Math.max(text.lastIndexOf("\n", at - 1), text.lastIndexOf("\r", at - 1)) + 1;
+// The first line starts after a byte order mark, as splitLines reads it, so nothing goes in front of the mark.
+const lineStart = (text: string, at: number) => Math.max(text.lastIndexOf("\n", at - 1), text.lastIndexOf("\r", at - 1)) + 1 || bomLength(text);
+const bomLength = (text: string) => (text.startsWith(BYTE_ORDER_MARK) ? 1 : 0);
 /** Offset of the end of the line holding `at`, before its line break. */
 const lineEnd = (text: string, at: number) => {
   const nl = text.indexOf("\n", at);
@@ -705,7 +707,8 @@ function openReadsBack(r: Reading, text: string, line: Line, was: string): boole
  * amounts are lined up), otherwise the whole line. Lines that didn't change
  * stay as written, even with an amount the parser couldn't read; a removed
  * balance loses its line, and an added one goes after the `open` line
- * before it. With no `open` lines yet, they go before the first entry.
+ * before it. With no `open` lines yet, they go before the first entry and
+ * any comment lines that introduce it.
  */
 function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | null): TextChange[] {
   const { text, book, nl } = r;
@@ -714,7 +717,7 @@ function openingChanges(r: Reading, existing: Entry | undefined, entry: Entry | 
   if (!old.length) {
     const block = formatOpening(entry, book.chart, nl, r.resolved);
     const first = book.entries.find((e) => e.id !== OPENING_ENTRY_ID && e.source);
-    const at = first ? lineStart(text, first.source!.from) : text.length;
+    const at = first ? beforeEntry(r, first) : text.length;
     const before = at === text.length && text.length && !endsWithLineBreak(text) ? nl : "";
     return [{ from: at, to: at, insert: before + block + nl + (first ? nl : "") }];
   }
@@ -1260,7 +1263,8 @@ export function accountChanges(
   // At the top: a blank line keeps it apart from an entry or comment below.
   const first = r.lines.length && text.length ? classified(r, 0) : undefined;
   const gap = !first || first.kind === "blank" || first.kind === "directive" ? "" : r.nl;
-  return [{ from: 0, to: 0, insert: line + (text.length ? r.nl + gap : r.nl) }];
+  const top = bomLength(text);
+  return [{ from: top, to: top, insert: line + (text.length > top ? r.nl + gap : r.nl) }];
 }
 
 /**

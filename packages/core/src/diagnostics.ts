@@ -52,6 +52,7 @@ export const diagnosticDefaults = {
   "depreciation-mismatch": "hint",
   // Reading the shorthand
   "unreadable-line": "error",
+  "keyword-in-entry": "error",
   "invalid-amount": "error",
   "invalid-date": "error",
   "negative-amount": "warning",
@@ -81,6 +82,7 @@ export const diagnosticLabels: Record<DiagnosticCode, string> = {
   "inferred-cash-section": "A cash entry's cash flow section was inferred",
   "depreciation-mismatch": "Depreciation recorded differs from the schedule",
   "unreadable-line": "A line can't be read",
+  "keyword-in-entry": "A line in an entry starts with a keyword",
   "invalid-amount": "An amount can't be read",
   "invalid-date": "A date can't be read or doesn't exist",
   "negative-amount": "An amount is written as negative",

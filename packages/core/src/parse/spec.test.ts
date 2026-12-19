@@ -66,12 +66,15 @@ const expectations: (((r: ParseResult) => void) | { skip: string })[] = [
   // book
   (r) => expect([r.book.name, r.book.period]).toEqual(["Sunrise Bakery", { start: "2026-01-01", end: "2026-01-31" }]),
   // open
-  (r) =>
+  (r) => {
     expect(summary(r.book.entries[0]!.lines)).toEqual([
       "dr cash 5000",
       "cr accumulated-depreciation-equipment 1200",
       "cr cash 300",
-    ]),
+      "cr common-stock 3500",
+    ]);
+    expect(r.book.entries[0]!.lines[3]).toMatchObject({ blank: true, inferred: true });
+  },
   // account
   (r) =>
     expect(r.book.chart.slice(-3)).toEqual([

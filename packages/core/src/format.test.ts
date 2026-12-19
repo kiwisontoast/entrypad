@@ -172,6 +172,20 @@ account "Delivery Vans" asset group property-plant-equipment
     ]);
   });
 
+  it("writes a year before 1000 with four digits, so it reads back", () => {
+    const book = read("Jan 3, 0999 Old\n  Cash 1\n      Common Stock 1\n\nMar 1, 2026 New\n  Cash 1\n      Common Stock 1\n").book;
+    expect(book.entries.map((e) => e.date)).toEqual(["0999-01-03", "2026-03-01"]);
+    const text = format(book);
+    expect(text).toContain("Jan 3, 0999 Old");
+    expect(read(text).book.entries.map((e) => e.date)).toEqual(["0999-01-03", "2026-03-01"]);
+  });
+
+  it("writes opening balances it couldn't fill in blank, and one it filled in as its amount", () => {
+    expect(format(read("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings dr\n").book)).toBe("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings dr\n");
+    expect(format(read("open Cash 5,000\nopen Common Stock\n").book)).toBe("open Cash 5,000\nopen Common Stock 5,000\n");
+    expect(format(read('open Cash 5,000\nopen "Petty Cash dr"\nopen Cash Over\n').book)).toBe('open Cash 5,000\nopen "Petty Cash dr"\nopen Cash Over\n');
+  });
+
   it("writes each double quote in the book's name twice, so it reads back", () => {
     const text = 'book "Joe ""Big"" Books" period 2026-01-01..2026-12-31\n';
     const book = read(text).book;

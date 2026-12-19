@@ -152,9 +152,9 @@ Jan 3 Buy oven [investing]: Equipment 8000 / Cash 4000, Notes Payable 4000
 
 A posting's account name is matched against the book's chart of accounts. Case doesn't matter, runs of spaces count as one, and an account's aliases match too, so `A/R`, `AR` and `accounts receivable` all reach Accounts Receivable. The account's id (`accounts-receivable`) also works.
 
-A name that matches nothing is kept as written and flagged `unknown-account`, with a "did you mean" fix offering the nearest name in the chart.
+A name that matches nothing is kept as written and flagged `unknown-account`, with a "did you mean" fix offering the nearest name in the chart (`autofix.suggestNearestAccount`).
 
-Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Series 2027 Notes" 5,000`), or when it starts with `open` at the first column (`"Open Orders" 500`). Most other names that start with a directive word read as postings anyway; see [Directives](#directives).
+Put an account name in double quotes when it would otherwise be misread: when it ends in a number (`"Notes Due 2027" 5,000`), or when it starts with `open` at the first column (`"Open Orders" 500`). Most other names that start with a directive word read as postings anyway; see [Directives](#directives).
 
 Inside double quotes, in a posting or in a directive, two double quotes stand for one, as in a CSV file: `"""Big"" Co" 500` is the account `"Big" Co`.
 
@@ -166,7 +166,7 @@ Directives start at the first column. A directive line also ends any entry above
 
 An account name can start with the same word as a directive, as Book Overdraft and Asset Retirement Obligation do, and debits can sit at the first column. So a line at the first column that starts with a directive word is read as that directive only when it has the directive's shape:
 
-- `book`, `account` and `asset` need the name in double quotes straight after the word, and so do the block and directive words of packs, such as the finance pack's `model`, `project` and `loan`. `Book Overdraft 500` and `Asset Retirement Obligation` are postings. A line that leaves out the quotes is still read as the directive, so that it is flagged with how to write it, when it doesn't end in an amount and one of the directive's own words follows in lower case: `period` for `book`; an account type, `contra`, `alias`, `normal` or `group` for `account`; any part of an `asset` line. Outside an entry, a line with neither is flagged as a line that isn't part of an entry, with a reminder of the quotes.
+- `book`, `account` and `asset` need the name in double quotes straight after the word, and so do the block and directive words of packs, such as the finance pack's `model`, `project` and `loan`. `Book Overdraft 500` and `Asset Retirement Obligation` are postings. A line that leaves out the quotes is still read as the directive, so that it is flagged with how to write it, when it doesn't end in an amount and one of the directive's own words follows in lower case: `period` for `book`; an account type, `contra`, `alias`, `normal` or `group` for `account`; any part of an `asset` line. Outside an entry, a line with neither is flagged as a line that isn't part of an entry, with a reminder of the quotes. Inside an entry, such a line ends the entry, and a block's line takes the lines below it too, so a posting at the first column such as `lease expense` with no amount is flagged `keyword-in-entry` as well: indent it, or put its account name in double quotes.
 - `show` and `set` lines are postings when they end in an amount and have more words than the directive takes: one after `show` (unless a colon follows), two after `set`. `Show Expenses 500` and `Set Up Costs 500` are postings; with no amount, they are read as the directive.
 - An `open` line has exactly a posting's shape, so a line at the first column that starts with `open` is always an opening balance. Indent a posting such as Open Orders, or put its name in double quotes.
 
@@ -186,9 +186,10 @@ This names the book and sets its reporting period. Both period dates are include
 open Cash 5,000
 open Accumulated Depreciation, Equipment 1,200
 open Cash cr 300
+open Common Stock
 ```
 
-This sets an opening balance. The amount goes on the account's normal side unless `dr` or `cr` comes before it, which allows an abnormal opening balance such as an overdraft. All `open` lines in a file together form one entry, "Opening balances", dated the first day of the period (or undated if there is no period). That entry is checked like any other, so opening balances that don't balance are flagged `unbalanced-entry`.
+This sets an opening balance. The amount goes on the account's normal side unless `dr` or `cr` comes before it, which allows an abnormal opening balance such as an overdraft. As on a posting line, the amount can be left blank: one blank balance is filled in with the amount that balances the others, and two or more are flagged `ambiguous-blank`. All `open` lines in a file together form one entry, "Opening balances", dated the first day of the period (or undated if there is no period). That entry is checked like any other, so opening balances that don't balance are flagged `unbalanced-entry`.
 
 ### `account`
 
@@ -519,12 +520,13 @@ Tap the problem count in the header for a list of every problem in the book. Und
 
 The desktop editor has the same entry form: New entry or Alt+N opens it for a new entry, and Alt+E opens it for the entry the cursor is in. A click on an entry card line brings up the same bar as a tap on a phone (Edit entry, Flip side, Move to account and Change amount), so it takes a second click to flip the line. Escape, the bar's Close button or a click anywhere else puts the bar away. With the keyboard, Enter or Space on a focused card line flips it.
 
-### Editor settings for phones and tablets
+### Editor settings
 
-These settings belong to the editor on your own device, not to a book, so a `set` line can't change them. They are in the editor's settings.
+These settings belong to the editor on your own device, not to a book, so a `set` line can't change them. They are in the editor's settings. Most are for phones and tablets.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
+| `autofix.suggestNearestAccount` | `on` | An account name that isn't in the chart gets a fix offering the nearest name in it. |
 | `touch.layout` | `auto` | The editor's layout for phones and tablets. `auto` uses it when the main pointer is a finger; `touch` always uses it; `desktop` never does. |
 | `touch.startTab` | `entries` | What a phone opens on: `entries` (the entries, with the entry form a tap away), `new-entry` (the form for a new entry, already open), `visuals` or `text`. A tablet opens on the entries for `new-entry` and `visuals`. |
 | `touch.textSize` | `16` | The size of the shorthand text in the touch layout, from 16 to 22 pixels. Below 16, iPhones zoom in when the text is tapped. |
@@ -598,7 +600,7 @@ day            = digit , [ digit ] ;
    directive word but doesn't have its shape is a posting; see Directives. *)
 directive      = book | open | account-decl | asset-decl | show | set ;
 book           = "book" , ws1 , quoted , [ ws1 , "period" , ws1 , full-date , ".." , full-date ] ;
-open           = "open" , ws1 , account , ws1 , [ side , ws1 ] , amount ;
+open           = "open" , ws1 , account , [ ws1 , [ side , ws1 ] , amount | ws1 , side ] ;
 account-decl   = "account" , ws1 , quoted , ws1 , type , { ws1 , account-option } ;
 type           = "asset" | "liability" | "equity" | "revenue" | "expense" ;
 account-option = "contra" , ws1 , quoted
@@ -670,6 +672,7 @@ Diagnostics from the parser itself:
 | Code | Severity | Raised when |
 | --- | --- | --- |
 | `unreadable-line` | error | A line fits none of the line types, e.g. a posting line before the first entry header |
+| `keyword-in-entry` | error | A line in an entry starts at the first column with a directive or block word and one of its words, such as `lease expense`, so it is read as that line and ends the entry |
 | `invalid-amount` | error | An amount has more than two decimal places or misplaced commas |
 | `invalid-date` | error | A date doesn't exist (`Feb 30`) or can't be read |
 | `negative-amount` | warning | An amount is written as negative or in parentheses |

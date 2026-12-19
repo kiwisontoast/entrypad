@@ -254,8 +254,20 @@ describe("directives", () => {
     expect(book.entries[0]!.date).toBeUndefined();
   });
 
-  it("flags an open line without an amount", () => {
-    expect(codes("open Cash\n")).toEqual(["unreadable-line"]);
+  it("reads an open line without an amount as a blank balance, filled in when it is the only one", () => {
+    const one = read("open Cash 5,000\nopen Common Stock\n");
+    expect(one.diagnostics).toEqual([]);
+    expect(one.book.entries[0]!.lines.map((l) => [l.account, l.side, l.amount, l.blank ?? false, l.inferred ?? false])).toEqual([
+      ["cash", "dr", 500_000, false, false],
+      ["common-stock", "cr", 500_000, true, true],
+    ]);
+    const two = read("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings dr\n");
+    expect(two.book.entries[0]!.lines.map((l) => [l.account, l.side, l.blank ?? false, l.inferred ?? false])).toEqual([
+      ["cash", "dr", false, false],
+      ["accounts-payable", "cr", true, false],
+      ["retained-earnings", "dr", true, false],
+    ]);
+    expect(codes("open\n")).toEqual(["unreadable-line"]);
   });
 
   it("adds accounts, with contra, alias and normal options", () => {

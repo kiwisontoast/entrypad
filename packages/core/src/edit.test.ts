@@ -321,6 +321,71 @@ describe("bookChanges for opening balances", () => {
   });
 });
 
+describe("opening balances left blank", () => {
+  const book = 'book "B" period 2026-01-01..2026-12-31\n\n# January\nJan 2 Sale\n  Cash 100\n      Service Revenue 100\n';
+  const opening = (lines: Line[]) => editEntry(book, OPENING_ENTRY_ID, { id: OPENING_ENTRY_ID, lines }, undefined, { today });
+
+  it("puts the first open lines above the comment that introduces the first entry", () => {
+    const out = opening([
+      { account: "cash", side: "dr", amount: 500_000 },
+      { account: "common-stock", side: "cr", amount: 500_000 },
+    ]);
+    expect(out).toBe('book "B" period 2026-01-01..2026-12-31\n\nopen Cash 5,000\nopen Common Stock 5,000\n\n# January\nJan 2 Sale\n  Cash 100\n      Service Revenue 100\n');
+  });
+
+  it("writes two blank balances blank, so ambiguous-blank still flags them, rather than as 0", () => {
+    const out = opening([
+      { account: "cash", side: "dr", amount: 500_000 },
+      { account: "accounts-payable", side: "cr", amount: 0, blank: true },
+      { account: "retained-earnings", side: "cr", amount: 0, blank: true },
+    ]);
+    expect(out).toContain("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings\n");
+    const r = parse(out, undefined, { today });
+    const lines = r.book.entries.find((e) => e.id === OPENING_ENTRY_ID)!.lines;
+    expect(lines.map((l) => [l.account, l.side, l.blank ?? false])).toEqual([
+      ["cash", "dr", false],
+      ["accounts-payable", "cr", true],
+      ["retained-earnings", "cr", true],
+    ]);
+    expect(r.diagnostics).toEqual([]);
+  });
+
+  it("still writes the one blank balance as the amount that balances the others", () => {
+    const out = opening([
+      { account: "cash", side: "dr", amount: 500_000 },
+      { account: "common-stock", side: "cr", amount: 0, blank: true },
+    ]);
+    expect(out).toContain("open Cash 5,000\nopen Common Stock 5,000\n");
+  });
+});
+
+describe("a byte order mark at the start of the text", () => {
+  const BOM = "﻿";
+  const text = `${BOM}Jan 3 Sale\n  Cash 1\n      Service Revenue 1\n`;
+
+  it("stays first when accountChanges adds a line at the top", () => {
+    const out = applyChanges(text, accountChanges(text, { name: "Vans", type: "asset" }));
+    expect(out).toBe(`${BOM}account "Vans" asset\n\nJan 3 Sale\n  Cash 1\n      Service Revenue 1\n`);
+    expect(read(out).entries.map((e) => e.memo)).toEqual(["Sale"]);
+    expect(applyChanges(BOM, accountChanges(BOM, { name: "Vans", type: "asset" }))).toBe(`${BOM}account "Vans" asset\n`);
+  });
+
+  it("stays first when the first open lines go above the first entry", () => {
+    const out = editEntry(text, OPENING_ENTRY_ID, { id: OPENING_ENTRY_ID, lines: [{ account: "cash", side: "dr", amount: 100 }, { account: "common-stock", side: "cr", amount: 100 }] }, undefined, { today });
+    expect(out).toBe(`${BOM}open Cash 1\nopen Common Stock 1\n\nJan 3 Sale\n  Cash 1\n      Service Revenue 1\n`);
+    const r = parse(out, undefined, { today });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.book.entries.map((e) => e.memo)).toEqual(["Opening balances", "Sale"]);
+  });
+
+  it("stays first when an asset line goes above the first entry", () => {
+    const asset: Asset = { id: "van", name: "Van", account: "equipment", cost: 100_000, salvage: 0, life: 60, method: "straight-line", from: "2026-01-01" };
+    const out = write(text, (b) => ({ ...b, assets: [asset] }));
+    expect(out.startsWith(`${BOM}asset "Van"`)).toBe(true);
+    expect(read(out).assets?.map((a) => a.name)).toEqual(["Van"]);
+  });
+});
+
 describe("bookChanges with end-of-line comments on", () => {
   const settings = setSetting(defaultSettings(), "parsing.endOfLineComments", true);
   const head = 'set parsing.endOfLineComments on\naccount "Loan #2" liability\n';
