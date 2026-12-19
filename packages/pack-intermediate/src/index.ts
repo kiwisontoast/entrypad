@@ -60,7 +60,7 @@ export { bondSettings, bondSettingSpecs } from "./bond/settings.js";
 export type { BondSettings } from "./bond/settings.js";
 
 export { deferredTaxAllowance, deferredTaxMismatch } from "./tax/check.js";
-export { bookPretaxIncome, deferredTax, deferredTaxForShow, deferredTaxModels, effectiveRate, formatRatio, rateAt } from "./tax/deferred.js";
+export { bookPretaxIncome, deferredTax, deferredTaxForShow, deferredTaxIfSafe, deferredTaxModels, effectiveRate, formatRatio, rateAt } from "./tax/deferred.js";
 export type { DeferredBalances, DeferredTaxResult, DeferredTaxYear, DifferenceYear, MeasuredReversal } from "./tax/deferred.js";
 export { balanceAt, bookDepreciationByYear, differenceTracks, reversalSchedule, taxDepreciation } from "./tax/differences.js";
 export type { DepreciationYear, DifferenceTrack, Reversal } from "./tax/differences.js";
