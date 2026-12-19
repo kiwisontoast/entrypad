@@ -46,6 +46,13 @@ test.describe("landing page", () => {
     expect(errors).toEqual([]);
   });
 
+  test("names the shorthand reference in its menu as the reference pages do", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('nav[aria-label="Site"] a[href="/docs/"]')).toHaveText("Shorthand");
+    await page.goto("/docs/components/");
+    await expect(page.locator('nav[aria-label="Site"] a[href="/docs/"]')).toHaveText("Shorthand");
+  });
+
   test("the hero posts a card dropped on an account, and starts over", async ({ page }) => {
     await page.goto("/");
     const hero = page.locator("#hero-demo");
