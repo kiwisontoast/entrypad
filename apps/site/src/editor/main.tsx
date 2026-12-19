@@ -27,7 +27,7 @@ import { PACK_VISUALS, PackSection, packRenders, packSections } from "./packSect
 import { importInput, importLintDiagnostics, takeFile } from "./paste.js";
 import type { ImportHooks, ImportRequest } from "./paste.js";
 import { bookUrl, decodeBook, shareableText } from "../share.js";
-import { linkTooLarge, tooLarge } from "../limits.js";
+import { linkTooLarge, sizeLimit } from "../limits.js";
 import type { Analysis } from "./analyse.js";
 import { shorthandLanguage } from "./language.js";
 import { RIDGELINE, SECOND_OVEN } from "../samples.js";
@@ -72,10 +72,10 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
 const params = new URLSearchParams(location.search);
 const STORAGE_KEY = "entrypad.editor.settings";
 // A share link carries the book in the hash; otherwise start from an example.
-const shared = decodeBook(location.hash);
 const reader = loadSettings();
+const shared = decodeBook(location.hash, sizeLimit(reader));
 /** Why the link's book wasn't opened, when it is over the size limit; the editor then starts as if there were no link. */
-const sharedRefusal = shared.kind === "book" && tooLarge(shared.text.length, reader) ? linkTooLarge(shared.text.length, reader) : undefined;
+const sharedRefusal = shared.kind === "too-large" ? linkTooLarge(shared.size, reader) : undefined;
 if (shared.kind === "book" && !sharedRefusal) EXAMPLES.shared = { label: "Shared book", text: shared.text };
 // A link that can't be read opens an example instead, with a message. The
 // hash goes, so that a reload opens the editor as usual.
@@ -537,7 +537,8 @@ function App() {
   useEffect(() => {
     const onHashChange = () => {
       const view = viewRef.current;
-      const next = decodeBook(location.hash);
+      const limits = settingsRef.current;
+      const next = decodeBook(location.hash, sizeLimit(limits));
       if (!view || next.kind === "none") return;
       if (next.kind === "broken") {
         window.history.replaceState(window.history.state, "", location.pathname + location.search);
@@ -547,12 +548,11 @@ function App() {
         setLinkNote("kept");
         return;
       }
-      const limits = settingsRef.current;
-      if (tooLarge(next.text.length, limits)) {
+      if (next.kind === "too-large") {
         // The text stays, and is kept for the address without the link, where a reload looks for it while the link is over the limit.
         kept.address = location.pathname + location.search;
         writeKept();
-        sayRef.current(linkTooLarge(next.text.length, limits));
+        sayRef.current(linkTooLarge(next.size, limits));
         return;
       }
       EXAMPLES.shared = { label: "Shared book", text: next.text };

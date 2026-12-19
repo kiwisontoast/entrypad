@@ -8,7 +8,7 @@ import { Boundary } from "../boundary.js";
 import { fault } from "../faults.js";
 import { decodeBook } from "../share.js";
 import { isVisualName, startMetrics, track } from "../metrics.js";
-import { embedTooLarge, tooLarge } from "../limits.js";
+import { embedTooLarge, sizeLimit } from "../limits.js";
 import "../typography.js";
 import "./embed.css";
 import { financePack } from "@entrypad/pack-finance";
@@ -56,10 +56,10 @@ const TITLES: Record<CoreVisual, string> = {
 const isVisual = (v: string | null | undefined): v is VisualName => CORE.includes(v as CoreVisual) || (v != null && Object.hasOwn(PACKS, v));
 
 const params = new URLSearchParams(location.search);
-const shared = decodeBook(location.hash);
 // The embed has no settings of its own, so the default size limit applies.
 const defaults = defaultSettings();
-const refusal = shared.kind === "book" && tooLarge(shared.text.length, defaults) ? embedTooLarge(shared.text.length, defaults) : undefined;
+const shared = decodeBook(location.hash, sizeLimit(defaults));
+const refusal = shared.kind === "too-large" ? embedTooLarge(shared.size, defaults) : undefined;
 const text = shared.kind === "book" && !refusal ? shared.text : "";
 /** The book, read once. Reading runs before anything is drawn, so a failure in it is caught here rather than blanking the page. */
 let parsed: ParseResult | undefined;

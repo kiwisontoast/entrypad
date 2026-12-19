@@ -27,7 +27,9 @@ export type SharedBook =
   | { kind: "none" }
   | { kind: "book"; text: string }
   /** A share link that can't be read: cut off, changed on its way, or of a version this page doesn't know. */
-  | { kind: "broken" };
+  | { kind: "broken" }
+  /** A share link whose book is longer than the limit it was read with: its size in characters. Its text is never built. */
+  | { kind: "too-large"; size: number };
 
 const VERSION = /^v(\d+)(?::|$)/;
 
@@ -37,8 +39,13 @@ export function encodeBook(text: string): string {
   return `v2:${crc32(book)}.${book}`;
 }
 
-/** The book in a share link's hash. Never throws: a link that can't be read is reported as broken. */
-export function decodeBook(hash: string): SharedBook {
+/**
+ * The book in a share link's hash. Never throws: a link that can't be read
+ * is reported as broken. A book longer than `limit` characters is reported
+ * as too large, with its size, and its text is never built: lz-string can
+ * expand a short link a thousandfold (see `decompressLimited`).
+ */
+export function decodeBook(hash: string, limit = Infinity): SharedBook {
   const body = hash.replace(/^#/, "");
   const version = VERSION.exec(body);
   if (!version) return { kind: "none" };
@@ -52,26 +59,121 @@ export function decodeBook(hash: string): SharedBook {
     }
   }
   if (version[1] === "1") {
-    const text = decompress(data);
-    return text !== undefined && plausible(text) ? { kind: "book", text } : { kind: "broken" };
+    const read = decompressLimited(data, limit);
+    if (read && "tooLarge" in read) return { kind: "too-large", size: read.tooLarge };
+    return read !== undefined && plausible(read.text) ? { kind: "book", text: read.text } : { kind: "broken" };
   }
   if (version[1] === "2") {
     const dot = data.indexOf(".");
     const book = data.slice(dot + 1);
     if (dot !== 8 || data.slice(0, dot) !== crc32(book)) return { kind: "broken" };
-    const text = decompress(book);
-    return text !== undefined ? { kind: "book", text } : { kind: "broken" };
+    const read = decompressLimited(book, limit);
+    if (read && "tooLarge" in read) return { kind: "too-large", size: read.tooLarge };
+    return read !== undefined ? { kind: "book", text: read.text } : { kind: "broken" };
   }
   return { kind: "broken" };
 }
 
-function decompress(data: string): string | undefined {
-  try {
-    const text = lz.decompressFromEncodedURIComponent(data);
-    return typeof text === "string" && text.length > 0 ? text : undefined;
-  } catch {
-    // lz-string throws on some malformed input instead of returning null.
-    return undefined;
+const URI_SAFE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
+const URI_VALUE = new Map([...URI_SAFE].map((ch, i) => [ch, i]));
+
+/** What `decompressLimited` read: the text, or the size of a text over the limit, which it never builds. */
+export type Decompressed = { text: string } | { tooLarge: number };
+
+/**
+ * lz-string's `decompressFromEncodedURIComponent` (version 1.5.0, MIT
+ * licensed), giving the same text, except that a text of more than `limit`
+ * characters is never built. lz-string builds the whole text, and every
+ * dictionary entry on the way, before anyone can measure it, so a link of
+ * 45,000 characters can make it build 200 million. Here the text and the
+ * dictionary's entries are kept only while the text is within the limit;
+ * past it, only each entry's length and first character are, which is all
+ * it takes to read on, so the size can still be given. Undefined for input
+ * that isn't a compressed text, or that decompresses to nothing.
+ */
+export function decompressLimited(input: string, limit: number): Decompressed | undefined {
+  if (input === "") return undefined;
+  const data = input.replace(/ /g, "+");
+  const length = data.length;
+  // A character lz-string doesn't write reads as 0, as lz-string reads it.
+  const valueAt = (i: number) => URI_VALUE.get(data.charAt(i)) ?? 0;
+  let val = valueAt(0);
+  let position = 32;
+  let index = 1;
+  const read = (count: number) => {
+    let bits = 0;
+    for (let power = 1, max = 2 ** count; power !== max; power *= 2) {
+      const bit = val & position;
+      position >>= 1;
+      if (position === 0) {
+        position = 32;
+        val = valueAt(index++);
+      }
+      if (bit > 0) bits += power;
+    }
+    return bits;
+  };
+
+  /** A dictionary entry: its text (only while the text read is within the limit), its length and its first character. */
+  interface Entry {
+    text: string | undefined;
+    length: number;
+    first: string;
+  }
+  const single = (ch: string): Entry => ({ text: ch, length: 1, first: ch });
+  const dictionary: Entry[] = [];
+  let parts: string[] | undefined = [];
+  let total = 0;
+  const take = (entry: Entry) => {
+    total += entry.length;
+    if (parts && total > limit) {
+      parts = undefined;
+      // Past the limit the entries' text isn't needed: let it go.
+      for (const e of dictionary) if (e) e.text = undefined;
+    }
+    parts?.push(entry.text!);
+  };
+
+  let dictSize = 4;
+  let numBits = 3;
+  let enlargeIn = 4;
+  const first = read(2);
+  if (first > 1) return undefined;
+  let w = single(String.fromCharCode(read(first === 0 ? 8 : 16)));
+  dictionary[3] = w;
+  take(w);
+  for (;;) {
+    if (index > length) return undefined;
+    let code = read(numBits);
+    if (code === 0 || code === 1) {
+      const ch = single(String.fromCharCode(read(code === 0 ? 8 : 16)));
+      if (!parts) ch.text = undefined;
+      dictionary[dictSize++] = ch;
+      code = dictSize - 1;
+      enlargeIn--;
+    } else if (code === 2) {
+      if (!parts) return { tooLarge: total };
+      const text = parts.join("");
+      return text.length > 0 ? { text } : undefined;
+    }
+    if (enlargeIn === 0) {
+      enlargeIn = 2 ** numBits;
+      numBits++;
+    }
+    let entry = dictionary[code];
+    if (entry === undefined) {
+      if (code !== dictSize) return undefined;
+      entry = { text: parts && w.text !== undefined ? w.text + w.first : undefined, length: w.length + 1, first: w.first };
+    }
+    take(entry);
+    // Add w + entry[0] to the dictionary.
+    dictionary[dictSize++] = { text: parts && w.text !== undefined ? w.text + entry.first : undefined, length: w.length + 1, first: w.first };
+    enlargeIn--;
+    w = entry;
+    if (enlargeIn === 0) {
+      enlargeIn = 2 ** numBits;
+      numBits++;
+    }
   }
 }
 
