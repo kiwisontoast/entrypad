@@ -252,7 +252,8 @@ const minus = (a: Due, b: Due): Due => ({ interest: a.interest - b.interest, pay
 
 /**
  * The entries a window should hold, for the fix that adds them when the
- * book records none. A finance lease's interest accrues on its liability
+ * book records none. At commencement, initial direct costs are paid in an
+ * entry of their own, an investing activity. A finance lease's interest accrues on its liability
  * and its amortization is recorded on `accrual` (the period's last day, or
  * the book's); the payment settles the interest (operating cash) and the
  * principal (financing cash) on its due date. An operating lease's cost,
@@ -268,7 +269,8 @@ function scheduledEntries(
 ): Omit<Entry, "id">[] {
   const { lease } = s;
   if (!row || !due) {
-    const cash = s.rightOfUse - s.liability;
+    const costs = lease.initialDirectCosts ?? 0;
+    const cash = s.rightOfUse - s.liability - costs;
     return [
       {
         date: lease.from,
@@ -276,8 +278,20 @@ function scheduledEntries(
         // A payment at commencement on an operating lease is an operating cash flow, as its other payments are.
         // On a finance lease it goes where lease.commencementPayment says: investing by default, or financing.
         ...(cash > 0 && { tags: [s.type === "operating" ? ("operating" as const) : commencementPayment] }),
-        lines: [...lineFor(ids.asset, "dr", s.rightOfUse), ...lineFor(ids.liability, "cr", s.liability), ...lineFor("cash", "cr", cash)],
+        lines: [...lineFor(ids.asset, "dr", s.rightOfUse - costs), ...lineFor(ids.liability, "cr", s.liability), ...lineFor("cash", "cr", cash)],
       },
+      // Initial direct costs are part of the right-of-use asset's cost, so paying them is an investing activity
+      // whatever the lease's type (ASC 842-20-30-5, ASC 230-10-45-13(c)): an entry of their own, tagged so.
+      ...(costs > 0
+        ? [
+            {
+              date: lease.from,
+              memo: `Pay initial direct costs for the ${lease.name} lease`,
+              tags: ["investing" as const],
+              lines: [...lineFor(ids.asset, "dr", costs), ...lineFor("cash", "cr", costs)],
+            },
+          ]
+        : []),
     ];
   }
   const out: Omit<Entry, "id">[] = [];

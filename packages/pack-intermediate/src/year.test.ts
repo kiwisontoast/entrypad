@@ -171,6 +171,10 @@ describe("the Copperline Fabrication year", () => {
     expect(cf.nonCashActivities.map((a) => ({ date: a.date, memo: a.memo, amount: a.amount }))).toEqual(want.nonCash.map((a) => ({ ...a, amount: cents(a.amount) })));
   });
 
+  it("discloses the interest and income taxes paid with the indirect method", () => {
+    expect(cashFlow(parsed().book, "indirect").supplemental).toEqual(allCents(expected.cashFlow.supplemental));
+  });
+
   it("has the expected classes of operating cash by the direct method, the finance lease's interest among the interest paid", () => {
     const cf = cashFlow(parsed().book, "direct");
     expect(cf.operating.classes.map((c) => [c.class, c.total, c.items.length])).toEqual(
@@ -187,23 +191,26 @@ describe("the Copperline Fabrication year", () => {
     const byName = (lines: typeof op.adjustments) => Object.fromEntries(lines.map((l) => [l.label ?? l.account.name, l.amount]));
     const adjustments = byName(op.adjustments);
     expect(op.netIncome).toBe(cents(want.netIncome));
-    // The pack names deferred tax and the operating lease's noncash cost; core lists the other items under their accounts,
-    // and the finance lease's interest accrued less paid under the expense and the liability it moved.
+    // The pack names deferred tax, the operating lease's noncash cost, the finance lease's interest added to its
+    // liability and the interest paid out of it, and the bond discount's amortisation; core lists depreciation and
+    // the finance lease's amortisation under their expenses.
     expect(Object.keys(adjustments)).toEqual([
       "Depreciation Expense",
-      "Interest Expense",
       "Deferred income taxes",
       "Noncash lease expense",
-      "Finance Lease Liability",
+      "Interest added to the finance lease liability",
+      "Finance lease interest paid",
       "Amortization Expense",
-      "Discount on Bonds Payable",
+      "Amortization of bond discount",
     ]);
     expect(adjustments["Depreciation Expense"]).toBe(cents(want.depreciation));
     expect(adjustments["Amortization Expense"]).toBe(cents(want.rightOfUseAmortization));
-    expect(adjustments["Discount on Bonds Payable"]).toBe(cents(want.bondDiscountAmortization));
+    expect(adjustments["Amortization of bond discount"]).toBe(cents(want.bondDiscountAmortization));
     expect(adjustments["Deferred income taxes"]).toBe(cents(want.deferredIncomeTaxes));
     expect(adjustments["Noncash lease expense"]).toBe(cents(want.operatingLease));
-    expect(adjustments["Interest Expense"]! + adjustments["Finance Lease Liability"]!).toBe(cents(want.financeLeaseInterest));
+    expect(adjustments["Interest added to the finance lease liability"]).toBe(cents(want.financeLeaseInterestAdded));
+    expect(adjustments["Finance lease interest paid"]).toBe(-cents(want.financeLeaseInterestPaid));
+    expect(op.depreciationAndAmortization).toBe(cents(want.depreciation) + cents(want.rightOfUseAmortization));
     expect(Object.values(adjustments).reduce((s, a) => s + a, 0)).toBe(cents(want.adjustments));
     expect(byName(op.currentAssets)).toEqual(allCents(want.currentAssets));
     expect(byName(op.currentLiabilities)).toEqual(allCents(want.currentLiabilities));

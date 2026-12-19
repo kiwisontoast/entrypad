@@ -5,6 +5,10 @@
 - By the direct method, interest paid on a finance lease is interest paid (`Pack.cashFlowClasses`).
 - By the direct method, an operating lease's payments have a line of their own, "Cash paid for operating leases", just before other operating cash paid.
 - An operating lease's payment is an operating activity on "Cash paid for operating leases" when its entry has no tag, and so is a payment recorded in one entry with the period's lease cost.
+- A lease's initial direct costs are an investing activity, as part of the right-of-use asset's cost. The fix that adds a lease's commencement pays them in an entry of their own tagged `investing`, and in an untagged entry the cash paid against an operating lease's right-of-use asset beyond the payment at commencement, up to the initial direct costs, is investing (`Pack.cashFlowInvesting`). Before, they were on the operating lease line, or with the payment at commencement.
+- By the indirect method, a finance lease's interest accrued into its liability is "Interest added to the finance lease liability", and the interest paid out of it "Finance lease interest paid". Before, they were listed under Interest Expense and Finance Lease Liability.
+- A zero-coupon bond's repayment is split between the accreted interest, interest paid in operating activities, and the proceeds repaid, in financing activities (ASC 230-10-45-17(d), `Pack.cashFlowAccretingDebt`), when no other bond shares its accounts. By the indirect method the accretion is "Interest accreted on zero-coupon bonds" and the interest paid "Accreted interest paid on zero-coupon bonds".
+- By the indirect method, a bond discount's or premium's amortisation is "Amortization of bond discount" or "Amortization of bond premium".
 
 ### Changed
 

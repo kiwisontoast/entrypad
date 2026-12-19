@@ -188,7 +188,8 @@
       "bondDiscountAmortization": "1,442.65",
       "deferredIncomeTaxes": "630.76",
       "operatingLease": "3,338.64",
-      "financeLeaseInterest": "294.28",
+      "financeLeaseInterestAdded": "3,239.80",
+      "financeLeaseInterestPaid": "2,945.52",
       "adjustments": "27,321.33",
       "currentAssets": {
         "Accounts Receivable": "-43,426.00",
@@ -214,6 +215,10 @@
         "amount": "60,552.29"
       }
     ],
+    "supplemental": {
+      "interestPaid": "8,945.52",
+      "incomeTaxesPaid": "0.00"
+    },
     "direct": {
       "customers": {
         "amount": "712,273.00",

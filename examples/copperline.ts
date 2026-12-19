@@ -697,8 +697,10 @@ export interface CopperlineExpected {
       deferredIncomeTaxes: string;
       /** The operating lease: its cost less the cash paid, the noncash part of its single lease cost. */
       operatingLease: string;
-      /** Interest the finance lease accrued less the interest paid on it, which next year's first payment settles. */
-      financeLeaseInterest: string;
+      /** Interest the finance lease accrued into its liability, a noncash expense. */
+      financeLeaseInterestAdded: string;
+      /** Interest paid out of the liability: the year's payments settle the interest accrued before them, all but December's, which next year's first payment settles. */
+      financeLeaseInterestPaid: string;
       adjustments: string;
       /** Change in each current asset other than cash, from operating activities, as its effect on cash. */
       currentAssets: Record<string, string>;
@@ -708,6 +710,8 @@ export interface CopperlineExpected {
     };
     /** Activities settled without cash: each lease commencement, at the lease liability. */
     nonCash: { date: string; memo: string; amount: string }[];
+    /** Disclosed with the indirect method: the interest and the income taxes paid in the year, as positive figures. */
+    supplemental: { interestPaid: string; incomeTaxesPaid: string };
     /**
      * The operating section by the direct method: each class's cash and how
      * many entries are in it, in statement order, with cash paid to
@@ -849,8 +853,9 @@ function expectedFor(b: Built): CopperlineExpected {
   const bondDiscountAmortization = posted("Discount on Bonds Payable", "cr");
   const deferredIncomeTaxes = posted("Deferred Tax Liability", "cr");
   const operatingLease = posted("Operating Lease Cost", "dr") - posted("Operating Lease Liability", "dr") - b.txns.filter((t) => /workshop lease and pay/.test(t.memo)).reduce((s, t) => s - cashOf(t), 0);
-  const financeLeaseInterest = posted("Interest Expense", "dr", /truck lease/) - posted("Finance Lease Liability", "dr", /^Pay interest on the truck lease/);
-  const adjustments = depreciation + rightOfUseAmortization + bondDiscountAmortization + deferredIncomeTaxes + operatingLease + financeLeaseInterest;
+  const financeLeaseInterestAdded = posted("Interest Expense", "dr", /truck lease/);
+  const financeLeaseInterestPaid = posted("Finance Lease Liability", "dr", /^Pay interest on the truck lease/);
+  const adjustments = depreciation + rightOfUseAmortization + bondDiscountAmortization + deferredIncomeTaxes + operatingLease + financeLeaseInterestAdded - financeLeaseInterestPaid;
   const indirectOperating = netIncome + adjustments + ca.sum + cl.sum;
   if (indirectOperating !== flows.operating) throw new Error(`The indirect method reaches ${indirectOperating}, not the direct method's ${flows.operating}`);
 
@@ -948,13 +953,16 @@ function expectedFor(b: Built): CopperlineExpected {
         bondDiscountAmortization: dollars(bondDiscountAmortization),
         deferredIncomeTaxes: dollars(deferredIncomeTaxes),
         operatingLease: dollars(operatingLease),
-        financeLeaseInterest: dollars(financeLeaseInterest),
+        financeLeaseInterestAdded: dollars(financeLeaseInterestAdded),
+        financeLeaseInterestPaid: dollars(financeLeaseInterestPaid),
         adjustments: dollars(adjustments),
         currentAssets: ca.out,
         currentLiabilities: cl.out,
         operating: dollars(indirectOperating),
       },
       nonCash: b.txns.filter((t) => t.noncash).map((t) => ({ date: isoOf(t.month, t.day), memo: t.memo, amount: dollars(t.noncash!) })),
+      // The cash the transactions written down as interest paid and as income taxes paid took out.
+      supplemental: { interestPaid: dollars(-(byClass.get("interest-paid")?.cents ?? 0)), incomeTaxesPaid: dollars(-(byClass.get("income-taxes-paid")?.cents ?? 0)) },
       direct,
     },
     leases: leases.map(({ current: _current, ...lease }) => lease),
