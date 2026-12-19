@@ -9,6 +9,7 @@ import { fault } from "../faults.js";
 import { decodeBook } from "../share.js";
 import { isVisualName, startMetrics, track } from "../metrics.js";
 import { embedTooLarge, sizeLimit } from "../limits.js";
+import { useSystemReducedMotion } from "../motion.js";
 import "../typography.js";
 import "./embed.css";
 import { financePack } from "@entrypad/pack-finance";
@@ -96,6 +97,7 @@ function namedAccounts(book: Book, name: VisualName = "t-accounts"): string[] | 
 
 function Player({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial);
+  const reduced = useSystemReducedMotion();
   // A pack visual's drags change its model's inputs, kept here like the book.
   const [models, setModels] = useState<readonly Model[]>(() => parsed?.models ?? []);
   const count = book.entries.length;
@@ -150,7 +152,9 @@ function Player({ initial }: { initial: Book }) {
   }, []);
 
   const shown = at >= count ? undefined : at;
-  const common = { book, onBookChange: setBook, showDiagnostics: false, maxWidth: width - 16, ...(shown !== undefined && { at: shown }) };
+  // A device that asks for reduced motion gets each change drawn at once.
+  const animateChanges = !reduced;
+  const common = { book, onBookChange: setBook, showDiagnostics: false, maxWidth: width - 16, animateChanges, ...(shown !== undefined && { at: shown }) };
   const accounts = namedAccounts(book);
   const tbAccounts = namedAccounts(book, "trial-balance");
   const methods = parsed?.shows.filter((s) => s.visual === "cash-flow").flatMap((s) => s.options.map((o) => o.toLowerCase())) ?? [];
@@ -179,6 +183,7 @@ function Player({ initial }: { initial: Book }) {
       onModelChange: (model, next) => setModels((ms) => ms.map((m) => (m === model ? { ...m, data: next } : m))),
       showDiagnostics: false,
       maxWidth: width - 16,
+      animateChanges,
       ...(v.stepsThrough && shown !== undefined && { at: shown }),
     });
   };

@@ -61,6 +61,9 @@ function useFile(text: string): [PackFile, Dispatch<SetStateAction<PackFile>>] {
 const withInputs = (setFile: Dispatch<SetStateAction<PackFile>>) => (model: Model, next: unknown) =>
   setFile((f) => ({ ...f, models: f.models.map((m) => (m === model ? { ...m, data: next } : m)) }));
 
+/** Whether the device asks for reduced motion: the visuals then draw each change at once. Read as each card draws. */
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Draws one pack visual from the file: the subject its name picks, live, with no squiggles. `controls: false` leaves out the visual's own buttons. */
 function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number, options: { subject?: string; controls?: boolean } = {}) {
   const visual = VISUALS[name]!;
@@ -73,6 +76,7 @@ function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<Pac
     onModelChange: withInputs(setFile),
     showDiagnostics: false,
     maxWidth: width,
+    animateChanges: !reducedMotion(),
   });
 }
 
@@ -80,7 +84,7 @@ function draw(name: string, file: PackFile, setFile: Dispatch<SetStateAction<Pac
 function masterBudget(file: PackFile, setFile: Dispatch<SetStateAction<PackFile>>, width: number) {
   const model = file.models.find((m) => m.kind === "budget" && m.pack === "managerial") as Model<BudgetInputs> | undefined;
   if (!model) return null;
-  return <MasterBudget model={model} settings={file.settings} onChange={(next) => withInputs(setFile)(model, next)} parts="charts" showDiagnostics={false} maxWidth={width} />;
+  return <MasterBudget model={model} settings={file.settings} onChange={(next) => withInputs(setFile)(model, next)} parts="charts" showDiagnostics={false} maxWidth={width} animateChanges={!reducedMotion()} />;
 }
 
 export function FinanceGallery() {

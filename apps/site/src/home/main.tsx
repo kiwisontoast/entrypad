@@ -9,6 +9,7 @@ import bakery from "../../../../examples/sunrise-bakery.entrypad?raw";
 import { bookUrl } from "../share.js";
 import { GalleryCard, Island } from "./parts.js";
 import { startMetrics, track } from "../metrics.js";
+import { useSystemReducedMotion } from "../motion.js";
 import "../typography.js";
 import "./home.css";
 
@@ -127,7 +128,11 @@ const STEP_ACCOUNTS = ["cash", "equipment", "notes-payable", "sales-revenue"];
 
 function StepDrag() {
   const [book, setBook] = useState<Book>(sampleBook);
-  return <Island>{(width) => <TAccount book={book} onBookChange={setBook} accounts={STEP_ACCOUNTS} maxWidth={width} idPrefix="drag-" />}</Island>;
+  // A device that asks for reduced motion gets each change drawn at once, here and in the galleries.
+  const animateChanges = !useSystemReducedMotion();
+  return (
+    <Island>{(width) => <TAccount book={book} onBookChange={setBook} accounts={STEP_ACCOUNTS} maxWidth={width} idPrefix="drag-" animateChanges={animateChanges} />}</Island>
+  );
 }
 
 // The gallery: each visual on the bakery's month, live in place.
@@ -137,16 +142,19 @@ const bakeryLink = bookUrl("/editor/", bakery);
 
 function Gallery() {
   const [book, setBook] = useState<Book>(bakeryBook);
+  const animateChanges = !useSystemReducedMotion();
   return (
     <HighlightProvider>
       <GalleryCard card="t-accounts" href={bakeryLink} title="T-accounts" note="Every posting, a running total and the balance. Drag to reclassify or change an amount.">
-        {(width) => <TAccount book={book} onBookChange={setBook} accounts={["cash", "accounts-receivable", "sales-revenue", "rent-expense"]} maxWidth={width} />}
+        {(width) => (
+          <TAccount book={book} onBookChange={setBook} accounts={["cash", "accounts-receivable", "sales-revenue", "rent-expense"]} maxWidth={width} animateChanges={animateChanges} />
+        )}
       </GalleryCard>
       <GalleryCard card="equation" href={bakeryLink} title="The accounting equation" note="Assets against liabilities and equity, drawn to scale, with net income shown until it is closed.">
         {(width) => <Equation book={book} maxWidth={width} />}
       </GalleryCard>
       <GalleryCard card="entry-cards" href={bakeryLink} title="Journal entries" note="Each transaction as a card. Drag a line across to move it to the other side.">
-        {(width) => <EntryCards book={book} onBookChange={setBook} at={3} maxWidth={width} />}
+        {(width) => <EntryCards book={book} onBookChange={setBook} at={3} maxWidth={width} animateChanges={animateChanges} />}
       </GalleryCard>
       <GalleryCard card="trial-balance" href={bakeryLink} title="Trial balance" note="Debit and credit balances with their totals. Rows light up when you point at an entry in another visual.">
         {(width) => <TrialBalance book={book} maxWidth={width} />}
@@ -158,13 +166,13 @@ function Gallery() {
         title="Financial statements"
         note="The income statement, retained earnings and the balance sheet, with net income carried through. Drag a revenue or expense figure to change it."
       >
-        {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} />}
+        {(width) => <StatementFlow book={book} onBookChange={setBook} maxWidth={width} animateChanges={animateChanges} />}
       </GalleryCard>
       <GalleryCard card="cash-flow" href={bakeryLink} title="Cash flow statement" note="By the indirect or the direct method. Drag a cash entry to another section to change where it is reported.">
-        {(width) => <CashFlow book={book} onBookChange={setBook} maxWidth={width} />}
+        {(width) => <CashFlow book={book} onBookChange={setBook} maxWidth={width} animateChanges={animateChanges} />}
       </GalleryCard>
       <GalleryCard card="schedule" href={bakeryLink} title="Depreciation schedule" note="Straight-line, double-declining balance or units of production. Drag the cost, salvage value or useful life on the chart.">
-        {(width) => <Schedule book={book} onBookChange={setBook} maxWidth={width} />}
+        {(width) => <Schedule book={book} onBookChange={setBook} maxWidth={width} animateChanges={animateChanges} />}
       </GalleryCard>
     </HighlightProvider>
   );
