@@ -202,7 +202,7 @@ Income tax is the rate on the year's income before taxes, worked out once for th
 
 The balance sheet is the year's last ending cash, the receivables and payables the collections and payments leave, the ending inventories, and property and equipment after the year's equipment purchases and depreciation. Equity at the start of the year is whatever balances the opening balance sheet, with its inventories valued as above; net income is added to it and dividends taken off. Hilltop's balance sheet at 31 December 2027 balances at 371,460:
 
-| Assets | | Liabilities and equity | |
+| Assets | Amount | Liabilities and equity | Amount |
 | --- | --- | --- | --- |
 | Cash | 117,575 | Accounts payable | 6,605 |
 | Accounts receivable | 44,800 | Line of credit | 0 |
