@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import lz from "lz-string";
-import { COUNT_SCRIPT, GOATCOUNTER_ORIGIN } from "../src/metrics.js";
+import { COUNT_SCRIPT, COUNT_SCRIPT_INTEGRITY, GOATCOUNTER_ORIGIN } from "../src/metrics.js";
 import { Finger } from "./finger.js";
 import { center, mouseDrag } from "./helpers.js";
 
@@ -103,6 +103,26 @@ test.describe("usage counts", () => {
     await page.waitForLoadState("networkidle");
     expect(urls.filter((u) => u.startsWith(GOATCOUNTER_ORIGIN) || u.includes(COUNT_SCRIPT))).toEqual([]);
     expect(await page.evaluate(() => window.goatcounter)).toBeUndefined();
+  });
+
+  test("load count.js with its pinned integrity, and count nothing when the script served isn't the pinned one", async ({ page }) => {
+    await countHere(page);
+    const counts = await catchCounts(page);
+    await page.goto("/docs/");
+    await expect.poll(() => counts.map((c) => c.fields.p)).toEqual(["/docs/"]);
+    expect(await page.locator(`script[src="${COUNT_SCRIPT}"]`).getAttribute("integrity")).toBe(COUNT_SCRIPT_INTEGRITY);
+
+    // The same script with one byte changed: the browser refuses to run it, so nothing is sent.
+    await page.route(`**${COUNT_SCRIPT}`, async (route) => {
+      const original = await route.fetch();
+      await route.fulfill({ response: original, body: `${await original.text()}\n// changed` });
+    });
+    counts.length = 0;
+    await page.goto("/docs/components/");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect(counts).toEqual([]);
+    expect(await page.evaluate(() => typeof window.goatcounter?.count)).toBe("undefined");
   });
 
   test("count the editor opened from a share link by its path alone, each export and drag by name, and a held key once", async ({ page }) => {

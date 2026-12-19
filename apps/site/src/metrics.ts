@@ -25,7 +25,8 @@
  *
  * GoatCounter's own count.js does the sending. It is served from this site
  * (public/vendor/goatcounter-count.js, unchanged and pinned by its SHA-256,
- * see metrics.test.ts) and loaded only when counting is on. Its query
+ * see metrics.test.ts) and loaded only when counting is on, with that hash
+ * as its `integrity`, so a browser runs no other script in its place. Its query
  * string field and its own filter are replaced once it loads (see
  * `harden`), and it never counts on its own.
  */
@@ -39,6 +40,8 @@ export const LIVE_HOST = "entrypad.devshroff.com";
 export const COUNT_SCRIPT = "/vendor/goatcounter-count.js";
 /** The SHA-256 of https://gc.zgo.at/count.js as downloaded on 15 December 2026 (ISC licence); the copy in public/vendor must match it byte for byte. */
 export const COUNT_SCRIPT_SHA256 = "792b7abd26c1fb6ae62906833e09a301251e2641816e69e4f95aba518f3fe3f0";
+/** The same hash as subresource integrity metadata: the script element's `integrity`. metrics.test.ts checks the two agree. */
+export const COUNT_SCRIPT_INTEGRITY = "sha256-eSt6vSbB+2rmKQaDPgmjASUeJkGBbmnk+Vq6UY8/4/A=";
 
 /** The editor's examples, by the keys its picker uses. */
 export const EXAMPLE_IDS = ["bakery", "bakery-2026", "bikes", "advisory", "copperline-2027", "second-oven", "ridgeline", "blank"] as const;
@@ -141,10 +144,10 @@ export const pagePath = (location: Pick<Location, "pathname">): string => locati
 
 /**
  * The origin of the page a visit came from, such as `https://example.com`,
- * without its path, query or hash. An address that isn't http or https, such
- * as an Obsidian note framing the embed, gives its scheme and host
- * (`app://obsidian.md`). Nothing for this site's own pages, or a referrer
- * that isn't an address.
+ * without its path, query or hash. Nothing for this site's own pages, for a
+ * referrer that isn't an address, or for one that isn't http or https: the
+ * host of an address such as `moz-extension://<id>` or `file://server` can
+ * name one browser or one machine.
  */
 export function referrerOrigin(referrer: string, own: string): string {
   let url: URL;
@@ -153,8 +156,8 @@ export function referrerOrigin(referrer: string, own: string): string {
   } catch {
     return "";
   }
-  const origin = url.protocol === "http:" || url.protocol === "https:" ? url.origin : `${url.protocol}//${url.host}`;
-  return origin === own ? "" : origin;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  return url.origin === own ? "" : url.origin;
 }
 
 /** What count.js is asked to send for one count. */
@@ -274,6 +277,7 @@ export function createMetrics(win: MetricsWindow, options: { embed?: boolean } =
   win.goatcounter = { no_onload: true, no_events: true, endpoint: `${GOATCOUNTER_ORIGIN}/count` };
   const script = doc.createElement("script");
   script.src = COUNT_SCRIPT;
+  script.integrity = COUNT_SCRIPT_INTEGRITY;
   script.async = true;
   script.addEventListener("load", () => {
     // A count.js without the parts `harden` replaces sends nothing.

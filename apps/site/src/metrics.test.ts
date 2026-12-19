@@ -7,6 +7,7 @@ import type { managerialVisuals } from "@entrypad/pack-managerial/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COUNT_SCRIPT,
+  COUNT_SCRIPT_INTEGRITY,
   COUNT_SCRIPT_SHA256,
   countsAllowed,
   createMetrics,
@@ -28,6 +29,7 @@ const HASH = `#v2:0badc0de.${"QuillfeatherLedgerPrivate".repeat(200)}`;
 
 interface FakeScript {
   src: string;
+  integrity: string;
   async: boolean;
   listeners: Record<string, () => void>;
   addEventListener: (type: string, listener: () => void) => void;
@@ -63,6 +65,7 @@ function fakePage(
     querySelector: () => null,
     createElement: (): FakeScript => ({
       src: "",
+      integrity: "",
       async: false,
       listeners: {},
       addEventListener(type, listener) {
@@ -122,6 +125,14 @@ describe("the vendored count.js", () => {
     expect(createHash("sha256").update(countJs).digest("hex")).toBe(COUNT_SCRIPT_SHA256);
     expect(countJs.toString("utf8")).toMatch(/^\/\/ GoatCounter: https:\/\/www\.goatcounter\.com\n\/\/ This file is released under the ISC license/);
   });
+
+  it("is loaded with the pinned hash as its integrity, so a browser runs nothing else in its place", () => {
+    expect(COUNT_SCRIPT_INTEGRITY).toBe(`sha256-${Buffer.from(COUNT_SCRIPT_SHA256, "hex").toString("base64")}`);
+    expect(COUNT_SCRIPT_INTEGRITY).toBe(`sha256-${createHash("sha256").update(countJs).digest("base64")}`);
+    const page = fakePage(`https://${LIVE_HOST}/editor/`);
+    createMetrics(page.win);
+    expect(page.scripts.map((s) => [s.src, s.integrity])).toEqual([[COUNT_SCRIPT, COUNT_SCRIPT_INTEGRITY]]);
+  });
 });
 
 describe("what a count holds", () => {
@@ -136,8 +147,12 @@ describe("what a count holds", () => {
     const own = `https://${LIVE_HOST}`;
     expect(referrerOrigin("https://intranet.example.com/teams/audit/q3-close?client=acme#notes", own)).toBe("https://intranet.example.com");
     expect(referrerOrigin("http://user:secret@localhost:8080/deck.html", own)).toBe("http://localhost:8080");
-    expect(referrerOrigin("app://obsidian.md/index.html", own)).toBe("app://obsidian.md");
-    expect(referrerOrigin("file:///C:/Users/jane/Desktop/lecture-7.html", own)).toBe("file://");
+    // An address that isn't http or https can name one browser or one machine, so nothing of it is kept.
+    expect(referrerOrigin("app://obsidian.md/index.html", own)).toBe("");
+    expect(referrerOrigin("file:///C:/Users/jane/Desktop/lecture-7.html", own)).toBe("");
+    expect(referrerOrigin("file://fileserver/finance/lecture-7.html", own)).toBe("");
+    expect(referrerOrigin("moz-extension://6f0e9c1a-2b3d-4e5f-8a9b-0c1d2e3f4a5b/popup.html", own)).toBe("");
+    expect(referrerOrigin("chrome-extension://abcdefghijklmnopabcdefghijklmnop/page.html", own)).toBe("");
     expect(referrerOrigin(`${own}/editor/?example=bikes`, own)).toBe("");
     expect(referrerOrigin("", own)).toBe("");
     expect(referrerOrigin("not an address", own)).toBe("");
