@@ -260,10 +260,19 @@ describe("the cost of a project's checks on every keystroke", () => {
   it("works a project's IRRs out once, for its checks and then its figures", () => {
     const amounts = mine(100)(7);
     const r = parse(block("Mine", amounts));
+    const searching = performance.now();
     diagnoseModels(r.models, r.book, r.resolved);
-    const start = performance.now();
-    const again = irrs(timed(amounts));
-    expect(performance.now() - start).toBeLessThan(5);
+    const searched = performance.now() - searching;
+    // Asked again, the IRRs come from what the checks kept: the quickest of five asks takes a tenth of the search
+    // at most, or 5 ms when the search itself was quick, however busy the machine is.
+    let again: number[] = [];
+    let best = Infinity;
+    for (let run = 0; run < 5; run++) {
+      const start = performance.now();
+      again = irrs(timed(amounts));
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(best).toBeLessThan(Math.max(5, searched / 10));
     expect(projectFigures(r.models[0]!.data as ProjectInputs).irrs).toEqual(again);
   });
 });

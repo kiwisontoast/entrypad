@@ -52,12 +52,21 @@ describe("reading time of the pack's lines", () => {
   beforeAll(() => registerPack(financePack));
   afterAll(() => unregisterPack(financePack.id));
 
-  /** Milliseconds to read and check the text. The bound is generous: a quadratic reader takes over a second on these lines. */
+  /**
+   * Milliseconds to read and check the text: the quickest of up to three
+   * runs, stopping at the first under the 250 ms bound, so one run slowed by
+   * a busy machine doesn't fail the test. The bound is generous: a quadratic
+   * reader takes over a second on these lines every time.
+   */
   const time = (text: string) => {
-    const t = performance.now();
-    const r = parse(text);
-    diagnoseModels(r.models, r.book, r.resolved);
-    return performance.now() - t;
+    let best = Infinity;
+    for (let run = 0; run < 3 && best >= 250; run++) {
+      const t = performance.now();
+      const r = parse(text);
+      diagnoseModels(r.models, r.book, r.resolved);
+      best = Math.min(best, performance.now() - t);
+    }
+    return best;
   };
   const spaces = " ".repeat(40_000);
 
