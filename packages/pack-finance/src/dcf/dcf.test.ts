@@ -97,6 +97,35 @@ describe("the plan's example by hand", () => {
   });
 });
 
+describe("losses arising before 2018", () => {
+  it("are worked out as the independent generator works them out, outside the 80% limit", () => {
+    const text = `model "Old losses" years 2017..2023
+revenue 1,000,000 growth 0%
+operating-margin -10% -20% 0% 0% 15%
+tax 21%
+d&a 0% of revenue
+capex 0% of revenue
+working-capital 0% of revenue
+wacc 10%
+terminal growth 2%
+net-debt 0
+`;
+    const c = {
+      name: "Old losses",
+      text,
+      inputs: { firstYear: 2017, lastYear: 2023, revenue: 100_000_000, growth: [0], margin: [-1000, -2000, 0, 0, 1500], tax: 2100, da: 0, capex: 0, workingCapital: 0, wacc: 1000, terminalGrowth: 200, netDebt: 0, midYear: false, method: "perpetuity" as const },
+    };
+    const { result, model } = readCase(c);
+    expect(result.diagnostics).toEqual([]);
+    const got = dcf(model, result.book, result.resolved);
+    const want = expectedDcf(c);
+    expect(got.years.map((y) => ({ year: y.year, revenue: y.revenue, ebit: y.ebit, fcf: y.fcf }))).toEqual(want.years);
+    expect([got.terminal.value, got.enterpriseValue]).toEqual([want.terminalValue, want.enterpriseValue]);
+    // 2021 uses the 100,000 from 2017 and 40,000 (80% of the 50,000 left) from 2018; 2022 120,000; 2023 the last 40,000.
+    expect(got.years.slice(4).map((y) => y.lossUsed)).toEqual([140_000_00, 120_000_00, 40_000_00]);
+  });
+});
+
 describe("the value bridge", () => {
   const withRevenue = (revenue: string) => {
     const r = parse(dcfCases[0]!.text.replace("revenue 1,200,000 growth 8%", `revenue ${revenue} growth 8%`));

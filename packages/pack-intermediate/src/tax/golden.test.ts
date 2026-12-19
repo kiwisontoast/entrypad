@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { diagnoseModels, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { Model, ParseResult } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { deferredTaxShorthand } from "../../../../examples/deferred-tax.ts";
+import { deferredTaxSamples, deferredTaxShorthand, expectedFor } from "../../../../examples/deferred-tax.ts";
 import type { DeferredTaxSample } from "../../../../examples/deferred-tax.ts";
 import { intermediatePack } from "../index.js";
 import { formatBp } from "../rates.js";
@@ -22,6 +22,37 @@ const dollars = (cents: number) =>
 describe("the deferred tax goldens in examples/deferred-tax.entrypad", () => {
   it("is what the generator writes", () => {
     expect(goldenText.replace(/\r\n/g, "\n")).toBe(deferredTaxShorthand());
+  });
+
+  it("has the figures the generator works out", () => {
+    const [sample] = deferredTaxSamples();
+    expect(sample!.slug).toBe("deferred-tax");
+    expect(golden).toEqual(sample!.expected);
+  });
+
+  it("agrees with the generator on losses arising before 2018, which the 80% limit leaves alone", () => {
+    // Losses of 100,000 in 2017 and 200,000 in 2018; 2021 uses all of the first and 80% of the 50,000 left.
+    const spec = {
+      id: "P1",
+      name: "Losses either side of 2018",
+      note: "",
+      first: 2017,
+      last: 2023,
+      pretax: [-100_000_00, -200_000_00, 0, 0, 150_000_00, 150_000_00, 150_000_00],
+      rates: [{ bp: 2100 }],
+      differences: [],
+      nondeductible: [],
+      taxExempt: [],
+    };
+    const want = expectedFor(spec);
+    const block = parse(`deferred-tax "Losses either side of 2018" years 2017..2023
+pretax-income -100,000 -200,000 0 0 150,000 150,000 150,000
+rate 21%
+`);
+    expect(block.diagnostics).toEqual([]);
+    const result = deferredTax(blocks(block)[0]!.data, block.book, block.resolved);
+    expect(result.years.map((y) => [y.year, dollars(y.lossUsed), dollars(y.current)])).toEqual(want.years.map((y) => [y.year, y.lossUsed, y.currentTax]));
+    expect(want.years.map((y) => y.lossUsed)).toEqual(["0.00", "0.00", "0.00", "0.00", "140,000.00", "120,000.00", "40,000.00"]);
   });
 
   let r: ParseResult;

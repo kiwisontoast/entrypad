@@ -428,6 +428,25 @@ describe("deferred tax expense", () => {
     expect(f.years.map((y) => y.total)).toEqual([$(-21_000), $(12_600), $(6_300), $(10_500)]);
   });
 
+  it("uses losses arising before 2018 in full in any year, and the later ones up to 80% of what is left (IRC section 172(a)(2))", () => {
+    const text = 'deferred-tax "L" years 2016..2022\npretax-income -100,000 0 -200,000 0 0 150,000 150,000\nrate 21%\nrate 25% from 2022 enacted 2016\n';
+    const f = figures(text);
+    // 2021: the 100,000 lost in 2016 offsets income in full, and the 2018 loss 80% of the 50,000 left,
+    // 40,000, so 10,000 is taxed at 21%. 2022: 80% of 150,000 of the 160,000 left, 30,000 taxed at 25%.
+    expect(f.years.map((y) => [y.year, y.lossUsed, y.lossCarryforward, y.current])).toEqual([
+      [2016, 0, $(100_000), 0],
+      [2017, 0, $(100_000), 0],
+      [2018, 0, $(300_000), 0],
+      [2019, 0, $(300_000), 0],
+      [2020, 0, $(300_000), 0],
+      [2021, $(140_000), $(160_000), $(2_100)],
+      [2022, $(120_000), $(40_000), $(7_500)],
+    ]);
+    // At the end of 2018: 140,000 used in 2021 at 21% and 120,000 in 2022 at 25%, and the last 40,000
+    // in 2023 at 25%: 29,400 + 30,000 + 10,000 = 69,400.
+    expect(f.years.map((y) => y.lossAsset)).toEqual([$(21_000), $(21_000), $(69_400), $(69_400), $(69_400), $(40_000), $(10_000)]);
+  });
+
   it("takes the limit from deferredTax.lossLimit", () => {
     const text = 'set deferredTax.lossLimit 100%\ndeferred-tax "L" years 2026..2027\npretax-income -30,000 50,000\nrate 21%\n';
     expect(figures(text).years.map((y) => [y.lossUsed, y.lossCarryforward, y.current])).toEqual([

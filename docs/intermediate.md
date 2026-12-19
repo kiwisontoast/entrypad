@@ -587,15 +587,15 @@ With one rate, total tax expense here is exactly pretax income times 21%. In oth
 
 ### Losses and the valuation allowance
 
-A year with negative taxable income has a net operating loss. It pays no current tax and gets no refund: the loss is carried forward and used against later years' taxable income, and the deferred tax on what is left of it is part of the gross deferred tax asset. The block follows section 172 of the Internal Revenue Code for losses arising in tax years beginning after 31 December 2017:
+A year with negative taxable income has a net operating loss. It pays no current tax and gets no refund: the loss is carried forward and used against later years' taxable income, and the deferred tax on what is left of it is part of the gross deferred tax asset. The block follows section 172 of the Internal Revenue Code:
 
-- A loss is carried forward to each later year with no time limit (section 172(b)(1)(A)(ii)). It is carried back only in the cases section 172(b)(1)(B) to (D) list, which the block doesn't model.
-- In a tax year beginning after 31 December 2020, the carryforward used is at most 80% of that year's taxable income before it (section 172(a)(2)). Earlier years have no such limit (section 172(a)(1)).
+- A loss arising in a tax year beginning after 31 December 2017 is carried forward to each later year with no time limit (section 172(b)(1)(A)(ii)(II)). It is carried back only in the cases section 172(b)(1)(B) to (D) list, which the block doesn't model.
+- In a tax year beginning after 31 December 2020, losses arising in tax years beginning before 1 January 2018 offset that year's taxable income in full (section 172(a)(2)(A)). Later losses offset at most 80% of the income left after them (section 172(a)(2)(B)). Earlier years have no such limit (section 172(a)(1)).
 - Losses are used in the order they arose, oldest first (section 172(b)(2)).
 
-The 80% is the `deferredTax.lossLimit` setting, and 100% removes the limit. Each year's use is rounded down to the cent, so it never goes over the limit. Taxable income in the tables is before any loss is used, and current tax is on what is left after it.
+The 80% is the `deferredTax.lossLimit` setting, and 100% removes the limit. Each year's use is rounded down to the cent, so it never goes over the limit. Taxable income in the tables is before any loss is used, and current tax is on what is left after it. A block that loses 100,000 in 2016 and 200,000 in 2018 and has taxable income of 150,000 in 2021 uses all of the 2016 loss in 2021, and 40,000 of the 2018 loss (80% of the 50,000 left), so 10,000 is taxed.
 
-The block leaves out the carrybacks: two years for farming losses and for insurance companies other than life insurers (section 172(b)(1)(B) and (C)), and the five years given to losses arising in 2018, 2019 and 2020 by the CARES Act (section 172(b)(1)(D)). It also leaves out losses arising before 2018, which follow earlier rules, and a carryforward from before the block's first year.
+The block leaves out the carrybacks: two years for farming losses and for insurance companies other than life insurers (section 172(b)(1)(B) and (C)), and the five years given to losses arising in 2018, 2019 and 2020 by the CARES Act (section 172(b)(1)(D)). It also leaves out a carryforward from before the block's first year, and the 20 years to which a loss arising before 2018 can be carried (section 172(b)(1)(A)(ii)(I)): the block carries such a loss forward without a time limit, as it does a later one.
 
 The deferred tax asset on the carryforward at a year end measures each part at the rate for the year it is expected to be used in: the block's later years use it as far as their taxable income allows, and whatever is left after the last year is used in the year after.
 
@@ -853,7 +853,7 @@ These settings can be written in a file with `set`, like the core settings in th
 | `bond.accruedInterest` | `interest-payable` | Where the accrued interest buyers pay on bonds sold between interest dates is credited: `interest-payable` or `interest-expense` |
 | `bond.graceDays` | 7 | How many days after an issue, coupon or retirement date an entry still counts toward it (0 to 31), unless the next one falls first |
 | `bond.rateStep` | `0.25%` | How far the yield and coupon handles move per arrow key press, and the steps a drag snaps to: `0.01%`, `0.05%`, `0.1%`, `0.25%`, `0.5%` or `1%` |
-| `deferredTax.lossLimit` | `80%` | The share of a year's taxable income a loss carryforward can offset, in tax years from 2021 on: `80%` or `100%` |
+| `deferredTax.lossLimit` | `80%` | The share of a year's taxable income that losses arising from 2018 on can offset, in tax years from 2021 on: `80%` or `100%` |
 | `deferredTax.rateStep` | `1%` | How far a tax rate handle moves per arrow key press, and the steps a drag snaps to: `0.25%`, `0.5%`, `1%` or `2%` |
 | `revenue.variableMethod` | `auto` | How a variable line is estimated when it names no method: `auto` (the most likely amount for two outcomes, the expected value for more), `expected-value` or `most-likely` |
 | `revenue.overTimeBasis` | `days` | How an obligation satisfied over a range is recognised: evenly by `days`, or by `months`, an equal share for each month of the range that builds up over the month's days |

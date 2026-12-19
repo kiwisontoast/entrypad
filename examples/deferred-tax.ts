@@ -21,9 +21,10 @@
  * here, not taken from core.
  *
  * A year with negative taxable income makes a net operating loss, carried
- * forward and used against later years' taxable income, oldest loss first,
- * up to 80% of a year's taxable income from 2021 on (IRC section 172(a) and
- * (b)). Here every year's use is found by running the losses forward once
+ * forward and used against later years' taxable income, oldest loss first:
+ * a loss arising before 2018 against all of it, and from 2021 a later one
+ * against at most 80% of what the older losses leave (IRC section 172(a)
+ * and (b)). Here every year's use is found by running the losses forward once
  * from the first year, keeping each loss as a layer with its year; the
  * deferred tax asset at a year end is then what the layers made by that
  * year lose in each later year, at the rate for that year as known at the
@@ -383,14 +384,22 @@ export function expectedFor(c: CaseSpec): ExpectedTaxCase {
     const fromVintage = new Map<number, number>();
     if (b < 0) layers.push({ vintage: t, amount: -b });
     else {
-      let room = t >= 2021 ? Number((BigInt(b) * BigInt(limit)) / 10_000n) : b;
-      while (room && layers.length && layers[0]!.vintage < t) {
-        const x = Math.min(room, layers[0]!.amount);
-        fromVintage.set(layers[0]!.vintage, (fromVintage.get(layers[0]!.vintage) ?? 0) + x);
-        layers[0]!.amount -= x;
-        room -= x;
-        if (!layers[0]!.amount) layers.shift();
-      }
+      // The losses arising in the years `which` picks, oldest first, up to `room`; what they take comes off the income left.
+      let rest = b;
+      const take = (room: number, which: (vintage: number) => boolean) => {
+        for (const layer of layers) {
+          if (!room) break;
+          if (layer.vintage >= t || !which(layer.vintage) || !layer.amount) continue;
+          const x = Math.min(room, layer.amount);
+          fromVintage.set(layer.vintage, (fromVintage.get(layer.vintage) ?? 0) + x);
+          layer.amount -= x;
+          room -= x;
+          rest -= x;
+        }
+      };
+      take(b, (vintage) => vintage < 2018);
+      take(t >= 2021 ? Number((BigInt(rest) * BigInt(limit)) / 10_000n) : rest, (vintage) => vintage >= 2018);
+      for (let i = layers.length - 1; i >= 0; i--) if (!layers[i]!.amount) layers.splice(i, 1);
     }
     used.set(t, fromVintage);
     left.set(t, layers.reduce((s, l) => s + l.amount, 0));

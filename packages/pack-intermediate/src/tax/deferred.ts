@@ -6,9 +6,11 @@
  *
  * A year with negative taxable income has no current tax: its loss is a
  * net operating loss, carried forward (IRC section 172(b)(1)(A)) and used
- * against later years' taxable income, oldest first (172(b)(2)), up to
- * `deferredTax.lossLimit` of a year's taxable income in years from 2021 on
- * (172(a)(2)). What is left at a year end is a deferred tax asset,
+ * against later years' taxable income, oldest first (172(b)(2)). Before
+ * 2021 a loss offsets all of a year's income (172(a)(1)). From 2021, losses
+ * arising before 2018 still do (172(a)(2)(A)), and later ones offset at
+ * most `deferredTax.lossLimit` of the income those leave (172(a)(2)(B)).
+ * What is left at a year end is a deferred tax asset,
  * measured at the rates for the years it is expected to be used in, which
  * are those the block's later taxable income uses it in, and the year after
  * the block for the rest.
@@ -151,41 +153,69 @@ function balancesOf(deferred: number[], balances: number[], allowance: number, l
   };
 }
 
+/** A loss carryforward in integer cents: the part arising in tax years before 2018, and the rest. */
+interface Carried {
+  before2018: number;
+  after2017: number;
+}
+
+/** The first tax year in which a loss carryforward can offset only part of a year's income (IRC section 172(a)(2)). */
+const LIMIT_FROM = 2021;
+/** The first tax year whose losses that limit applies to: losses arising before it are used in full (172(a)(2)(A)). */
+const LIMITED_LOSSES_FROM = 2018;
+
+/**
+ * How much of a carryforward a year's taxable income uses, oldest first. A
+ * loss arising before 2018 offsets income in full in any year. A later one
+ * offsets all of it before 2021, and from 2021 at most `limit` of what the
+ * older losses leave, to the cent below: 80% of taxable income in excess of
+ * the pre-2018 losses carried to the year, under 172(a)(2)(B).
+ */
+function useLosses(income: number, year: number, carried: Carried, limit: number): Carried {
+  if (income <= 0) return { before2018: 0, after2017: 0 };
+  const before2018 = Math.min(carried.before2018, income);
+  const rest = income - before2018;
+  const room = year >= LIMIT_FROM ? Number((BigInt(rest) * BigInt(limit)) / 10_000n) : rest;
+  return { before2018, after2017: Math.min(carried.after2017, room) };
+}
+
 /** Each year's loss carryforward use and what is left, from taxable income before any loss (`taxable[i]` for year `first + i`). */
-function carryLosses(taxable: readonly number[], first: number, limit: number): { used: number[]; left: number[] } {
+function carryLosses(taxable: readonly number[], first: number, limit: number): { used: number[]; left: Carried[] } {
   const used: number[] = [];
-  const left: number[] = [];
-  let carried = 0;
+  const left: Carried[] = [];
+  let carried: Carried = { before2018: 0, after2017: 0 };
   taxable.forEach((income, i) => {
-    const use = income > 0 ? Math.min(carried, room(income, first + i, limit)) : 0;
-    carried += (income < 0 ? -income : 0) - use;
-    used.push(use);
+    const year = first + i;
+    const use = useLosses(income, year, carried, limit);
+    const loss = income < 0 ? -income : 0;
+    carried = {
+      before2018: carried.before2018 - use.before2018 + (year < LIMITED_LOSSES_FROM ? loss : 0),
+      after2017: carried.after2017 - use.after2017 + (year < LIMITED_LOSSES_FROM ? 0 : loss),
+    };
+    used.push(use.before2018 + use.after2017);
     left.push(carried);
   });
   return { used, left };
 }
 
-/** How much of a year's taxable income a loss carryforward can offset: all of it before 2021, `limit` of it from then on, to the cent below. */
-function room(income: number, year: number, limit: number): number {
-  return year >= 2021 ? Number((BigInt(income) * BigInt(limit)) / 10_000n) : income;
-}
-
 /**
  * The deferred tax asset on `loss`, the carryforward left at the end of
- * `t`: the later years' taxable income uses it first (it is older than any
- * loss they make), each part at its year's rate as known at `known`, and
- * the rest the year after the block. Rounded once.
+ * `t`: the later years' taxable income uses it first, since it is older
+ * than any loss they make (and when any of those arose before 2018, all of
+ * this did too), each part at its year's rate as known at `known`, and the
+ * rest the year after the block. Rounded once.
  */
-function lossAssetAt(loss: number, t: number, taxable: readonly number[], first: number, limit: number, rates: readonly TaxRate[], known: number): number {
+function lossAssetAt(loss: Carried, t: number, taxable: readonly number[], first: number, limit: number, rates: readonly TaxRate[], known: number): number {
   const parts: Fraction[] = [];
   let rest = loss;
-  for (let k = t + 1; k < first + taxable.length && rest > 0; k++) {
-    const income = taxable[k - first]!;
-    const use = income > 0 ? Math.min(rest, room(income, k, limit)) : 0;
-    if (use) parts.push(applyRate(use, bpRate(rateAt(rates, k, known))));
-    rest -= use;
+  for (let k = t + 1; k < first + taxable.length && rest.before2018 + rest.after2017 > 0; k++) {
+    const use = useLosses(taxable[k - first]!, k, rest, limit);
+    const total = use.before2018 + use.after2017;
+    if (total) parts.push(applyRate(total, bpRate(rateAt(rates, k, known))));
+    rest = { before2018: rest.before2018 - use.before2018, after2017: rest.after2017 - use.after2017 };
   }
-  if (rest > 0) parts.push(applyRate(rest, bpRate(rateAt(rates, Math.max(t, first + taxable.length - 1) + 1, known))));
+  const left = rest.before2018 + rest.after2017;
+  if (left > 0) parts.push(applyRate(left, bpRate(rateAt(rates, Math.max(t, first + taxable.length - 1) + 1, known))));
   return roundHalfUp(sum(parts));
 }
 
@@ -273,7 +303,7 @@ export function deferredTax(inputs: DeferredTaxInputs, book?: Book, settings: En
       temporary,
       taxableIncome,
       lossUsed,
-      lossCarryforward: losses.left[i]!,
+      lossCarryforward: losses.left[i]!.before2018 + losses.left[i]!.after2017,
       rate,
       current,
       differenceYears,

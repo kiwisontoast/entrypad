@@ -150,6 +150,15 @@ describe("docs/intermediate.md: deferred tax", () => {
     for (const cite of ["section 172(b)(1)(A)(ii)", "section 172(a)(2)", "section 172(a)(1)", "section 172(b)(2)", "section 172(b)(1)(D)"]) expect(section).toContain(cite);
   });
 
+  it("uses a loss arising before 2018 in full, and a later one up to 80% of what is left, as the text says", () => {
+    const r = parse('deferred-tax "L" years 2016..2021\npretax-income -100,000 0 -200,000 0 0 150,000\nrate 21%\n');
+    expect(r.diagnostics).toEqual([]);
+    const year2021 = deferredTax(r.models[0]!.data as DeferredTaxInputs, r.book, r.resolved).years[5]!;
+    expect([year2021.lossUsed, year2021.taxableIncome - year2021.lossUsed]).toEqual([14_000_000, 1_000_000]);
+    expect(section).toContain("uses all of the 2016 loss in 2021, and 40,000 of the 2018 loss (80% of the 50,000 left), so 10,000 is taxed");
+    for (const cite of ["section 172(a)(2)(A)", "section 172(a)(2)(B)", "section 172(b)(1)(A)(ii)(I)"]) expect(section).toContain(cite);
+  });
+
   it("flags the matching example's book as the text says, and its fix records the deferred tax", () => {
     const { r } = read(examples[5]!);
     expect(r.diagnostics).toEqual([]);

@@ -14,8 +14,9 @@
  * with NWC = revenue * working capital; PV = FCF / (1 + wacc)^t (mid-year:
  * ^(t - 0.5)); TV = FCF_n * (1 + g) / (wacc - g) or multiple * (EBIT_n + D&A_n);
  * with losses carried forward, a loss year's tax is 0 and later tax is
- * (EBIT - MIN(carried, ROUNDDOWN(80% * EBIT, 2))) * tax (from 2021; before,
- * the whole of EBIT can be offset), and the perpetuity's first cash
+ * (EBIT - old - MIN(carried - old, ROUNDDOWN(80% * (EBIT - old), 2))) * tax,
+ * where old is MIN(the losses arising before 2018 still carried, EBIT)
+ * (from 2021; before, the whole of EBIT can be offset), and the perpetuity's first cash
  * flow is (FCF_n + tax_n) * (1 + g) less the tax on EBIT_n * (1 + g) after
  * whatever loss is left;
  * EV = SUM(PV) + TV / (1 + wacc)^n (a mid-year perpetuity: ^(n - 0.5)).
@@ -132,19 +133,26 @@ export function expectedDcf(c: DcfCase, base?: { revenue: number; nwc: number })
   let lastEbitda = 0n;
   let lastEbit = 0n;
   const halfStep = root(onePlus(m.wacc));
-  // The loss carried forward, and the tax on a year's operating income after it.
+  // The loss carried forward, the part of it that arose before 2018, and the tax on a year's operating income after it.
   let carried = 0n;
+  let carriedBefore2018 = 0n;
   let lastTax = 0n;
   const taxOf = (ebit: Scaled, year: number): Scaled => {
     if (m.losses === "benefit") return times(ebit, ofBp(m.tax));
     if (ebit <= 0n) {
       carried -= ebit;
+      if (year < 2018) carriedBefore2018 -= ebit;
       return 0n;
     }
-    // From 2021 the limit's share of income, rounded down to the cent; before, all of it.
-    const most = year < 2021 ? ebit : (times(ebit, ofBp(m.lossLimit ?? 8000)) / SCALE) * SCALE;
-    const used = carried < most ? carried : most;
+    // Losses from before 2018 offset all of the income (26 U.S.C. 172(a)(2)(A)). Later ones offset, from 2021, the
+    // limit's share of what is left, rounded down to the cent (172(a)(2)(B)); before 2021, all of it.
+    const old = carriedBefore2018 < ebit ? carriedBefore2018 : ebit;
+    const rest = ebit - old;
+    const most = year < 2021 ? rest : (times(rest, ofBp(m.lossLimit ?? 8000)) / SCALE) * SCALE;
+    const later = carried - carriedBefore2018;
+    const used = old + (later < most ? later : most);
     carried -= used;
+    carriedBefore2018 -= old;
     return times(ebit - used, ofBp(m.tax));
   };
   for (let i = 0; i < n; i++) {
