@@ -100,9 +100,9 @@ describe("balance sheet parts", () => {
     const plain = shape(balanceSheet(read(() => [])));
     const book = read(() => [
       part("no-such-account", 100_00, "short-term-debt", CURRENT),
-      // A group of another type, or one the balance sheet doesn't list accounts under.
-      part("notes-payable", 100_00, "current-assets" as BalanceSheetPart["group"], CURRENT),
-      part("common-stock", 100_00, "retained-earnings", "Stock"),
+      // An equity account, or a group the balance sheet doesn't list assets and liabilities under.
+      part("common-stock", 100_00, "contributed-capital" as BalanceSheetPart["group"], "Stock"),
+      part("notes-payable", 100_00, "retained-earnings" as BalanceSheetPart["group"], "Stock"),
       part("notes-payable", 0, "long-term-liabilities", LONG_TERM),
       part("notes-payable", -100_00, "long-term-liabilities", LONG_TERM),
       part("notes-payable", 0.5, "long-term-liabilities", LONG_TERM),
@@ -110,6 +110,19 @@ describe("balance sheet parts", () => {
       part("accounts-receivable", 100_00, "other-assets", "Long-term receivables"),
     ]);
     expect(shape(balanceSheet(book))).toEqual(plain);
+  });
+
+  it("offsets a part shown in a group of the other type against that side, so both totals fall by it", () => {
+    // Inventory of 600 offset against the 9,000 note, as a deferred tax asset is against a deferred tax liability.
+    const plain = balanceSheet(read(() => []));
+    const NET = "Note, net of the inventory pledged";
+    const bs = balanceSheet(read((_, at) => [part("inventory", 600_00, "short-term-debt", NET), part("notes-payable", at.balance("notes-payable"), "short-term-debt", NET)]));
+    expect(shape(bs)).toEqual([
+      ["current-liabilities", [["Accounts Payable", 600_00], [NET, 8_400_00]]],
+      ["long-term-liabilities", [["Term Loan", 5_000_00]]],
+    ]);
+    expect(bs.assets.flatMap((s) => s.lines).map((l) => l.account.id)).not.toContain("inventory");
+    expect([bs.totalAssets, bs.totalLiabilities, bs.balanced]).toEqual([plain.totalAssets - 600_00, plain.totalLiabilities - 600_00, true]);
   });
 
   it("changes neither the trial balance, the equation nor the cash flow statement", () => {

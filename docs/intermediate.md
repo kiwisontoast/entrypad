@@ -623,6 +623,8 @@ The valuation allowance is entered by hand, as its balance at each year end: whe
 
 The balance sheet presents deferred tax as one net noncurrent figure (ASU 2015-17), and a book can keep it that way, in one account. So when the book has a balance in only one of the three accounts and the gross figures differ, that account is compared with the block's net figure (the liability less the asset, plus the allowance) instead, and a book whose one account holds the net figure isn't flagged. When that account's balance is its own gross figure, the book is read as keeping the gross accounts and the others are reported as not recorded yet.
 
+A book that keeps the gross accounts still shows one net figure on its balance sheet. When it has a balance in both Deferred Tax Asset and Deferred Tax Liability, the asset, its valuation allowance and the liability are offset on one line: "Deferred tax liability, net" under long-term liabilities when the liability is the larger, and "Deferred tax asset, net" under other assets otherwise. A book with an asset of 2,100 and a liability of 4,200 shows a net liability of 2,100. The accounts, the trial balance and the statement of cash flows keep the gross figures, and with `balanceSheet.splitBalances` off the balance sheet shows them too. The pack sees only the book's own accounts, so it offsets them all together, as one tax-paying component in one jurisdiction.
+
 ```entrypad
 book "Copperline Fabrication" period 2026-01-01..2026-12-31
 

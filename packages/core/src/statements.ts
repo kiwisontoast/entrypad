@@ -295,6 +295,8 @@ export function statementDate(book: Book, at?: number): string | undefined {
 interface Placed {
   line: StatementLine;
   group: AccountGroup;
+  /** For a part shown in a group of the other type, what it takes off its own account's line, signed as that line is. */
+  own?: number;
 }
 
 /** Debit-balance types add to their sections as debits, the rest as credits. */
@@ -304,9 +306,12 @@ const sheetSign = (type: AccountType): 1 | -1 => (type === "asset" ? 1 : -1);
  * Every account on the balance sheet as a line, in chart order, with the
  * parts registered packs show apart (see `Pack.balanceSheetParts`). A part
  * is left out unless its account is an asset or liability in the chart, its
- * group is one of that type's, and its amount is a whole number of cents
- * above zero; parts never take more than the account's balance on its
- * normal side, and what they leave stays on the account's own line.
+ * group is an asset or liability group, and its amount is a whole number of
+ * cents above zero; parts never take more than the account's balance on its
+ * normal side, and what they leave stays on the account's own line. A part
+ * in a group of the other type, such as a deferred tax asset offset against
+ * a deferred tax liability, reduces that side: it is taken off the asset's
+ * side and off the liability's side alike, so the sheet still balances.
  */
 function placedLines(book: Book, at: At, net: ReadonlyMap<string, number>): Placed[] {
   const groupOf = groupsOf(book.chart);
@@ -324,26 +329,23 @@ function placedLines(book: Book, at: At, net: ReadonlyMap<string, number>): Plac
     const left = new Map<string, number>();
     for (const part of packs.flatMap((p) => p.balanceSheetParts!(book, where))) {
       const account = byId.get(part.account);
-      if (!account || (account.type !== "asset" && account.type !== "liability") || !isGroupFor(account.type, part.group)) continue;
-      if (!Number.isInteger(part.amount) || part.amount <= 0) continue;
+      if (!account || (account.type !== "asset" && account.type !== "liability")) continue;
+      const side: AccountType | undefined = isGroupFor("asset", part.group) ? "asset" : isGroupFor("liability", part.group) ? "liability" : undefined;
+      if (!side || !Number.isInteger(part.amount) || part.amount <= 0) continue;
       const room = left.get(account.id) ?? Math.max(0, balance(account.id));
       const amount = Math.min(part.amount, room);
       if (amount <= 0) continue;
       left.set(account.id, room - amount);
       const slug = part.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      const line: StatementLine = {
-        account,
-        amount: sheetSign(account.type) * (account.normal === "debit" ? amount : -amount),
-        label: part.label,
-        key: `${account.id}#${part.group}#${slug}`,
-      };
-      parts.set(account.id, [...(parts.get(account.id) ?? []), { line, group: part.group }]);
+      const debit = account.normal === "debit" ? amount : -amount;
+      const line: StatementLine = { account, amount: sheetSign(side) * debit, label: part.label, key: `${account.id}#${part.group}#${slug}` };
+      parts.set(account.id, [...(parts.get(account.id) ?? []), { line, group: part.group, own: sheetSign(account.type) * debit }]);
     }
   }
   const out: Placed[] = [];
   for (const account of book.chart) {
     const own = parts.get(account.id) ?? [];
-    const amount = sheetSign(account.type) * (net.get(account.id) ?? 0) - own.reduce((sum, p) => sum + p.line.amount, 0);
+    const amount = sheetSign(account.type) * (net.get(account.id) ?? 0) - own.reduce((sum, p) => sum + (p.own ?? p.line.amount), 0);
     if (amount !== 0) out.push({ line: { account, amount }, group: groupOf.get(account.id)! });
     out.push(...own);
   }

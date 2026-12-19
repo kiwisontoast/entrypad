@@ -1,5 +1,6 @@
 import { taxAccounts } from "../accounts.js";
 import type { PackPart } from "../part.js";
+import { deferredTaxBalanceSheetParts } from "./balanceSheet.js";
 import { taxRules } from "./check.js";
 import { deferredTaxReader } from "./read.js";
 import { taxChecks, taxSettingSpecs } from "./settings.js";
@@ -14,6 +15,8 @@ export const taxPart: PackPart = {
   modelRules: taxRules,
   // The part of income tax expense that is deferred is noncash; statements show it as one line.
   cashFlowAdjustments: [{ label: "Deferred income taxes", accounts: () => DEFERRED_TAX_ACCOUNTS }],
+  // Deferred tax assets and liabilities as one net noncurrent figure.
+  balanceSheetParts: deferredTaxBalanceSheetParts,
 };
 
 /** The accounts deferred tax moves, by default: its balances, and the expense the deferred part is recorded in. */

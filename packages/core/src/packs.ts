@@ -135,7 +135,13 @@ export interface BalanceSheetPart {
    * the account are shown smaller or not at all.
    */
   amount: number;
-  /** The statement group the line goes in: an asset or liability group of the account's own type, such as `long-term-liabilities`. */
+  /**
+   * The statement group the line goes in: an asset or liability group of the
+   * account's own type, such as `long-term-liabilities`, or of the other
+   * type, where the part offsets that side's accounts: a deferred tax asset
+   * shown with a deferred tax liability as one net figure, say. A part in a
+   * group of the other type reduces that side's total.
+   */
   group: AccountGroup;
   /** The line's name, e.g. "Current portion of long-term debt". Parts with the same name in the same group are shown as one line. */
   label: string;
