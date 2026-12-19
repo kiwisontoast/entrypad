@@ -166,10 +166,12 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRenderState: () => void,
 ): Draggable<CState> {
   const cardW = layout.cardW;
   const { drRight: DR_RIGHT, crRight: CR_RIGHT, split: SPLIT } = columns(cardW);
   return ({ state, d, draggedId }) => {
+    onRenderState();
     const names = new Map(state.book.chart.map((a) => [a.id, a.name]));
     const z = (id: string) => (draggedId === id ? "/1" : false);
 
@@ -447,8 +449,10 @@ export function EntryCards(props: EntryCardsProps) {
   const rowH = touchRow(ROW_H, props.targetSize);
   const layout = useMemo(() => place(shown, maxWidth, rowH), [shown, maxWidth, rowH]);
   const editable = onBookChange !== undefined && !props.staticRender;
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(layout, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(layout, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
     [layout, findings, theme, staticPartsAsComponents, editable],
   );
   // The renderer draws the view, though only the month's cards are placed;

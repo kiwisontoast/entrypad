@@ -250,8 +250,10 @@ function makeDraggable(
   theme: Theme,
   frames: boolean,
   editable: boolean,
+  onRenderState: () => void,
 ): Draggable<SState> {
   return ({ state, d, draggedId }) => {
+    onRenderState();
     const book = state.book;
     const asset = book.assets?.find((a) => a.id === state.assetId);
     if (!asset) return <g />;
@@ -638,8 +640,10 @@ export function Schedule(props: ScheduleProps) {
     }),
   };
 
+  const onRender = useRef(props.onRenderState);
+  onRender.current = props.onRenderState;
   const draggable = useMemo(
-    () => makeDraggable(maxWidth, at, settings, findings, theme, staticPartsAsComponents, editable),
+    () => makeDraggable(maxWidth, at, settings, findings, theme, staticPartsAsComponents, editable, () => onRender.current?.()),
     [maxWidth, at, settings, findings, theme, staticPartsAsComponents, editable],
   );
   const state = useMemo<SState | undefined>(() => (asset ? { book, assetId: asset.id, grain, axis } : undefined), [book, asset, grain, axis]);
