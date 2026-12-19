@@ -79,6 +79,8 @@ hydrateEntrypad();
 
 Each figure becomes the same visuals, now draggable, with the highlight linked across a figure's visuals. A drag changes only what that reader sees. Load the fonts your site uses for body text; the visuals use Source Sans 3 when the page has it and the system sans-serif otherwise.
 
+`hydrateEntrypad` takes over only the figures the plugins drew, which carry an `entrypad-figure` attribute. HTML sanitisers drop attributes they don't know, so a figure a visitor writes into a comment on the same page stays as written. That is one more reason to sanitise a document before the plugins draw its figures, as above: a sanitiser run afterwards strips the attribute from the real figures too.
+
 ## Visuals from packs
 
 Blocks can show a pack's visuals too, such as the finance pack's `show dcf`, `show npv` and `show loan`. Register the pack with core and its visuals here:

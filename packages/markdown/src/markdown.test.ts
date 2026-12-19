@@ -72,6 +72,10 @@ describe("renderBlock", () => {
     expect(html).not.toMatch(/id="dx-/);
   });
 
+  it("marks its figure with an attribute HTML sanitisers drop, so the client script knows it", () => {
+    expect(html).toMatch(/^<figure class="entrypad" entrypad-figure data-entrypad-source="/);
+  });
+
   it("carries the block's text, escaped, for the client script", () => {
     const attr = /data-entrypad-source="([^"]*)"/.exec(html)![1]!;
     const text = attr.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");

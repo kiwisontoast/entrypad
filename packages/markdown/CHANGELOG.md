@@ -5,6 +5,14 @@
 ### Fixed
 
 - `renderBlock` shows "This visual couldn't be drawn." in place of a visual that throws, and draws the block's other visuals, so one bad block can't stop a page from building.
+### Breaking changes
+
+- `hydrateEntrypad` takes over only figures carrying the `entrypad-figure` attribute, which `renderBlock`, and so every plugin, now writes. Figures drawn by an earlier version stay static until the page is drawn again with this one.
+
+### Security
+
+- A figure a page's visitors could write, such as one in a comment that a sanitiser let through with its `data-` attributes, no longer comes alive: sanitisers drop the `entrypad-figure` attribute, which has no `data-` prefix for that reason.
+- A visual that fails to come alive gets back the very nodes of its plain SVG, rather than markup read out of the page and parsed again.
 
 ## 0.2.0
 

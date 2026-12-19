@@ -130,6 +130,14 @@ function visualMarkup(v: string, parsed: ParseResult, width: number): string {
   }
 }
 
+/**
+ * The attribute `renderBlock` writes on every figure it draws, and the only
+ * figures `hydrateEntrypad` takes over. It has no `data-` prefix on purpose:
+ * HTML sanitisers keep `data-` attributes by default but drop names they
+ * don't know, so HTML a page lets its visitors write can't pass for a figure.
+ */
+export const FIGURE_MARKER = "entrypad-figure";
+
 /** Text made safe to put in HTML, between tags or in a quoted attribute. */
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -151,5 +159,6 @@ export function renderBlock(source: string, options: BlockOptions = {}): string 
   const width = widthOf(options.width);
   const parsed = parse(source, options.settings);
   const parts = visualsFor(parsed).map((v) => `<div class="entrypad-visual" data-visual="${escapeHtml(v)}">${visualMarkup(v, parsed, width)}</div>`);
-  return `<figure class="entrypad" data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>\n`;
+  return `<figure class="entrypad" ${FIGURE_MARKER} data-entrypad-source="${escapeHtml(source)}" data-entrypad-width="${width}">${parts.join("")}</figure>
+`;
 }

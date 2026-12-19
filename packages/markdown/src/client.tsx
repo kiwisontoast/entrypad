@@ -4,7 +4,7 @@ import { HighlightProvider } from "@entrypad/react";
 import { Component, StrictMode, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { blockVisual, isBlockVisual } from "./render.js";
+import { blockVisual, FIGURE_MARKER, isBlockVisual } from "./render.js";
 
 /**
  * Makes the Entrypad figures on a page live: each `<figure class="entrypad">`
@@ -14,21 +14,27 @@ import { blockVisual, isBlockVisual } from "./render.js";
  * For a pack's visuals, register the pack and its visuals in this bundle
  * too (see `registerBlockVisuals`).
  *
- * A visual that fails to come alive keeps its plain SVG, so the page reads
- * as it would with no script; the error goes to the console.
+ * Only figures carrying the attribute `renderBlock` writes are taken over
+ * (`entrypad-figure`), so a figure written by hand, or
+ * by a visitor in a page's comments, stays as it is.
+ *
+ * A visual that fails to come alive keeps its plain SVG, the very nodes the
+ * page had, so the page reads as it would with no script; the error goes to
+ * the console.
  *
  *     import { hydrateEntrypad } from "@entrypad/markdown/client";
  *     hydrateEntrypad();
  */
 export function hydrateEntrypad(root: ParentNode = document): number {
   let count = 0;
-  for (const figure of Array.from(root.querySelectorAll<HTMLElement>("figure.entrypad[data-entrypad-source]"))) {
+  for (const figure of Array.from(root.querySelectorAll<HTMLElement>(`figure.entrypad[${FIGURE_MARKER}][data-entrypad-source]`))) {
     if (figure.dataset.entrypadLive) continue;
     const source = figure.dataset.entrypadSource ?? "";
     const width = Number(figure.dataset.entrypadWidth) || 720;
+    // The static SVG's own nodes, kept aside when React clears the figure, to put back if a visual fails.
     const visuals = Array.from(figure.querySelectorAll<HTMLElement>(".entrypad-visual"))
       .filter((el) => isBlockVisual(el.dataset.visual))
-      .map((el) => ({ visual: el.dataset.visual!, html: el.innerHTML }));
+      .map((el) => ({ visual: el.dataset.visual!, nodes: Array.from(el.childNodes) }));
     figure.dataset.entrypadLive = "true";
     createRoot(figure).render(
       <StrictMode>
@@ -44,8 +50,8 @@ export function hydrateEntrypad(root: ParentNode = document): number {
 
 interface FigureVisual {
   visual: string;
-  /** The plain SVG `renderBlock` drew, kept in case the live visual fails. */
-  html: string;
+  /** The nodes of the plain SVG `renderBlock` drew, kept in case the live visual fails. */
+  nodes: Node[];
 }
 
 function LiveFigure({ source, visuals, width }: { source: string; visuals: FigureVisual[]; width: number }) {
@@ -81,9 +87,16 @@ function LiveVisual(props: { visual: string; parsed: ParseResult; book: Book; wi
   );
 }
 
-/** The markup `renderBlock` wrote for one visual, put back as it was. */
-function StaticVisual({ visual, html }: FigureVisual) {
-  return <div className="entrypad-visual" data-visual={visual} dangerouslySetInnerHTML={{ __html: html }} />;
+/**
+ * What `renderBlock` drew for one visual, put back as it was: the same
+ * nodes, moved back in, never markup read out and parsed again. React draws
+ * no children here, so it leaves them alone.
+ */
+function StaticVisual({ visual, nodes }: FigureVisual) {
+  const restore = (el: HTMLDivElement | null) => {
+    if (el && !el.firstChild) el.append(...nodes);
+  };
+  return <div className="entrypad-visual" data-visual={visual} ref={restore} />;
 }
 
 function StaticFigure({ visuals }: { visuals: FigureVisual[] }) {
