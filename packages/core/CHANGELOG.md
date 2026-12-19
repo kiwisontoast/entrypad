@@ -24,7 +24,7 @@
 - A slash date's two-digit year is this century's: `1/3/26` is January 3, 2026, in entries, the `book` line's period, spreadsheet rows and job lines. Before, a two-digit year wasn't read as a year.
 - A rate can be written to four decimal places of a percent, so a `6.875%` mortgage or a `4.875%` coupon is read as written. Before, anything past a hundredth of a percent was refused.
 - `IndirectCashFlow.supplemental` (`SupplementalCashFlow`): the interest paid and the income taxes paid in the period, which US GAAP asks a statement by the indirect method to disclose (ASC 230-10-50-2), and the setting `cashFlow.supplemental` that shows or hides them beneath the statement.
-- `IndirectOperating.depreciationAndAmortization`: the depreciation and amortisation among the indirect method's adjustments.
+- `IndirectOperating.depreciationAndAmortization`: the depreciation and amortisation among the indirect method's adjustments, each line of it marked with `StatementLine.depreciation`.
 - `Pack.cashFlowAccretingDebt` (with `AccretingDebt`): debt whose interest accretes in its discount until it is settled, such as a zero-coupon bond, so that the part of its repayment that settles the accreted interest is interest paid (ASC 230-10-45-17(d)).
 - `Pack.cashFlowInvesting` (with `InvestingCash`): cash in an untagged entry that a pack knows is an investing activity, such as a lease's initial direct costs, set apart before the entry's other lines are matched.
 - `CashFlowAdjustmentGroup.kind` (with `CashFlowAdjustmentKind`): a pack can name the interest added to a debt and the interest paid out of it apart from the debt's other adjustments.

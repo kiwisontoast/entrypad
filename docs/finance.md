@@ -103,7 +103,7 @@ terminal growth 3%
 net-debt -71,157.17
 ```
 
-The revenue line then gives only growth. The base year's revenue comes from the book's income statement, and its working capital from the balance sheet: current assets other than cash, less current liabilities other than debt. The first projected year's increase in working capital is measured from that. The book's depreciation (from the indirect cash flow statement) and capital spending (from investing activities) are shown beside the model's own rates for comparison. The book's name can be left out, since a model links only to the book in its own file.
+The revenue line then gives only growth. The base year's revenue comes from the book's income statement, and its working capital from the balance sheet: current assets other than cash, less current liabilities other than debt. The first projected year's increase in working capital is measured from that. The book's depreciation and amortisation (the depreciation and amortisation the indirect cash flow statement adds back, without its other adjustments, such as deferred taxes or a gain on a sale) and capital spending (from investing activities) are shown beside the model's own rates for comparison. The book's name can be left out, since a model links only to the book in its own file.
 
 A book shorter than a year still links. Its figures are used as they stand, never scaled up to a year, and a `short-base-year` hint says so. If the first projected year isn't the year after the book's period ends, `base-year-gap` warns.
 

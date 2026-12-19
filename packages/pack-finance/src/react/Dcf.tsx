@@ -495,7 +495,8 @@ function linkRows(book: Book, settings: EntrypadSettings): Record<LinkKey, strin
   const cf = cashFlow(book, "indirect", undefined, settings);
   const op = cf.operating;
   return {
-    da: op.adjustments.map((l) => `cf-adj-${l.account.id}`),
+    // A row's id is made from the line's key, its colon as two hyphens, or its account's id (see CashFlow).
+    da: op.adjustments.filter((l) => l.depreciation).map((l) => `cf-adj-${(l.key ?? l.account.id).replace(/:/g, "--")}`),
     capex: [...cf.investing.items.map((i) => `cf-item-${i.entryId}`), "cf-total-investing"],
     nwc: [...op.currentAssets.map((l) => `cf-ca-${l.account.id}`), ...op.currentLiabilities.map((l) => `cf-cl-${l.account.id}`)],
   };

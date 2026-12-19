@@ -287,7 +287,8 @@ export function bookBase(book: Book, year: number, settings: EntrypadSettings = 
       ...(book.period && { period: book.period }),
       revenue: is.revenue.total,
       operatingIncome: is.operatingIncome,
-      da: total(op.adjustments),
+      // Depreciation and amortisation alone, not every noncash adjustment.
+      da: op.depreciationAndAmortization,
       capex: -cf.investing.total,
       nwc,
       deltaNwc: -(total(op.currentAssets) + total(op.currentLiabilities)),

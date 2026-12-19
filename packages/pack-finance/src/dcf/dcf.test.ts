@@ -238,6 +238,15 @@ terminal growth 2%
     });
   });
 
+  it("takes depreciation and amortisation alone from the book, not every noncash adjustment", () => {
+    // A gain of 200 on the mixer is an adjustment too (taken off net income), but not depreciation.
+    const gain = `account "Gain on Sale of Equipment" revenue group other-revenue
+${shop.replace("Mar 1 Sell the old mixer: Cash 500 / Equipment 500", "Mar 1 Sell the old mixer: Cash 700 / Equipment 500, Gain on Sale of Equipment 200")}`;
+    const r = parse(gain);
+    expect(r.diagnostics).toEqual([]);
+    expect(bookBase(r.book, 2026).book).toMatchObject({ da: 1_200_00, capex: 11_300_00 });
+  });
+
   it("shows a fall in working capital as a negative change", () => {
     const r = parse(shop.replace("Jun 1 Pay the supplier: Accounts Payable 2,500 / Cash 2,500", "Jun 1 Wages owed: Wages Expense 2,500 / Wages Payable 2,500"));
     expect(r.diagnostics).toEqual([]);

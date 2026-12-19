@@ -1442,6 +1442,12 @@ Feb 1 Sell a mixer, less the dealer's fee: Cash 2,900, Commission Expense 100 / 
 `);
     const op = cashFlow(book, "indirect").operating;
     expect(op.depreciationAndAmortization).toBe(600_00);
+    // The lines it is on are marked, as the DCF's base year lights them.
+    expect(op.adjustments.filter((l) => l.depreciation).map((l) => [l.label ?? l.account.name, l.amount])).toEqual([
+      ["Depreciation, Equipment", 200_00],
+      ["Depreciation Expense", 300_00],
+      ["Amortization Expense", 100_00],
+    ]);
     expect(op.adjustments.reduce((s, l) => s + l.amount, 0)).toBe(600_00 + 100_00 - 500_00);
   });
 });

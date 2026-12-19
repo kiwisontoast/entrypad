@@ -547,16 +547,28 @@ function named(book: Book, lines: Adjustment[]): StatementLine[] {
     if (at) {
       at.amount += line.amount;
       if (!at.accounts.includes(line.account)) at.accounts.push(line.account);
+      if (line.depreciation) at.depreciation = true;
     } else {
       // A kind's line keeps its key, so it stays apart from another line under the same account.
-      const first = { account: line.account, amount: line.amount, label: groups[g]!.label, ...(line.key && { key: line.key }), accounts: [line.account] };
+      const first: StatementLine & { accounts: Account[] } = {
+        account: line.account,
+        amount: line.amount,
+        label: groups[g]!.label,
+        ...(line.key && { key: line.key }),
+        ...(line.depreciation && { depreciation: true }),
+        accounts: [line.account],
+      };
       placed.set(g, first);
       out.push(first);
     }
   }
   return out
     .filter((l) => l.amount !== 0)
-    .map((l) => (l.accounts && l.accounts.length < 2 ? { account: l.account, amount: l.amount, ...(l.label && { label: l.label }), ...(l.key && { key: l.key }) } : l));
+    .map((l) => {
+      if (!l.accounts || l.accounts.length > 1) return l;
+      const { accounts: _accounts, ...one } = l;
+      return one;
+    });
 }
 
 /**
@@ -624,8 +636,9 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const noncash = new Map<string, number>();
   const refs = new Map<string, NonCashActivity>();
   let beginningCash = 0;
-  /** Of the adjustments, depreciation and amortisation. */
+  /** Of the adjustments, depreciation and amortisation, and the accounts it is listed under. */
   let depreciation = 0;
+  const depreciated = new Set<string>();
   /** Operating cash that no line accounts for, which the indirect method lists as an adjustment of its own. */
   let unexplainedOperating = 0;
 
@@ -994,14 +1007,20 @@ function compute(book: Book, at: At, o: Options): Analysis {
           // Income that belongs to investing or financing, such as a gain on a sale, comes off net income. Interest
           // added to a debt is listed under the debt, so the payment that settles it can be listed beside it.
           if (c.section !== "operating") adjustments.add(c.interest?.id ?? id, -c.amount, c.interest && "interest-added");
-          if (c.section !== "operating" && c.depreciation) depreciation -= c.amount;
+          if (c.section !== "operating" && c.depreciation) {
+            depreciation -= c.amount;
+            depreciated.add(id);
+          }
         } else if (c.section === "operating") {
           if (debt && p.n < 0 && (p.interest || natureIn(p.info) === "interest-and-dividends")) adjustments.add(id, c.amount, "interest-paid");
           else if (debt && (c.working || p.working)) currentLiabilities.add(id, c.amount);
           else if (p.info.role !== "current") adjustments.add(id, c.amount);
           else (p.info.account.type === "asset" ? currentAssets : currentLiabilities).add(id, c.amount);
           // Depreciation charged to a current balance, added back under its accumulated depreciation.
-          if (p.info.accumulated && p.n > 0) depreciation += c.amount;
+          if (p.info.accumulated && p.n > 0) {
+            depreciation += c.amount;
+            depreciated.add(id);
+          }
         }
       }
       // A debt's balance remembers what it was borrowed for, so a repayment can settle the interest added to it, or a note given to a supplier, apart.
@@ -1077,9 +1096,10 @@ function compute(book: Book, at: At, o: Options): Analysis {
   const describe = (l: Adjustment): Adjustment => {
     if (l.kind) return l;
     const i = info.get(l.account.id);
-    if (i?.accumulated) return { ...l, label: chargedLabel(l.account) };
-    if (i?.discountOrPremium) return { ...l, label: `Amortization of ${l.account.name}` };
-    return l;
+    const marked: Adjustment = depreciated.has(l.account.id) ? { ...l, depreciation: true } : l;
+    if (i?.accumulated) return { ...marked, label: chargedLabel(l.account) };
+    if (i?.discountOrPremium) return { ...marked, label: `Amortization of ${l.account.name}` };
+    return marked;
   };
   const listed: Adjustment[] = adjustments.lines().map(describe);
   // Cash in an entry that doesn't balance, or on an account outside the chart, so the indirect method reaches the direct method's total.

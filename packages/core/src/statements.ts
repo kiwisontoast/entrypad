@@ -46,6 +46,8 @@ export interface StatementLine {
    * `account.id`.
    */
   key?: string;
+  /** Among the indirect method's adjustments, set on a line of depreciation or amortisation (see `IndirectOperating.depreciationAndAmortization`). */
+  depreciation?: true;
 }
 
 export interface StatementSection {
