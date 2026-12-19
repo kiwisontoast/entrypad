@@ -5,6 +5,9 @@
 - `CashFlow` by the direct method shows operating cash by class, each class opening to its entries, with the reconciliation of net income beneath (`cashFlow.reconciliation`).
 - `cashItemId` takes a class as its third argument, for an entry whose operating cash is in more than one class.
 - The `Schedule` life handle and `nudgeAsset` stop at 100 years, the longest life an asset line can have.
+- `CashFlow` by the indirect method shows the supplemental cash flow information beneath the statement: the interest paid and the income taxes paid, net of refunds, when either isn't zero (`cashFlow.supplemental`). Static renders and exports include it.
+- `CashFlow` has a table of the statement for screen readers, as the other statements do: every section, line and total, the direct method's classes, the reconciliation and the supplemental information, with negative amounts read as "negative".
+- An indirect adjustment's row id is made from the line's `key` when core gives one, its colon written as two hyphens (`cf-adj-finance-lease-liability--interest-paid`), so two lines under one account keep their own rows.
 
 ## 0.2.1
 

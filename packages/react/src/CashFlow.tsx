@@ -10,6 +10,7 @@ import type {
   EntrypadSettings,
   EntryTag,
   FootNode,
+  IndirectCashFlow,
   IndirectOperating,
 } from "@entrypad/core";
 import { DraggableRenderer, translate } from "dragology";
@@ -52,8 +53,9 @@ export interface CashFlowProps extends Omit<VisualProps, "accounts">, Interactio
   /**
    * Settings the statement follows (the `cashFlow` settings, such as
    * `cashFlow.inferSections` and, by the direct method,
-   * `cashFlow.suppliersAndEmployees` and `cashFlow.reconciliation`; and
-   * `display.footColumns` for rounding). Defaults to the default settings.
+   * `cashFlow.suppliersAndEmployees` and `cashFlow.reconciliation`; by the
+   * indirect method, `cashFlow.supplemental`; and `display.footColumns` for
+   * rounding). Defaults to the default settings.
    */
   settings?: EntrypadSettings;
   /** Show the method switch and the step-through buttons above the statement. On by default; exports leave them out. */
@@ -162,6 +164,8 @@ interface Row {
   doubleBelow?: boolean;
   /** For screen readers. */
   title: string;
+  /** The label in full, before it is wrapped. */
+  text: string;
 }
 
 interface Geometry {
@@ -210,10 +214,17 @@ interface Options {
 
 const netLabel = (section: CashFlowSection, total: number) => `Net cash ${total < 0 ? "used in" : "provided by"} ${section} activities`;
 
+/**
+ * An adjustment's part of its row id: its account's id, or the key core
+ * gives a line kept apart from another under the same account, with its
+ * colon made a double hyphen, which no account id holds.
+ */
+const adjustmentId = (l: { account: { id: string }; key?: string }) => (l.key ?? l.account.id).replace(/:/g, "--");
+
 /** The indirect method's adjustments, in the order they are drawn. */
 function indirectAdjustments(op: IndirectOperating) {
   return [
-    ...op.adjustments.map((l) => ({ id: `cf-adj-${l.account.id}`, text: l.label ?? l.account.name, amount: l.amount })),
+    ...op.adjustments.map((l) => ({ id: `cf-adj-${adjustmentId(l)}`, text: l.label ?? l.account.name, amount: l.amount })),
     ...op.currentAssets.map((l) => ({ id: `cf-ca-${l.account.id}`, text: `${l.amount < 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
     ...op.currentLiabilities.map((l) => ({ id: `cf-cl-${l.account.id}`, text: `${l.amount > 0 ? "Increase" : "Decrease"} in ${l.account.name}`, amount: l.amount })),
   ];
@@ -299,7 +310,7 @@ function layout(book: Book, o: Options): CashFlowLayout {
     const pressable = row.entryId !== undefined || row.style === "class";
     const h = Math.max(Math.max(1, label.length) * ROW_H, pressable && o.targetSize ? Math.max(MIN_TARGET, o.targetSize) : 0);
     const { text, title, lines: _lines, ...rest } = row;
-    const r: Row = { ...rest, y, h, label, title: title ?? (row.amount === undefined ? text : `${text}, ${spokenMoney(row.amount, book)}`) };
+    const r: Row = { ...rest, y, h, label, text, title: title ?? (row.amount === undefined ? text : `${text}, ${spokenMoney(row.amount, book)}`) };
     rows.push(r);
     y += h;
     return r;
@@ -435,6 +446,16 @@ function layout(book: Book, o: Options): CashFlowLayout {
     add({ id: "cf-rec-total", style: "total", text: netLabel("operating", total), labelX: PAD, amount: total, column: "outer", ruleAbove: "outer", doubleBelow: true });
   }
 
+  // By the indirect method, the interest and income taxes paid, which US GAAP asks to be disclosed (ASC 230-10-50-2).
+  const supplemental = flow.method === "indirect" && o.settings.cashFlow?.supplemental !== false ? (flow as IndirectCashFlow).supplemental : undefined;
+  if (supplemental && (supplemental.interestPaid !== 0 || supplemental.incomeTaxesPaid !== 0)) {
+    y += GAP + 4;
+    add({ id: "cf-head-supplemental", style: "heading", text: "Supplemental cash flow information", labelX: PAD, ...dim });
+    y += HEAD_H - ROW_H;
+    add({ id: "cf-interest-paid", style: "line", text: "Interest paid", labelX: PAD + INDENT, amount: supplemental.interestPaid, column: "inner", ...dim });
+    add({ id: "cf-income-taxes-paid", style: "line", text: "Income taxes paid, net of refunds", labelX: PAD + INDENT, amount: supplemental.incomeTaxesPaid, column: "inner", ...dim });
+  }
+
   if (flow.nonCashActivities.length) {
     y += GAP + 4;
     add({ id: "cf-head-noncash", style: "heading", text: "Noncash investing and financing activities", labelX: PAD, ...dim });
@@ -453,6 +474,35 @@ function layout(book: Book, o: Options): CashFlowLayout {
     }
   }
   return { rows, sections, steps, height: y + PAD, geometry: g };
+}
+
+/**
+ * The statement as a table, for screen readers: every row as drawn with all
+ * of its adjustments shown, each with its amount, negatives read as
+ * "negative". By the direct method the classes of operating cash are rows,
+ * with their entries listed when a class is open.
+ */
+function CashFlowTable({ rows, book, method }: { rows: readonly Row[]; book: Book; method: CashFlowMethod }) {
+  const caption = [book.name, `Statement of cash flows, ${method} method`, periodCaption(book.period)].filter((x) => x).join(", ");
+  return (
+    <table>
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Line</th>
+          <th scope="col">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <th scope="row">{r.date ? `${r.date}, ${r.text}` : r.text}</th>
+            <td>{r.amount === undefined ? "" : spokenMoney(r.amount, book)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 /**
@@ -790,6 +840,11 @@ export function CashFlow(props: CashFlowProps) {
   const options = { method, at, settings, step: shownStep, targetSize: props.targetSize };
   const built = useMemo(() => layout(book, { ...options, open: opened, reveal, geometry: g }), [book, method, at, settings, shownStep, g.width, props.targetSize, opened, reveal]); // eslint-disable-line react-hooks/exhaustive-deps
   const steps = built.steps;
+  // For screen readers, the whole statement, whatever step the drawing is at.
+  const readRows = useMemo(
+    () => (shownStep === null ? built.rows : layout(book, { ...options, step: null, open: opened, reveal, geometry: g }).rows),
+    [built, shownStep], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const placedSection = (entryId: string) => built.rows.find((r) => r.entryId === entryId);
   const itemSelector = (entryId: string) => `[data-entrypad-cash-item="${entryId}"]`;
@@ -925,6 +980,7 @@ export function CashFlow(props: CashFlowProps) {
       fingerDrags={props.fingerDrags}
       onAbort={() => report("idle")}
       handlers={handlers}
+      screenReader={<CashFlowTable rows={readRows} book={book} method={method} />}
       {...(editable && { announce: announcement })}
     >
       {(epoch) => (
