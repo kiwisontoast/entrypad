@@ -86,16 +86,25 @@ pnpm examples    # regenerate the sample books in examples/
 
 Before the first `pnpm e2e`, install the test browser once with `pnpm --filter @entrypad/site exec playwright install chromium`.
 
-`pnpm dev` serves the public site (the landing page at `/`, the editor at `/editor/`, the embed player at `/embed/` and the references at `/docs/`) and four development pages that aren't published:
+`pnpm dev` serves the public site (the landing page at `/`, the editor at `/editor/`, the embed player at `/embed/` and the references at `/docs/`) and six development pages that aren't published:
 
+- `/dev/`, an index of every page, public and development.
 - `/markdown/`, a docs page written in Markdown. Its `entrypad` code block is drawn as plain SVG on the page, then becomes draggable once the client script runs.
-- `/visuals/`, every visual on a sample book, with step-through.
+- `/visuals/`, every visual on a sample book, with step-through, and each pack's visuals on its own examples.
+- `/touch-probe/`, to open on a phone or tablet: the viewport and keyboard figures, the form inputs and a T-account drag.
 - `/spike/`, the original prototype of dragging entries onto T-accounts.
 - `/fonts/`, a typeface comparison.
 
 To try them on a phone, run `pnpm --filter @entrypad/site dev:phone` and open the network address it prints on a phone on the same Wi-Fi.
 
-`examples/` holds sample books for invented businesses: a month each of a bakery, a bike shop and a consulting firm, and the bakery's full year (`sunrise-bakery-2026.entrypad`). Each has an `.expected.json` with its balances, trial balance, accounting equation, financial statements, cash flow statement and depreciation schedules. `projects.entrypad` holds single projects for the finance pack, with their NPV, IRR and payback in `projects.expected.json`, and `dcf.ts` works out the figures for the pack's DCF models. `examples/generate.ts`, `projects.ts` and `dcf.ts` work everything out with plain arithmetic and none of Entrypad's code, and the tests check Entrypad against them. Run `pnpm examples` to regenerate the books and projects.
+`examples/` holds sample books for invented businesses, and samples for each pack:
+
+- a month each of a bakery (`sunrise-bakery.entrypad`), a bike shop (`spoke-and-chain-bikes.entrypad`) and a consulting firm (`northfield-advisory.entrypad`), and the bakery's full year (`sunrise-bakery-2026.entrypad`). Each has an `.expected.json` with its balances, trial balance, accounting equation, financial statements, cash flow statement and depreciation schedules.
+- For the finance pack, single projects (`projects.entrypad`) with their NPV, IRR and payback, and `dcf.ts`, which works out the figures for the pack's DCF models.
+- For the intermediate pack, leases, bonds, deferred tax and customer contracts (`leases`, `bonds`, `deferred-tax` and `contracts`), and Copperline Fabrication's year (`copperline-fabrication-2027.entrypad`), which has all four in one book.
+- For the managerial pack, cost-volume-profit (`cvp` and `cvp-sales-mix`), master and flexible budgets (`budgets`), standard costs and variances (`variances` and `variances-signed`), and a month each of three job shops (`cedar-and-pine-cabinetry`, `brightwater-signs` and `millrace-machine-works`; `cedar-and-pine-month-end` posts the Cedar & Pine jobs as month-end summaries).
+
+The `.ts` file behind each sample works its figures out with plain arithmetic and none of Entrypad's code, and the tests check Entrypad against the `.expected.json` files they write. Run `pnpm examples` to regenerate the books, projects, budgets, cost-volume-profit, jobs, leases, variances and Copperline Fabrication; `bonds.ts`, `contracts.ts` and `deferred-tax.ts` run on their own, as in `node examples/bonds.ts`.
 
 The repo is a pnpm workspace. `packages/core` has no React dependency. It holds the book model, the shorthand parser, the checks behind the underlines, hledger and spreadsheet import, hledger export, and the views: ledger, accounting equation, trial balance, financial statements, cash flow statement and depreciation schedules. `packages/react` holds the visuals, `packages/export` exports them as SVG, PNG and GIF, `packages/markdown` draws `entrypad` code blocks in Markdown through remark, rehype or markdown-it plugins, and `packages/pack-finance`, `packages/pack-intermediate` and `packages/pack-managerial` hold the three packs. `apps/site` is the website and `apps/obsidian` the Obsidian plugin.
 
