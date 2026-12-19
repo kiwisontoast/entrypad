@@ -269,18 +269,13 @@ describe("pack keywords that need a quoted name", () => {
     expect(result.diagnostics.map((d) => d.message)).toEqual(['Write it as: lease "Name" payment 500']);
   });
 
-  it("says why such a line inside an entry ends it, as a finding of its own", () => {
+  it("leaves a directive's line inside an entry to its reader, since the postings below it are flagged anyway", () => {
     const text = `${chart}\nJan 5 x\n  Cash 100\nlease payment\n    Lease Liability 100\n`;
     const result = read(text);
     expect(result.diagnostics.map((d) => [d.code, text.slice(d.target.source!.from, d.target.source!.to)])).toEqual([
       ["unreadable-line", "lease payment"],
-      ["keyword-in-entry", "lease payment"],
       ["unreadable-line", "Lease Liability 100"],
     ]);
-    expect(result.diagnostics[1]!.message).toBe(
-      'This line starts with "lease" at the first column, so it\'s read as a lease line instead of a posting, and the entry above ends here. Indent a posting, or put its account name in double quotes.',
-    );
-    expect(result.diagnostics[1]!.target.entry).toBe("e1");
   });
 
   it("flags a block's line inside an entry, which takes the postings below it, rather than losing them without a word", () => {
@@ -293,6 +288,7 @@ describe("pack keywords that need a quoted name", () => {
       'This line starts with "Contract" at the first column, so it and the lines below it, up to a blank line, are read as a contract block instead of postings in the entry above. Indent a posting, or put its account name in double quotes.',
     );
     expect(found.severity).toBe("error");
+    expect(found.target.entry).toBe("e1");
     // Outside an entry, or with its quoted name, it's no finding of this kind.
     expect(read(`${chart}\nContract price\n  x\n`).diagnostics.map((d) => d.code)).not.toContain("keyword-in-entry");
     expect(read(`${chart}\nJan 5 x\n  Cash 100\ncontract "Boat" price 3\n`).diagnostics.map((d) => d.code)).not.toContain("keyword-in-entry");

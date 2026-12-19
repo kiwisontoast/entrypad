@@ -657,20 +657,18 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
   };
 
   /**
-   * A keyword line without its quoted name, such as `lease expense`, right
-   * below an entry's lines: probably a posting at the first column, which
-   * the keyword line takes instead, ending the entry (and, for a block,
-   * taking the lines below it too).
+   * A block's keyword line without its quoted name, such as `model years
+   * ago`, right below an entry's lines: probably a posting at the first
+   * column, which the block takes instead, ending the entry and taking the
+   * postings below it, which would otherwise vanish without a word. (A
+   * directive's line, such as `lease expense`, takes only itself, and the
+   * postings below it are flagged as outside any entry.)
    */
   const keywordInEntry = (line: ClassifiedLine) => {
     const keyword = line.unquoted!;
-    const block = blockKeywords.has(keyword);
-    const taken = block
-      ? `so it and the lines below it, up to a blank line, are read as a ${keyword} block instead of postings in the entry above`
-      : `so it's read as a ${keyword} line instead of a posting, and the entry above ends here`;
     report({
       code: "keyword-in-entry",
-      message: `This line starts with "${line.text.slice(line.start, line.start + keyword.length)}" at the first column, ${taken}. Indent a posting, or put its account name in double quotes.`,
+      message: `This line starts with "${line.text.slice(line.start, line.start + keyword.length)}" at the first column, so it and the lines below it, up to a blank line, are read as a ${keyword} block instead of postings in the entry above. Indent a posting, or put its account name in double quotes.`,
       target: { entry: current!.entry.id, source: abs(line, content(line)) },
     });
   };
@@ -715,7 +713,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
       case "comment":
         break;
       case "directive":
-        if (current && line.unquoted !== undefined) keywordInEntry(line);
+        if (current && line.unquoted !== undefined && blockKeywords.has(line.unquoted)) keywordInEntry(line);
         finish();
         if (line.keyword === "open") readOpen(line);
         else if (line.keyword === "show") readShow(line);
