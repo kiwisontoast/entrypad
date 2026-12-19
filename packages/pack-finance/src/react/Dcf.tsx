@@ -571,6 +571,8 @@ interface DrawOptions {
   interactive: boolean;
   /** The touch area of a growth or margin point, in pixels: at least 24 (`touch.handleSize`). */
   pointArea: number;
+  /** Whether a keyboard is likely (no touch-sized targets), so names may say which key to press. */
+  keys: boolean;
   showDiagnostics: boolean;
   onRender: () => void;
 }
@@ -873,7 +875,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                 {...(o.interactive && { tabIndex: 0, role: "button" })}
                 {...(open && o.interactive && { "aria-expanded": "true" })}
               >
-                <title>{`${y.year}: free cash flow ${money(y.fcf)}, divided by ${by.base} to the power ${by.exp}, is a present value of ${money(y.pv)}${centNote(y.fcf, y.factor, y.pv)}.${o.interactive ? (open ? " Press Enter to close its build-up." : " Press Enter to see its build-up.") : ""}`}</title>
+                <title>{`${y.year}: free cash flow ${money(y.fcf)}, divided by ${by.base} to the power ${by.exp}, is a present value of ${money(y.pv)}${centNote(y.fcf, y.factor, y.pv)}.${o.interactive && o.keys ? (open ? " Press Enter to close its build-up." : " Press Enter to see its build-up.") : ""}`}</title>
                 {/* Below the heading, down to the figures under the bar. */}
                 <rect transform={translate(-slot / 2 + 2, f.top - 14)} width={slot - 4} height={f.bottom - f.top + 64} fill={open ? theme.accentSoft : "transparent"} rx={4} />
                 <rect transform={translate(-barW / 2, fTop)} width={barW} height={Math.abs(yAt(y.fcf) - base)} fill={mix(theme.surface, theme.accent, 0.18)} stroke={theme.accent} strokeWidth={1} />
@@ -1198,7 +1200,7 @@ function makeDraggable(o: DrawOptions): Draggable<DState> {
                   {...(o.editable && cell !== undefined && { tabIndex: 0, role: "button" })}
                 >
                   <title>
-                    {`WACC ${formatPercent(grid.waccs[r]!)}, ${across} ${showCol(grid.columns[c]!)}: ${cell === undefined ? "no value" : `${what.toLowerCase()} ${money(cell)}`}${o.editable && cell !== undefined ? ". Press Enter to use these assumptions." : ""}`}
+                    {`WACC ${formatPercent(grid.waccs[r]!)}, ${across} ${showCol(grid.columns[c]!)}: ${cell === undefined ? "no value" : `${what.toLowerCase()} ${money(cell)}`}${o.editable && o.keys && cell !== undefined ? ". Press Enter to use these assumptions." : ""}`}
                   </title>
                   <rect width={gr.cell - 2} height={CELL_H - 2} fill={cell === undefined ? theme.canvas : mix(theme.surface, theme.accent, 0.06 + 0.4 * t)} rx={2} />
                   <text transform={translate((gr.cell - 2) / 2, 17)} textAnchor="middle" fontSize={fontSize} fill={cell === undefined ? theme.muted : theme.ink} style={TABULAR}>
@@ -1465,6 +1467,7 @@ export function Dcf(props: DcfProps): ReactElement {
         editable,
         interactive: !props.staticRender,
         pointArea: handleArea(props.targetSize),
+        keys: props.targetSize === undefined,
         showDiagnostics,
         onRender: () => renderRef.current?.(),
       }),

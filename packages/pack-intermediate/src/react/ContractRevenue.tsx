@@ -618,7 +618,8 @@ function makeDraggable(
               data-entrypad-obligation={i}
               {...(editable && { tabIndex: 0, role: "button" })}
             >
-              <title>{`${o.name}: ${describe(o)}${editable ? ". Press Enter to move to its handles." : ""}`}</title>
+              {/* Which key to press only where a keyboard is likely: touch layouts ask for touch-sized targets. */}
+              <title>{`${o.name}: ${describe(o)}${editable && targetSize === undefined ? ". Press Enter to move to its handles." : ""}`}</title>
               <rect transform={translate(p2.x + 4, 0)} width={p2.w - 8} height={ROW - 4} fill="transparent" />
               <line x1={p2.x + 10} x2={p2.x + 26} y1={9} y2={9} stroke={theme.ink} strokeWidth={1.5} strokeDasharray={DASHES[i % DASHES.length]} />
               <text transform={translate(p2.x + 32, 13)} fontSize={12} fontWeight={600} fill={theme.ink}>

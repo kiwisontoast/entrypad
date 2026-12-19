@@ -26,6 +26,7 @@
 - A model linked to its book takes the base year's depreciation and amortization from the book's depreciation and amortisation alone. Before, it took the total of every adjustment by the indirect method, so deferred taxes, a gain on a sale or an operating lease's noncash cost were counted as D&A. Pointing to it lights only those rows of the book's statement of cash flows.
 - The present value of the terminal value is the terminal value times its discount factor, rounded once. The present value of the cash flows takes the value bridge's footing cent instead, so the terminal value's could differ by a cent before.
 - `Dcf` and `LoanSchedule` take `animateChanges`. Off, a change to the model or the book is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
+- `Dcf` says which key to press in a bar's or a grid cell's name only where a keyboard is likely, not with touch-sized targets.
 
 ## 0.1.0
 
