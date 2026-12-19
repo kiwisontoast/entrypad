@@ -107,6 +107,10 @@ function americanWord(word: string): string {
 }
 
 const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
+/** Short month names, as tables write them: "3 Feb 2026". */
+const SHORT_MONTHS = "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec";
+/** A date still written day first: "9 November 2026", "9 November", "3 Feb 2026". */
+const DAY_FIRST = new RegExp(`\\b\\d{1,2} (?:(?:${MONTHS})\\b|(?:${SHORT_MONTHS}) \\d{4}\\b)`, "g");
 
 /** Converts one run of prose (no code in it). */
 function convertProse(text: string): string {
@@ -114,6 +118,8 @@ function convertProse(text: string): string {
   // "9 November 2026" -> "November 9, 2026"; "9 November" -> "November 9".
   out = out.replace(new RegExp(`\\b(\\d{1,2}) (${MONTHS}) (\\d{4})\\b`, "g"), "$2 $1, $3");
   out = out.replace(new RegExp(`\\b(\\d{1,2}) (${MONTHS})\\b`, "g"), "$2 $1");
+  // "3 Feb 2026" -> "Feb 3, 2026". A short month needs its year, so a phrase such as "2 Mar" is left alone.
+  out = out.replace(new RegExp(`\\b(\\d{1,2}) (${SHORT_MONTHS}) (\\d{4})\\b`, "g"), "$2 $1, $3");
   return out;
 }
 
@@ -149,12 +155,13 @@ const OUR_SAME = ["hour", "four", "your", "tour", "pour", "sour", "flour", "cont
 
 /**
  * British spellings still in some text: the words a reviewer should look at.
- * Empty when clean. It flags every word `toAmerican` would change, and also
- * any -our word it doesn't know, so a new one stops the build instead of
- * reaching the site.
+ * Empty when clean. It flags every word `toAmerican` would change, any -our
+ * word it doesn't know, and any date still written day first, so a new one
+ * stops the build instead of reaching the site.
  */
 export function britishLeft(text: string): string[] {
   const found = new Set<string>();
+  for (const m of text.matchAll(DAY_FIRST)) found.add(m[0]);
   for (const m of text.matchAll(/\b[A-Za-z]+\b/g)) {
     const lower = m[0].toLowerCase();
     if (americanWord(lower) !== lower) found.add(lower);

@@ -39,6 +39,11 @@ describe("toAmerican", () => {
     expect(toAmerican("On 9 November 2026, and again on 3 January.")).toBe("On November 9, 2026, and again on January 3.");
   });
 
+  it("writes a table's short dates month first, and leaves a short month without a year alone", () => {
+    expect(toAmerican("| 1 | 3 Feb 2026 | 6,000.00 |\n| 9 | 1 Jul 2030 | 3 Sept 2031 |")).toBe("| 1 | Feb 3, 2026 | 6,000.00 |\n| 9 | Jul 1, 2030 | Sept 3, 2031 |");
+    expect(toAmerican("Step 2 Mar")).toBe("Step 2 Mar");
+  });
+
   it("leaves code, inline code and link targets as written", () => {
     const md = "The colour of `colour` [behaviour](#behaviour)\n```\ncolour\n```";
     expect(toAmerican(md)).toBe("The color of `colour` [behavior](#behaviour)\n```\ncolour\n```");
@@ -58,6 +63,11 @@ describe("britishLeft", () => {
 
   it("passes American text and words that are the same in both", () => {
     expect(britishLeft("Sunrise crises uprising practice hours tourist downpour enterprise otherwise color neighboring")).toEqual([]);
+  });
+
+  it("finds dates still written day first, long or short", () => {
+    expect(britishLeft("Paid on 3 Feb 2026 and 9 November, due 1 July 2026.")).toEqual(["3 Feb 2026", "9 November", "1 July"]);
+    expect(britishLeft("Paid on Feb 3, 2026 and November 9, due July 1, 2026; step 2 Mar.")).toEqual([]);
   });
 
   it("passes anything toAmerican has converted", () => {
