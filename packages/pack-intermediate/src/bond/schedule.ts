@@ -437,7 +437,8 @@ export function bondAt(schedule: BondSchedule, date: string, options: BondAtOpti
   if (date < schedule.issueDate) return { date, period: 0, face: 0, carrying: 0, couponToDate: 0, amortizationToDate: 0, interestToDate: 0 };
   if (!options.settlement) {
     const row = schedule.rows.find((r) => date >= r.start && date < r.date);
-    if (row) return accruedIn(schedule, row, date, dayAfter(date), true);
+    // On a coupon date the coupon has just been paid, so nothing of the next period has accrued yet.
+    if (row && !(date === row.start && row.number > 1)) return accruedIn(schedule, row, date, dayAfter(date), true);
   }
   const row = schedule.rows.find((r) => date > r.start && date <= r.date) ?? (date <= schedule.issueDate ? schedule.rows[0] : undefined);
   if (!row || date === row.date) {

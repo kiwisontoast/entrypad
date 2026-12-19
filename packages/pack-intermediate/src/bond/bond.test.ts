@@ -373,10 +373,11 @@ describe("the schedule", () => {
     expect(bondAt(s, "2025-12-31")).toMatchObject({ face: 0, carrying: 0, period: 0 });
     // Halfway through period 2 by the end of 30 September (90 days of 180): 644.61 / 2 = 322.305, so 322.31, and half the 4,000 coupon.
     expect(bondAt(s, "2026-09-30")).toMatchObject({ period: 2, carrying: 9_289_218 + 32_231, couponToDate: 200_000, amortizationToDate: 32_231, interestToDate: 232_231 });
-    // By the end of the issue date, and of a coupon date, the period has accrued that day: 1 day of 180.
-    // Period 1: 613.91 / 180 = 3.41 and 4,000 / 180 = 22.22. Period 2: 644.61 / 180 = 3.58.
+    // By the end of the issue date, the first period has accrued that day: 1 day of 180.
+    // 613.91 / 180 = 3.41 and 4,000 / 180 = 22.22.
     expect(bondAt(s, "2026-01-01")).toMatchObject({ period: 1, face: 10_000_000, carrying: 9_227_827 + 341, couponToDate: 2_222, interestToDate: 2_563 });
-    expect(bondAt(s, "2026-07-01")).toMatchObject({ period: 2, carrying: 9_289_218 + 358, couponToDate: 2_222, interestToDate: 2_580 });
+    // On a coupon date the coupon has just been paid: the bonds stand at that period's closing amount, with nothing of the next accrued.
+    expect(bondAt(s, "2026-07-01")).toMatchObject({ period: 1, carrying: 9_289_218, couponToDate: 0, amortizationToDate: 0, interestToDate: 0 });
     // The end of the day before maturity has the final period's whole interest, and carries the bonds at face.
     expect(bondAt(s, "2030-12-31")).toMatchObject({ period: 10, carrying: 10_000_000, couponToDate: 400_000, amortizationToDate: 95_237, interestToDate: 495_237 });
     expect(bondAt(s, "2031-01-01")).toMatchObject({ carrying: 10_000_000, interestToDate: 0 });
@@ -418,8 +419,8 @@ describe("the schedule", () => {
     expect(accrued("2025-12-15", "actual/actual", "2026-12-31")).toBe(280_220);
     expect(accrued("2025-12-15", "30/360", "2026-12-30")).toBe(266_667);
     expect(accrued("2025-12-15", "30/360", "2026-12-31")).toBe(266_667);
-    // The end of a coupon date has the next period's first day: 1 of 184 days, 163.04.
-    expect(accrued("2026-01-01", "actual/actual", "2026-07-01")).toBe(16_304);
+    // On a coupon date the coupon has just been paid, so nothing of the next period has accrued yet.
+    expect(accrued("2026-01-01", "actual/actual", "2026-07-01")).toBe(0);
   });
 
   it("reaches the face left at the end of the day before maturity after a retirement in the final period", () => {
