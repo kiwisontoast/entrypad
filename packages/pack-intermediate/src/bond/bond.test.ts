@@ -5,7 +5,8 @@ import { intermediatePack } from "../index.js";
 import { addDays, bondWindows } from "./check.js";
 import { bondLineChanges, bondsOf, bondValueSpans, formatBond, withBond } from "./read.js";
 import type { Bond } from "./read.js";
-import { couponPayment, priceFromYield, solveRate } from "./rate.js";
+import { fraction, roundHalfUp } from "../rates.js";
+import { couponPayment, interestAtSolvedRate, priceFromYield, rateBracket, RATE_SCALE, solveRate } from "./rate.js";
 import { bondAt, bondSchedule, periodFraction, spread } from "./schedule.js";
 import { toRate } from "../rates.js";
 
@@ -252,6 +253,69 @@ describe("the schedule", () => {
     expect(solveRate(400_000, 10_000_000, 10, 100)).toEqual({ ok: false, problem: "too-high" });
   });
 
+  describe("at the true solved rate", () => {
+    /** The rate a period by bisection to 10^-40, worked out here without the code under test: lo / 10^40 <= r < (lo + 1) / 10^40. */
+    const S = 10n ** 40n;
+    const finely = (coupon: bigint, face: bigint, n: number, carrying: bigint) => {
+      const worth = (m: bigint) => {
+        let total = 0n;
+        let power = 1n;
+        for (let k = 1; k <= n; k++) {
+          power *= S;
+          total = total * (S + m) + coupon * power;
+        }
+        return total + face * power >= carrying * (S + m) ** BigInt(n);
+      };
+      let lo = 0n;
+      let hi = S;
+      while (hi - lo > 1n) {
+        const mid = (lo + hi) / 2n;
+        if (worth(mid)) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    };
+    /** Each period's interest but the last, rounded half up at the true rate: the same at both ends of the fine bracket. */
+    const checkRows = (rows: readonly { number: number; opening: number; interest: number }[], lo: bigint) => {
+      const rounded = (x: bigint) => (2n * x + S) / (2n * S);
+      for (const r of rows.slice(0, -1)) {
+        const low = BigInt(r.opening) * lo;
+        expect(rounded(low + BigInt(r.opening) - 1n), String(r.number)).toBe(rounded(low));
+        expect(BigInt(r.interest), String(r.number)).toBe(rounded(low));
+      }
+    };
+
+    it("rounds each period's interest at the true rate, however large the bonds", () => {
+      // $10,000,000,000 of 8% bonds over 20 years, priced at 92.71234567% of face. The rate to 10^-14 a
+      // period was a cent short in period 31: 9,689,863,840.27 times the true rate is 425,368,171.895 and a
+      // little more, which rounds up, while times m / 10^14 it rounded down to 425,368,171.89.
+      const s = bondSchedule(bond({ face: 1_000_000_000_000, yield: undefined, price: 927_123_456_700, term: 240 }))!;
+      expect([s.coupon, s.carrying, s.periods]).toEqual([40_000_000_000, 927_123_456_700, 40]);
+      checkRows(s.rows, finely(40_000_000_000n, 1_000_000_000_000n, 40, 927_123_456_700n));
+      expect(s.rows[30]).toMatchObject({ opening: 968_986_384_027, interest: 42_536_817_190 });
+      expect(s.rows[39]!.closing).toBe(1_000_000_000_000);
+      // $20,000,000,000,000 at 1% over 50 years: the rate to 10^-14 a period spans 18 cents of interest on
+      // this carrying amount, and rounding at it put the first period's interest 8 cents short of the true rate's.
+      const big = bondSchedule(bond({ face: 2_000_000_000_000_000, coupon: 100, yield: undefined, price: 1_861_234_567_890_123, term: 600 }))!;
+      expect(big.periods).toBe(100);
+      checkRows(big.rows, finely(10_000_000_000_000n, 2_000_000_000_000_000n, 100, 1_861_234_567_890_123n));
+    });
+
+    it("decides the cent from present values alone, however wide the bracket", () => {
+      const opening = 968_986_384_027;
+      const from = { c: 40_000_000_000, F: 1_000_000_000_000, n: 40, carrying: 927_123_456_700 };
+      const m = solveRate(from.c, from.F, from.n, from.carrying);
+      expect(m.ok).toBe(true);
+      // The bracket solveRate gives, [m, m + 1) / 10^14, holds the half cent; so does the widest, 0% to 100%.
+      expect(interestAtSolvedRate(opening, { ...from, low: (m as { m: bigint }).m, den: RATE_SCALE })).toBe(42_536_817_190);
+      expect(interestAtSolvedRate(opening, { ...from, low: 0n, den: 1n })).toBe(42_536_817_190);
+      // Narrowed for this face, it no longer does.
+      const narrowed = rateBracket(from.c, from.F, from.n, from.carrying, (m as { m: bigint }).m, from.F);
+      expect(roundHalfUp(fraction(BigInt(opening) * narrowed.low, narrowed.den))).toBe(42_536_817_190);
+      expect(roundHalfUp(fraction(BigInt(opening) * (narrowed.low + 1n), narrowed.den))).toBe(42_536_817_190);
+    });
+  });
+
   it("keeps a bond issued at par at face, with interest equal to the coupon", () => {
     const s = bondSchedule(bond({ yield: bp(800) }))!;
     expect(s.rows.every((r) => r.opening === 10_000_000 && r.interest === 400_000 && r.amortization === 0)).toBe(true);
@@ -304,14 +368,66 @@ describe("the schedule", () => {
     expect(periodFraction("2026-07-01", "2027-01-01", "2026-12-31", 2, "30/360")).toEqual({ num: 1n, den: 1n });
   });
 
-  it("gives the carrying amount and accrued interest on any date", () => {
+  it("gives the carrying amount and accrued interest on any date, at the end of the day", () => {
     const s = bondSchedule(bond())!;
     expect(bondAt(s, "2025-12-31")).toMatchObject({ face: 0, carrying: 0, period: 0 });
-    expect(bondAt(s, "2026-01-01")).toMatchObject({ face: 10_000_000, carrying: 9_227_827, interestToDate: 0 });
-    expect(bondAt(s, "2026-07-01")).toMatchObject({ carrying: 9_289_218, interestToDate: 0 });
-    // Halfway through period 2: 644.61 / 2 = 322.305, so 322.31, and half the 4,000 coupon.
-    expect(bondAt(s, "2026-10-01")).toMatchObject({ period: 2, carrying: 9_289_218 + 32_231, couponToDate: 200_000, amortizationToDate: 32_231, interestToDate: 232_231 });
+    // Halfway through period 2 by the end of 30 September (90 days of 180): 644.61 / 2 = 322.305, so 322.31, and half the 4,000 coupon.
+    expect(bondAt(s, "2026-09-30")).toMatchObject({ period: 2, carrying: 9_289_218 + 32_231, couponToDate: 200_000, amortizationToDate: 32_231, interestToDate: 232_231 });
+    // By the end of the issue date, and of a coupon date, the period has accrued that day: 1 day of 180.
+    // Period 1: 613.91 / 180 = 3.41 and 4,000 / 180 = 22.22. Period 2: 644.61 / 180 = 3.58.
+    expect(bondAt(s, "2026-01-01")).toMatchObject({ period: 1, face: 10_000_000, carrying: 9_227_827 + 341, couponToDate: 2_222, interestToDate: 2_563 });
+    expect(bondAt(s, "2026-07-01")).toMatchObject({ period: 2, carrying: 9_289_218 + 358, couponToDate: 2_222, interestToDate: 2_580 });
+    // The end of the day before maturity has the final period's whole interest, and carries the bonds at face.
+    expect(bondAt(s, "2030-12-31")).toMatchObject({ period: 10, carrying: 10_000_000, couponToDate: 400_000, amortizationToDate: 95_237, interestToDate: 495_237 });
+    expect(bondAt(s, "2031-01-01")).toMatchObject({ carrying: 10_000_000, interestToDate: 0 });
     expect(bondAt(s, "2031-06-30")).toMatchObject({ carrying: 10_000_000 });
+  });
+
+  it("gives a settlement on a date the bonds as accrued to that date, not for it", () => {
+    const s = bondSchedule(bond())!;
+    expect(bondAt(s, "2026-01-01", { settlement: true })).toMatchObject({ face: 10_000_000, carrying: 9_227_827, interestToDate: 0 });
+    expect(bondAt(s, "2026-07-01", { settlement: true })).toMatchObject({ carrying: 9_289_218, interestToDate: 0 });
+    expect(bondAt(s, "2026-10-01", { settlement: true })).toMatchObject({ period: 2, carrying: 9_289_218 + 32_231, couponToDate: 200_000, amortizationToDate: 32_231 });
+    // A retirement on 1 September 2028 takes the bonds as a settlement that day finds them: 60 days of 180
+    // into period 6, carrying 95,931.71 with 261.18 amortised and 1,333.33 of coupon interest.
+    const called = bondSchedule(bond({ retire: [{ face: 10_000_000, on: "2028-09-01", price: 9_800_000 }] }))!;
+    expect(called.retirements[0]).toMatchObject({ carrying: 9_593_171, couponToDate: 133_333, amortizationToDate: 26_118 });
+    expect(bondAt(s, "2028-09-01", { settlement: true })).toMatchObject({ carrying: 9_593_171, couponToDate: 133_333, amortizationToDate: 26_118 });
+    // At the end of that day the bonds have earned it too: 61 days.
+    expect(bondAt(s, "2028-09-01")).toMatchObject({ couponToDate: 135_556 });
+  });
+
+  it("has a coupon period's whole interest accrued by the end of its last day, by either day count", () => {
+    // $1,000,000 of 6% bonds at par: 30,000.00 a half year.
+    const par = (from: string) => bond({ face: 100_000_000, coupon: 600, yield: undefined, price: 100_000_000, term: 120, from });
+    const accrued = (from: string, dayCount: "30/360" | "actual/actual", date: string, options = {}) => bondAt(bondSchedule(par(from), { dayCount })!, date, options).couponToDate;
+    // The period from 1 July 2026 to the 1 January 2027 coupon ends with 31 December: 184 days, all accrued
+    // by the end of it. Up to that day but not for it, as a settlement takes it, is 183/184: 29,836.96.
+    expect(accrued("2026-01-01", "actual/actual", "2026-12-31")).toBe(3_000_000);
+    expect(accrued("2026-01-01", "actual/actual", "2026-12-31", { settlement: true })).toBe(2_983_696);
+    // The 1 January to 1 July period ends with 30 June: 181 days, or 180 by 30/360, all accrued.
+    // Before this, both left out the last day: 180/181 (29,834.25) and 179/180 (29,833.33).
+    expect(accrued("2026-01-01", "actual/actual", "2026-06-30")).toBe(3_000_000);
+    expect(accrued("2026-01-01", "30/360", "2026-06-30")).toBe(3_000_000);
+    expect(accrued("2026-01-01", "30/360", "2026-06-30", { settlement: true })).toBe(2_983_333);
+    // 30/360 counts an end on the 31st as the 1st of the next month, so 31 December was already a whole period.
+    expect(accrued("2026-01-01", "30/360", "2026-12-31")).toBe(3_000_000);
+    expect(accrued("2026-01-01", "30/360", "2026-12-31", { settlement: true })).toBe(3_000_000);
+    // Part way: 15 December 2026 to 15 June 2027 is 182 days, and the end of 31 December is 17 of them:
+    // 30,000 × 17/182 = 2,802.20. By 30/360 it is 16 days of 180 by the end of either 30 or 31 December, 2,666.67.
+    expect(accrued("2025-12-15", "actual/actual", "2026-12-31")).toBe(280_220);
+    expect(accrued("2025-12-15", "30/360", "2026-12-30")).toBe(266_667);
+    expect(accrued("2025-12-15", "30/360", "2026-12-31")).toBe(266_667);
+    // The end of a coupon date has the next period's first day: 1 of 184 days, 163.04.
+    expect(accrued("2026-01-01", "actual/actual", "2026-07-01")).toBe(16_304);
+  });
+
+  it("reaches the face left at the end of the day before maturity after a retirement in the final period", () => {
+    // At a yield of 3.42%, the rest of the final period's amortisation on the 60,000 left, pro rata, comes to a cent
+    // short of face, 59,999.99; the final period takes the rounding, and so does the position.
+    const s = bondSchedule(bond({ yield: 342, retire: [{ face: 4_000_000, on: "2030-09-01", price: 3_900_000 }] }), { dayCount: "actual/actual" })!;
+    expect(s.rows[9]!.closing).toBe(6_000_000);
+    expect(bondAt(s, "2030-12-31")).toMatchObject({ face: 6_000_000, carrying: 6_000_000, couponToDate: s.rows[9]!.coupon, interestToDate: s.rows[9]!.interest });
   });
 
   it("takes accrued interest at issue off the first period's interest", () => {
@@ -323,7 +439,8 @@ describe("the schedule", () => {
       ["issue", "2026-04-01", 0, 5_000_000],
       ["coupon", "2026-07-01", 75_000, 0],
     ]);
-    expect(bondAt(s, "2026-05-01")).toMatchObject({ interestToDate: 100_000 - 75_000 });
+    // By the end of 30 April, 120 days of 180: 1,000.00 of coupon interest, less the 750.00 the buyers paid.
+    expect(bondAt(s, "2026-04-30")).toMatchObject({ interestToDate: 100_000 - 75_000 });
   });
 
   it("lists the events in date order, each with what it recognises", () => {

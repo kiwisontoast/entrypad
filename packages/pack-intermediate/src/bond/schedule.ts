@@ -9,15 +9,18 @@
  * is the face times the coupon rate over q, rounded once.
  * By the effective interest method, each period's interest expense is the
  * opening carrying amount times the effective rate per period, rounded half
- * up once; the amortisation is that less the coupon; the final period takes
+ * up once (at the true rate when it is solved for, `interestAtSolvedRate`);
+ * the amortisation is that less the coupon; the final period takes
  * whatever brings the carrying amount to face. Straight-line spreads the
  * discount or premium in whole cents, the last period taking the rest.
  *
  * Within a coupon period, interest accrues pro rata by day count: to a
  * fraction f of the period, the coupon interest is the coupon times f and
  * the amortisation the period's amortisation times f, each rounded once. A
- * retirement (see retire.ts) takes its share of the carrying amount on its
- * date; the bonds left carry on.
+ * settlement on a date, the sale of bonds between interest dates or a
+ * retirement (see retire.ts), takes f up to that date; a position at the
+ * end of a date (`bondAt`) includes the date itself. A retirement takes its
+ * share of the carrying amount on its date; the bonds left carry on.
  *
  * To cross-check in Excel or Google Sheets (face B1, coupon rate B2, yield
  * B3, coupons a year B4, periods B5, carrying amount after costs B6):
@@ -28,11 +31,11 @@
  *     Straight-line:          =ROUNDDOWN((B1 - B6)/B5, 2), the last period taking the rest
  *     30/360 days:            =DAYS360(start, end, FALSE)
  */
-import { actualDays, days360, periodDate } from "../dates.js";
+import { actualDays, dateParts, daysInMonth, days360, isoDate, periodDate } from "../dates.js";
 import { cents, fraction, mul, roundHalfUp, sub, toRate } from "../rates.js";
 import type { Fraction } from "../rates.js";
 import type { Bond } from "./read.js";
-import { couponPayment, priceFromYield, RATE_SCALE, solveRate } from "./rate.js";
+import { couponPayment, interestAtSolvedRate, priceFromYield, rateBracket, RATE_SCALE, solveRate } from "./rate.js";
 import { applyRetirements } from "./retire.js";
 
 export type BondMethod = "effective-interest" | "straight-line";
@@ -128,7 +131,11 @@ export interface BondSchedule {
   price: number;
   /** The carrying amount at issue: the price less issue costs. */
   carrying: number;
-  /** The effective rate per period, exactly. */
+  /**
+   * The effective rate per period: the yield over q exactly, or, when it
+   * was solved for, m / 10^14, the lower end of the bracket on the true
+   * rate. Each period's interest is rounded at the true rate itself.
+   */
   rate: Fraction;
   /** When the rate was found by bisection, m in m / 10^14; absent when it is the yield over q exactly. */
   solved?: bigint;
@@ -265,6 +272,11 @@ function scheduleOf(bond: Bond, options: BondOptions): BondSchedule | undefined 
   const found = bondRate(bond, carrying);
   if (!found.ok) return undefined;
   const j = found.rate;
+  // Each period's interest at the effective rate: rounded from the yield over q, exact, or at the true solved rate.
+  // The carrying amount moves from its amount at issue towards face, so the larger of the two is about the largest
+  // it reaches; it only sets how far the bracket is narrowed, and the rounding is exact whatever it is.
+  const bracket = found.solved === undefined ? undefined : rateBracket(c, bond.face, n, carrying, found.solved, Math.max(carrying, bond.face));
+  const interestOn = (opening: number) => (bracket ? interestAtSolvedRate(opening, bracket) : roundHalfUp(mul(cents(opening), j)));
   const accrued = accruedAtIssue(bond, dayCount);
   const issueDate = bond.issued ?? bond.from;
 
@@ -289,7 +301,7 @@ function scheduleOf(bond: Bond, options: BondOptions): BondSchedule | undefined 
     const end = couponDate(bond, k);
     const openingFace = face;
     const ck = couponPayment(openingFace, bond.coupon, perYear);
-    const ak = method === "effective-interest" ? (k === n ? openingFace - C : roundHalfUp(mul(cents(C), j)) - ck) : line[k - lineFrom]!;
+    const ak = method === "effective-interest" ? (k === n ? openingFace - C : interestOn(C) - ck) : line[k - lineFrom]!;
     const row: BondRow = {
       number: k,
       start,
@@ -392,29 +404,72 @@ export interface BondPosition {
   interestToDate: number;
 }
 
+export interface BondAtOptions {
+  /**
+   * Where a sale or retirement settling on the date takes the bonds: with
+   * interest accrued up to the date but not for the date itself, as the
+   * accrued interest buyers pay at issue and a retirement's carrying amount
+   * are worked out. Without it, the bonds at the end of the date, with that
+   * day's interest earned.
+   */
+  settlement?: boolean;
+}
+
+/** The ISO date of the day after `iso`. */
+function dayAfter(iso: string): string {
+  const { year, month, day } = dateParts(iso);
+  if (day < daysInMonth(year, month)) return isoDate(year, month, day + 1);
+  return month < 12 ? isoDate(year, month + 1, 1) : isoDate(year + 1, 1, 1);
+}
+
 /**
- * The bond on a date: after every event dated on or before it. Between
- * coupon dates the coupon interest and amortisation since the period began
- * accrue pro rata by day count, as a retirement on that date would take
- * them. Before issue nothing is outstanding.
+ * The bond on a date: after every event dated on or before it, at the end
+ * of the day. A coupon period runs from its first day, the previous coupon
+ * date, to the day before its coupon date, so by the end of that last day
+ * its whole coupon interest and amortisation have accrued, and by the end
+ * of a coupon date the next period has accrued that day. In between they
+ * accrue pro rata by day count, to the day after the date. With
+ * `settlement`, the bonds as a sale or retirement settling on the date
+ * takes them instead (see `BondAtOptions`): accrued to the date, and on a
+ * coupon date nothing accrued. Before issue nothing is outstanding.
  */
-export function bondAt(schedule: BondSchedule, date: string): BondPosition {
-  const none = { date, couponToDate: 0, amortizationToDate: 0, interestToDate: 0 };
-  if (date < schedule.issueDate) return { ...none, period: 0, face: 0, carrying: 0 };
-  const row = schedule.rows.find((r) => date > r.start && date <= r.date) ?? (date <= schedule.issueDate ? schedule.rows[0] : undefined);
-  const last = schedule.rows[schedule.rows.length - 1]!;
-  if (!row || date === row.date) {
-    const r = row ?? last;
-    return { ...none, period: r.number, face: r.face, carrying: r.closing };
+export function bondAt(schedule: BondSchedule, date: string, options: BondAtOptions = {}): BondPosition {
+  if (date < schedule.issueDate) return { date, period: 0, face: 0, carrying: 0, couponToDate: 0, amortizationToDate: 0, interestToDate: 0 };
+  if (!options.settlement) {
+    const row = schedule.rows.find((r) => date >= r.start && date < r.date);
+    if (row) return accruedIn(schedule, row, date, dayAfter(date), true);
   }
+  const row = schedule.rows.find((r) => date > r.start && date <= r.date) ?? (date <= schedule.issueDate ? schedule.rows[0] : undefined);
+  if (!row || date === row.date) {
+    // On a coupon date, or after the last (maturity, or the period the last of the face was retired in).
+    const r = row ?? schedule.rows[schedule.rows.length - 1]!;
+    return { date, period: r.number, face: r.face, carrying: r.closing, couponToDate: 0, amortizationToDate: 0, interestToDate: 0 };
+  }
+  return accruedIn(schedule, row, date, date, false);
+}
+
+/**
+ * The bonds part way through a coupon period: after the period's
+ * retirements dated on or before `through`, with the coupon interest and
+ * amortisation accrued pro rata from the period's start to `to`, by the day
+ * count. With `whole`, once all of the period has accrued and every
+ * retirement in it is taken, the figures are the row's own before its
+ * coupon, so the final period reaches face as the schedule does.
+ */
+function accruedIn(schedule: BondSchedule, row: BondRow, through: string, to: string, whole: boolean): BondPosition {
   const bond = schedule.bond;
   let face = row.openingFace;
   let carrying = row.opening;
   let coupon = 0;
   let amortization = 0;
   let at = fraction(0);
+  let later = false;
   for (const r of schedule.retirements) {
-    if (r.period !== row.number || r.date > date) continue;
+    if (r.period !== row.number) continue;
+    if (r.date > through) {
+      later = true;
+      continue;
+    }
     coupon = r.couponToDate;
     amortization = r.amortizationToDate;
     carrying = r.carrying - r.retiredCarrying;
@@ -422,7 +477,10 @@ export function bondAt(schedule: BondSchedule, date: string): BondPosition {
     at = r.at;
   }
   if (face > 0) {
-    const f = periodFraction(row.start, row.date, date, schedule.perYear, schedule.dayCount);
+    const f = periodFraction(row.start, row.date, to, schedule.perYear, schedule.dayCount);
+    if (whole && f.num === f.den && !later) {
+      return { date: through, period: row.number, face, carrying: row.closing, couponToDate: row.coupon, amortizationToDate: row.amortization, interestToDate: row.interest };
+    }
     const stretch = sub(f, at);
     const amortPart = roundHalfUp(mul(fraction(BigInt(row.periodAmortization) * BigInt(face), BigInt(row.openingFace)), stretch));
     coupon += roundHalfUp(mul(cents(couponPayment(face, bond.coupon, schedule.perYear)), stretch));
@@ -430,7 +488,7 @@ export function bondAt(schedule: BondSchedule, date: string): BondPosition {
     carrying += amortPart;
   }
   const unearned = row.number === 1 ? schedule.accrued : 0;
-  return { date, period: row.number, face, carrying, couponToDate: coupon, amortizationToDate: amortization, interestToDate: coupon + amortization - unearned };
+  return { date: through, period: row.number, face, carrying, couponToDate: coupon, amortizationToDate: amortization, interestToDate: coupon + amortization - unearned };
 }
 
 /** The effective rate a year as a fraction of one: the rate per period times q. */

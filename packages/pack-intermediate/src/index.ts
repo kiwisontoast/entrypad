@@ -53,7 +53,7 @@ export type { LeaseSettings } from "./lease/settings.js";
 export { bondAccountIds, bondLineChanges, bondReader, bondsOf, bondValueSpans, formatBond, MAX_TERM as MAX_BOND_TERM, withBond } from "./bond/read.js";
 export type { Bond, BondPayments, BondRetire } from "./bond/read.js";
 export { accruedAtIssue, annualRate, bondAt, bondPrice, bondRate, bondSchedule, couponDate, maturityOf, periodFraction } from "./bond/schedule.js";
-export type { BondEvent, BondMethod, BondOptions, BondPosition, BondRetirement, BondRow, BondSchedule, DayCount } from "./bond/schedule.js";
+export type { BondAtOptions, BondEvent, BondMethod, BondOptions, BondPosition, BondRetirement, BondRow, BondSchedule, DayCount } from "./bond/schedule.js";
 export { couponPayment, priceFromYield, solveRate } from "./bond/rate.js";
 export { bondMismatch, bondStraightLine, bondWindows } from "./bond/check.js";
 export { bondSettings, bondSettingSpecs } from "./bond/settings.js";

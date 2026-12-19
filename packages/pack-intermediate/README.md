@@ -95,7 +95,7 @@ figures.at("2026-12-31").contractLiability; // 575000: $44,250.00 earned, $50,00
 
 The van meets two of the five tests, its term and its present value, and one is enough for a finance lease. The 90,000 difference reverses 30,000 a year: in 2027 at 21%, then in 2028 and 2029 at the 25% enacted in 2026. The canopy's bonus has three outcomes, so its expected value of 47,500 goes into the price.
 
-`bondSchedule` follows the effective interest method and 30/360 unless its second argument says otherwise, as in `{ method: "straight-line", dayCount: "actual/actual" }`. `leasePortions` splits a lease's liability into its current and long-term portions at a date, and `bondAt` gives the bonds' carrying amount and the interest accrued since the last coupon on any date. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
+`bondSchedule` follows the effective interest method and 30/360 unless its second argument says otherwise, as in `{ method: "straight-line", dayCount: "actual/actual" }`. `leasePortions` splits a lease's liability into its current and long-term portions at a date, and `bondAt` gives the bonds' carrying amount and the interest accrued since the last coupon by the end of any date, or with `{ settlement: true }` as a settlement on that date takes them. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
 
 ## Settings and checks
 

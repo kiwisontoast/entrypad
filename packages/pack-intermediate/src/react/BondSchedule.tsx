@@ -186,7 +186,8 @@ function newRetirement(bond: Bond, months: number, method: BondMethod): Bond | u
   const s = bondSchedule(bond, { method });
   if (!s) return undefined;
   const on = periodDate(bond.from, months, 1);
-  const at = bondAt(s, on);
+  // As the retirement itself takes the bonds on its date.
+  const at = bondAt(s, on, { settlement: true });
   const retired = (bond.retire ?? []).reduce((sum, r) => sum + r.face, 0);
   const face = bond.face - retired;
   if (face <= 0 || at.face < face) return undefined;
