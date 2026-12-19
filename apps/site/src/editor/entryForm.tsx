@@ -23,7 +23,7 @@ import {
   readAmount,
   readDateText,
   recentAccounts,
-  yearAbove,
+  dateAbove,
   resolveAccounts,
   TAGS,
   totals,
@@ -116,7 +116,7 @@ export function EntryForm({ request, view, analysis, settings, layout, onClose, 
   const { debits, credits } = totals(filled);
   const problems = lineProblems(draft, rs);
   const dateProblem =
-    !opening && rs.entryForm.datePicker === "text" && draft.dateText.trim() && !readDateText(draft.dateText, book, rs, ...(existing ? [yearAbove(book, existing.id)] : []))
+    !opening && rs.entryForm.datePicker === "text" && draft.dateText.trim() && !readDateText(draft.dateText, book, rs, ...(existing ? [dateAbove(book, existing.id)] : []))
       ? "Enter a date like 1/3 or Jan 3."
       : undefined;
 

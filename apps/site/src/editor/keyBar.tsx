@@ -75,7 +75,7 @@ export function newEntryChanges(doc: Text, head: number, book: Book, settings: E
     chart: book.chart,
     settings,
     ...(book.period && { period: book.period }),
-    ...(above.length && { previousYear: +above[above.length - 1]!.date!.slice(0, 4) }),
+    ...(above.length && { previousDate: above[above.length - 1]!.date! }),
   });
   const line = doc.lineAt(at);
   const next = line.number < doc.lines ? doc.line(line.number + 1) : undefined;

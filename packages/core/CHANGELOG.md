@@ -13,6 +13,12 @@
 - An `open` line can leave its amount blank, as a posting line can: `open Common Stock`. The one blank balance is filled in with the amount that balances the others, and two or more are flagged `ambiguous-blank`.
 - `keyword-in-entry` (error): a line inside an entry that starts at the first column with a directive or block word and one of its words, such as `lease expense`, is read as that directive or block, which ends the entry (and a block takes the lines below it). It is now flagged as such, rather than leaving the postings below it lost without a word.
 - `FormatOptions.source`: the text a book was read from, from which `format` copies the packs' lines and blocks.
+- `readDateMark` and `inferYear`, which read a date at the start of a line and give a date without a year its year as the parser does, with the `DateMark`, `WrittenDate` and `YearContext` types.
+
+### Changed
+
+- A date without a year follows the nearest dated entry above, and moves into the next year when it would otherwise come before that entry's date: below `Dec 30, 2025`, `Jan 3` is January 3, 2026. The book's period still bounds it: when that year would put the date outside the period, it takes the year of the entry above if that puts it inside, and otherwise the first year that does. Before, in a period of more than one year, `Jan 3` below `Dec 30` was read in the period's first year, ahead of the entry above it. `format`, `bookChanges`, `entryChanges` and `keepYears` follow the same rule, so writing a book back never changes a year.
+- A slash date's two-digit year is this century's: `1/3/26` is January 3, 2026, in entries, the `book` line's period, spreadsheet rows and job lines. Before, a two-digit year wasn't read as a year.
 
 ### Fixed
 
@@ -36,6 +42,7 @@ These affect only code that builds these objects itself, or counts operating ite
 
 - `DirectCashFlow.operating` is a `DirectOperating`, and `DirectCashFlow` has a `reconciliation`.
 - An entry whose operating cash went to more than one class has an operating item in each.
+- `EntryContext.previousYear` is now `previousDate`, the ISO date of the nearest dated entry above, since a date without a year now depends on that entry's month and day as well as its year.
 
 ## 0.2.0
 

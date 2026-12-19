@@ -222,7 +222,7 @@ export function importHledger(
       }
       blocks.push([...comments.map((c) => c.text), formatEntry(entry, ctx)].join("\n"));
       comments = [];
-      if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
+      if (entry.date) ctx.previousDate = entry.date;
     }
     entry = undefined;
     entryFindings = [];

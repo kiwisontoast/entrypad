@@ -45,7 +45,7 @@ function dateText(r: Random): string {
     case 2:
       return `${m}/${d}`;
     case 3:
-      return `${m}/${d}/${y}`;
+      return r.chance(0.5) ? `${m}/${d}/${y}` : `${m}/${d}/${String(y).slice(2)}`;
     case 4:
       return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     case 5:
@@ -102,7 +102,7 @@ function writtenName(r: Random, name: string): string {
 export function bookText(r: Random): string {
   const out: string[] = [];
   if (r.chance(0.7)) {
-    const period = r.chance(0.7) ? ` period ${r.pick(["2026-01-01..2026-12-31", "2026-01-01..2026-01-31", "2025-07-01..2026-06-30", "1/1/2026..12/31/2026"])}` : "";
+    const period = r.chance(0.7) ? ` period ${r.pick(["2026-01-01..2026-12-31", "2026-01-01..2026-01-31", "2025-07-01..2026-06-30", "1/1/2026..12/31/2026", "2025-01-01..2026-12-31"])}` : "";
     out.push(`book "${r.pick(["Shop", "Bakery", ""])}"${period}`);
   }
   if (r.chance(0.2)) {

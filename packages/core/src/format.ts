@@ -35,8 +35,8 @@ export interface EntryContext {
   chart: readonly Account[];
   settings: EntrypadSettings;
   period?: { start: string; end: string };
-  /** The year of the nearest dated entry above. */
-  previousYear?: number;
+  /** The date of the nearest dated entry above (ISO), from which a date without a year takes its year. */
+  previousDate?: string;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -103,7 +103,7 @@ export function formatDate(iso: string, ctx: EntryContext): string {
   const inferred = inferYear(
     month,
     day,
-    { ...(ctx.period && { period: ctx.period }), ...(ctx.previousYear !== undefined && { previousYear: ctx.previousYear }), currentYear: NONE },
+    { ...(ctx.period && { period: ctx.period }), ...(ctx.previousDate !== undefined && { previousDate: ctx.previousDate }), currentYear: NONE },
     ctx.settings,
   );
   return inferred === year ? short : `${short}, ${String(year).padStart(4, "0")}`;
@@ -160,16 +160,15 @@ export function formatEntry(entry: Entry, ctx: EntryContext, newline = "\n"): st
 
 /**
  * Writes one opening balance as an `open` line, naming a side only when it
- * isn't the account's normal one. A blank balance the parser filled in is
- * written as its amount; one it couldn't fill in (one of two or more
- * blanks) is written blank, so `ambiguous-blank` still flags it.
+ * isn't the account's normal one. A balance left blank is written blank, as
+ * a posting's is, whether the parser filled it in or not.
  */
 export function formatOpenLine(line: Line, chart: readonly Account[], settings: EntrypadSettings = defaultSettings()): string {
   const { side, amount } = normalised(line);
   const account = chart.find((a) => a.id === line.account);
   const normal: Side = account?.normal === "credit" ? "cr" : "dr";
   const name = quoteName(nameOf(line.account, chart), { sideWordLast: true, endOfLineComments: settings.parsing.endOfLineComments });
-  const shown = line.blank && !line.inferred ? "" : ` ${formatAmount(amount)}`;
+  const shown = line.blank ? "" : ` ${formatAmount(amount)}`;
   return `open ${name}${side === normal ? "" : ` ${side}`}${shown}`;
 }
 
@@ -308,7 +307,7 @@ export function format(book: Book, options: FormatOptions = {}): string {
       continue;
     }
     sections.push(formatEntry(entry, ctx, nl));
-    if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
+    if (entry.date) ctx.previousDate = entry.date;
   }
   packsBefore(Infinity);
 

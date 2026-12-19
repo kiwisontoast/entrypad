@@ -269,8 +269,8 @@ describe("odd-side", () => {
     // The mirror of an ordinary entry, such as rent paid one month and its sides swapped the next, is a slip too.
     const rent = "Jan 2 Pay rent\n  Rent Expense 1,000\n    Cash 1,000\n\nFeb 2 Pay rent\n  Cash 1,000\n    Rent Expense 1,000\n";
     expect(check(rent).findings.filter((f) => f.code === "odd-side").map((f) => f.target.entry)).toEqual(["e2"]);
-    // A reversal dated before the accrual it mirrors isn't one.
-    expect(flagged("Jan 15 Reverse the wages accrual\n  Wages Payable 500\n    Wages Expense 500\n")).toEqual(["e3"]);
+    // A reversal dated before the accrual it mirrors isn't one. (Without its year, Jan 15 below Jan 31 would be read in the next year.)
+    expect(flagged(`Jan 15, ${new Date().getFullYear()} Reverse the wages accrual\n  Wages Payable 500\n    Wages Expense 500\n`)).toEqual(["e3"]);
   });
 });
 

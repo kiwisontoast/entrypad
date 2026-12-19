@@ -618,10 +618,10 @@ function wholeEntry(e: EntryEdit): TextChange[] {
 function readAlone(r: Reading, text: string, ctx: EntryContext): { entry: Entry | undefined; problems: number } {
   const prefix =
     (r.book.period ? `book "" period ${r.book.period.start}..${r.book.period.end}\n` : "") +
-    (ctx.previousYear !== undefined ? `${String(ctx.previousYear).padStart(4, "0")}-01-01\n` : "");
+    (ctx.previousDate !== undefined ? `${ctx.previousDate}\n` : "");
   const read = parse(prefix + text, r.resolved, { ...r.options, chart: r.book.chart });
   const entries = read.book.entries.filter((x) => x.id !== OPENING_ENTRY_ID);
-  const expected = ctx.previousYear !== undefined ? 2 : 1;
+  const expected = ctx.previousDate !== undefined ? 2 : 1;
   return { entry: entries.length === expected ? entries[expected - 1] : undefined, problems: read.diagnostics.length };
 }
 
@@ -688,7 +688,7 @@ function contextFor(r: Reading, entries: readonly Entry[], index: number): Entry
     chart: r.book.chart,
     settings: r.resolved,
     ...(r.book.period && { period: r.book.period }),
-    ...(above.length && { previousYear: +above[above.length - 1]!.date!.slice(0, 4) }),
+    ...(above.length && { previousDate: above[above.length - 1]!.date! }),
   };
 }
 

@@ -162,13 +162,17 @@ account "Delivery Vans" asset group property-plant-equipment
   });
 
   it("writes the year only when a reader couldn't infer it", () => {
-    const book = read("Mar 1, 2026 a\n\nMar 2 b\n\nJan 5, 2027 c\n\n- d\n\nFeb 1 e\n").book;
+    const book = read("Mar 1, 2026 a\n\nMar 2 b\n\nJan 5, 2027 c\n\n- d\n\nFeb 1 e\n\nMar 3, 2029 f\n\nFeb 1, 2029 g\n").book;
+    expect(book.entries.map((e) => e.date)).toEqual(["2026-03-01", "2026-03-02", "2027-01-05", undefined, "2027-02-01", "2029-03-03", "2029-02-01"]);
+    // Jan 5 below Mar 2, 2026 is read in 2027, the next year; Mar 3 below Feb 1, 2027 would be read in 2027, and Feb 1 below Mar 3, 2029 in 2030.
     expect(format(book).split("\n").filter((l) => /^\S/.test(l))).toEqual([
       "Mar 1, 2026 a",
       "Mar 2  b",
-      "Jan 5, 2027 c",
+      "Jan 5  c",
       "-      d",
       "Feb 1  e",
+      "Mar 3, 2029 f",
+      "Feb 1, 2029 g",
     ]);
   });
 
@@ -180,9 +184,9 @@ account "Delivery Vans" asset group property-plant-equipment
     expect(read(text).book.entries.map((e) => e.date)).toEqual(["0999-01-03", "2026-03-01"]);
   });
 
-  it("writes opening balances it couldn't fill in blank, and one it filled in as its amount", () => {
+  it("writes opening balances left blank as blank, as postings are", () => {
     expect(format(read("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings dr\n").book)).toBe("open Cash 5,000\nopen Accounts Payable\nopen Retained Earnings dr\n");
-    expect(format(read("open Cash 5,000\nopen Common Stock\n").book)).toBe("open Cash 5,000\nopen Common Stock 5,000\n");
+    expect(format(read("open Cash 5,000\nopen Common Stock\n").book)).toBe("open Cash 5,000\nopen Common Stock\n");
     expect(format(read('open Cash 5,000\nopen "Petty Cash dr"\nopen Cash Over\n').book)).toBe('open Cash 5,000\nopen "Petty Cash dr"\nopen Cash Over\n');
   });
 

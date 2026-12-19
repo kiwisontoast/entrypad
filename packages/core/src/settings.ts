@@ -17,9 +17,9 @@ export interface EntrypadSettings {
     tabWidth: number;
     /** How to read a date like 1/3. */
     dateOrder: "month-first" | "day-first";
-    /** A date without a year takes the year that puts it inside the book's period. */
+    /** A date without a year stays inside the book's period. */
     yearFromPeriod: boolean;
-    /** Otherwise it takes the year of the nearest dated entry above it. */
+    /** A date without a year follows the nearest dated entry above it, moving into the next year when it would otherwise come before it. */
     yearFromPreviousEntry: boolean;
     /** Lines starting with # are comments. */
     hashComments: boolean;
@@ -352,7 +352,8 @@ export const settingsSpec: readonly SettingSpec[] = [
     key: "parsing.yearFromPeriod",
     group: "Reading the shorthand",
     label: "Take a missing year from the book's period",
-    description: "A date without a year gets the year that puts it inside the period.",
+    description:
+      "A date without a year stays inside the period. If the year from the entry above would put it outside, it takes the entry above's own year when that puts it inside, or else the first year that does. With no entry above, it takes the first year that puts it inside the period.",
     scope: "file",
     ...onOff,
   },
@@ -360,7 +361,8 @@ export const settingsSpec: readonly SettingSpec[] = [
     key: "parsing.yearFromPreviousEntry",
     group: "Reading the shorthand",
     label: "Otherwise take it from the entry above",
-    description: "Use the year of the nearest dated entry above. If neither applies, the date takes the period's first year, or the current year when the book has no period.",
+    description:
+      "A date without a year follows the nearest dated entry above, moving into the next year when it would otherwise come before that entry's date: Jan 3 below Dec 30, 2025 is January 3, 2026. If neither setting applies, the date takes the period's first year, or the current year when the book has no period.",
     scope: "file",
     ...onOff,
   },

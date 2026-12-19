@@ -367,7 +367,7 @@ The lines are `raw-materials`, `work-in-process`, `finished-goods`, `overhead`, 
 
 ### Job cost sheets
 
-A `job` line gives the job's number in double quotes and, optionally, a description in double quotes. Each line below it starts with a date, written as an entry's date is (`Mar 3`, `3/3` or `2027-03-03`), with the year taken from the book's period when it is left out. Then one of:
+A `job` line gives the job's number in double quotes and, optionally, a description in double quotes. Each line below it starts with a date, written as an entry's date is (`Mar 3`, `3/3`, `3/3/27` or `2027-03-03`). A date without a year takes it as an entry's does: from the line above in the same job, moving into the next year when it would otherwise go back, within the book's period. Then one of:
 
 | Line | What it records |
 | --- | --- |

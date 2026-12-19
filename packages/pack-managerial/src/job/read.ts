@@ -95,7 +95,7 @@ export const jobReader: BlockReader = {
 
     const period = book.period;
     const lines: JobLine[] = [];
-    let previousYear: number | undefined;
+    let previousDate: string | undefined;
     for (const line of block.body) {
       const text = line.text.slice(0, line.end);
       const written = readDate(text.slice(line.start), settings);
@@ -103,15 +103,15 @@ export const jobReader: BlockReader = {
         fail(lineRange(line), LINE);
         continue;
       }
-      const year = written.year ?? yearFor(written.month, written.day, { ...(period && { period }), ...(previousYear !== undefined && { previousYear }) }, settings);
+      const year = written.year ?? yearFor(written.month, written.day, { ...(period && { period }), ...(previousDate !== undefined && { previousDate }) }, settings);
       const dateSpan = { from: line.from + line.start, to: line.from + line.start + written.length };
       const dateText = text.slice(line.start, line.start + written.length);
       if (!isRealDate(year, written.month, written.day)) {
         fail(dateSpan, `"${dateText}" isn't a real date`, "invalid-date");
         continue;
       }
-      previousYear = year;
       const date = isoOf(year, written.month, written.day);
+      previousDate = date;
       let after = line.start + written.length;
       if (text[after] === ",") after++;
       const tokens = tokenize(text, { from: after, to: line.end });

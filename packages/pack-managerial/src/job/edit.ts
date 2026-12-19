@@ -11,7 +11,7 @@ import { add, fraction, mul, roundHalfUp, sign } from "../exact.js";
 import type { Fraction } from "../exact.js";
 import { latestEntryDate } from "./book.js";
 import type { JobStatus } from "./costs.js";
-import { yearFor } from "./date.js";
+import { periodGivesYear } from "./date.js";
 import type { OverheadRateInputs } from "./rate.js";
 import { rateValueText } from "./rate.js";
 import type { JobInputs, JobLine } from "./read.js";
@@ -21,11 +21,14 @@ import type { JobSet } from "./show.js";
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const NO_SOURCE = { line: { from: 0, to: 0 }, date: { from: 0, to: 0 } };
 
-/** A date as a job line writes it: `Mar 31`, with the year only when the period wouldn't give it. */
+/**
+ * A date as a job line writes it: `Mar 31`, with the year only when the
+ * period wouldn't give it whatever line is above (see `periodGivesYear`).
+ */
 export function writeJobDate(iso: string, period: Book["period"], settings: EntrypadSettings): string {
   const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
   const short = `${SHORT[month - 1]} ${day}`;
-  return period && yearFor(month, day, { period }, settings) === year ? short : `${short}, ${String(year).padStart(4, "0")}`;
+  return periodGivesYear(year, month, day, period, settings) ? short : `${short}, ${String(year).padStart(4, "0")}`;
 }
 
 /**

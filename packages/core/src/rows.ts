@@ -441,7 +441,7 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
   // Read each row.
   const read: (ReadRow | "blank")[] = [];
   let previousDate: { iso?: string; key: string } | undefined;
-  let previousYear: number | undefined;
+  let previousIso: string | undefined;
   const currentYear = (options.today ?? new Date()).getFullYear();
   for (let i = firstData; i < raw.length; i++) {
     const cells = rows[i]!;
@@ -470,10 +470,10 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
         report("invalid-date", `: "${dateText}" isn't a date`, at("date"));
         date = { key: dateText };
       } else {
-        const year = mark.year ?? inferYear(mark.month, mark.day, { ...(options.period && { period: options.period }), ...(previousYear !== undefined && { previousYear }), currentYear }, settings);
+        const year = mark.year ?? inferYear(mark.month, mark.day, { ...(options.period && { period: options.period }), ...(previousIso !== undefined && { previousDate: previousIso }), currentYear }, settings);
         if (isRealDate(year, mark.month, mark.day)) {
           date = { iso: isoDate(year, mark.month, mark.day), key: isoDate(year, mark.month, mark.day) };
-          previousYear = year;
+          previousIso = date.iso;
         } else {
           report("invalid-date", `: "${dateText}" isn't a real date`, at("date"));
           date = { key: dateText };
@@ -626,7 +626,7 @@ export function importRows(text: string, settings: EntrypadSettings = defaultSet
     for (const r of group) headerOf.set(r.number, { block, line: notes.length });
     lined.forEach((r, j) => postingOf.set(r.number, { block, line: notes.length + 1 + j }));
     blocks.push([...notes, formatEntry(entry, ctx)].join("\n"));
-    if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
+    if (entry.date) ctx.previousDate = entry.date;
   }
 
   const joined = joinBlocks(blocks);

@@ -1,8 +1,9 @@
-import { parse, resolveSettings } from "@entrypad/core";
+import { editEntry, parse, resolveSettings } from "@entrypad/core";
 import { describe, expect, it } from "vitest";
 import {
   blankDraft,
   chartWith,
+  dateAbove,
   dateText,
   decimalCommaHint,
   draftFromEntry,
@@ -86,6 +87,31 @@ describe("the entry form's draft", () => {
     const textDates = resolveSettings({ entryForm: { datePicker: "text" } }).settings;
     expect(draftToEntry(draft([], { dateText: "1/4" }), "x", book.chart, textDates, book).date).toBe("2026-01-04");
     expect(dateText("2026-01-04")).toBe("1/4/2026");
+  });
+
+  it("gives a typed date without a year the year the text would: following the entry above, rolling into the next year", () => {
+    const late = parse("Dec 30, 2025 Rent\n  Rent Expense 100\n      Cash 100\n\nJan 3 Sale\n  Cash 50\n      Sales Revenue 50\n", settings).book;
+    expect(late.entries.map((e) => e.date)).toEqual(["2025-12-30", "2026-01-03"]);
+    // A new entry follows the book's last dated entry, January 3, 2026, as it would at the end of the text.
+    expect(readDateText("1/4", late, settings)).toBe("2026-01-04");
+    expect(readDateText("1/2", late, settings)).toBe("2027-01-02");
+    expect(readDateText("12/31", late, settings)).toBe("2026-12-31");
+    expect(readDateText("1/2/27", late, settings)).toBe("2027-01-02");
+    // An entry in the book follows the one above it.
+    expect(readDateText("Jan 1", late, settings, dateAbove(late, late.entries[1]!.id))).toBe("2026-01-01");
+    expect(readDateText("Dec 31", late, settings, dateAbove(late, late.entries[1]!.id))).toBe("2025-12-31");
+    expect(dateAbove(late, late.entries[0]!.id)).toBeUndefined();
+    // A period of two years bounds it, as it bounds the text.
+    const two = parse('book "B" period 2025-01-01..2026-12-31\n\nDec 30 Rent\n  Rent Expense 100\n      Cash 100\n', settings).book;
+    expect(two.entries[0]!.date).toBe("2025-12-30");
+    expect(readDateText("1/3", two, settings)).toBe("2026-01-03");
+    const textDates = resolveSettings({ entryForm: { datePicker: "text" } }).settings;
+    const text = "Dec 30, 2025 Rent\n  Rent Expense 100\n      Cash 100\n\nJan 3 Sale\n  Cash 50\n      Sales Revenue 50\n";
+    const typed = draftToEntry(draft([["Cash", "50", "dr"], ["Sales Revenue", "", "cr"]], { dateText: "Jan 4" }), "new", late.chart, textDates, late);
+    expect(typed.date).toBe("2026-01-04");
+    // Written into the text in date order, it reads back as the date the form showed.
+    const out = editEntry(text, "new", typed, textDates, { position: "date-order" });
+    expect(parse(out, textDates).book.entries.map((e) => e.date)).toEqual(["2025-12-30", "2026-01-03", "2026-01-04"]);
   });
 
   it("starts a new entry on the last entry's date, today or the period's start", () => {

@@ -401,7 +401,7 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
 
   const blockKeywords = new Set(registeredPacks().flatMap((p) => (p.blocks ?? []).map((b) => b.keyword)));
   const currentYear = (options.today ?? new Date()).getFullYear();
-  let previousYear: number | undefined;
+  let previousDate: string | undefined;
   let current: Building | undefined;
   const opening: Line[] = [];
   let openingSource: SourceRange | undefined;
@@ -542,12 +542,12 @@ export function parse(text: string, settings: EntrypadSettings = defaultSettings
         inferYear(
           mark.month,
           mark.day,
-          { ...(book.period && { period: book.period }), ...(previousYear !== undefined && { previousYear }), currentYear },
+          { ...(book.period && { period: book.period }), ...(previousDate !== undefined && { previousDate }), currentYear },
           s,
         );
       if (isRealDate(year, mark.month, mark.day)) {
         entry.date = isoDate(year, mark.month, mark.day);
-        previousYear = year;
+        previousDate = entry.date;
       } else {
         report({
           code: "invalid-date",

@@ -311,10 +311,16 @@ describe("importRows: dates", () => {
     expect(r.book.entries[0]!.date).toBe("2026-01-03");
   });
 
+  it("reads a two-digit year in a slash date as this century's", () => {
+    const r = rows("Date,Account,Amount\n1/3/26,Cash,5\n,Supplies,-5\n");
+    expect(r.diagnostics).toEqual([]);
+    expect(r.book.entries.map((e) => e.date)).toEqual(["2026-01-03"]);
+  });
+
   it("flags a date it can't read and leaves the entry undated", () => {
-    const text = "Date,Account,Amount\n2/30,Cash,5\n,Supplies,-5\n3/1/26,Cash,1\n,Supplies,-1\n";
+    const text = "Date,Account,Amount\n2/30,Cash,5\n,Supplies,-5\n3/1/202,Cash,1\n,Supplies,-1\n";
     const r = rows(text);
-    expect(r.diagnostics.map((d) => d.message)).toEqual([`Row 2: "2/30" isn't a real date`, `Row 4: "3/1/26" isn't a date`]);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([`Row 2: "2/30" isn't a real date`, `Row 4: "3/1/202" isn't a date`]);
     expect(r.book.entries.map((e) => e.date)).toEqual([undefined, undefined]);
   });
 });

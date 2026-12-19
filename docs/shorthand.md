@@ -68,11 +68,11 @@ The date can be written in any of these forms:
 | Form | Example | Notes |
 | --- | --- | --- |
 | Month name and day | `Jan 3`, `January 3`, `Jan 3, 2026` | Case-insensitive; three-letter or full month names |
-| Month/day | `1/3`, `1/3/2026` | Always month first, then day |
+| Month/day | `1/3`, `1/3/2026`, `1/3/26` | Month first, then day, unless `parsing.dateOrder` says day first. A two-digit year is this century's: `1/3/26` is 3 January 2026 |
 | ISO | `2026-01-03` | |
 | No date | `-` | For entries where the date doesn't matter |
 
-When a date has no year, the year comes from the book's period: the parser uses the year that places the date inside the period. Without a period, or when no year puts the date inside it, it uses the year of the nearest dated entry above. Failing that it uses the period's first year, and if there is no period either, the current year. A date that doesn't exist in the year chosen, such as `Feb 29` in 2026, is flagged `invalid-date`.
+When a date has no year, it follows the nearest dated entry above, and moves into the next year when it would otherwise come before that entry's date: below `Dec 30, 2025`, `Jan 3` is 3 January 2026. The book's period bounds it. If that year would put the date outside the period, the date takes the year of the entry above when that puts it inside, and otherwise the first year that does. With no dated entry above, it takes the first year that puts it inside the period, or the period's first year when none does, and with no period either, the current year. A date that no year puts inside the period keeps the year the entry above gives it, and is flagged `outside-period`. A date that doesn't exist in the year chosen, such as `Feb 29` in 2026, is flagged `invalid-date`. `parsing.yearFromPreviousEntry` and `parsing.yearFromPeriod` turn each part of this off.
 
 The memo is the rest of the line after the date. It can be empty.
 
@@ -470,8 +470,8 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `book.decimals` | `0` | Show whole dollars (`0`) or dollars and cents (`2`). Amounts are always stored exactly. |
 | `parsing.tabWidth` | `4` | A tab advances to the next multiple of this many columns. |
 | `parsing.dateOrder` | `month-first` | Whether `1/3` is 3 January or 1 March (`day-first`). |
-| `parsing.yearFromPeriod` | `on` | A date without a year takes the year that puts it inside the period. |
-| `parsing.yearFromPreviousEntry` | `on` | Otherwise it takes the year of the nearest dated entry above. |
+| `parsing.yearFromPeriod` | `on` | A date without a year stays inside the period: when the year from the entry above would put it outside, it takes the year that puts it inside instead. |
+| `parsing.yearFromPreviousEntry` | `on` | A date without a year follows the nearest dated entry above, and moves into the next year when it would otherwise come before it. |
 | `parsing.hashComments` | `on` | Lines starting with `#` are comments. |
 | `parsing.semicolonComments` | `on` | Lines starting with `;` are comments. |
 | `parsing.endOfLineComments` | `off` | A comment can follow content on the same line. |
@@ -584,8 +584,8 @@ date-mark      = date | "-" ;
 date           = iso-date | slash-date | named-date ;
 full-date      = iso-date | slash-date-year | named-date-year ;
 iso-date       = year , "-" , month-num , "-" , day ;
-slash-date     = month-num , "/" , day , [ "/" , year ] ;
-slash-date-year = month-num , "/" , day , "/" , year ;
+slash-date     = month-num , "/" , day , [ "/" , ( year | short-year ) ] ;
+slash-date-year = month-num , "/" , day , "/" , ( year | short-year ) ;
 named-date     = month-name , ws1 , day , [ "," , ws1 , year ] ;
 named-date-year = month-name , ws1 , day , "," , ws1 , year ;
 month-name     = "Jan" | "January" | "Feb" | "February" | "Mar" | "March"
@@ -593,6 +593,7 @@ month-name     = "Jan" | "January" | "Feb" | "February" | "Mar" | "March"
                | "Aug" | "August" | "Sep" | "Sept" | "September"
                | "Oct" | "October" | "Nov" | "November" | "Dec" | "December" ;
 year           = digit , digit , digit , digit ;
+short-year     = digit , digit ;   (* 20xx: 26 is 2026 *)
 month-num      = digit , [ digit ] ;
 day            = digit , [ digit ] ;
 
@@ -782,7 +783,7 @@ Jan 15 Bill a catering client
 
 ### Dates
 
-A Date cell is read as an entry header's date is in the shorthand: `1/3` is 3 January (`parsing.dateOrder`), and `Jan 3`, `1/3/2026` and `2026-01-03` work too. A date without a year takes its year from the book's period, as in the shorthand. A blank Date cell means the same date as the row above, so a date written only on the first row of each entry is enough.
+A Date cell is read as an entry header's date is in the shorthand: `1/3` is 3 January (`parsing.dateOrder`), and `Jan 3`, `1/3/2026`, `1/3/26` and `2026-01-03` work too. A date without a year takes its year as in the shorthand, from the row above and the book's period. A blank Date cell means the same date as the row above, so a date written only on the first row of each entry is enough.
 
 ### Grouping rows into entries
 

@@ -220,6 +220,17 @@ describe("readDateMark", () => {
     expect(read("1/3", s("parsing.dateOrder", "day-first"))).toMatchObject({ month: 3, day: 1 });
   });
 
+  it("reads a slash date's two-digit year as this century's", () => {
+    expect(read("1/3/26 Rent")).toEqual({ kind: "date", length: 6, year: 2026, month: 1, day: 3 });
+    expect(read("12/31/99")).toMatchObject({ year: 2099, month: 12, day: 31 });
+    expect(read("3/1/26", s("parsing.dateOrder", "day-first"))).toMatchObject({ year: 2026, month: 1, day: 3 });
+    expect(readFullDate("1/1/26", s())).toEqual({ year: 2026, month: 1, day: 1 });
+    // Three digits, or two after a month name, are no year.
+    expect(read("1/3/202")).toBeUndefined();
+    expect(read("Jan 3, 26")).toMatchObject({ month: 1, day: 3, length: 5 });
+    expect(read("Jan 3, 26")).not.toHaveProperty("year");
+  });
+
   it("ignores text that only starts like a date", () => {
     expect(read("Janitor 3")).toBeUndefined();
     expect(read("1/3x")).toBeUndefined();
@@ -258,20 +269,47 @@ describe("inferYear", () => {
   it("puts the first and last days of a fiscal year inside the period", () => {
     expect(inferYear(6, 30, { period: fiscal, currentYear: 2030 }, s())).toBe(2026);
     // The entry above is in 2026, so only the period can give 1 July the year 2025.
-    expect(inferYear(7, 1, { period: fiscal, previousYear: 2026, currentYear: 2030 }, s())).toBe(2025);
+    expect(inferYear(7, 1, { period: fiscal, previousDate: "2026-01-15", currentYear: 2030 }, s())).toBe(2025);
+  });
+
+  it("follows the entry above, rolling into the next year when the date would otherwise go back", () => {
+    expect(inferYear(1, 3, { previousDate: "2025-12-30", currentYear: 2030 }, s())).toBe(2026);
+    expect(inferYear(12, 31, { previousDate: "2025-12-30", currentYear: 2030 }, s())).toBe(2025);
+    expect(inferYear(12, 30, { previousDate: "2025-12-30", currentYear: 2030 }, s())).toBe(2025);
+    // Without a period, a date out of order rolls forward too.
+    expect(inferYear(2, 1, { previousDate: "2026-03-01", currentYear: 2030 }, s())).toBe(2027);
+    // Inside a period of two years.
+    const two = { start: "2025-01-01", end: "2026-12-31" };
+    expect(inferYear(1, 3, { period: two, previousDate: "2025-12-30", currentYear: 2030 }, s())).toBe(2026);
+    expect(inferYear(1, 3, { period: two, currentYear: 2030 }, s())).toBe(2025);
+    // Over a fiscal year end, the year turns with the calendar.
+    expect(inferYear(1, 3, { period: fiscal, previousDate: "2025-12-30", currentYear: 2030 }, s())).toBe(2026);
+  });
+
+  it("keeps the date inside the period when rolling would take it out", () => {
+    const year = { start: "2026-01-01", end: "2026-12-31" };
+    expect(inferYear(1, 3, { period: year, previousDate: "2026-12-30", currentYear: 2030 }, s())).toBe(2026);
+    const two = { start: "2025-01-01", end: "2026-12-31" };
+    expect(inferYear(2, 1, { period: two, previousDate: "2026-03-01", currentYear: 2030 }, s())).toBe(2026);
+    // Neither the entry above's year nor the next puts it inside, so the first year that does.
+    expect(inferYear(7, 1, { period: fiscal, previousDate: "2026-06-30", currentYear: 2030 }, s())).toBe(2025);
   });
 
   it("otherwise takes the year of the entry above, then the period's first year, then the current year", () => {
     const jan = { start: "2026-01-01", end: "2026-01-31" };
-    expect(inferYear(3, 1, { period: jan, previousYear: 2027, currentYear: 2030 }, s())).toBe(2027);
+    expect(inferYear(3, 1, { period: jan, previousDate: "2027-02-01", currentYear: 2030 }, s())).toBe(2027);
     expect(inferYear(3, 1, { period: jan, currentYear: 2030 }, s())).toBe(2026);
-    expect(inferYear(3, 1, { previousYear: 2027, currentYear: 2030 }, s())).toBe(2027);
+    expect(inferYear(3, 1, { previousDate: "2027-02-01", currentYear: 2030 }, s())).toBe(2027);
     expect(inferYear(3, 1, { currentYear: 2030 }, s())).toBe(2030);
   });
 
   it("honours the yearFrom settings", () => {
-    const ctx = { period: fiscal, previousYear: 2020, currentYear: 2030 };
+    const ctx = { period: fiscal, previousDate: "2020-05-01", currentYear: 2030 };
     expect(inferYear(8, 1, ctx, s("parsing.yearFromPeriod", false))).toBe(2020);
+    expect(inferYear(1, 3, { previousDate: "2020-05-01", currentYear: 2030 }, s("parsing.yearFromPeriod", false))).toBe(2021);
+    // Without the entry above, the period alone: the first year that puts the date inside it.
+    const two = { start: "2025-01-01", end: "2026-12-31" };
+    expect(inferYear(1, 3, { period: two, previousDate: "2025-12-30", currentYear: 2030 }, s("parsing.yearFromPreviousEntry", false))).toBe(2025);
     const neither = setSetting(s("parsing.yearFromPeriod", false), "parsing.yearFromPreviousEntry", false);
     expect(inferYear(8, 1, ctx, neither)).toBe(2030);
   });

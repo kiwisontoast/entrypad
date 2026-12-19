@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- A job line's date without a year follows the line above, moving into the next year when it would otherwise go back, within the book's period, as an entry's date does, and a slash date can have a two-digit year (`1/5/27`). `writeJobDate` leaves the year out only when the period alone gives it.
+
 ### Fixed
 
 - A job line's date before the year 1000 is written with four digits, as it is read.

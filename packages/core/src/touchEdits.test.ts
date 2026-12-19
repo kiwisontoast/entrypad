@@ -234,7 +234,7 @@ describe("keepYears: text inserted above an entry leaves its year alone", () => 
   it("writes the year into the entry below a new entry's date line, as the key bar inserts one", () => {
     // The key bar's New with the cursor in A, a new entry dated today: a date line after A.
     const changes = insert(book.indexOf("\n\nDec 15"), "\n\nDec 17, 2026 ");
-    expect(dates(applyChanges(book, changes))[2]).toEqual(["B", "2026-12-15"]);
+    expect(dates(applyChanges(book, changes))[2]).toEqual(["B", "2027-12-15"]);
     expect(made(book, changes)).toBe("Dec 1, 2025 A\n  Cash 1\n      Service Revenue 1\n\nDec 17, 2026 \n\nDec 15, 2025 B\n  Cash 1\n      Service Revenue 1\n");
   });
 

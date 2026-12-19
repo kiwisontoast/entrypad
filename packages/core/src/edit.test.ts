@@ -582,7 +582,11 @@ Jan 9 Sale
     const out = add(src, entry("2025-12-31", "Cash sale"));
     expect(out).toContain("\n\nDec 31 Cash sale\n");
     expect(read(out).entries.map((e) => e.date)).toEqual(["2025-12-30", "2025-12-31", "2026-01-09"]);
-    expect(add(src, entry("2026-01-02", "Cash sale"))).toContain("\n\nJan 2, 2026 Cash sale\n");
+    // Below Dec 30, 2025, Jan 2 is read in 2026, so it needs no year.
+    expect(add(src, entry("2026-01-02", "Cash sale"))).toContain("\n\nJan 2  Cash sale\n");
+    // Below Jan 9, 2026, Jan 2 is read in 2027, so a sale in 2028 needs its year.
+    expect(add(src, entry("2027-01-02", "Cash sale"))).toContain("\n\nJan 2  Cash sale\n");
+    expect(add(src, entry("2028-01-02", "Cash sale"))).toContain("\n\nJan 2, 2028 Cash sale\n");
   });
 
   it("keeps CRLF line endings", () => {

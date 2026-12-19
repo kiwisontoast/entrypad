@@ -3,7 +3,7 @@
 // every write-back must keep. A modest, fixed set of seeds runs with the
 // suite; set ENTRYPAD_FUZZ_CASES to run more (and print the pass counts).
 import { describe, expect, it } from "vitest";
-import { applyChanges, bookChanges } from "./edit.js";
+import { applyChanges, bookChanges, keepYears } from "./edit.js";
 import type { TextChange } from "./edit.js";
 import { format } from "./format.js";
 import { bookMeaning, bookText, entryMeaning, rng } from "./fuzz.js";
@@ -119,8 +119,7 @@ describe("writing a book back into its text", () => {
       const book = parsed.book;
 
       // Formatting, then reading back, gives the same book; formatting again gives the same text.
-      // An `open` line can't leave its amount blank, so a book with one the parser couldn't read is left out.
-      if (!book.entries.some((e) => e.id === OPENING_ENTRY_ID && e.lines.some((l) => l.blank))) {
+      {
         const formatted = format(book, { settings: parsed.resolved, shows: parsed.shows });
         const back = parse(formatted, defaultSettings(), { today });
         const sameBook = JSON.stringify(bookMeaning(back.book)) === JSON.stringify(bookMeaning(book));
@@ -171,6 +170,34 @@ describe("writing a book back into its text", () => {
         const crlf = /\r\n/.test(text) && !/(^|[^\r])\n/.test(text);
         t.check("CRLF preserved", !crlf || !/(^|[^\r])\n/.test(edited), () => ({ seed, text, detail: detail() }));
       }
+    }
+    if (REPORT) console.log([t.report(), ...t.shortest(Number(process.env.ENTRYPAD_FUZZ_REPORT) || 1)].join("\n"));
+    expect(t.shortest()).toEqual([]);
+  });
+
+  it(`never changes a year when an entry is inserted between others, over ${CASES} random books`, { timeout: 600_000 }, () => {
+    const t = tally();
+    for (let seed = ONLY ?? 1; seed <= (ONLY ?? CASES); seed++) {
+      const r = rng(seed);
+      const text = bookText(r);
+      const parsed = parse(text, defaultSettings(), { today });
+      const entries = parsed.book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.source);
+      if (!entries.length) continue;
+      // A new entry, its date written in full or without a year, goes above one of the entries, as the key bar or an import puts it.
+      const below = r.pick(entries);
+      const at = lineStart(text, below.source!.from);
+      const year = r.pick([2024, 2025, 2026, 2027, 2028]);
+      const month = r.int(1, 12);
+      const day = r.int(1, 28);
+      const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const date = r.pick([`${names[month - 1]} ${day}, ${year}`, `${month}/${day}/${String(year).slice(2)}`, `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, `${names[month - 1]} ${day}`]);
+      const nl = text.includes("\r\n") ? "\r\n" : "\n";
+      const changes: TextChange[] = [{ from: at, to: at, insert: `${date} Inserted${nl}  Cash 1${nl}      Service Revenue 1${nl}${nl}` }];
+      const kept = keepYears(text, changes, defaultSettings(), { today });
+      const edited = applyChanges(text, [...changes, ...kept]);
+      const was = parsed.book.entries.filter((e) => e.id !== OPENING_ENTRY_ID).map((e) => e.date ?? null);
+      const now = parse(edited, defaultSettings(), { today }).book.entries.filter((e) => e.id !== OPENING_ENTRY_ID && e.memo !== "Inserted").map((e) => e.date ?? null);
+      t.check("years kept", JSON.stringify(was) === JSON.stringify(now), () => ({ seed, text, detail: `inserted ${JSON.stringify(date)} above ${below.id}\n  edited ${JSON.stringify(edited)}\n  was ${JSON.stringify(was)}\n  now ${JSON.stringify(now)}` }));
     }
     if (REPORT) console.log([t.report(), ...t.shortest(Number(process.env.ENTRYPAD_FUZZ_REPORT) || 1)].join("\n"));
     expect(t.shortest()).toEqual([]);

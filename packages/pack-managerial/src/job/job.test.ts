@@ -163,6 +163,12 @@ describe("the job block", () => {
     expect(jobsOf(r)[0]!.data.lines.map((l) => l.date)).toEqual(["2026-12-29", "2026-12-30", "2026-12-31"]);
   });
 
+  it("rolls a date without a year into the next year below a line late in the year, as an entry's date does", () => {
+    const r = parse(['book "No period"', "", 'job "J-1"', "  2026-12-29  materials 100", "  Jan 3  labor 200", "  1/5/27  finished"].join("\n"));
+    expect(r.diagnostics).toEqual([]);
+    expect(jobsOf(r)[0]!.data.lines.map((l) => l.date)).toEqual(["2026-12-29", "2027-01-03", "2027-01-05"]);
+  });
+
   it("flags lines out of order, costs after finished, a sale before it is finished, and repeats", () => {
     const cases: [string[], string][] = [
       [["  Mar 5  materials 100", "  Mar 4  materials 100"], "List a job's lines in date order"],

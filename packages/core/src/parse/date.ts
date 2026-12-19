@@ -22,7 +22,8 @@ const MONTH_NAMES = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join
 
 // Each form must be followed by a space or the end of the text.
 const ISO = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?=\s|$)/;
-const SLASH = /^([0-9]{1,2})\/([0-9]{1,2})(?:\/([0-9]{4}))?(?=\s|$)/;
+// A slash date's year can have two digits, which are this century's: 1/3/26 is January 3, 2026.
+const SLASH = /^([0-9]{1,2})\/([0-9]{1,2})(?:\/([0-9]{4}|[0-9]{2}))?(?=\s|$)/;
 const NAMED = new RegExp(`^(${MONTH_NAMES})\\s+([0-9]{1,2})(?:,\\s*([0-9]{4}))?(?=\\s|,|$)`, "i");
 
 /**
@@ -46,7 +47,7 @@ export function readDateMark(text: string, settings: Pick<EntrypadSettings, "par
       length: m[0].length,
       month: monthFirst ? a : b,
       day: monthFirst ? b : a,
-      ...(m[3] !== undefined && { year: +m[3] }),
+      ...(m[3] !== undefined && { year: m[3].length === 2 ? 2000 + +m[3] : +m[3] }),
     };
   }
 
@@ -93,17 +94,28 @@ export function isoDate(year: number, month: number, day: number): string {
 
 export interface YearContext {
   period?: { start: string; end: string };
-  /** The year of the nearest dated entry above, if there is one. */
-  previousYear?: number;
+  /** The date of the nearest dated entry above (ISO), if there is one. */
+  previousDate?: string;
   /** Used when nothing else applies. */
   currentYear: number;
 }
 
 /**
  * Picks the year for a date written without one, following the
- * `parsing.yearFrom*` settings: the year that puts it inside the book's
- * period, otherwise the year of the entry above, otherwise the period's
- * first year, otherwise the current year.
+ * `parsing.yearFrom*` settings:
+ *
+ * - With `yearFromPreviousEntry`, the year follows the nearest dated entry
+ *   above, and rolls into the next year when the date would otherwise come
+ *   before that entry's: `Jan 3` below `Dec 30, 2025` is January 3, 2026.
+ * - With `yearFromPeriod`, the period bounds it: when the year the entry
+ *   above gives puts the date outside the period, the date takes the entry
+ *   above's own year if that puts it inside, and otherwise the first year
+ *   that does. With no entry above, it takes the first year that puts it
+ *   inside the period, or the period's first year when none does.
+ * - Failing all that, the current year.
+ *
+ * A date no year puts inside the period keeps the year the entry above
+ * gives, and is flagged by `outside-period`.
  */
 export function inferYear(
   month: number,
@@ -111,17 +123,23 @@ export function inferYear(
   context: YearContext,
   settings: Pick<EntrypadSettings, "parsing">,
 ): number {
-  const { period, previousYear, currentYear } = context;
-  if (period && settings.parsing.yearFromPeriod) {
-    const first = +period.start.slice(0, 4);
-    const last = +period.end.slice(0, 4);
-    for (let y = first; y <= last; y++) {
-      if (!isRealDate(y, month, day)) continue;
-      const iso = isoDate(y, month, day);
-      if (iso >= period.start && iso <= period.end) return y;
-    }
+  const { period, previousDate, currentYear } = context;
+  const bounded = period && settings.parsing.yearFromPeriod ? period : undefined;
+  const inside = (y: number) => {
+    const iso = isoDate(y, month, day);
+    return isRealDate(y, month, day) && iso >= bounded!.start && iso <= bounded!.end;
+  };
+  const firstInside = () => {
+    for (let y = +bounded!.start.slice(0, 4); y <= +bounded!.end.slice(0, 4); y++) if (inside(y)) return y;
+    return undefined;
+  };
+  if (previousDate !== undefined && settings.parsing.yearFromPreviousEntry) {
+    const above = +previousDate.slice(0, 4);
+    const year = isoDate(above, month, day) < previousDate ? above + 1 : above;
+    if (!bounded || inside(year)) return year;
+    if (inside(above)) return above;
+    return firstInside() ?? year;
   }
-  if (previousYear !== undefined && settings.parsing.yearFromPreviousEntry) return previousYear;
-  if (period && settings.parsing.yearFromPeriod) return +period.start.slice(0, 4);
+  if (bounded) return firstInside() ?? +bounded.start.slice(0, 4);
   return currentYear;
 }

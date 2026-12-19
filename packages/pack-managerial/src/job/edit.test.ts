@@ -87,6 +87,9 @@ describe("the date a moved job takes", () => {
     const settings = resolveSettings().settings;
     expect(writeJobDate("2027-03-31", book.period, settings)).toBe("Mar 31");
     expect(writeJobDate("2027-03-31", undefined, settings)).toBe("Mar 31, 2027");
+    // Over two years, March 31 is in the period twice, so the line above would decide: the year is written.
+    expect(writeJobDate("2027-03-31", { start: "2026-01-01", end: "2027-12-31" }, settings)).toBe("Mar 31, 2027");
+    expect(writeJobDate("2027-03-31", { start: "2026-07-01", end: "2027-06-30" }, settings)).toBe("Mar 31");
   });
 });
 
