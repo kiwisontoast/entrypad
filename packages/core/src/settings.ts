@@ -137,6 +137,8 @@ export interface EntrypadSettings {
     footColumns: boolean;
     /** In a book that spans several months, show the entry cards one month at a time. */
     cardsByMonth: boolean;
+    /** Whether the visuals animate a change: as the device's reduced motion setting says, never (`reduced`), or always (`full`). */
+    motion: "system" | "reduced" | "full";
   };
   export: {
     /** Include squiggles in exported files. */
@@ -286,6 +288,7 @@ function coreDefaults(): EntrypadSettings {
       scheduleGrain: "year",
       footColumns: true,
       cardsByMonth: true,
+      motion: "system",
     },
     export: { includeDiagnostics: false, pngScale: 2, embedFonts: true, gifSecondsPerEntry: 1.5, gifMaxEntries: 50 },
     sharing: { linkWarningLength: 8000, sizeLimit: 2 },
@@ -791,6 +794,20 @@ export const settingsSpec: readonly SettingSpec[] = [
       "In a book that spans several months, the entry cards show one month, with a picker to change it. T-accounts and statements still cover the whole book. Turning this off shows every card, which can be slow for a full year.",
     scope: "app",
     ...onOff,
+  },
+  {
+    key: "display.motion",
+    group: "Display",
+    label: "Animation",
+    description:
+      "Whether the visuals animate a change, such as a posting sliding to another account. Reduced motion draws each change at once. Unless you choose, the editor follows your device's reduced motion setting.",
+    scope: "app",
+    type: "choice",
+    choices: [
+      { value: "system", label: "Follow the device's setting" },
+      { value: "reduced", label: "Reduce motion" },
+      { value: "full", label: "Animate changes" },
+    ],
   },
   {
     key: "export.includeDiagnostics",

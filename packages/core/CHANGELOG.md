@@ -4,6 +4,7 @@
 
 ### Added
 
+- Setting `display.motion` (`system`, `reduced` or `full`): whether the visuals animate a change, such as a posting sliding to another account. By default it follows the device's reduced motion setting.
 - By the direct method, `cashFlow` groups operating cash into the classes of receipts and payments US GAAP asks for (ASC 230-10-45-25): `DirectOperating.classes`, each a `CashClass` with its total and the entries in it, in the order of `operatingCashClasses` and with the labels in `operatingCashClassLabels`. Each operating `CashFlowItem` names its `class`.
 - `DirectCashFlow.reconciliation`: the reconciliation of net income to net cash from operating activities that goes with the direct method, the indirect method's operating section.
 - Settings `cashFlow.suppliersAndEmployees` (`combined` or `separate`) and `cashFlow.reconciliation`.

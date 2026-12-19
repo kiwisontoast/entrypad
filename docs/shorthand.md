@@ -547,6 +547,7 @@ These settings belong to the editor on your own device, not to a book, so a `set
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
+| `display.motion` | `system` | Whether the visuals animate a change, such as a posting sliding to another account: as the device's reduced motion setting says (`system`), never (`reduced`), or always (`full`). Without animation, each change is drawn at once. |
 | `autofix.suggestNearestAccount` | `on` | An account name that isn't in the chart gets a fix offering the nearest name in it. |
 | `autofix.suggestAmountFormat` | `on` | An amount written with a comma for cents, a plus sign or a currency code gets a fix that writes it as the shorthand does. |
 | `touch.layout` | `auto` | The editor's layout for phones and tablets. `auto` uses it when the main pointer is a finger; `touch` always uses it; `desktop` never does. |
