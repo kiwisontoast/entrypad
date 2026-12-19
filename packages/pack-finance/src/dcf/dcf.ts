@@ -502,7 +502,7 @@ function shown(p: Projection, v: ExactValue, netDebt: number, shares: number | u
   // The bridge foots: PV of cash flows + PV of terminal value = enterprise value. Enterprise value and the
   // terminal value's present value are each rounded once from their exact values; the cash flows' present
   // value is the difference, within a cent of its own rounding, and the years' present values foot to it.
-  if (roundIfSafe(sum(v.pvs)) === undefined) return withPresentValues(undefined);
+  if (roundIfSafe(sum(v.pvs)) === undefined) return noValue("present value of the cash flows");
   const terminalPv = roundIfSafe(t.pv);
   if (terminalPv === undefined) return noValue("present value of the terminal value");
   const enterpriseValue = roundIfSafe(v.ev);

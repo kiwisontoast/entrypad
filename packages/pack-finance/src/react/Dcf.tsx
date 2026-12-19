@@ -1580,6 +1580,9 @@ export function Dcf(props: DcfProps): ReactElement {
   });
   const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  // Called before any early return, as every hook must be, so a model that becomes too large to show can still draw its note.
+  const redraw = useRedrawKey([model], animateChanges);
   const label = `Discounted cash flow, ${model.name ?? "model"}`;
   if (!figures.showable(inputs, method)) {
     return (
@@ -1588,8 +1591,6 @@ export function Dcf(props: DcfProps): ReactElement {
       </div>
     );
   }
-  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
-  const redraw = useRedrawKey([model], animateChanges);
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
   const button = (pressed: boolean, disabled: boolean): CSSProperties => ({
