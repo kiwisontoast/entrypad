@@ -42,6 +42,8 @@ describe("JobCostFlow", () => {
     const r = parse(text.slice(0, at) + text.slice(text.indexOf("\n\n", at + 1)));
     const html = renderToStaticMarkup(<JobCostFlow book={r.book} models={r.models} settings={r.resolved} showDiagnostics staticRender />);
     expect(html).toContain("Differs by 14,880");
+    // In a darker shade of the warning colour than squiggles use, so the words read at 4.5:1 on the canvas (5.1:1).
+    expect(html).toMatch(/fill="#9a5b00"[^>]*>Differs by 14,880</);
     expect(html).toContain('data-code="job-wip-mismatch"');
     expect(html).toContain('data-code="job-finished-goods-mismatch"');
   });
