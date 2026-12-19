@@ -55,7 +55,8 @@ for (const [name, viewport] of Object.entries(touchViewports)) {
       for (const tab of await tabsOf(page)) {
         await page.locator(`#tab-${tab}`).click();
         await expect(page.locator(`#tab-${tab}`)).toHaveAttribute("aria-selected", "true");
-        expect(await sideways(page), tab).toEqual([]);
+        // A pane drawn while it was hidden is redrawn at its own width once its tab shows, a moment later in WebKit.
+        await expect.poll(() => sideways(page), { message: tab, timeout: 3000 }).toEqual([]);
         expect(await smallControls(page), tab).toEqual([]);
       }
       await page.locator("#more").click();
