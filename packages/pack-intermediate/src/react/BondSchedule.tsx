@@ -984,6 +984,10 @@ export function BondSchedule(props: BondScheduleProps) {
   });
   const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  // Called before the early return, as every hook must be, so removing the last line of its kind draws the note instead of failing.
+  const redraw = useRedrawKey([book, at], animateChanges);
+
   if (!bond || !state || !schedule) {
     return (
       <div role="note" style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0" }}>
@@ -1004,8 +1008,6 @@ export function BondSchedule(props: BondScheduleProps) {
     cursor: "pointer",
   });
 
-  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
-  const redraw = useRedrawKey([book, at], animateChanges);
   if (props.staticRender) {
     const svg: ReactElement = staticSvg(draggable, state, g.width, height, theme, label);
     return (

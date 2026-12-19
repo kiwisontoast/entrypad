@@ -998,6 +998,10 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   });
   const onRendererStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
 
+  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
+  // Called before the early return, as every hook must be, so removing the last line of its kind draws the note instead of failing.
+  const redraw = useRedrawKey([book, at], animateChanges);
+
   if (!lease || !schedule || !state) {
     return (
       <div role="note" style={{ font: `13px/1.5 ${theme.font}`, color: theme.muted, padding: "12px 0" }}>
@@ -1011,8 +1015,6 @@ export function LeaseSchedule(props: LeaseScheduleProps) {
   const label = `Lease schedule, ${lease.name}`;
   const table = <ScreenReaderTable s={schedule} grain={grain} date={date} />;
 
-  // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
-  const redraw = useRedrawKey([book, at], animateChanges);
   if (props.staticRender) {
     return (
       <div style={{ display: "inline-block", position: "relative", maxWidth: "100%" }}>
