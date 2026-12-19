@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @entrypad/site e2e",
+    "check:packages": "node scripts/check-packages.mjs",
     "examples": "node examples/generate.ts"
   }
 }

@@ -50,12 +50,18 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Packs each package as npm would publish it and imports every entry in plain Node.
+      - name: Check the packages as npm would install them
+        run: node scripts/check-packages.mjs
+
   # The browser tests run one at a time (workers: 1 in playwright.config.ts),
   # so they are split into three parts that run side by side, each with its
   # own time limit. Every test still runs once, in Chromium and, for the public
-  # pages, WebKit.
+  # pages and editing by touch, WebKit. They wait for the checks above, which
+  # take about two minutes, so a change that fails those costs no browser time.
   e2e:
     name: End-to-end tests, part ${{ matrix.shard }} of 3
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -80,12 +86,29 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        run: pnpm build
+      # Nothing to build first: the tests' web server builds the site, which bundles the
+      # packages from their source (see playwright.config.ts), and no test uses a package's dist.
 
-      # WebKit is Safari's engine: its project runs the public pages' tests (see playwright.config.ts).
+      - name: Find the Playwright version
+        id: playwright
+        working-directory: apps/site
+        run: echo "version=$(pnpm exec playwright --version | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # WebKit is Safari's engine: its project runs the public pages' tests and editing by touch (see playwright.config.ts).
       - name: Install Playwright Chromium and WebKit
+        if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm --filter @entrypad/site exec playwright install --with-deps chromium webkit
+
+      - name: Install the system libraries Chromium and WebKit need
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @entrypad/site exec playwright install-deps chromium webkit
 
       - name: End-to-end tests, in Chromium and WebKit
         run: pnpm --filter @entrypad/site exec playwright test --shard=${{ matrix.shard }}/3
