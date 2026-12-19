@@ -1,3 +1,4 @@
+import { test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
 import { assertOnScreen } from "./helpers.js";
 import type { Point } from "./helpers.js";
@@ -14,6 +15,8 @@ export class Finger {
   ) {}
 
   static async on(page: Page) {
+    // WebKit has no DevTools protocol to drive a finger through, so a test that needs one runs in Chromium only.
+    test.skip(page.context().browser()?.browserType().name() !== "chromium", "Fingers are driven through Chromium's DevTools protocol, which WebKit doesn't have");
     return new Finger(await page.context().newCDPSession(page), page);
   }
 

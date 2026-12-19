@@ -82,9 +82,10 @@ pnpm typecheck   # TypeScript checks across every package
 pnpm build       # build the packages and the site
 pnpm e2e         # browser tests
 pnpm examples    # regenerate the sample books in examples/
+pnpm check:packages  # after pnpm build: pack each package and import it as npm would install it
 ```
 
-Before the first `pnpm e2e`, install the test browser once with `pnpm --filter @entrypad/site exec playwright install chromium`.
+Before the first `pnpm e2e`, install the test browsers once with `pnpm --filter @entrypad/site exec playwright install chromium webkit`. The browser tests build the site and serve it on port 4173 themselves (`ENTRYPAD_E2E_PORT` picks another), and stop if something else is already on that port. To test a server you started there yourself, set `ENTRYPAD_E2E_REUSE=1`.
 
 `pnpm dev` serves the public site (the landing page at `/`, the editor at `/editor/`, the embed player at `/embed/` and the references at `/docs/`) and six development pages that aren't published:
 

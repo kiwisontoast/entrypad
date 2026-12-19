@@ -7,6 +7,12 @@ const port = Number(process.env.ENTRYPAD_E2E_PORT ?? 4173);
 // ENTRYPAD_E2E_URL runs the tests against a deployed site instead, e.g. the
 // launch suite against https://entrypad.devshroff.com; no local server starts.
 const remote = process.env.ENTRYPAD_E2E_URL;
+// The tests build and serve the site themselves. A server already on the port
+// is refused, since nothing shows it is this checkout's test build, unless
+// ENTRYPAD_E2E_REUSE=1 says it is.
+const reuse = !isCI && process.env.ENTRYPAD_E2E_REUSE === "1";
+// Vite run with Node itself, so the tests start with or without pnpm on PATH (`npx playwright test`).
+const vite = "node ./node_modules/vite/bin/vite.js";
 
 export default defineConfig({
   testDir: "e2e",
@@ -35,10 +41,12 @@ export default defineConfig({
         deviceScaleFactor: 1,
       },
     },
-    // Safari's engine, for the public pages a reader lands on, phone-sized cases included.
+    // Safari's engine, for the public pages a reader lands on, phone-sized cases included, and editing
+    // by touch, since iPhones and iPads run WebKit. A test that drives a finger through Chromium's
+    // DevTools protocol skips itself here (see Finger.on in finger.ts and touch.spec.ts).
     {
       name: "webkit",
-      testMatch: /[\\/](docs|home|launch|share)\.spec\.ts$/,
+      testMatch: /[\\/](docs|home|launch|share|touch|touchLayout|touchSheets|touchText|touchFindings|entryForm)\.spec\.ts$/,
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1280, height: 1100 },
@@ -50,11 +58,11 @@ export default defineConfig({
     ? undefined
     : {
         // A profiling build, so the perf tests can read React commit times.
-        command: `pnpm exec vite build && pnpm exec vite preview --outDir dist-profile --port ${port}`,
+        command: `${vite} build && ${vite} preview --outDir dist-profile --port ${port}`,
         env: { ENTRYPAD_PROFILE: "1" },
         // The front page exists in every build, so a production build can be tested too.
         url: `http://localhost:${port}/`,
-        reuseExistingServer: !isCI,
+        reuseExistingServer: reuse,
         timeout: 120_000,
       },
 });
