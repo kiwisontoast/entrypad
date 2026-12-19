@@ -344,6 +344,15 @@ function gridFor(year: DeferredTaxYear, names: string[], maxColumns: number): Gr
 /** A rate change moves up and down (its rate) and across (its first year), so it has both pairs of buttons. */
 const RATE_CHANGE_STEPS = namedSteps({ x: ["A year earlier", "A year later"], y: ["Lower rate", "Higher rate"] });
 
+/**
+ * A rectangle as path data, always the same commands, so it blends between
+ * any two sizes, zero included. A bar that shrinks to nothing is drawn this
+ * way: Dragology's easing can run a hair past the end of an animation, and a
+ * <rect> whose height or width passes zero logs an error, while a path just
+ * draws nothing.
+ */
+const bar = (x: number, y: number, w: number, h: number) => `M${x.toFixed(2)} ${y.toFixed(2)}h${w.toFixed(2)}v${h.toFixed(2)}h${(-w).toFixed(2)}Z`;
+
 function makeDraggable(
   maxWidth: number,
   name: string,
@@ -868,9 +877,9 @@ function makeDraggable(
               <title>{`${y.year}: current tax ${money(y.current)}, deferred tax ${money(y.deferred)}${y.rateChange ? ` (rate change ${money(y.rateChange)})` : ""}, total ${money(y.total)}, effective rate ${formatRatio(effectiveRate(y))}`}</title>
               <rect transform={translate(0, current.top)} width={expW} height={current.h} fill={theme.accent} />
               {/* A benefit (negative deferred tax) comes off the top of current tax: drawn hatched over it rather than filled, with its own element so no fill changes between states. */}
-              <rect transform={translate(0, deferred.top)} width={expW} height={y.deferred - y.rateChange > 0 ? deferred.h : 0} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
-              <rect transform={translate(0, deferred.top)} width={expW} height={y.deferred - y.rateChange < 0 ? deferred.h : 0} fill={theme.surface} fillOpacity={0.7} stroke={theme.accent} strokeWidth={1} strokeDasharray="3 2" />
-              <rect transform={translate(0, change.top)} width={expW} height={y.rateChange ? change.h : 0} fill="none" stroke={theme.ink} strokeWidth={1} strokeDasharray="2 2" />
+              <path d={bar(0, deferred.top, expW, y.deferred - y.rateChange > 0 ? deferred.h : 0)} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
+              <path d={bar(0, deferred.top, expW, y.deferred - y.rateChange < 0 ? deferred.h : 0)} fill={theme.surface} fillOpacity={0.7} stroke={theme.accent} strokeWidth={1} strokeDasharray="3 2" />
+              <path d={bar(0, change.top, expW, y.rateChange ? change.h : 0)} fill="none" stroke={theme.ink} strokeWidth={1} strokeDasharray="2 2" />
               <line transform={translate(0, yExp(y.total))} x1={-4} x2={expW + 4} y1={0} y2={0} stroke={theme.ink} strokeWidth={1.5} />
             </g>
           );

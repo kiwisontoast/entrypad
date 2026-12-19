@@ -350,6 +350,15 @@ const stepsFor = (key: string) => {
   return kind === "bill" ? BILL_STEPS : kind === "at" || kind === "start" || kind === "end" ? DATE_STEPS : STEPS;
 };
 
+/**
+ * A rectangle as path data, always the same commands, so it blends between
+ * any two sizes, zero included. A bar that shrinks to nothing is drawn this
+ * way: Dragology's easing can run a hair past the end of an animation, and a
+ * <rect> whose height or width passes zero logs an error, while a path just
+ * draws nothing.
+ */
+const bar = (x: number, y: number, w: number, h: number) => `M${x.toFixed(2)} ${y.toFixed(2)}h${w.toFixed(2)}v${h.toFixed(2)}h${(-w).toFixed(2)}Z`;
+
 function makeDraggable(
   maxWidth: number,
   name: string,
@@ -619,7 +628,8 @@ function makeDraggable(
                 {describe(o)}
               </text>
               <line x1={trackLeft} x2={trackLeft + trackW} y1={40} y2={40} stroke={theme.border} strokeWidth={1} />
-              <rect transform={translate(barFrom, 37)} width={Math.max(0, barTo - barFrom)} height={6} rx={3} fill={theme.accent} opacity={s.kind === "at" ? 0 : 1} />
+              {/* A line with round ends rather than a rounded <rect>, so the bar can shrink to nothing as it animates (see `bar`). */}
+              <line x1={barFrom + 3} x2={Math.max(barFrom + 3, barTo - 3)} y1={40} y2={40} stroke={theme.accent} strokeWidth={6} strokeLinecap="round" opacity={s.kind === "at" ? 0 : 1} />
               <circle transform={translate(barFrom, 40)} r={4} fill={theme.accent} opacity={s.kind === "at" ? 1 : 0} />
             </g>
           );
@@ -658,11 +668,9 @@ function makeDraggable(
               <text transform={translate(p3Left + p3W, 13)} textAnchor="end" fontSize={11.5} fill={theme.ink} style={tabular}>
                 {`+${money(v.included)}`}
               </text>
-              <rect transform={translate(xPrice(from), 20)} width={Math.max(0, xPrice(from + v.included) - xPrice(from))} height={12} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
-              <rect
-                transform={translate(xPrice(from + v.included), 20)}
-                width={Math.max(0, xPrice(from + v.estimate) - xPrice(from + v.included))}
-                height={12}
+              <path d={bar(xPrice(from), 20, Math.max(0, xPrice(from + v.included) - xPrice(from)), 12)} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
+              <path
+                d={bar(xPrice(from + v.included), 20, Math.max(0, xPrice(from + v.estimate) - xPrice(from + v.included)), 12)}
                 fill="none"
                 stroke={theme.muted}
                 strokeWidth={1}
@@ -683,7 +691,7 @@ function makeDraggable(
             {money(figures.tp.total)}
           </text>
           <rect transform={translate(p3Left, 23)} width={Math.max(1, xPrice(inputs.price) - p3Left)} height={12} fill={theme.accent} />
-          <rect transform={translate(xPrice(inputs.price), 23)} width={Math.max(0, xPrice(figures.tp.total) - xPrice(inputs.price))} height={12} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
+          <path d={bar(xPrice(inputs.price), 23, Math.max(0, xPrice(figures.tp.total) - xPrice(inputs.price)), 12)} fill={theme.accentSoft} stroke={theme.accent} strokeWidth={1} />
           <text transform={translate(p3Left, 48)} fontSize={10.5} fill={theme.muted}>
             {constrainedAny ? "Dashed: estimate left out by the constraint" : figures.tp.variables.length ? "Price plus variable consideration" : "No variable consideration"}
           </text>

@@ -101,3 +101,13 @@ describe("DeferredTax, drawn statically", () => {
     expect(a).toBe(b);
   });
 });
+
+describe("DeferredTax, as it animates", () => {
+  // Dragology's easing can run a hair past the end of an animation, so a <rect> that shrinks to nothing
+  // would be given a negative height and the browser logs an error; such bars are paths, which can't.
+  it("draws no bar as a rect that can shrink to nothing", () => {
+    const html = renderToStaticMarkup(<DeferredTax {...read(D2)} staticRender />);
+    expect(html).not.toMatch(/<rect[^>]*\s(height|width)="0"/);
+    expect(html).toMatch(/<path d="M[^"]*v0\.00h/);
+  });
+});

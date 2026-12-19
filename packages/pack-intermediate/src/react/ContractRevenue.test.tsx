@@ -87,3 +87,14 @@ describe("ContractRevenue, drawn statically", () => {
     expect(html).toContain("the most likely amount usually predicts the amount better");
   });
 });
+
+describe("ContractRevenue, as it animates", () => {
+  // Dragology's easing can run a hair past the end of an animation, so a <rect> that shrinks to nothing
+  // would be given a negative width and the browser logs an error; such bars are paths or lines, which can't.
+  it("draws no bar as a rect that can shrink to nothing", () => {
+    for (const m of parse(text).models.filter((x) => x.kind === "contract")) {
+      const html = renderToStaticMarkup(<ContractRevenue model={m as Model<ContractInputs>} staticRender />);
+      expect(html, m.name).not.toMatch(/<rect[^>]*\s(height|width)="0"/);
+    }
+  });
+});
