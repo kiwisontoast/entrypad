@@ -12,6 +12,7 @@
 - `quoted`, which puts a name in double quotes and writes each double quote inside it twice, as the shorthand reads it.
 - An `open` line can leave its amount blank, as a posting line can: `open Common Stock`. The one blank balance is filled in with the amount that balances the others, and two or more are flagged `ambiguous-blank`.
 - `keyword-in-entry` (error): a line inside an entry that starts at the first column with a directive or block word and one of its words, such as `lease expense`, is read as that directive or block, which ends the entry (and a block takes the lines below it). It is now flagged as such, rather than leaving the postings below it lost without a word.
+- `FormatOptions.source`: the text a book was read from, from which `format` copies the packs' lines and blocks.
 
 ### Fixed
 
@@ -27,6 +28,7 @@
 - Two or more opening balances left blank are written blank, so `ambiguous-blank` still flags them. Before, each was written as 0, which balanced the entry with the wrong figures.
 - `accountChanges`, and the edits that put the first `open` or `asset` lines above the first entry, write after a byte order mark at the start of the text. Before, the new lines went in front of it, and the entry that had followed it could no longer be read.
 - A year before 1000 is written with four digits (`Jan 3, 0999`), as the parser reads it. Before, `Jan 3, 999` was written, which read as a different date or not at all.
+- `format` keeps the registered packs' directive lines and blocks, such as a `loan` line or a DCF `model`, word for word in their places among the entries, when it is given the text the book was read from (`FormatOptions.source`). Before, it dropped every one of them, though its description promised a round trip.
 
 ### Breaking changes
 

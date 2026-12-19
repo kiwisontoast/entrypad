@@ -1,12 +1,13 @@
 import { isGroupFor } from "./groups.js";
-import { defaultChart } from "./packs.js";
+import { defaultChart, packBlockReaders, packDirectiveReaders, registeredPacks } from "./packs.js";
 import { groupThousands } from "./money.js";
 import { looksLikeAmount } from "./parse/amount.js";
 import { assetKeywords } from "./parse/asset.js";
+import { classifyLine } from "./parse/classify.js";
 import { inferYear } from "./parse/date.js";
 import { formatMemo, quoteMemo } from "./parse/header.js";
 import { OPENING_ENTRY_ID } from "./parse/parse.js";
-import { normalizeSpaces } from "./parse/text.js";
+import { normalizeSpaces, splitLines } from "./parse/text.js";
 import type { Show } from "./parse/parse.js";
 import { defaultSettings, fileSettingLines } from "./settings.js";
 import type { EntrypadSettings } from "./settings.js";
@@ -19,6 +20,13 @@ export interface FormatOptions {
   shows?: readonly Show[];
   /** The chart the book started from; only accounts that differ from it get `account` lines. Defaults to the US GAAP intro chart with the registered packs' accounts. */
   baseChart?: readonly Account[];
+  /**
+   * The text the book was read from. The registered packs' directive lines
+   * and blocks in it, such as a `loan` line or a DCF `model`, are copied
+   * word for word into their places among the entries: a book holds what
+   * they say, but not how to write them. Without it, they are left out.
+   */
+  source?: string;
   newline?: "\n" | "\r\n";
 }
 
@@ -218,13 +226,52 @@ export function formatTerm(months: number, unit: "years" | "months" = months % 1
   return `${months} month${months === 1 ? "" : "s"}`;
 }
 
+/** A registered pack's directive line or block, as written, and where it starts in the text. */
+interface PackText {
+  from: number;
+  lines: string[];
+}
+
+/**
+ * The registered packs' directive lines and blocks in `text`, in order: a
+ * block from its keyword line through the last line before the next blank
+ * line or directive, comment lines inside it included, as the parser reads
+ * it. Lines are classified with `settings`, as the parser would read them.
+ */
+function packTexts(text: string, settings: EntrypadSettings): PackText[] {
+  if (!registeredPacks().length) return [];
+  const blocks = packBlockReaders();
+  const directives = packDirectiveReaders();
+  const raw = splitLines(text);
+  const lines = raw.map((l) => classifyLine(l, settings));
+  const out: PackText[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.kind !== "directive" || line.keyword === undefined) continue;
+    if (directives.has(line.keyword)) {
+      out.push({ from: line.from, lines: [raw[i]!.text.trimEnd()] });
+      continue;
+    }
+    if (!blocks.has(line.keyword)) continue;
+    let j = i + 1;
+    while (j < lines.length && lines[j]!.kind !== "blank" && lines[j]!.kind !== "directive") j++;
+    out.push({ from: line.from, lines: raw.slice(i, j).map((l) => l.text.trimEnd()) });
+    i = j - 1;
+  }
+  return out;
+}
+
 export function formatShow(show: Show): string {
   return `show ${show.visual}${show.options.length ? `: ${show.options.join(", ")}` : ""}`;
 }
 
 /**
  * Writes a whole book as canonical shorthand. Reading the result gives the
- * same book back, and formatting that again gives the same text.
+ * same book back, and formatting that again gives the same text. A
+ * registered pack's lines and blocks come from `options.source`, word for
+ * word, in their places among the entries (see `FormatOptions.source`):
+ * pass the text the book was read from, or a book with loans, models or
+ * other pack lines loses them.
  */
 export function format(book: Book, options: FormatOptions = {}): string {
   const nl = options.newline ?? "\n";
@@ -244,8 +291,18 @@ export function format(book: Book, options: FormatOptions = {}): string {
   for (const asset of book.assets ?? []) head.push(formatAsset(asset, book.chart));
   if (head.length) sections.push(head.join(nl));
 
+  // Pack lines and blocks go in front of the first entry that came after them in the source.
+  const packs = options.source === undefined ? [] : packTexts(options.source, settings);
+  let next = 0;
+  const packsBefore = (at: number) => {
+    const run: string[] = [];
+    while (next < packs.length && packs[next]!.from < at) run.push(...packs[next++]!.lines);
+    if (run.length) sections.push(run.join(nl));
+  };
+
   const ctx: EntryContext = { chart: book.chart, settings, ...(book.period && { period: book.period }) };
   for (const entry of book.entries) {
+    if (entry.source) packsBefore(entry.source.from);
     if (entry.id === OPENING_ENTRY_ID) {
       if (entry.lines.length) sections.push(formatOpening(entry, book.chart, nl, settings));
       continue;
@@ -253,6 +310,7 @@ export function format(book: Book, options: FormatOptions = {}): string {
     sections.push(formatEntry(entry, ctx, nl));
     if (entry.date) ctx.previousYear = +entry.date.slice(0, 4);
   }
+  packsBefore(Infinity);
 
   if (options.shows?.length) sections.push(options.shows.map(formatShow).join(nl));
   return sections.join(nl + nl) + nl;
