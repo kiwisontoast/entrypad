@@ -262,7 +262,7 @@ loan "Bank loan" account Notes Payable principal 6,000 rate 6% term 3 years paym
 | `payments monthly` | `monthly` or `annually`. |
 | `from 2026-01-03` | The date the loan is taken out. |
 
-Every part but `interest` is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. Nor is one from a loan whose payments over its term come to more than $90,071,992,547,409.91, the most Entrypad can show: a `loan-too-large` error says so.
+Every part but `interest` is required, and the parts can come in any order. A line that can't be read is flagged with the part at fault, and no schedule is drawn from it. A loan whose payments over its term come to more than $90,071,992,547,409.91, the most Entrypad can show, gets a `loan-too-large` error and no schedule.
 
 ### The schedule
 
