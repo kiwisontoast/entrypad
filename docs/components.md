@@ -334,6 +334,18 @@ A click on a handle shows buttons that step it as the arrow keys do, and a click
 
 `managerialVisuals` maps the five show names to `PackVisual`s, as `financeVisuals` does for the finance pack (see "Drawing a show line" above), and the editor, the embed player, `@entrypad/markdown` and the Obsidian plugin draw them that way. `job-costs` has one subject, the whole file, since it draws the rate and every job together. A move or a new rate changes one block, so it comes back through `onModelChange` as that block (a job, or the rate) with its new inputs, and `modelChanges` reads the book's period from the text to date a new `finished` or `sold` line. In Markdown, call `registerBlockVisuals(managerialVisuals)` alongside `registerPack(managerialPack)`, both where the page is rendered and in the browser bundle.
 
+## Embedding a visual
+
+The editor's Copy embed link button copies a link to the embed player with the book in the editor: one visual filling its frame, with buttons, the arrow keys or a swipe to step through the entries. Put the link in an iframe on any page:
+
+```html
+<iframe src="https://entrypad.devshroff.com/embed/?visual=t-accounts#v2:..." width="900" height="600" title="T-accounts"></iframe>
+```
+
+The book rides in the link after the `#`, which a browser never sends to a server. `visual` is the `show` name of the visual to draw; without it, the embed draws the one the book's first `show` line names, or T-accounts. `at` starts the embed after that many entries, and `method` draws the statement of cash flows by the `direct` or `indirect` method. A drag in an embed changes only what that viewer sees.
+
+Embedded visuals count their views with GoatCounter, so a page that embeds one has its visitors' browsers send GoatCounter a request with their IP address, browser details and screen width, and the address of the embedding site without its path. The book and anything typed are never sent, and a browser set to Do Not Track or Global Privacy Control sends nothing.
+
 ## Exporting a visual
 
 `@entrypad/export`, also in `entrypad`, saves any visual on the page as SVG with its fonts embedded, as PNG, to the clipboard, or as an animated GIF. See [its README](https://github.com/kiwisontoast/entrypad/blob/main/packages/export/README.md) for the functions.

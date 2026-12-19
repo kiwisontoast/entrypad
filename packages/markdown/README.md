@@ -81,6 +81,8 @@ Each figure becomes the same visuals, now draggable, with the highlight linked a
 
 `hydrateEntrypad` takes over only the figures the plugins drew, which carry an `entrypad-figure` attribute. HTML sanitisers drop attributes they don't know, so a figure a visitor writes into a comment on the same page stays as written. That is one more reason to sanitise a document before the plugins draw its figures, as above: a sanitiser run afterwards strips the attribute from the real figures too.
 
+Figures drawn by this package are part of your page and send nothing anywhere. Entrypad's embed player, which shows a visual in an iframe, is different: embedded visuals count their views with GoatCounter, so a page that embeds one has its visitors' browsers send GoatCounter a request with their IP address, browser details and screen width, and the address of the embedding site without its path. The book and anything typed are never sent, and a browser set to Do Not Track or Global Privacy Control sends nothing.
+
 ## Visuals from packs
 
 Blocks can show a pack's visuals too, such as the finance pack's `show dcf`, `show npv` and `show loan`. Register the pack with core and its visuals here:
