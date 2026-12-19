@@ -1,6 +1,6 @@
 import { defaultSettings, diagnoseModels, formatCents, OPENING_ENTRY_ID } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { staticSvg, useHighlight } from "@entrypad/react";
+import { staticSvg, theme as defaultTheme, useHighlight } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import {
   closestWith,
@@ -37,6 +37,14 @@ import { jobSettings } from "../job/settings.js";
 import { isComplete, jobSetOf } from "../job/show.js";
 import type { JobSet } from "../job/show.js";
 import { formatPercentOf, formatUnitAmount } from "../quantity.js";
+
+/**
+ * The colour of a warning written as text. The default theme's warning
+ * colour is for squiggles and marks, and reads at under 4.5:1 on the canvas
+ * as small text, so text takes a darker shade of it (5.1:1). A theme of
+ * the host's own keeps its warning colour.
+ */
+const warningText = (theme: Theme) => (theme.warning === defaultTheme.warning ? "#9a5b00" : theme.warning);
 
 export interface JobCostFlowProps extends InteractionProps, StaticProps {
   /** The file's book: its control accounts are drawn beside the jobs' totals. */
@@ -417,7 +425,7 @@ function makeDraggable(
           <text transform={translate(8, 75)} fontSize={size - 1} fontWeight={600} fill={theme.accent} opacity={agrees ? 1 : 0}>
             {g.narrow ? "Agrees" : "Agrees with the book"}
           </text>
-          <text transform={translate(8, 75)} fontSize={size - 1} fontWeight={600} fill={theme.warning} opacity={agrees ? 0 : 1}>
+          <text transform={translate(8, 75)} fontSize={size - 1} fontWeight={600} fill={warningText(theme)} opacity={agrees ? 0 : 1}>
             {`${g.narrow ? "Off" : "Differs by"} ${money(Math.abs(c.inBook - c.jobs))}`}
           </text>
         </g>

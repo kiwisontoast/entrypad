@@ -18,6 +18,7 @@
 - `CvpChart`, `FlexibleBudget`, `JobCostFlow`, `MasterBudget` and `VarianceAnalysis` take `animateChanges`. Off, a change is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 - `CvpChart` writes a negative margin of safety, in units and as a percentage, and a negative operating leverage in parentheses, as it writes money. Its tables for screen readers say a negative figure as "negative 9,200" rather than in parentheses.
 - `FlexibleBudget` keeps each row's label beside its figures under shorter, three-line headings wherever they fit, and puts the labels above the figures only where they don't. At about 600 pixels wide, as in the editor in a 1,000 pixel window, they now stay inline.
+- `JobCostFlow` writes "Differs by" in a darker shade of the warning colour, at 5.1:1 against the canvas (it was 3.95:1). A theme of the host's own keeps its own warning colour.
 
 ## 0.1.0
 
