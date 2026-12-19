@@ -781,6 +781,15 @@ describe("lineSideChange", () => {
     expect(side(src, "Cash", "dr")).toBe("Jan 3 Buy\n\tEquipment 8,000\n    Cash 8,000\n");
   });
 
+  it("writes the entry afresh when the smallest change would read back as something else", () => {
+    // Moved to the first line's column, the first one, "Open Orders 8,000" would be an `open` line, and the posting
+    // would be lost; the read-back check catches it, and the sides are spelled out instead.
+    const src = 'account "Open Orders" liability\n\nJan 3 Buy\nEquipment 8,000\n    Open Orders 8,000\n';
+    const out = side(src, "Open Orders 8", "dr");
+    expect(out).toBe('account "Open Orders" liability\n\nJan 3 Buy\ndr Equipment 8,000\n    dr Open Orders 8,000\n');
+    expect(read(out).entries.at(-1)!.lines.map((l) => `${l.account} ${l.side} ${l.amount}`)).toEqual(["equipment dr 800000", "open-orders dr 800000"]);
+  });
+
   it("rewrites a one-line entry, which has no indentation to change", () => {
     const src = "Jan 2 Rent: Rent Expense 1,800 / Cash 1,800\n";
     const out = side(src, "Cash", "dr");

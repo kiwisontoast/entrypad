@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leaseShorthand } from "../../../../examples/leases.ts";
+import { leaseSamples, leaseShorthand } from "../../../../examples/leases.ts";
 import type { LeaseSample } from "../../../../examples/leases.ts";
 import { intermediatePack } from "../index.js";
 import { formatShare } from "./classify.js";
@@ -33,6 +33,12 @@ afterAll(() => unregisterPack(intermediatePack.id));
 describe("the lease goldens in examples/leases.entrypad", () => {
   it("is what the generator writes", () => {
     expect(text.replace(/\r\n/g, "\n")).toBe(leaseShorthand());
+  });
+
+  it("has the figures the generator works out", () => {
+    const [sample] = leaseSamples();
+    expect(sample!.slug).toBe("leases");
+    expect(golden).toEqual(sample!.expected);
   });
 
   it("reads every lease without a problem, and raises no hint", () => {
