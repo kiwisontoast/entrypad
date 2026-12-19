@@ -6,6 +6,7 @@ import {
   compare,
   discountFactor,
   footCents,
+  footCentsIfSafe,
   formatDecimal,
   halfGrowthBounds,
   halfGrowthFactor,
@@ -182,6 +183,28 @@ describe("footCents", () => {
 
   it("reaches a total given from elsewhere", () => {
     expect(footCents([fraction(5, 2), fraction(5, 2)], 6)).toEqual({ parts: [3, 3], total: 6 });
+  });
+
+  it("gives no parts a total of 0, and refuses any other total for them", () => {
+    expect(footCents([])).toEqual({ parts: [], total: 0 });
+    expect(footCents([], 0)).toEqual({ parts: [], total: 0 });
+    expect(() => footCents([], 5)).toThrow(RangeError);
+    expect(footCentsIfSafe([])).toEqual({ parts: [], total: 0 });
+    expect(footCentsIfSafe([], 0)).toEqual({ parts: [], total: 0 });
+    expect(footCentsIfSafe([], 5)).toBeUndefined();
+  });
+
+  it("always gives parts that add up to the total", () => {
+    for (let n = 1; n <= 6; n++) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const parts = Array.from({ length: n }, (_, i) => fraction((seed * 7919 + i * 104729) % 100_003 - 50_000, 1 + ((seed + i) % 7)));
+        const footed = footCents(parts);
+        expect(footed.parts.reduce((a, b) => a + b, 0)).toBe(footed.total);
+        const shifted = footCents(parts, footed.total + 3);
+        expect(shifted.parts.reduce((a, b) => a + b, 0)).toBe(footed.total + 3);
+        expect(Object.keys(shifted.parts)).toHaveLength(n);
+      }
+    }
   });
 });
 

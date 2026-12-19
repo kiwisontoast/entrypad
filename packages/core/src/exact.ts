@@ -178,9 +178,12 @@ export function midYearDiscountFactor(bp: number, periods: number): Fraction {
  * largest remainder method, as `footColumn` in core does for dollars). On a
  * tie the larger part goes first, then the earlier. The total is the exact
  * sum of the parts rounded once, unless a rounded total is given (one
- * already shown elsewhere, which the parts must reach).
+ * already shown elsewhere, which the parts must reach). With no parts the
+ * total is 0: a rounded total other than 0 throws a RangeError, since no
+ * parts can reach it.
  */
 export function footCents(parts: readonly Fraction[], total: number = roundHalfUp(sum(parts))): { parts: number[]; total: number } {
+  if (!parts.length && total !== 0) throw new RangeError(`There are no parts to foot to a total of ${total}`);
   const rounded = parts.map(roundHalfUp);
   let diff = total - rounded.reduce((a, b) => a + b, 0);
   if (diff !== 0) {
@@ -207,9 +210,11 @@ export function footCents(parts: readonly Fraction[], total: number = roundHalfU
 
 /**
  * As `footCents`, or undefined when a part, the total or a part once footed
- * is more than `MAX_CENTS` either way, so too large to show.
+ * is more than `MAX_CENTS` either way, so too large to show, or when there
+ * are no parts and the total given isn't 0.
  */
 export function footCentsIfSafe(parts: readonly Fraction[], total?: number): { parts: number[]; total: number } | undefined {
+  if (!parts.length && total !== undefined && total !== 0) return undefined;
   if (parts.some((p) => roundIfSafe(p) === undefined)) return undefined;
   const reached = total ?? roundIfSafe(sum(parts));
   if (reached === undefined || !Number.isSafeInteger(reached)) return undefined;

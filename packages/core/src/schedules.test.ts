@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { diagnose } from "./diagnose.js";
 import { format, formatAsset } from "./format.js";
 import { parse } from "./parse/parse.js";
-import { contraAccount, depreciationSchedule, depreciationSchedules } from "./schedules.js";
+import { contraAccount, depreciationMismatch, depreciationSchedule, depreciationSchedules } from "./schedules.js";
 import { defaultSettings, setSetting } from "./settings.js";
 import type { Book } from "./types.js";
 
@@ -305,6 +305,13 @@ describe("depreciation-mismatch", () => {
 
   it("is quiet when the entry matches the schedule", () => {
     expect(findings(head + sale + depreciation("200")).found).toEqual([]);
+  });
+
+  it("works through a book of 300,000 dated entries without running out of stack", () => {
+    const book = read('asset "Ovens" account Equipment cost 12,000 life 5 years method straight-line from 2026-01-03\n').book;
+    const entries = Array.from({ length: 300_000 }, (_, i) => ({ id: `e${i}`, date: `20${26 + (i % 3)}-0${1 + (i % 9)}-15`, lines: [] }));
+    const found = depreciationMismatch.check({ ...book, entries }, { settings: defaultSettings() } as Parameters<typeof depreciationMismatch.check>[1]);
+    expect(found.length).toBeGreaterThan(0);
   });
 
   it("flags an entry that differs, and offers to change it", () => {

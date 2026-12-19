@@ -236,9 +236,15 @@ export const depreciationMismatch: Rule<Book> = {
       (e) => e.id !== OPENING_ENTRY_ID && e.date !== undefined && (!period || (e.date >= period.start && e.date <= period.end)),
     );
     if (!assets.length || !dated.length) return [];
-    const months = dated.map((e) => monthIndex(e.date!));
-    const start = period ? monthIndex(period.start) : Math.min(...months);
-    const end = Math.max(...months);
+    // A loop, not Math.min(...months): spreading a long book's dates into one call overflows the stack.
+    let first = Infinity;
+    let end = -Infinity;
+    for (const e of dated) {
+      const m = monthIndex(e.date!);
+      if (m < first) first = m;
+      if (m > end) end = m;
+    }
+    const start = period ? monthIndex(period.start) : first;
     // The latest entry's month falls due on its last day: a book that stops mid-month hasn't reached it.
     const latest = dated.reduce((d, e) => (e.date! > d ? e.date! : d), "");
     const due = latest === monthEnd(end) ? end : end - 1;

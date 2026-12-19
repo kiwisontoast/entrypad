@@ -41,6 +41,8 @@
 - `importHledger` reads a plus sign before or after the `$`, with spaces after it (`+$5`, `+ $5`, `$+5`), as hledger does. Before, `+$5` and `+ $5` were flagged as amounts that couldn't be read.
 - `importHledger` reads tags on a comment line inside a transaction, such as `    ; adjusting:`, as the entry's tags, as hledger counts them. Before, only tags on the description line counted.
 - `exportHledger` dates the opening balances, and undated entries before the first dated one, at the first dated entry's date in a book without a period. Before, they took the date of the export, so a journal exported later put the opening balances after every entry.
+- `depreciation-mismatch` works through a book of any length. It spread every dated entry into `Math.min` and `Math.max`, which ran out of stack above about 200,000 entries.
+- `footCents` with no parts gives a total of 0, and throws a `RangeError` when asked to reach any other total, and `footCentsIfSafe` then gives undefined. Before, it returned no parts with the total asked for, so the parts didn't add up to it.
 
 ### Breaking changes
 
