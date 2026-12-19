@@ -150,6 +150,22 @@ The custom shop's rate is $480,000 over 12,000 labour hours, $40.00 an hour. F-1
 
 `cvpFigures` takes the resolved settings or `cvpSettings(resolved)`, and `masterBudget` and `flexibleBudget` take `budgetSettings(resolved)`. `jobAt` gives one job's cost and status on any date, and `controlTotals` the jobs' side of each control account. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in exact rates and fractions, is core's, in `@entrypad/core/exact`.
 
+## The main entry
+
+| Export | What it gives |
+| --- | --- |
+| `managerialPack` | The pack, for `registerPack` |
+| `cvpFigures(inputs, resolved)` | A `cvp` block's break-even point, target, margin of safety and operating leverage; `cvpSettings(resolved)` gives its settings |
+| `masterBudget(inputs, budgetSettings(resolved))` | A `budget` block's schedules, cash budget and budgeted statements |
+| `flexibleBudget(inputs, budgetSettings(resolved))` | A `flexible-budget` block's budget at each level of activity, and its performance report |
+| `jobSetOf(models)` | A file's overhead rate and jobs |
+| `jobCosts(jobs, rate, book, resolved)` | The job cost sheets, the overhead applied and the control totals |
+| `jobAt(sheet, date)` and `controlTotals(sheets, date)` | One job's cost and status on a date, and the jobs' side of each control account |
+| `jobEntries(costs)` | The entries the jobs imply |
+| `variances(inputs, varianceSettings(resolved))` | A `standard-cost` block's card and variances; `standardCostEntries(figures)` gives the entries that record them |
+| `formatUnits` and `formatVariance` | Units and variances written as the visuals write them |
+| `cvpChanges`, `budgetChanges`, `flexibleBudgetChanges`, `jobChanges` and `standardCostChanges` | The changes that write a visual's new inputs into the text |
+
 ## Settings and checks
 
 Each area has its own settings, written in a file with `set`, and its own checks:
@@ -224,6 +240,10 @@ Do both wherever blocks are drawn: on the server, before the Markdown plugins ru
 ## Reference
 
 The [managerial accounting reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/managerial.md) covers the shorthand for each block, how each figure is worked out and rounded, the accounts the pack adds, and its settings and checks.
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-managerial`, or to its `@entrypad/pack-managerial/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
 
 ## Licence
 

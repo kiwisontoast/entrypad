@@ -1,6 +1,6 @@
 import { formatCents } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings } from "@entrypad/core";
-import { staticSvg, useHighlight } from "@entrypad/react";
+import { useHighlight } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme, VisualProps } from "@entrypad/react";
 import {
   amountStep,
@@ -17,6 +17,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  staticSvg,
   STEPS,
   translate,
   useDragReporter,

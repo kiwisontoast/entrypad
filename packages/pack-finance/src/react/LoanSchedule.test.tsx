@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { financePack } from "../index.js";
 import { loansOf } from "../loan/loan.js";
-import { LoanSchedule, nudgeLoan } from "./index.js";
+import { LoanSchedule } from "./index.js";
+import { nudgeLoan } from "./LoanSchedule.js";
 
 beforeAll(() => registerPack(financePack));
 afterAll(() => unregisterPack(financePack.id));

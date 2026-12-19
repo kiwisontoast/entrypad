@@ -4,8 +4,8 @@
  */
 export { ProjectCashFlows } from "./ProjectCashFlows.js";
 export type { ProjectCashFlowsProps } from "./ProjectCashFlows.js";
-export { Dcf, nudgeModel, statementLines } from "./Dcf.js";
+export { Dcf } from "./Dcf.js";
 export type { DcfProps, StatementLine } from "./Dcf.js";
-export { LoanSchedule, nudgeLoan } from "./LoanSchedule.js";
+export { LoanSchedule } from "./LoanSchedule.js";
 export type { LoanGrain, LoanScheduleProps } from "./LoanSchedule.js";
 export { financeVisuals } from "./visuals.js";

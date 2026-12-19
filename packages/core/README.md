@@ -36,18 +36,32 @@ The shorthand is the general journal as accountants write it: a date and memo, d
 
 ## What's in it
 
-| Area | Functions |
+| Area | Exports |
 | --- | --- |
-| Reading and writing | `parse`, `format`, `bookChanges` (rewrites only the entries that changed) |
-| Checks | `diagnose`, `bookRules`, `runRules` (add your own rules) |
-| Views | `ledger`, `equation`, `trialBalance`, `incomeStatement`, `retainedEarnings`, `balanceSheet`, `cashFlow` (direct and indirect), `depreciationSchedule` |
-| Import and export | `importHledger`, `exportHledger`, `importRows` (rows pasted from a spreadsheet, or a CSV file) |
-| Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default), `settingSpecs` (the same with every registered pack's settings) |
+| Reading | `parse`; `OPENING_ENTRY_ID`, the id of the entry that holds the opening balances; `visuals`, the names of core's visuals a `show` line can take, and `knownVisuals()`, the same with every registered pack's |
+| Writing the shorthand | `format` (a whole book), `formatEntry`, `formatOpening`, `formatAmount`, `formatDate`, `formatTerm` (a term in months as "3 years" or "18 months"), `formatLife` (an asset's useful life) and `quoteName` (a name in double quotes when it needs them to read back as written) |
+| Changing the text | `applyChanges(text, changes)` applies the `TextChange`s these return, each of which rewrites only what changed: `bookChanges` (from one book to another), `entryChanges` (one entry rewritten, added or deleted, at the end or in date order; `editEntry` applies them), `accountChanges` (adds an `account` line), `lineSideChange` (moves a posting to the other side) and `keepYears` (keeps the year of each entry below an insertion) |
+| Accounts | `matchAccount` (the account a name, alias or id names), `suggestAccounts` (the nearest accounts to a name that matched nothing), `defaultChart()` (the chart with every registered pack's accounts) and `usGaapIntroChart` (core's own); the statement groups: `accountGroups`, `groupLabels`, `defaultGroups`, `groupsFor`, `isGroupFor` and `effectiveGroup` (the group the statements put an account in) |
+| Checks | `diagnose`, `diagnoseModels` (the checks on pack blocks), `bookRules`, `allBookRules()` (with every registered pack's), `runRules` (add your own rules); `diagnosticCodes`, `diagnosticDefaults` (each check's default severity) and `diagnosticLabels` |
+| Views | `balances`, `isBalanced`, `ledger`, `equation`, `trialBalance`, `incomeStatement`, `retainedEarnings`, `balanceSheet`, `statementDate` (the date a balance sheet is drawn up at); `cashFlow` (direct and indirect), with `cashFlowSections`, `operatingCashClasses` and `operatingCashClassLabels`; `depreciationSchedule`, `depreciationSchedules` (one for each asset), `contraAccount` (an asset's accumulated depreciation account) and `MAX_ASSET_LIFE` |
+| Amounts | `formatCents`, `toCents`, `parseAmount`, `looksLikeAmount`; `footColumn` and `footTree`, which round a column, or a statement's lines and subtotals, so the rounded figures still add up to their rounded totals |
+| Import and export | `importHledger`, `exportHledger`, `importRows` (rows pasted from a spreadsheet, or a CSV file) and `columnField` (the field a column's header names, as `importRows` reads it) |
+| Settings | `defaultSettings`, `resolveSettings`, `settingsSpec` (every choice Entrypad makes, with its default), `settingSpecs` (the same with every registered pack's settings), `getSetting` and `setSetting` (one setting by its key, such as `"cashFlow.reconciliation"`), `isValidSetting` and `fileSettingLines` (the `set` lines that make a file read the same for everyone) |
 | Months | `entryMonths` (a book's entries grouped by calendar month), `monthOfEntry` |
-| Packs | `registerPack`, `unregisterPack`, `registeredPacks`, `defaultChart` (the chart with every registered pack's accounts), `diagnoseModels` (the checks on pack blocks) |
-| Exact arithmetic, from `@entrypad/core/exact` | Rates as a `Rate` (whole millionths of one, so a rate can be written to four decimal places of a percent) and fractions of BigInts, with discount factors, `roundHalfUp` and `footCents`, so a figure is rounded to the cent once. The packs share it. |
+| Packs | `registerPack`, `unregisterPack`, `registeredPacks`; for reading a pack's own lines, `tokenize`, `readFullDate`, `isRealDate` and `daysInMonth` |
 
 Every view except `depreciationSchedule`, which covers an asset's whole life, takes an optional `at`: the number of entries to include, so a presentation can step through a month one entry at a time.
+
+## Exact arithmetic
+
+`@entrypad/core/exact` is the arithmetic the packs share. Amounts are integer cents, a rate is a `Rate` (whole millionths of one, so 6.875% is 68,750), and figures are worked out as fractions of BigInts, so floating point never decides a figure, and each figure is rounded to the cent once.
+
+| Area | Exports |
+| --- | --- |
+| Fractions | `fraction`, `ZERO`, `ONE`, `add`, `sub`, `neg`, `mul`, `div`, `sum`, `sign`, `compare`, `cents` (integer cents as a fraction), `rate`, `parsePercent` and `formatPercent` |
+| Rates | `Rate`, `toRate` (a whole number of millionths as a `Rate`), `RATE_SCALE` (a million), and `PERCENT_PLACES` (four, the most decimal places `parsePercent` reads) |
+| Rounding | `roundHalfUp`, `roundIfSafe` (undefined past `MAX_CENTS`, the most a figure can show), `withinMaxCents`, `formatDecimal`, and `footCents` and `footCentsIfSafe`, which round parts so they add up to their rounded total |
+| Discounting | `growthFactor`, `discountFactor`, `presentValue`, `applyRate`, and for mid-year discounting `midYearDiscountFactor`, `halfGrowthFactor`, `halfGrowthBounds`, `ROOT_PLACES` and `isqrt` (the integer square root of a BigInt) |
 
 ## Packs
 
@@ -60,7 +74,17 @@ import { financePack } from "@entrypad/pack-finance";
 registerPack(financePack);
 ```
 
-[`@entrypad/pack-finance`](https://www.npmjs.com/package/@entrypad/pack-finance) is the first: discounted cash flow models, NPV and IRR for single projects, and loan schedules. The `Pack` type lists everything a pack can register, and `registerPack` throws if a pack would take a name that core or another pack already uses.
+There are three:
+
+- [`@entrypad/pack-finance`](https://www.npmjs.com/package/@entrypad/pack-finance): discounted cash flow models, NPV and IRR for single projects, and loan schedules.
+- [`@entrypad/pack-intermediate`](https://www.npmjs.com/package/@entrypad/pack-intermediate): leases, bonds, deferred tax and revenue from contracts with customers.
+- [`@entrypad/pack-managerial`](https://www.npmjs.com/package/@entrypad/pack-managerial): cost-volume-profit, master and flexible budgets, job costing and standard cost variances.
+
+The `Pack` type lists everything a pack can register, and `registerPack` throws if a pack would take a name that core or another pack already uses.
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, to `@entrypad/core/exact` or to the `Pack` interface comes only in a new major version. Anything not exported from those two entries is internal and may change in any release.
 
 ## Licence
 

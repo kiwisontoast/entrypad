@@ -85,7 +85,7 @@ Figures drawn by this package are part of your page and send nothing anywhere. E
 
 ## Visuals from packs
 
-Blocks can show a pack's visuals too, such as the finance pack's `show dcf`, `show npv` and `show loan`. Register the pack with core and its visuals here:
+Blocks can show a pack's visuals too, such as the finance pack's `show dcf`, `show npv` and `show loan`. Register the pack with core, and its visuals here with `registerBlockVisuals`:
 
 ```ts
 import { registerPack } from "@entrypad/core";
@@ -98,6 +98,19 @@ registerBlockVisuals(financeVisuals);
 ```
 
 Do both wherever blocks are drawn: on the server, before the plugins run, and in the browser bundle that calls `hydrateEntrypad`. `isBlockVisual(name)` says whether a block can show a visual of that name, and `unregisterBlockVisuals` takes visuals away again.
+
+## Drawing blocks yourself
+
+The plugins are built on a few functions a host can use directly, as the Obsidian plugin does:
+
+- `renderBlock(source, options)` gives the HTML of one block's figure, with each visual drawn as plain SVG.
+- `visualsFor(parsed)` lists the visuals a block shows, by name: those its `show` lines name, or T-accounts when they name none.
+- `blockVisual(name, parsed, book, width, onBookChange)` draws one of them as a React element, live when `onBookChange` is given.
+- `blockVisuals` lists core's visuals by name, and `LANGUAGE` is the fence language the plugins look for, `entrypad`.
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning: a breaking change to its main entry, `@entrypad/markdown`, comes only in a new major version.
 
 ## Licence
 

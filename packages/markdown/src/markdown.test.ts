@@ -6,7 +6,8 @@ import remarkRehype from "remark-rehype";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { parse } from "@entrypad/core";
-import { nudgeAsset } from "@entrypad/react";
+// @entrypad/react has no tests of its own; its Schedule handle is checked here, from its source, since nudgeAsset is not public.
+import { nudgeAsset } from "../../react/src/Schedule.js";
 import { describe, expect, it } from "vitest";
 import { markdownItEntrypad, rehypeEntrypad, remarkEntrypad } from "./plugins.js";
 import { renderBlock } from "./render.js";

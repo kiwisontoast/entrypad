@@ -12,6 +12,13 @@
 - `CashFlow` by the indirect method shows the supplemental cash flow information beneath the statement: the interest paid and the income taxes paid, net of refunds, when either isn't zero (`cashFlow.supplemental`). Static renders and exports include it.
 - `CashFlow` has a table of the statement for screen readers, as the other statements do: every section, line and total, the direct method's classes, the reconciliation and the supplemental information, with negative amounts read as "negative".
 - An indirect adjustment's row id is made from the line's `key` when core gives one, its colon written as two hyphens (`cf-adj-finance-lease-liability--interest-paid`), so two lines under one account keep their own rows.
+- The `Schedule` life handle stops at 100 years, the longest life an asset line can have.
+- The README lists every export of the main entry, `PostingBoard`, `SettingsPanel`, `theme`, `useHighlight` and `reclassify` among them, and says what the 1.0 stability promise will cover: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README). `@entrypad/react/pack-kit` is outside the promise, and any release may change it.
+
+### Breaking changes
+
+- `staticSvg` moved to `@entrypad/react/pack-kit`, beside the other building blocks for packs' visuals.
+- The main entry no longer exports these, which were the visuals' own workings: the element id helpers `cardId`, `cardLineId`, `cashItemId`, `postingId`, `statementAmountId`, `tAccountId` and `trialBalanceRowId`; the drag helpers `flipSide`, `nudgeAsset`, `retag`, `scrubTarget`, `withAsset` and `withStatementAmount`; and `periodCaption`.
 
 ## 0.2.1
 

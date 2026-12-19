@@ -31,6 +31,11 @@
 - `Pack.cashFlowInvesting` (with `InvestingCash`): cash in an untagged entry that a pack knows is an investing activity, such as a lease's initial direct costs, set apart before the entry's other lines are matched.
 - `CashFlowAdjustmentGroup.kind` (with `CashFlowAdjustmentKind`): a pack can name the interest added to a debt and the interest paid out of it apart from the debt's other adjustments.
 - A sample book, `harbor-street-print`, whose goldens cover every class of operating cash by the direct method.
+- For editing by touch, and anywhere else a page changes the book without a drag: `accountChanges`, the change that adds an `account` line after the last one (or after the `book` line, or at the top); and `lineSideChange`, the changes that move one posting to the other side, by its `dr` or `cr` word or its indentation, keeping its account and amount as written.
+- `entryChanges` and `editEntry` take an `EntryPlacement` as their last argument: `position: "date-order"` puts a new entry after the last entry dated on or before it, so the text reads as a journal, and `moveOnDateChange` moves an existing entry whose date changes into date order too. Without them a new entry goes at the end and a changed one stays where it is, as before.
+- `entryChanges` writes a blank amount in the opening balances as the figure that balances the others, as the parser reads it, since an `open` line can't leave its amount blank.
+- Settings for editing on phones and tablets: `touch.layout`, `touch.startTab`, `touch.textSize`, `touch.lineNumbers`, `touch.keyBar`, `touch.textEditor`, `touch.tapAction`, `touch.dragging` and `touch.handleSize`; and for the entry form: `entryForm.afterSave`, `entryForm.datePicker`, `entryForm.newEntryDate`, `entryForm.newEntryPosition`, `entryForm.moveOnDateChange`, `entryForm.accountOrder`, `entryForm.memoAutocorrect`, `entryForm.confirmDelete` and `entryForm.toastSeconds`.
+- The README lists every export of the main entry and of `@entrypad/core/exact`, and says what the 1.0 stability promise will cover: both entries and the `Pack` interface. From 1.0.0, a breaking change to any of them comes only in a new major version (see the README).
 
 ### Fixed
 
@@ -69,6 +74,8 @@ These affect only code that builds these objects itself, or counts operating ite
 - An entry whose operating cash went to more than one class has an operating item in each.
 - `EntryContext.previousYear` is now `previousDate`, the ISO date of the nearest dated entry above, since a date without a year now depends on that entry's month and day as well as its year.
 - Rates are a `Rate` (whole millionths of one) instead of whole basis points: a rate held as 825 before is 82,500 now. `parsePercent` gives `{ ok: true, rate }` in place of `{ ok: true, bp }`, and `formatPercent`, `rate`, `growthFactor`, `discountFactor`, `presentValue`, `applyRate`, `halfGrowthFactor`, `halfGrowthBounds` and `midYearDiscountFactor` take a `Rate`. `Rate` is a number marked as a rate, so code that still passes a plain number, such as a rate in basis points, fails to compile rather than coming out a hundred times too small. To migrate, read rates with `parsePercent`, or make one from millionths with `toRate` (basis points times 100).
+
+The main entry no longer exports these, which were core's own workings and which nothing outside core used: `assetKeywords`, `cashSections`, `depreciationMethods`, `depreciationMismatch`, `editDistance`, `entryTags`, `formatAsset`, `formatSettingText`, `formatShow`, `headerKey`, `matchHledgerAccount`, `parseSettingText`, `roundToUnit` and `settingSpec`. `settingSpecs()` lists every setting's spec, `getSetting` and `setSetting` read and write a value, and `format` writes asset and `show` lines.
 
 ## 0.2.0
 

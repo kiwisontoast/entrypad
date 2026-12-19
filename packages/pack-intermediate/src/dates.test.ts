@@ -1,6 +1,14 @@
-import { paymentDate } from "@entrypad/pack-finance";
 import { describe, expect, it } from "vitest";
 import { actualDays, addMonths, dateParts, days360, daysInMonth, isLastDayOfMonth, periodDate } from "./dates.js";
+
+/** The finance pack's rule for a loan's payment dates, written out here: k months or years on, the same day or the month's last. */
+function paymentDate(from: string, k: number, payments: "monthly" | "annually"): string {
+  const month = +from.slice(5, 7) - 1 + k * (payments === "monthly" ? 1 : 12);
+  const y = +from.slice(0, 4) + Math.floor(month / 12);
+  const m = (month % 12) + 1;
+  const d = Math.min(+from.slice(8, 10), new Date(Date.UTC(y, m, 0)).getUTCDate());
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 describe("dates", () => {
   it("reads only real ISO dates", () => {

@@ -19,6 +19,12 @@
 - `CvpChart` writes a negative margin of safety, in units and as a percentage, and a negative operating leverage in parentheses, as it writes money. Its tables for screen readers say a negative figure as "negative 9,200" rather than in parentheses.
 - `FlexibleBudget` keeps each row's label beside its figures under shorter, three-line headings wherever they fit, and puts the labels above the figures only where they don't. At about 600 pixels wide, as in the editor in a 1,000 pixel window, they now stay inline.
 - `JobCostFlow` writes "Differs by" in a darker shade of the warning colour, at 5.1:1 against the canvas (it was 3.95:1). A theme of the host's own keeps its own warning colour.
+- The README lists every export of the main entry and says what the 1.0 stability promise will cover: the main entry and `@entrypad/pack-managerial/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
+
+### Breaking changes
+
+- The main entry no longer exports the pack's own workings, which nothing outside the pack used: its line readers and writers, the parts its checks and visuals are built from, and their limits. They are `actualFor`, `actualOverhead`, `amountText`, `appliedOn`, `approx`, `baseUnit`, `bookApplied`, `budgetForShow`, `budgetLines`, `budgetReader`, `budgetRules`, `budgetStatements`, `controlBalance`, `cvpForShow`, `cvpReader`, `decimalText`, `defaultJobAccounts`, `disposalEntry`, `disposeOf`, `exceedsShare`, `expand`, `fixedRate`, `flaggable`, `flexibleBudgetForShow`, `flexibleBudgetReader`, `formatRate`, `isComplete`, `isDisposal`, `isJob`, `isOverheadRate`, `isStandardCost`, `jobAccountKeys`, `jobEntryKinds`, `jobReader`, `jobRules`, `jobSettings`, `jobSheet`, `lineOfCredit`, `MAX_LEVELS`, `mixBasisOf`, `moveJob`, `nudgeRate`, `operatingIncomeAt`, `overheadRateReader`, `periodCount`, `periodLabels`, `quantityText`, `roundNumberAbove`, `shownLine`, `shownUnits`, `standardCostCard`, `standardCostForShow`, `standardCostReader`, `standardCostShorthand`, `statusDate`, `unitAmountText`, `unitPlaces`, `VARIANCE_LABELS`, `varianceRules`, `wholeDollars`, `withActualUnits`, `withMinimumCash`, `withPeriodSales`, `writeJobDate`, `writeMix`, `writeUnitAmount`.
+- `@entrypad/pack-managerial/react` no longer exports the visuals' own helpers: `nudgeStandardCost` and `withCorner`.
 
 ## 0.1.0
 

@@ -77,6 +77,21 @@ formatYears(figures.discountedPayback!, 1); // "3.9"
 
 `dcf` values a `model` block the same way, and `dcfGrid` gives its sensitivity grid. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in exact rates and fractions, is core's, in `@entrypad/core/exact`.
 
+## The main entry
+
+| Export | What it gives |
+| --- | --- |
+| `financePack` | The pack, for `registerPack` |
+| `dcf(model, book, settings)` | A `model` block's valuation: each year's free cash flow and present value, the terminal value and the bridge to equity value |
+| `dcfGrid(result.projection, settings)` | The valuation's sensitivity grid |
+| `projectFigures(inputs)` | A `project` block's NPV, IRRs, payback and discounted payback |
+| `timedFlows(inputs)` | A project's cash flows on its time line, as `npv`, `irrs`, `payback`, `discountedPayback` and `npvProfile` (NPV at each of several rates) take them |
+| `formatIrrs`, `formatIrr` and `formatYears` | IRRs and paybacks written as the visuals write them |
+| `loansOf(book)` and `loanSchedule(loan)` | A book's loans, and a loan's level payment and the interest and principal of each payment |
+| `loanYears(schedule)` | The payments grouped by calendar year |
+| `loanPortions(schedule, date)` | The principal due within a year of a date, and the rest |
+| `modelChanges` and `projectChanges` | The changes that write a visual's new inputs into the text |
+
 ## Visuals
 
 `@entrypad/pack-finance/react` has a visual for each, and a `show` line names it:
@@ -129,6 +144,10 @@ Do both wherever blocks are drawn: on the server, before the Markdown plugins ru
 ## Reference
 
 The [finance reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/finance.md) covers the shorthand for models, projects and loans, how each figure is worked out, how to cross-check them in a spreadsheet, and the pack's settings and checks.
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-finance`, or to its `@entrypad/pack-finance/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
 
 ## Licence
 

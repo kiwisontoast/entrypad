@@ -1,6 +1,6 @@
 import { defaultSettings, diagnoseModels } from "@entrypad/core";
 import type { Book, Diagnostic, EntrypadSettings, Model } from "@entrypad/core";
-import { staticSvg, useHighlight } from "@entrypad/react";
+import { useHighlight } from "@entrypad/react";
 import type { InteractionProps, StaticProps, Theme } from "@entrypad/react";
 import {
   closestWith,
@@ -15,6 +15,7 @@ import {
   resolveTheme,
   squiggle,
   SR_ONLY,
+  staticSvg,
   STEPS,
   translate,
   useDragReporter,

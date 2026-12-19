@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { leasesOf } from "../lease/read.js";
-import { LeaseSchedule, nudgeLease } from "./index.js";
+import { LeaseSchedule } from "./index.js";
+import { nudgeLease } from "./LeaseSchedule.js";
 import { toRate } from "../rates.js";
 
 /** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */

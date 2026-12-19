@@ -27,9 +27,13 @@
 - The present value of the terminal value is the terminal value times its discount factor, rounded once. The present value of the cash flows takes the value bridge's footing cent instead, so the terminal value's could differ by a cent before.
 - `Dcf` and `LoanSchedule` take `animateChanges`. Off, a change to the model or the book is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 - `Dcf` says which key to press in a bar's or a grid cell's name only where a keyboard is likely, not with touch-sized targets.
+- The README lists every export of the main entry and says what the 1.0 stability promise will cover: the main entry and `@entrypad/pack-finance/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
+
 ### Breaking changes
 
 - `Dcf`'s `onModelChange` prop is now `onChange`, the name every other block visual uses. It is called with the same `DcfInputs`.
+- The main entry no longer exports the pack's own workings, which nothing outside the pack used: its line readers and writers, the parts its checks and visuals are built from, and their limits. They are `bookBase`, `CURRENT_PORTION`, `dcfSettings`, `editModel`, `exactPayment`, `formatLoan`, `formatMultiple`, `IRR_HIGH`, `IRR_LOW`, `loanBalanceSheetParts`, `loanKeywords`, `loanLineChanges`, `loanMismatch`, `loanValueSpans`, `LONG_TERM_PORTION`, `MAX_PROJECT_YEARS`, `npvExact`, `parseMultiple`, `paybackOf`, `paymentDate`, `periodsOf`, `project`, `projectForShow`, `projectReader`, `projectSettings`, `signChanges`, `valueProjection`, `withLoan`, `withYearRate`.
+- `@entrypad/pack-finance/react` no longer exports the visuals' own helpers: `nudgeLoan`, `nudgeModel` and `statementLines`.
 
 ## 0.1.0
 

@@ -41,6 +41,23 @@ const gif = gifBlob(encodeGif([{ data: img.data, width: img.width, height: img.h
 
 Frames should all be the same size; the first frame's size is the GIF's.
 
+## Everything it exports
+
+| Function | What it does |
+| --- | --- |
+| `serializeSvgWithFonts(svg)` | A standalone SVG file's text, with the web fonts it draws with embedded |
+| `serializeSvg(svg)` | A standalone SVG file's text without the fonts, which shows the lettering only where those fonts are installed |
+| `svgBlob(text)` and `svgDataUrl(text)` | SVG text as a file to download, or as a `data:` address |
+| `svgSize(text)` | The width and height written on a standalone SVG's root element |
+| `svgToCanvas(text, options)` | Draws SVG text on a canvas, at `scale` times its size |
+| `svgToPng(text, options)` and `canvasToPng(canvas)` | A PNG, from SVG text or from a canvas |
+| `copyPng(png)` | Puts a PNG, or a promise of one, on the clipboard |
+| `encodeGif(frames, options)` and `gifBlob(bytes)` | An animated GIF from frames of pixels, and the GIF as a file |
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning: a breaking change to anything it exports comes only in a new major version.
+
 ## Licence
 
 MIT

@@ -8,6 +8,12 @@
 ### Breaking changes
 
 - `hydrateEntrypad` takes over only figures carrying the `entrypad-figure` attribute, which `renderBlock`, and so every plugin, now writes. Figures drawn by an earlier version stay static until the page is drawn again with this one.
+- `shownAccounts` is no longer exported. A block's `show` lines are in `parse(source).shows`.
+
+### Added
+
+- The README documents `renderBlock`, `visualsFor`, `blockVisual`, `blockVisuals` and `LANGUAGE`, for hosts that draw blocks themselves, and says what the 1.0 stability promise will cover: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
+- The README says what Entrypad's embed player sends when its views are counted, and that figures drawn by this package send nothing.
 
 ### Security
 

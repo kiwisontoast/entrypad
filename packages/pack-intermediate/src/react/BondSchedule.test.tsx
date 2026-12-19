@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { bondsOf } from "../bond/read.js";
 import { bondSchedule } from "../bond/schedule.js";
-import { BondSchedule, bondCaptions, nudgeBond } from "./index.js";
+import { BondSchedule } from "./index.js";
+import { bondCaptions, nudgeBond } from "./BondSchedule.js";
 import { toRate } from "../rates.js";
 
 /** A rate in basis points, as these tests write rates: bp(825) is 8.25%. */

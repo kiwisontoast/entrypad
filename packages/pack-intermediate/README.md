@@ -97,6 +97,23 @@ The van meets two of the five tests, its term and its present value, and one is 
 
 `bondSchedule` follows the effective interest method and 30/360 unless its second argument says otherwise, as in `{ method: "straight-line", dayCount: "actual/actual" }`. `leasePortions` splits a lease's liability into its current and long-term portions at a date, and `bondAt` gives the bonds' carrying amount and the interest accrued since the last coupon by the end of any date, or with `{ settlement: true }` as a settlement on that date takes them. The main entry doesn't import React, so the calculations also run on a server. The exact arithmetic underneath, in basis points and fractions, is core's, in `@entrypad/core/exact`.
 
+## The main entry
+
+| Export | What it gives |
+| --- | --- |
+| `intermediatePack` | The pack, for `registerPack` |
+| `intermediateAccounts` | The accounts it adds to the default chart |
+| `leasesOf(book)` and `leaseSchedule(lease, leaseSettings(resolved))` | A book's leases, and a lease's classification, liability, right-of-use asset and schedule |
+| `leasePortions(schedule, date)` | The lease liability's current and long-term portions at a date |
+| `bondsOf(book)` and `bondSchedule(bond, options)` | A book's bonds, and a bond's price and schedule |
+| `bondSettings(resolved)` | The file's `bond.*` settings, among them the method and day count `bondSchedule` can take |
+| `bondAt(schedule, date)` | The carrying amount and the interest accrued since the last coupon on a date |
+| `deferredTax(inputs, book, resolved)` | A `deferred-tax` block's current and deferred tax, year by year |
+| `effectiveRate(year)` | A year's effective tax rate |
+| `contractFigures(inputs, revenueSettings(resolved))` | A contract's transaction price, its allocation, and its revenue and contract balances on any date |
+| `formatShare` and `formatRatio` | A classification test's share and a ratio as percentages, written as the visuals write them |
+| `deferredTaxChanges` and `contractChanges` | The changes that write a visual's new inputs into the text |
+
 ## Settings and checks
 
 Each area has its own settings, written in a file with `set`, and its own checks:
@@ -167,6 +184,10 @@ Do both wherever blocks are drawn: on the server, before the Markdown plugins ru
 ## Reference
 
 The [intermediate accounting reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/intermediate.md) covers the shorthand for leases, bonds, deferred tax and contracts, how each figure is worked out, how to cross-check them in a spreadsheet, the accounts the pack adds, and its settings and checks.
+
+## Stability
+
+From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-intermediate`, or to its `@entrypad/pack-intermediate/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
 
 ## Licence
 

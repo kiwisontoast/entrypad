@@ -3,7 +3,8 @@
  * own visuals are made from them, so a pack's visuals that use them follow
  * the same rules for drags, focus and screen readers.
  *
- * They are for pack authors, and they may change in any 0.x release. The
+ * They are for pack authors, and they are outside Entrypad's stability
+ * promise: any release may change them. The
  * Dragology parts a visual needs come from here too, so a pack draws with the
  * same copy of Dragology as `@entrypad/react` and needs no dependency of its
  * own on it.
@@ -22,6 +23,7 @@ export {
   resolveTheme,
   spokenMoney,
   squiggle,
+  staticSvg,
   STEPS,
   useDragReporter,
   useFindings,
