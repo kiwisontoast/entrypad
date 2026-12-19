@@ -229,7 +229,7 @@ test.describe("touch editing review, tablet", () => {
 test.describe("touch editing review, tablet, actions", () => {
   test.use(tablet);
 
-  test("Flip side on an opening balance posting flips it, or isn't offered", async ({ page }) => {
+  test("Flip side isn't offered on an opening balance posting, whose side its account sets, and is on an entry's", async ({ page }) => {
     await openEditor(page);
     const t = `open Cash 5,000
 open Common Stock 5,000
@@ -244,15 +244,28 @@ show t-accounts: Cash, Common Stock, Rent Expense
     const posting = page.locator('#t-accounts [data-entrypad-entry="opening"][data-entrypad-posting]').first();
     await expect(posting).toBeAttached();
     await posting.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(300);
+    await waitForSettled(posting);
     const finger = await Finger.on(page);
     await finger.down(await center(posting));
     await finger.up();
+    // The opening balance: moving it or changing its amount, but no flipping, since its account's normal side sets it.
     await expect(page.locator(".action-bar")).toBeVisible();
-    if (await page.locator("#action-flip").count()) {
-      await page.locator("#action-flip").tap();
-      await expect.poll(() => text(page)).not.toBe(t);
-    }
+    await expect(page.locator("#action-move")).toBeVisible();
+    await expect(page.locator("#action-flip")).toHaveCount(0);
+    await page.locator("#action-close").tap();
+    await expect(page.locator(".action-bar")).toHaveCount(0);
+
+    // A posting of the rent entry can be flipped, and is.
+    const rent = await page.evaluate(() => window.__editor.book().entries.find((e) => e.memo === "Rent")!.id);
+    const sides = () => page.evaluate((id) => window.__editor.book().entries.find((e) => e.id === id)!.lines.map((l) => l.side).join(" "), rent);
+    expect(await sides()).toBe("dr cr");
+    const line = page.locator(`#t-accounts [data-entrypad-entry="${rent}"][data-entrypad-line="1"][data-entrypad-posting]`);
+    await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await waitForSettled(line);
+    await finger.down(await center(line));
+    await finger.up();
+    await page.locator("#action-flip").tap();
+    await expect.poll(sides).toBe("dr dr");
   });
 
   test("Enter in the account search prefers a whole-word match over a partial one", async ({ page }) => {

@@ -381,12 +381,17 @@ for (const [name, viewport] of [
       await finger.down(point);
       await finger.up();
     };
-    const into = (page: Page, selector: string) => page.locator(selector).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    /** Scrolls an element to the middle of the screen and waits until it stops moving, so it is measured where it will be tapped. */
+    const into = async (page: Page, selector: string) => {
+      await page.locator(selector).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await waitForSettled(page.locator(selector));
+    };
 
     test("a finger drag reclassifies a posting, and only that entry's text changes", async ({ page }) => {
       await openEditor(page);
       const before = await text(page);
       await into(page, "#p-e4-0");
+      await waitForSettled(page.locator("#t-equipment"));
       const finger = await Finger.on(page);
       const from = await center(page.locator("#p-e4-0"));
       const to = await center(page.locator("#t-equipment"));

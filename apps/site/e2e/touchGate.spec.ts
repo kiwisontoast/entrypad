@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center } from "./helpers.js";
+import { center, waitForSettled } from "./helpers.js";
 import { touchViewports } from "./keyboard.js";
 
 /**
@@ -127,6 +127,9 @@ for (const [name, viewport] of [
       await showVisuals(page);
       const posting = page.locator("#p-e4-0");
       await posting.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      // Measured once the visuals have finished redrawing after the save, not while they move.
+      await waitForSettled(posting);
+      await waitForSettled(page.locator("#t-equipment"));
       const finger = await Finger.on(page);
       const from = await center(posting);
       const to = await center(page.locator("#t-equipment"));
@@ -137,8 +140,9 @@ for (const [name, viewport] of [
       await expect.poll(supplies).toBe("equipment");
       const dragged = await text(page);
 
-      // And back again by Move to account.
+      // And back again by Move to account, once the posting has settled in its new account.
       await page.locator("#p-e4-0").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await waitForSettled(page.locator("#p-e4-0"));
       const at = await center(page.locator("#p-e4-0"));
       await finger.down(at);
       await finger.up();

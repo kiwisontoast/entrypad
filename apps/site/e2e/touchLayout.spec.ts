@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { Finger } from "./finger.js";
-import { center } from "./helpers.js";
+import { center, waitForSettled } from "./helpers.js";
 import { touchViewports } from "./keyboard.js";
 
 /**
@@ -94,6 +94,9 @@ for (const [name, viewport] of Object.entries(touchViewports)) {
       const posting = page.locator("#p-e4-0");
       const target = page.locator("#t-equipment");
       await posting.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      // Measured once nothing is moving: a redraw just after opening could still be under way.
+      await waitForSettled(posting);
+      await waitForSettled(target);
       const finger = await Finger.on(page);
       const from = await center(posting);
       const to = await center(target);
