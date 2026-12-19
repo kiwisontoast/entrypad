@@ -315,7 +315,8 @@ test.describe("finance visuals in the embed player", () => {
     await expect(page.locator("#npv-handle-rate")).toContainText("8.25%");
     await expect(npvValue(page)).not.toHaveText(shown(golden("Delivery van").npv));
     const rate = await page.evaluate(() => (window.__embed.models().find((m) => m.name === "Delivery van")!.data as { rate: number }).rate);
-    expect(rate).toBe(825);
+    // 8.25%, in millionths.
+    expect(rate).toBe(82_500);
   });
 });
 
