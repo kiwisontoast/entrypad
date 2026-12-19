@@ -1,6 +1,7 @@
 import type { AccretingDebt, Book } from "@entrypad/core";
 import { bondAccounts } from "../accounts.js";
 import type { PackPart } from "../part.js";
+import { bondBalanceSheetParts } from "./balanceSheet.js";
 import { bondMismatch, bondStraightLine } from "./check.js";
 import { bondAccountIds, bondReader, bondsOf } from "./read.js";
 import { bondChecks, bondSettingSpecs } from "./settings.js";
@@ -21,6 +22,8 @@ export const bondPart: PackPart = {
     { label: "Amortization of bond premium", accounts: (book) => carrying(book, "premium") },
   ],
   cashFlowAccretingDebt: zeroCouponDebt,
+  // Bonds due within 12 months are a current liability.
+  balanceSheetParts: bondBalanceSheetParts,
 };
 
 /** The book's bonds' discount or premium accounts, and the pack's own. */

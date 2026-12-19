@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { balanceSheet, diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { balanceSheet, cashFlow, diagnose, parse, registerPack, unregisterPack } from "@entrypad/core";
 import type { ParseResult } from "@entrypad/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
@@ -82,6 +82,15 @@ describe("docs/intermediate.md: leases", () => {
       expect(s.yearPayments).toEqual([200_000, 206_000, 212_180, 218_545, 225_102]);
       expect([s.totalPayments, s.liability, s.rightOfUse]).toEqual([12_741_924, 11_220_263, 10_770_263]);
       expect([s.rows[0]!.expense, s.rows[59]!.expense]).toEqual([204_865, 204_889]);
+    },
+    // The company car with a broker's fee: initial direct costs under investing activities.
+    (r) => {
+      const s = scheduleOf(r);
+      expect([s.liability, s.rightOfUse]).toEqual([1_601_769, 1_751_769]);
+      const cf = cashFlow(r.book, "direct");
+      expect(cf.investing.items.map((i) => i.amount)).toEqual([-1_000_00]);
+      expect(cf.operating.classes.map((c) => [c.label, c.total])).toEqual([["Cash paid for operating leases", -500_00]]);
+      expect(section).toContain("So the 1,000.00 of initial direct costs paid with the Company car's first 500.00 below is under investing activities, and the 500.00 on the operating lease line.");
     },
     // The pop-up stand: a short-term lease with the election on.
     (r) => {

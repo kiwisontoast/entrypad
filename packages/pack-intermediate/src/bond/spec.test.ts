@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { diagnose, formatCents, parse, registerPack, unregisterPack } from "@entrypad/core";
+import { cashFlow, diagnose, formatCents, parse, registerPack, unregisterPack } from "@entrypad/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { intermediatePack } from "../index.js";
 import { actualDays, days360 } from "../dates.js";
@@ -37,7 +37,7 @@ afterAll(() => unregisterPack(intermediatePack.id));
 
 describe("docs/intermediate.md: bonds", () => {
   it("has the examples these tests expect", () => {
-    expect(blocks).toHaveLength(7);
+    expect(blocks).toHaveLength(8);
   });
 
   it("prices the Series A notes as the text says", () => {
@@ -145,6 +145,13 @@ describe("docs/intermediate.md: bonds", () => {
     expect(bondsOf(r.book).map((b) => b.name)).toEqual(["Premium notes"]);
     const text = part("### The visual");
     for (const words of ["`bond.rateStep`", "Shift for ten steps", "rewrites only the value it changes", "as a table"]) expect(text).toContain(words);
+  });
+
+  it("splits a zero-coupon bond's repayment into the accreted interest and the proceeds repaid, as the text says", () => {
+    const r = read(blocks[7]!);
+    const cf = cashFlow(r.book, "direct");
+    expect([cf.operating.total, cf.financing.items.map((i) => i.amount)]).toEqual([-11_000_00, [89_000_00, -89_000_00]]);
+    expect(part("### On the statement of cash flows and the balance sheet")).toContain("The repayment of 100,000 is 11,000 of interest paid, under operating activities, and 89,000 under financing activities.");
   });
 
   it("gives the largest figure Entrypad shows, as bond-too-large uses it", () => {

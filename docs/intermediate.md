@@ -155,7 +155,19 @@ lease "Shop on Main Street" payment 2,000 monthly in arrears escalation 3% term 
 
 The monthly payment is 2,000.00 in the first lease year, then 2,060.00, 2,121.80, 2,185.45 and 2,251.02, which come to 127,419.24 over the term. The liability is 112,202.63 and the right-of-use asset 112,202.63 + 1,500.00 - 6,000.00 = 107,702.63. The cost is (127,419.24 + 1,500.00 - 6,000.00) / 60 = 2,048.654, so 2,048.65 a month and 2,048.89 in the last.
 
-An operating lease's payments are operating cash flows. By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments.
+An operating lease's payments are operating cash flows. By the indirect method, the statement of cash flows shows the lease as one adjustment, "Noncash lease expense": its single cost less the cash paid for it, which nets the right-of-use asset's amortisation, the liability's accretion and the payments. A finance lease's interest shows as two: the interest added to its liability, "Interest added to the finance lease liability", and the interest paid out of it, "Finance lease interest paid".
+
+Initial direct costs are part of the right-of-use asset's cost, so paying them is an investing activity, whatever the lease's type. KPMG's handbook on the statement of cash flows says so in Question 14.2.90 ("We believe that a lessee's cash payments for initial direct costs are cash outflows for investing activities"), as the costs are included in the initial measurement of the right-of-use asset (ASC 230-10-45-13(c)). The payment at commencement is a lease payment made at commencement, which the same handbook classifies as it does the payments after it (Question 14.2.40): an operating cash flow for an operating lease. In an entry without a tag in the commencement window, the cash paid against an operating lease's right-of-use asset goes first to the payment at commencement, less any incentive, and the rest, up to the initial direct costs, is investing. So the 1,000.00 of initial direct costs paid with the Company car's first 500.00 below is under investing activities, and the 500.00 on the operating lease line. A finance lease's right-of-use asset is an investing account already.
+
+```entrypad
+book "Copperline Fabrication" period 2026-01-01..2026-12-31
+lease "Company car" payment 500 monthly in advance term 36 months rate 6% from 2026-01-01 fair-value 30,000 life 6 years type operating initial-direct-costs 1,000
+
+Jan 1 Company car lease commences, with the broker's fee
+  Operating Lease Right-of-Use Asset  17,517.69
+    Operating Lease Liability         16,017.69
+    Cash                               1,500.00
+```
 
 By the direct method, interest paid on a finance lease is interest paid, since ASC 842-20-45-5(b) classifies it under Topic 230's requirements for interest paid. The pack names each finance lease's liability for this, so a payment tagged `operating` against the liability is counted there, and the principal stays under financing activities. An operating lease's payments are operating cash flows (ASC 842-20-45-5(c)). They have a line of their own, "Cash paid for operating leases", just before other operating cash paid: a further breakdown of other operating cash payments, which ASC 230-10-45-25 encourages. Cash paid against an operating lease's liability or its right-of-use asset is operating whether or not the entry is tagged, and it goes on that line, as does a payment at commencement. So does the cost an entry records together with the payment, as in the period entry the fix below adds. Short-term and variable payments are recorded straight to the cost without touching the liability or the asset, and keep the class core gives them.
 
@@ -209,7 +221,7 @@ Feb 20 Counter sales
     Sales Revenue
 ```
 
-Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below). In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, where an operating lease's payments belong. For a period running past the book's last day, it adds only what has accrued by then.
+Once February's window has closed (the 20 February entry shows the book has moved past it), the hint flags the liability: the schedule takes $419.91 off the lease liability in the period ending February 1, 2026, and the book records $400.00 in Operating Lease Liability for it. It flags the right-of-use asset the same way. Where one line records an amount and the other side of its entry has a single line, the hint's fix changes the line to the scheduled amount and moves the other line with it. Where the book records nothing for a window, the fix adds the scheduled entries: at commencement, the right-of-use asset, the liability and any cash paid, tagged as operating for an operating lease and as `lease.commencementPayment` says for a finance lease (see below), and any initial direct costs in an entry of their own, tagged as investing. In a finance lease's period it adds the interest accrued on the liability and the amortisation, both dated the period's last day as adjusting entries, then the payment on its due date in two parts: the interest it settles (tagged as operating) and the principal (tagged as financing), so the cash flow statement shows each where ASC 230 puts it. In an operating lease's period it adds one entry with the cost, the liability, the cash paid and the plug, tagged as operating, where an operating lease's payments belong. For a period running past the book's last day, it adds only what has accrued by then.
 
 A finance lease paid in advance makes its first payment at commencement, and how that payment is presented on the cash flow statement varies in practice. PwC's guide to financial statement presentation (section 6.8.16.1) classifies a finance lease prepayment as investing, since it acquires the right-of-use asset before the lease liability is recorded, and accepts financing as well. Entrypad presents it as investing by default, as a payment for the right-of-use asset. With `set lease.commencementPayment financing` the fix tags it as financing instead, with the lease's principal payments. An entry the book records itself goes where its own tag puts it, and an untagged one is read as investing, from its debit to the right-of-use asset.
 
@@ -348,6 +360,8 @@ bond "Series A notes" face 100,000 coupon 8% yield 10% term 5 years payments sem
 
 On 1 July 2028, after the fifth coupon, the notes carry 95,670.53, so retiring them for 98,000 is a loss of 2,329.47. Retired instead on 1 September 2028, two months into the sixth period (60 of 180 days), the amortisation to that date is 783.53 × 60/180 = 261.18 and the coupon interest 1,333.33. The notes then carry 95,931.71, interest expense to the date is 1,594.51, and the loss on 98,000 is 2,068.29.
 
+Recorded in one entry, a retirement with the interest owed to its date puts that interest under operating activities and the rest of the cash under financing: in an entry that retires bonds, a discount or premium larger than the entry's interest is written off with the bonds, so it goes with them. Recorded so, the 1 September retirement above shows interest paid of 1,594.51, which includes the 261.18 of amortisation. To show the 1,333.33 of coupon interest alone as interest paid, record the amortisation to the date in an entry of its own first.
+
 A retirement of part of the face takes the same share of the carrying amount on the date, rounded once. The bonds that remain are a proportionate slice of the issue: for the rest of the period they take their share of the period's amortisation and the coupon on their own face, each pro rata and rounded once, and from the next coupon date the schedule carries on from their carrying amount and face at the same effective rate, the final period absorbing any rounding. With straight-line, what is left of the discount or premium is spread again over the periods left. Several `retire` parts are taken in date order.
 
 ### Matching the book
@@ -407,6 +421,36 @@ show bond: Premium notes
 The visual shows the carrying amount from the issue price to face at maturity, with face as a dashed line and each retirement as a step down labelled with its gain or loss. Below that are the coupon against interest expense in each period, the gap between them being the amortisation, and the schedule as a table. Above the chart are the price as a percentage of face, the discount or premium, the effective rate and the total interest cost, and, at the end of the book's end date (or of the latest entry's date while stepping through the book), the carrying amount and the coupon interest accrued since the last coupon date. A switch shows the schedule by either method; with straight-line, the effective interest figures are drawn as dashed outlines over the bars.
 
 The handles are the yield (or, on a line with a price, the price, at the start of the line), the coupon rate, the term at maturity, and a marker for each retirement on a track under the time axis. The yield and coupon move in steps of `bond.rateStep`, the term a year at a time (or a coupon period, for a term that isn't a whole number of years), and a retirement a month at a time; dragged to maturity, a retirement is removed. The open marker at maturity adds a retirement of the face still outstanding, priced at its carrying amount on the date, so that it shows no gain or loss until its price is changed. Every handle can be reached with Tab and moved with the arrow keys, with Shift for ten steps (a year, for a retirement). A click on a handle shows buttons that step it: minus and plus, or left and right arrows for a retirement. A drag rewrites only the value it changes in the bond line. Bonds sold between interest dates keep their price, yield and coupon, since they are read at par only, and a screen reader gets the schedule as a table.
+
+### On the statement of cash flows and the balance sheet
+
+A zero-coupon bond pays its interest only at maturity. ASC 230-10-45-17(d) makes the part of the repayment attributable to the interest accreted on the discount an operating cash outflow, interest paid, and 45-15(b) the part attributable to the principal a financing one, so the repayment is split. The pack names each zero-coupon bond (a `coupon 0%` line) whose bond and discount accounts no other bond uses, and the statement of cash flows splits its repayment so: the interest the discount's amortisation has accreted is interest paid, and the rest, what the bonds raised, is financing. By the indirect method the accretion is "Interest accreted on zero-coupon bonds" and the interest paid out of it "Accreted interest paid on zero-coupon bonds". ASC 230 forbids splitting the repayment of any other bond issued at a discount, so a bond with a coupon is repaid as financing in full. A bond whose coupon is insignificant beside its yield is treated as a zero-coupon bond by US GAAP too, but where that line falls is a judgement, so record its accreted interest's part of the repayment in an entry of its own tagged `operating`.
+
+```entrypad
+book "Copperline Fabrication" period 2027-01-01..2028-12-31
+bond "Zero notes" face 100,000 coupon 0% yield 6% term 2 years payments annually from 2027-01-01
+
+2027-01-01 Issue the zero notes   [financing]
+  Cash 89,000
+  Discount on Bonds Payable 11,000
+      Bonds Payable 100,000
+
+2027-12-31 Accrete the discount   [adjusting]
+  Interest Expense 5,340
+      Discount on Bonds Payable 5,340
+
+2028-12-31 Accrete the discount   [adjusting]
+  Interest Expense 5,660
+      Discount on Bonds Payable 5,660
+
+2028-12-31 Repay the zero notes at maturity
+  Bonds Payable 100,000
+      Cash 100,000
+```
+
+The repayment of 100,000 is 11,000 of interest paid, under operating activities, and 89,000 under financing activities.
+
+Bonds that mature within 12 months after the balance sheet date are a current liability: ASC 210-10-45-9 counts serial maturities of long-term debt due within a year among current liabilities, and Regulation S-X 5-02.20 lists the current portion of long-term debt there. The balance sheet shows their carrying amount, the face less the discount or plus the premium still on the books, under current liabilities as "Current portion of long-term debt", the line a loan's current portion is on. As with the comparisons above, only bonds whose bond, discount and premium accounts no other bond uses are moved. Refinancing on a long-term basis, which can keep maturing debt noncurrent, isn't modelled. The move is presentation only, and with `balanceSheet.splitBalances` off the bonds stay under long-term liabilities.
 
 ### Cross-checking in Excel or Google Sheets
 
