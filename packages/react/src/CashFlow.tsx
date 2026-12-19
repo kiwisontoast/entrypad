@@ -396,7 +396,8 @@ function layout(book: Book, o: Options): CashFlowLayout {
             id: classRowId(c.class),
             style: "class",
             text: label,
-            title: `${label}, ${spokenMoney(amount, book)}, ${entries}. Press Enter to ${expanded ? "hide" : "show"} them.`,
+            // Which key to press only where a keyboard is likely: a target size means a touch layout.
+            title: `${label}, ${spokenMoney(amount, book)}, ${entries}.${o.targetSize ? "" : ` Press Enter to ${expanded ? "hide" : "show"} them.`}`,
             labelX: PAD + INDENT + MARK_W,
             amount,
             column: "inner",
@@ -630,7 +631,7 @@ function makeDraggable(
             dragologyOnDrag: () => retagSpec(row),
           })}
         >
-          <title>{draggable ? `${row.title}. Press Enter to move it to another section.` : row.title}</title>
+          <title>{draggable && !options.targetSize ? `${row.title}. Press Enter to move it to another section.` : row.title}</title>
           {/* At least 24 tall to point at (WCAG 2.5.8); it reaches down under the next row, which covers it there. */}
           {(draggable || toggle) && hitArea(PAD - 8, 0, width - 2 * PAD + 16, Math.max(row.h, TARGET))}
           <rect
