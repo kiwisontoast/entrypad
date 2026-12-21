@@ -170,7 +170,23 @@ test.describe("finance visuals in the editor", () => {
       await page.keyboard.type(keys);
     };
     // Until every visual, out of sight or not, has drawn the text as it now reads: a redraw would have happened by then.
-    const settle = () => expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
+    // Then until neither visual is still drawing: an animation counts every frame it draws, and one still running
+    // would count against the next step.
+    const settle = async () => {
+      await expect.poll(() => page.evaluate(() => window.__editor.settled())).toBe(true);
+      let last = "";
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify(await renders());
+            const still = now === last;
+            last = now;
+            return still;
+          },
+          { intervals: [400] },
+        )
+        .toBe(true);
+    };
     await settle();
     const start = await renders();
     expect(start.dcf).toBeGreaterThan(0);
