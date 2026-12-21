@@ -118,7 +118,8 @@ Entrypad follows semantic versioning. A breaking change to any of these comes on
 - each pack's `/react` entry, such as `@entrypad/pack-finance/react`;
 - `@entrypad/markdown/client`, which brings a rendered page's figures to life;
 - `@entrypad/core/exact`, the exact arithmetic the packs build on;
-- the `Pack` interface, which a pack written outside this repo implements.
+- the `Pack` interface, which a pack written outside this repo implements;
+- the shorthand format: a book with no errors in 1.0 means the same thing in every 1.x release, with the same entries, accounts, amounts and dates. Later 1.x releases can add new keywords, blocks and settings, but never change what an existing book says. If a statement or schedule turns out to be worked out wrongly, the fix can still come in a 1.x release, and its changelog says so.
 
 `@entrypad/react/pack-kit` is outside this promise. It holds the building blocks of Entrypad's own visuals, and any release may change it. So may anything a package doesn't export from one of the entries above.
 

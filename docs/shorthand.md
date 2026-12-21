@@ -1,6 +1,6 @@
 # The Entrypad shorthand
 
-This describes the format as of Entrypad 1.0.
+This describes the format as of Entrypad 1.0. A book with no errors in 1.0 means the same thing, with the same entries, accounts, amounts and dates, in every later 1.x release. New keywords, blocks and settings never change what an existing book says.
 
 An Entrypad book is a plain-text file with the `.entrypad` extension. It is laid out like a general journal on paper: a date and a memo, the debit lines, then the credit lines indented beneath them. Anyone who can journalise can write it with very little to learn.
 
