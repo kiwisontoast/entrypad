@@ -1582,7 +1582,9 @@ export function Dcf(props: DcfProps): ReactElement {
 
   // A change to what the visual draws animates, unless the host turns that off (out of sight, or reduced motion): then it redraws afresh.
   // Called before any early return, as every hook must be, so a model that becomes too large to show can still draw its note.
-  const redraw = useRedrawKey([model], animateChanges);
+  // Keyed by what the model says, not by the object: a host reads its text again after every keystroke, so the model
+  // arrives as a new object even when a keystroke elsewhere left it as it was.
+  const redraw = useRedrawKey([meaning(inputs), book, settings], animateChanges);
   const label = `Discounted cash flow, ${model.name ?? "model"}`;
   if (!figures.showable(inputs, method)) {
     return (

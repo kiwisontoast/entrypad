@@ -727,7 +727,10 @@ export function ProjectCashFlows(props: ProjectCashFlowsProps) {
     if (s.inputs !== inputs) onChange?.(s.inputs);
   });
   const dragStatus = useLatest((s: { type: "idle" | "dragging" }) => report(s.type));
-  const redraw = useRedrawKey([model], animateChanges);
+  // Keyed by what the project says, not by the object: a host reads its text again after every keystroke, so the
+  // model arrives as a new object even when a keystroke elsewhere left it as it was.
+  const { sources: _sources, ...drawn } = inputs;
+  const redraw = useRedrawKey([JSON.stringify(drawn), name], animateChanges);
 
   if (props.staticRender) return staticSvg(draggable, state, g.width, g.height, theme, label);
 
