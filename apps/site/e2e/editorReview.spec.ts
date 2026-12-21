@@ -396,12 +396,11 @@ test.describe("on a phone", () => {
     await expect(page.locator("#key-dr")).toBeFocused();
   });
 
-  test("the header and the notice grow with larger text rather than cutting it off", async ({ page }) => {
+  test("the header grows with larger text rather than cutting it off", async ({ page }) => {
     await openEditor(page);
-    await page.addStyleTag({ content: ".dev-note { font-size: 24px !important; line-height: 32px !important } .app h1 { font-size: 36px !important }" });
+    await page.addStyleTag({ content: ".app h1 { font-size: 36px !important }" });
     await page.evaluate(() => window.__editor.setText(window.__editor.text().replace('book "Sunrise Bakery"', 'book "Sunrise Bakery and Coffee House of the Valley"')));
-    // The notice is as tall as its text, and the book's name wraps inside a header as tall as it, rather than being cut short.
-    expect(await page.locator(".dev-note").evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && getComputedStyle(el).overflow !== "hidden")).toBe(true);
+    // The book's name wraps inside a header as tall as it, rather than being cut short.
     const name = page.locator(".app > header h1");
     expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const [header, h1] = [await page.locator(".app > header").boundingBox(), await name.boundingBox()];

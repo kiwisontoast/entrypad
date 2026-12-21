@@ -24,7 +24,7 @@ function smallControls(page: Page): Promise<string[]> {
     [...document.querySelectorAll(".app :is(button, select, input, summary, a, [role=tab])")]
       .filter((el) => el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }))
       // Links inside a sentence are exempt from the target size rules (WCAG 2.5.5 and 2.5.8).
-      .filter((el) => !el.closest(".visuals, .cm-editor, .dev-note, .entrypad-settings"))
+      .filter((el) => !el.closest(".visuals, .cm-editor, .entrypad-settings"))
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width < 44 || box.height < 44)
       .map(({ el, box }) => `${el.tagName.toLowerCase()}#${el.id} ${el.textContent?.trim().slice(0, 20)} ${Math.round(box.width)}x${Math.round(box.height)}`),

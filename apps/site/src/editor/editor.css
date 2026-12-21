@@ -193,19 +193,6 @@ select:hover {
   font-size: 13px;
 }
 
-.dev-note {
-  margin: 0;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--border);
-  background: #f1ede3;
-  font-size: 13px;
-  text-align: center;
-}
-
-.dev-note a {
-  color: var(--accent);
-}
-
 /* A message about the page itself: a link that couldn't be read, or a failure in Entrypad. */
 .page-note {
   margin: 0;

@@ -867,13 +867,6 @@ function App() {
   return (
     <HighlightProvider>
       <div className="app" data-layout={touch ?? "desktop"} data-tab={shown} data-keyboard={keyboard > 0 ? "up" : undefined}>
-      {/* In a landmark of its own, so nothing on the page sits outside one. */}
-      <aside aria-label="Development notice">
-        <p className="dev-note" role="note">
-          Entrypad is in active development. Version 0.2 works today, and its features and the shorthand format may still
-          change. <a href="https://github.com/kiwisontoast/entrypad/issues">Report a problem</a>
-        </p>
-      </aside>
       {linkNote && (
         <p id="link-note" className="page-note" role="alert">
           This link couldn&apos;t be read. It may have been cut off when it was copied or sent, so ask for it again, or for the book as a file.{" "}

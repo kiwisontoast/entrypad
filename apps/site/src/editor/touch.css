@@ -51,18 +51,6 @@
   min-width: 44px;
 }
 
-/* The notice stays on every page, at least this tall so the header below it doesn't move as the fonts arrive. */
-.app:not([data-layout="desktop"]) .dev-note {
-  min-height: 40px;
-  padding: 4px 12px;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.app[data-layout="phone"] .dev-note {
-  min-height: 56px;
-}
-
 /* A note about the page (a link that couldn't be read, a failure) floats over the top, outside the grid. */
 .app:not([data-layout="desktop"]) > .page-note {
   position: fixed;
