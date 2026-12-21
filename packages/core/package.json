@@ -1,6 +1,6 @@
 {
   "name": "@entrypad/core",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "The Entrypad book model: chart of accounts, journal entries and the views derived from them.",
   "license": "MIT",
   "type": "module",

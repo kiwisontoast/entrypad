@@ -8,7 +8,7 @@ The managerial accounting pack for [Entrypad](https://entrypad.devshroff.com). I
 - `overhead-rate` and `job` blocks, for job costing: a predetermined overhead rate, each job's cost sheet, the overhead applied to it, and the account its cost sits in on any date. The cost sheets are reconciled with the book's Work in Process, Finished Goods and Manufacturing Overhead, and the pack works out how under- or overapplied overhead is disposed of.
 - `standard-cost` blocks, for a standard cost card and, given the period's actual figures, the price and quantity variances for materials and labour and the overhead variances, analysed four, three or two ways.
 
-None of them posts anything to the book, and only the job cost sheets are checked against it. Every figure is worked out exactly: quantities and amounts per unit are read as exact decimals, interest and tax rates go to four decimal places of a percent, and each figure shown is rounded once, half up. This is the pack's first release, and its shorthand may still change before 1.0.
+None of them posts anything to the book, and only the job cost sheets are checked against it. Every figure is worked out exactly: quantities and amounts per unit are read as exact decimals, interest and tax rates go to four decimal places of a percent, and each figure shown is rounded once, half up.
 
 ```sh
 npm install @entrypad/pack-managerial @entrypad/core
@@ -243,7 +243,7 @@ The [managerial accounting reference](https://github.com/kiwisontoast/entrypad/b
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-managerial`, or to its `@entrypad/pack-managerial/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
+This package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-managerial`, or to its `@entrypad/pack-managerial/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 {
   "name": "@entrypad/pack-intermediate",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "The Entrypad intermediate accounting pack: lessee leases under ASC 842, bonds payable, deferred income taxes under ASC 740, and revenue from contracts with customers under ASC 606.",
   "license": "MIT",
   "type": "module",

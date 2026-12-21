@@ -56,7 +56,7 @@ Frames should all be the same size; the first frame's size is the GIF's.
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning: a breaking change to anything it exports comes only in a new major version.
+This package follows semantic versioning: a breaking change to anything it exports comes only in a new major version.
 
 ## Licence
 

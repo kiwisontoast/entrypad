@@ -59,7 +59,7 @@ A pack, such as [`@entrypad/pack-finance`](https://www.npmjs.com/package/@entryp
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/react`, comes only in a new major version. `@entrypad/react/pack-kit` is outside this promise, and so is anything the main entry doesn't export.
+This package follows semantic versioning. A breaking change to its main entry, `@entrypad/react`, comes only in a new major version. `@entrypad/react/pack-kit` is outside this promise, and so is anything the main entry doesn't export.
 
 ## Licence
 

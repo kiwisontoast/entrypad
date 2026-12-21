@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
+
+### Changed
 
 - `BondSchedule`, `ContractRevenue`, `DeferredTax` and `LeaseSchedule` take `animateChanges`. Off, a change is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 - `DeferredTax` and `ContractRevenue` draw the bars that can shrink to nothing as paths, and an obligation's period as a line with round ends. Dragology's easing can run a hair past the end of an animation, and a `<rect>` then had a negative height or width, which browsers log as an error.
@@ -17,9 +21,6 @@
 - `bondAt` and the bond schedule visual give a bond's position at the end of the date, so a coupon period's whole interest has accrued by the end of its last day: 30,000.00 on 1,000,000 of 6% bonds at 31 December, for a coupon due on 1 January, by either day count. Before, actual/actual left the date itself out (29,836.96). On a coupon date the bonds stand just after that coupon, with nothing of the next period accrued yet. `bondAt(schedule, date, { settlement: true })` (`BondAtOptions`) gives the position a settlement on the date takes, accrued to the date and not for it, as sales and retirements between interest dates always have.
 - In a `deferred-tax` block, losses arising before 2018 offset taxable income in full in any year, and the 80% limit applies only to later losses, on the income the older ones leave (IRC section 172(a)(2)). Before, the limit applied to every loss used from 2021.
 - Each period's effective interest on a bond whose rate is solved for is rounded at the true rate, decided exactly from present values, rather than at the rate cut at 10^-14 a period, which could put a period's interest a cent out on a very large issue ($10 billion over 20 years) and more on the largest.
-
-### Changed
-
 - A lease's rate and escalation and a bond's coupon and yield can be written to four decimal places of a percent (`coupon 4.875%`). A bond's price still matches Excel's `ROUND(PV(...), 2)`: 98,062.81 for a 10-year 4.875% bond on $100,000 priced to yield 5.125%. Tax rates, the lease classification thresholds, progress and likelihoods are shares, still read to a hundredth of a percent.
 
 ### Fixed
@@ -31,7 +32,7 @@
 ### Breaking changes
 
 - `Bond.coupon`, `Bond.yield`, `Lease.rate` and `Lease.escalation` are a `Rate` from `@entrypad/core/exact` (whole millionths of one) instead of whole basis points, and so are the rate `couponPayment` and `priceFromYield` take, `bondSettings().rateStep`, `leaseSettings().rateStep` and the steps `nudgeBond` and `nudgeLease` take. Code that passed a number of basis points fails to compile; multiply by 100 and use `toRate`, or read the rate with `parsePercent`.
-- The README lists every export of the main entry and says what the 1.0 stability promise will cover: the main entry and `@entrypad/pack-intermediate/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
+- The README lists every export of the main entry and says what the 1.0 stability promise covers: the main entry and `@entrypad/pack-intermediate/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
 
 ### Breaking changes
 

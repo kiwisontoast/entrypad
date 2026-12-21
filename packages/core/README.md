@@ -84,7 +84,7 @@ The `Pack` type lists everything a pack can register, and `registerPack` throws 
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, to `@entrypad/core/exact` or to the `Pack` interface comes only in a new major version. Anything not exported from those two entries is internal and may change in any release.
+This package follows semantic versioning. A breaking change to its main entry, to `@entrypad/core/exact` or to the `Pack` interface comes only in a new major version. Anything not exported from those two entries is internal and may change in any release.
 
 ## Licence
 

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
 
 ### Added
 
@@ -35,7 +37,7 @@
 - `entryChanges` and `editEntry` take an `EntryPlacement` as their last argument: `position: "date-order"` puts a new entry after the last entry dated on or before it, so the text reads as a journal, and `moveOnDateChange` moves an existing entry whose date changes into date order too. Without them a new entry goes at the end and a changed one stays where it is, as before.
 - `entryChanges` writes a blank amount in the opening balances as the figure that balances the others, as the parser reads it, since an `open` line can't leave its amount blank.
 - Settings for editing on phones and tablets: `touch.layout`, `touch.startTab`, `touch.textSize`, `touch.lineNumbers`, `touch.keyBar`, `touch.textEditor`, `touch.tapAction`, `touch.dragging` and `touch.handleSize`; and for the entry form: `entryForm.afterSave`, `entryForm.datePicker`, `entryForm.newEntryDate`, `entryForm.newEntryPosition`, `entryForm.moveOnDateChange`, `entryForm.accountOrder`, `entryForm.memoAutocorrect`, `entryForm.confirmDelete` and `entryForm.toastSeconds`.
-- The README lists every export of the main entry and of `@entrypad/core/exact`, and says what the 1.0 stability promise will cover: both entries and the `Pack` interface. From 1.0.0, a breaking change to any of them comes only in a new major version (see the README).
+- The README lists every export of the main entry and of `@entrypad/core/exact`, and says what the 1.0 stability promise covers: both entries and the `Pack` interface. From 1.0.0, a breaking change to any of them comes only in a new major version (see the README).
 
 ### Fixed
 

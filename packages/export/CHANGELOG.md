@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
 
-- The README lists every export and says what the 1.0 stability promise will cover: everything the package exports. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
+
+### Changed
+
+- The README lists every export and says what the 1.0 stability promise covers: everything the package exports. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
 
 ### Breaking changes
 

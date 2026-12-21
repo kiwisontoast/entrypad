@@ -1,6 +1,6 @@
 {
   "name": "@entrypad/export",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Export Entrypad visuals as standalone SVG, PNG and GIF files.",
   "license": "MIT",
   "type": "module",

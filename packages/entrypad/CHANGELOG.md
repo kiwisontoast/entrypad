@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
 
 - Re-exports what `@entrypad/core`, `@entrypad/react` and `@entrypad/export` now export. Each of them dropped exports that were its own workings: see their changelogs.
-- The README lists all three packs, `@entrypad/pack-finance`, `@entrypad/pack-intermediate` and `@entrypad/pack-managerial`, each installed alongside this package and registered with `registerPack`, and says what the 1.0 stability promise will cover: everything this package re-exports. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
+- The README lists all three packs, `@entrypad/pack-finance`, `@entrypad/pack-intermediate` and `@entrypad/pack-managerial`, each installed alongside this package and registered with `registerPack`, and says what the 1.0 stability promise covers: everything this package re-exports. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
 
 ## 0.2.0
 

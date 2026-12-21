@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
 
 ### Fixed
 
@@ -12,7 +14,7 @@
 
 ### Added
 
-- The README documents `renderBlock`, `visualsFor`, `blockVisual`, `blockVisuals` and `LANGUAGE`, for hosts that draw blocks themselves, and says what the 1.0 stability promise will cover: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
+- The README documents `renderBlock`, `visualsFor`, `blockVisual`, `blockVisuals` and `LANGUAGE`, for hosts that draw blocks themselves, and says what the 1.0 stability promise covers: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README).
 - The README says what Entrypad's embed player sends when its views are counted, and that figures drawn by this package send nothing.
 
 ### Security

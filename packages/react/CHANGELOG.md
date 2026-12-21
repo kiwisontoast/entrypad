@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
+
+### Changed
 
 - `TAccount` draws fewer elements, so a drag on a long book keeps its frames short: the postings share one description, by `aria-describedby`, rather than a `<desc>` each; they sit straight in their account's group; on touch layouts, which show no tooltips, they leave out the `<title>` their mirrored `aria-label` already gives; and the balance is drawn in the account's static frame. A drag on the full-year book on a phone at 4x CPU slowdown had a longest task of 585 to 935 ms, and now about 100 to 300 ms.
 - An amount drag ends without a drop animation, since the amount is already where it lands. On a long book that animation took a frame of half a second on a phone. `withAmount` gives back the book itself when the amount is unchanged, so a drag that ends where it started changes nothing.
@@ -13,7 +17,7 @@
 - `CashFlow` has a table of the statement for screen readers, as the other statements do: every section, line and total, the direct method's classes, the reconciliation and the supplemental information, with negative amounts read as "negative".
 - An indirect adjustment's row id is made from the line's `key` when core gives one, its colon written as two hyphens (`cf-adj-finance-lease-liability--interest-paid`), so two lines under one account keep their own rows.
 - The `Schedule` life handle stops at 100 years, the longest life an asset line can have.
-- The README lists every export of the main entry, `PostingBoard`, `SettingsPanel`, `theme`, `useHighlight` and `reclassify` among them, and says what the 1.0 stability promise will cover: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README). `@entrypad/react/pack-kit` is outside the promise, and any release may change it.
+- The README lists every export of the main entry, `PostingBoard`, `SettingsPanel`, `theme`, `useHighlight` and `reclassify` among them, and says what the 1.0 stability promise covers: the main entry. From 1.0.0, a breaking change to it comes only in a new major version (see the README). `@entrypad/react/pack-kit` is outside the promise, and any release may change it.
 
 ### Breaking changes
 

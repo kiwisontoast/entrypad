@@ -2,7 +2,7 @@
 
 Live, draggable accounting visuals for presentations and reports. You write the journal entries in a plain-text shorthand; Entrypad draws the T-accounts, the accounting equation, the trial balance, the financial statements, the cash flow statement and depreciation schedules from them. Drag a transaction in any view and the others follow.
 
-Entrypad is in active development: version 0.2 works today, and its features and the shorthand format may still change before 1.0.
+This is version 1.0, the first stable release; the Stability section below says what the promise covers.
 
 ```sh
 npm install entrypad react react-dom
@@ -47,7 +47,7 @@ Entrypad's drag interactions are built on [Dragology](https://github.com/declara
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning: a breaking change to anything it re-exports comes only in a new major version. The promise is that of `@entrypad/core`, `@entrypad/react` and `@entrypad/export`, which this package brings together; `@entrypad/core/exact` and `@entrypad/react/pack-kit` stay in their own packages.
+This package follows semantic versioning: a breaking change to anything it re-exports comes only in a new major version. The promise is that of `@entrypad/core`, `@entrypad/react` and `@entrypad/export`, which this package brings together; `@entrypad/core/exact` and `@entrypad/react/pack-kit` stay in their own packages.
 
 ## Licence
 

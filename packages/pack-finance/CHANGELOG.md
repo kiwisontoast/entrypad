@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (21 December 2026)
+
+The first stable release. The README's Stability section says what the 1.0 promise covers and what it leaves out.
 
 ### Added
 
@@ -27,7 +29,7 @@
 - The present value of the terminal value is the terminal value times its discount factor, rounded once. The present value of the cash flows takes the value bridge's footing cent instead, so the terminal value's could differ by a cent before.
 - `Dcf` and `LoanSchedule` take `animateChanges`. Off, a change to the model or the book is drawn at once rather than animated, as in the core visuals: for reduced motion, or a visual out of sight.
 - `Dcf` says which key to press in a bar's or a grid cell's name only where a keyboard is likely, not with touch-sized targets.
-- The README lists every export of the main entry and says what the 1.0 stability promise will cover: the main entry and `@entrypad/pack-finance/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
+- The README lists every export of the main entry and says what the 1.0 stability promise covers: the main entry and `@entrypad/pack-finance/react`. From 1.0.0, a breaking change to either comes only in a new major version (see the README).
 
 ### Breaking changes
 

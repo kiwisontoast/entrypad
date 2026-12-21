@@ -1,6 +1,6 @@
 {
   "name": "entrypad",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Live, draggable accounting visuals for presentations and reports: T-accounts, journal entries, the accounting equation and the financial statements, all from one journal.",
   "license": "MIT",
   "type": "module",

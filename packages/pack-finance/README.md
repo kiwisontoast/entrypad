@@ -6,7 +6,7 @@ The corporate finance pack for [Entrypad](https://entrypad.devshroff.com). It ad
 - `project` blocks, which give one investment's NPV, IRR, payback and discounted payback.
 - `loan` lines, which give a book's loans their level-payment schedules, check the book's loan entries against them, and show the principal due within a year as the current portion of long-term debt on the balance sheet.
 
-Every figure is worked out exactly: rates are written to four decimal places of a percent at most (`6.875%`) and held exactly, discount factors are fractions, and each figure shown is rounded to the cent once. This is the pack's first release, and its shorthand may still change before 1.0.
+Every figure is worked out exactly: rates are written to four decimal places of a percent at most (`6.875%`) and held exactly, discount factors are fractions, and each figure shown is rounded to the cent once.
 
 ```sh
 npm install @entrypad/pack-finance @entrypad/core
@@ -148,7 +148,7 @@ The [finance reference](https://github.com/kiwisontoast/entrypad/blob/main/docs/
 
 ## Stability
 
-From version 1.0.0, this package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-finance`, or to its `@entrypad/pack-finance/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
+This package follows semantic versioning. A breaking change to its main entry, `@entrypad/pack-finance`, or to its `@entrypad/pack-finance/react` entry comes only in a new major version. Anything those two entries don't export is internal and may change in any release.
 
 ## Licence
 

@@ -4,7 +4,7 @@ Drag a transaction onto the books and watch the T-accounts, the accounting equat
 
 Entrypad is an open-source toolkit for accountants. It turns plain-text journal entries into live accounting visuals for presentations and reports. You write the books the way you would write a general journal, and Entrypad draws linked diagrams you can drag to change.
 
-> **Status:** version 0.2, in active development. It works today, and its features and the shorthand format may still change before 1.0.
+> **Status:** version 1.0. The packages follow semantic versioning; [Stability](#stability) says what that covers.
 
 Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, open the editor, or step through a month of a sample business.
 
@@ -69,6 +69,7 @@ show equation
 4. Intermediate accounting: leases, bonds, deferred taxes and revenue recognition, each with a schedule the books are checked against and a visual you can drag. Released as `@entrypad/pack-intermediate`.
 5. Managerial accounting: cost-volume-profit, budgets, job costing and variances, each with a visual you can drag. The books are checked against the job cost sheets. Released as `@entrypad/pack-managerial`.
 6. Editing on phones and tablets: a layout for small screens, an entry form, and a tap or a step button for every drag. Done.
+7. Version 1.0: every package's public entry points covered by a stability promise, after an independent review of the accounting, the arithmetic, the parser, the interface, security, accessibility, the docs and the tests. Done.
 
 ## Development
 
@@ -111,7 +112,7 @@ The repo is a pnpm workspace. `packages/core` has no React dependency. It holds 
 
 ## Stability
 
-From version 1.0.0, Entrypad follows semantic versioning. A breaking change to any of these comes only in a new major version:
+Entrypad follows semantic versioning. A breaking change to any of these comes only in a new major version:
 
 - the main entry of every package: `entrypad`, `@entrypad/core`, `@entrypad/react`, `@entrypad/export`, `@entrypad/markdown` and the three packs;
 - each pack's `/react` entry, such as `@entrypad/pack-finance/react`;
