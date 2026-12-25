@@ -189,7 +189,7 @@ test.describe("lease schedule caption", () => {
   for (const width of [320, 390, 1280]) {
     test(`stays inside the drawing at ${width} px wide, for each of Copperline's leases`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/editor/?example=blank");
+      await page.goto("/editor/?example=blank&year=2026");
       await page.waitForFunction(() => window.__editor !== undefined);
       await page.evaluate((t) => window.__editor.setText(t), copperline);
       for (const name of ["Workshop on Foundry Road", "Flatbed truck"]) {

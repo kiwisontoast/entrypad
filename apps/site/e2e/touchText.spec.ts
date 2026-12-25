@@ -60,7 +60,7 @@ test.describe("text on a phone", () => {
   });
 
   test("New entry starts a date line after the entry the cursor is in", async ({ page }) => {
-    await openText(page, "?example=blank");
+    await openText(page, "?example=blank&year=2026");
     await page.evaluate(() => window.__editor.setText('book "Shop" period 2026-01-01..2026-01-31\n\nJan 5 Rent\n  Rent Expense 1,800\n      Cash 1,800\n\nJan 9 Sale\n  Cash 900\n      Sales Revenue 900\n'));
     await page.locator(".cm-line", { hasText: "Rent Expense" }).click();
     await page.locator("#key-new-entry").tap();
@@ -70,7 +70,7 @@ test.describe("text on a phone", () => {
   });
 
   test("the finding under the cursor shows its fix, and the fix works", async ({ page }) => {
-    await openText(page, "?example=blank");
+    await openText(page, "?example=blank&year=2026");
     await page.evaluate(() => window.__editor.setText(window.__editor.text() + "Jan 1 Owner invests\n  Cash 10,000\n      Comon Stock 10,000\n"));
     await page.locator(".cm-line", { hasText: "Comon Stock" }).click();
     await expect(page.locator(".key-finding")).toContainText("isn't in the chart");
@@ -97,7 +97,7 @@ test.describe("text on a phone", () => {
   });
 
   test("the plain text fallback edits the book and lists its findings", async ({ page }) => {
-    await openText(page, "?example=blank", { touch: { textEditor: "plain" } });
+    await openText(page, "?example=blank&year=2026", { touch: { textEditor: "plain" } });
     await expect(page.locator("#plain-text")).toBeVisible();
     await expect(page.locator(".cm-content")).toBeHidden();
     await page.locator("#plain-text").click();

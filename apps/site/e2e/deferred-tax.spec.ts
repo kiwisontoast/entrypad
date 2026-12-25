@@ -198,7 +198,7 @@ test.describe("deferred tax on a narrow screen", () => {
   for (const width of [320, 390, 450]) {
     test(`no two labels under the charts' years overlap at ${width} px wide, and each year's current tax is still given`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/editor/?example=blank");
+      await page.goto("/editor/?example=blank&year=2026");
       await page.waitForFunction(() => window.__editor !== undefined);
       await page.evaluate((t) => window.__editor.setText(t), copperlineFile);
       await page.locator("#deferred-tax svg").first().waitFor();

@@ -53,7 +53,7 @@ test.describe("size limit", () => {
   });
 
   test("a second link over the limit in the same tab leaves the book open, and a reload keeps it", async ({ page }) => {
-    await openEditor(page, "/editor/?example=blank");
+    await openEditor(page, "/editor/?example=blank&year=2026");
     await page.evaluate(() => window.__editor.setText(`${window.__editor.text()}Jan 3 Typed here: Cash 5 / Common Stock 5\n`));
     const before = await text(page);
     const big = bookOf(2_100_000);
@@ -81,7 +81,7 @@ test.describe("size limit", () => {
   });
 
   test("the editor refuses an opened file over the limit, and a paste over it", async ({ page }) => {
-    await openEditor(page, "/editor/?example=blank");
+    await openEditor(page, "/editor/?example=blank&year=2026");
     const before = await text(page);
     const rows = `Date,Account,Debit,Credit\n${"1/3,Cash,10,\n1/3,Sales Revenue,,10\n".repeat(70_000)}`;
     expect(rows.length).toBeGreaterThan(2_000_000);

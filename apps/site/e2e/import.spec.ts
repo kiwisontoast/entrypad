@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 // Rows and journals from the "Spreadsheet paste" and "hledger and ledger"
 // sections of docs/shorthand.md, pasted or dropped into the blank book.
 
-const BLANK = 'book "My company" period 2026-01-01..2026-01-31\n\n';
+const BLANK = 'book "My company" period 2026-01-01..2026-12-31\n\n';
 
 const PLAN_TSV = [
   "Date\tRef\tAccount\tDescription\tDebit\tCredit",
@@ -59,7 +59,7 @@ const JOURNAL = [
 ].join("\n");
 
 async function openBlank(page: Page): Promise<void> {
-  await page.goto("/editor/?example=blank");
+  await page.goto("/editor/?example=blank&year=2026");
   // Attached rather than visible: on a touch screen the text waits in its own tab.
   await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);

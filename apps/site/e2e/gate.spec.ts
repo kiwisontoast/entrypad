@@ -28,7 +28,7 @@ test.describe("the ten-entry editor round trip", () => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/editor/?example=blank");
+    await page.goto("/editor/?example=blank&year=2026");
     await page.locator(".cm-content").waitFor();
     await page.waitForFunction(() => window.__editor !== undefined);
     await page.locator(".cm-content").click();

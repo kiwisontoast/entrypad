@@ -70,7 +70,7 @@ for (const [name, viewport] of Object.entries(touchViewports)) {
     });
 
     test("the tabs switch panes and keep the text's history", async ({ page }) => {
-      await openTouchEditor(page, "?example=blank");
+      await openTouchEditor(page, "?example=blank&year=2026");
       const before = await text(page);
       await page.locator("#tab-text").click();
       await expect(page.locator(".cm-content")).toBeVisible();

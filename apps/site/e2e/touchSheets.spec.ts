@@ -139,7 +139,7 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["tablet
     });
 
     test("a refused paste and rows inserted from a paste are shown and announced while the More sheet is closed", async ({ page }) => {
-      await openEditor(page, "?example=blank");
+      await openEditor(page, "?example=blank&year=2026");
       await page.locator("#tab-text").click();
       await page.evaluate(() => window.__editor.select(window.__editor.text().length));
       const before = await page.evaluate(() => window.__editor.text());
@@ -159,7 +159,7 @@ for (const [name, viewport] of [["phone", { width: 390, height: 844 }], ["tablet
     });
 
     test("the Problems sheet's heading never covers the focused finding, going down the list or back up it", async ({ page }) => {
-      await openEditor(page, "?example=blank");
+      await openEditor(page, "?example=blank&year=2026");
       let book = 'book "Test" period 2026-01-01..2026-01-31\n\n';
       for (let i = 1; i <= 12; i++) book += `Jan ${i} Thing ${i}\n  Suppplies ${i}00\n      Cash ${i}0\n\n`;
       await page.evaluate((t) => window.__editor.setText(t), book);
@@ -182,7 +182,7 @@ test.describe("status notes on the desktop", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test("a refused paste is said in the header's status, with no extra note", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate(() => window.__editor.select(window.__editor.text().length));
     await paste(page, "x".repeat(3_000_000));
     await expect(page.locator("#share-status")).toContainText("The pasted text is 3 MB");

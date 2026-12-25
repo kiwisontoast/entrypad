@@ -300,7 +300,7 @@ test.describe("statement visuals in the editor", () => {
   });
 
   test("show lines pick the trial balance's rows", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.insertText("Jan 1 x: Cash 100 / Common Stock 100\n\nshow trial-balance: Common Stock\n");
@@ -309,7 +309,7 @@ test.describe("statement visuals in the editor", () => {
   });
 
   test("the balance sheet shows each lease's current portion under current liabilities and the rest under long-term liabilities", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate((t) => window.__editor.setText(t), copperlineText);
     // At 31 December 2027 the workshop owes 206,994.00, of which 45,501.74 is repaid within a year, and
     // the truck 50,742.09, of which 14,616.65 is. Shown in whole dollars, footed so each section adds

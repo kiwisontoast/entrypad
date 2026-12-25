@@ -33,7 +33,7 @@ const SHOW_NAMES = ["cvp", "budget", "flexible-budget", "job-costs", "variances"
 async function openEditor(page: Page, text: string): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/editor/?example=blank");
+  await page.goto("/editor/?example=blank&year=2026");
   // Attached rather than visible: on a touch screen the text waits in its own tab.
   await page.locator(".cm-content").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.__editor !== undefined);

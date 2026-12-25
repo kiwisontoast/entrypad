@@ -107,7 +107,7 @@ test.describe("entry form on a phone", () => {
   test.use({ viewport: touchViewports.phone, hasTouch: true, isMobile: true });
 
   test("shows the amount core fills in for a blank, and writes the line blank", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").tap();
     await page.locator("#entry-memo").fill("Counter sales");
     await chooseAccount(page, 0, "cash", "cash", true);
@@ -121,7 +121,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("saves an unbalanced entry, which the text then flags", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").tap();
     await chooseAccount(page, 0, "cash", "cash", true);
     await page.locator(".line-amount").nth(0).fill("100");
@@ -138,7 +138,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("Balance puts the difference on the line last touched", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").tap();
     await chooseAccount(page, 0, "cash", "cash", true);
     await page.locator(".line-amount").nth(0).fill("100");
@@ -172,7 +172,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("cancelling a new account adds nothing, and leaves the search as typed", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const before = await text(page);
     await page.locator("#new-entry").tap();
     await page.locator(".line-account").nth(0).tap();
@@ -193,7 +193,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("uses a name as written, which the text then squiggles", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").tap();
     await page.locator(".line-account").nth(0).tap();
     await page.locator("#picker-search").fill("Tip Jar");
@@ -206,7 +206,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("reads 10k and $1,200 as the text does, and writes them as the shorthand does", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").tap();
     await page.locator(".line-amount").nth(0).fill("10k");
     await page.locator(".line-amount").nth(1).focus();
@@ -221,7 +221,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("asks for an account and a readable amount before writing a line", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const before = await text(page);
     await page.locator("#new-entry").tap();
     await page.locator(".line-amount").nth(0).fill("12..5");
@@ -232,7 +232,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("keeps the form open for the next entry in batch mode", async ({ page }) => {
-    await openEditor(page, "?example=blank", { entryForm: { afterSave: "new-entry" } });
+    await openEditor(page, "?example=blank&year=2026", { entryForm: { afterSave: "new-entry" } });
     await page.locator("#new-entry").tap();
     await page.locator("#entry-date").fill("2026-01-03");
     await page.locator("#entry-memo").fill("Receipt one");
@@ -252,7 +252,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("reads a typed date month first when the date field is text", async ({ page }) => {
-    await openEditor(page, "?example=blank", { entryForm: { datePicker: "text" } });
+    await openEditor(page, "?example=blank&year=2026", { entryForm: { datePicker: "text" } });
     await page.locator("#new-entry").tap();
     await expect(page.locator("#entry-date")).toHaveAttribute("type", "text");
     await page.locator("#entry-date").fill("1/6");
@@ -275,7 +275,7 @@ test.describe("entry form on a phone", () => {
   });
 
   test("a finding's fix changes the draft, not the text, until Save", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const before = await text(page);
     await page.locator("#new-entry").tap();
     await page.locator(".line-account").nth(0).tap();
@@ -303,7 +303,7 @@ test.describe("entry form with a keyboard", () => {
   test.use({ viewport: { width: 1440, height: 1100 } });
 
   test("Alt+N opens it, Escape cancels and Ctrl+Enter saves", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const before = await text(page);
     await page.locator("h1").click();
     await page.keyboard.press("Alt+N");

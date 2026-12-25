@@ -164,7 +164,7 @@ test.describe("usage counts", () => {
   test("count a journal opened with the Open file button, and a copied embed link", async ({ page }) => {
     await countHere(page);
     const counts = await catchCounts(page);
-    await openEditor(page, "/editor/?example=blank");
+    await openEditor(page, "/editor/?example=blank&year=2026");
     const journal = ["; Quillfeather Private Ledger", "2026-01-03 Buy oven", "    assets:equipment     $8,000", "    assets:cash         $-8,000", ""].join("\n");
     await page.locator('input[type="file"]').setInputFiles({ name: "quillfeather.journal", mimeType: "text/plain", buffer: Buffer.from(journal) });
     await page.locator("#import-insert").click();

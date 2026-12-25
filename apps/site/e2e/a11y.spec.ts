@@ -208,7 +208,7 @@ test.describe("keyboard", () => {
 
   test("every Tab stop inside the finance and intermediate drawings in the editor has a role and a name", async ({ page }) => {
     test.setTimeout(240_000);
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate((t) => window.__editor.setText(t), financeFile);
     for (const id of ["#dcf", "#loan", "#npv"]) await page.locator(`${id} svg`).first().waitFor();
     // A year's build-up opens the DCF's statement panel, whose linked lines take the focus too.
@@ -231,7 +231,7 @@ test.describe("keyboard", () => {
 
   test("every Tab stop inside the managerial drawings in the editor has a role and a name", async ({ page }) => {
     test.setTimeout(240_000);
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     // Each file draws one or two of the five; the fewest stops each visual has.
     for (const [file, sections] of [
       ["cvp.entrypad", { "#cvp": 4 }],
@@ -412,7 +412,7 @@ test.describe("screen readers", () => {
   });
 
   test("the loan schedule gives screen readers a table with the drawing's rows and figures, by year or by payment", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate((t) => window.__editor.setText(t), financeFile);
     const loan = page.locator("#loan");
     await loan.locator("svg").first().waitFor();
@@ -446,7 +446,7 @@ test.describe("screen readers", () => {
   });
 
   test("the master budget's and the deferred tax tables say a negative figure as negative, not in parentheses", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const cells = (section: string) => page.locator(`${section} td`).evaluateAll((els) => els.map((e) => e.textContent ?? ""));
     await page.evaluate((t) => window.__editor.setText(t), example("budgets.entrypad"));
     await page.locator("#budget table").first().waitFor({ state: "attached" });
@@ -472,7 +472,7 @@ test.describe("screen readers", () => {
   });
 
   test("a negative balance is read as negative, not as a figure in parentheses", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate(() => window.__editor.setText('book "Overdrawn" period 2026-01-01..2026-01-31\n\nJan 2 Pay rent\n  Rent Expense 500\n      Cash 500\n'));
     await expect(page.locator("#t-cash > title")).toHaveText(/balance negative 500/);
   });

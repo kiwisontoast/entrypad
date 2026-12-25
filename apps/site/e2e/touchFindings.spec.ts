@@ -28,7 +28,7 @@ Jan 2 Buy supplies
 `;
 
 async function openTypos(page: Page): Promise<void> {
-  await openEditor(page, "?example=blank");
+  await openEditor(page, "?example=blank&year=2026");
   await page.evaluate((t) => window.__editor.setText(t), TYPOS);
   await expect(page.locator("#status")).toHaveText("2 errors, 0 warnings");
 }
@@ -94,7 +94,7 @@ test.describe("findings and the entries list on a phone", () => {
   });
 
   test("a finding outside any entry goes to its line in the text", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.evaluate(() => window.__editor.setText('book "Shop" period 2026-01-01..2026-01-31\nshow t-acounts\n'));
     await page.locator("#status").tap();
     await page.locator(".problems-list > li .problem-go").first().tap();

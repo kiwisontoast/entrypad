@@ -519,7 +519,7 @@ test.describe("touch in the editor, pack visuals on a phone", () => {
   test("the intermediate and managerial visuals' handles take touch.handleSize 44 too", async ({ page }) => {
     const read = (name: string) => readFileSync(new URL(`../../../examples/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
     await page.addInitScript(() => localStorage.setItem("entrypad.editor.settings", JSON.stringify({ touch: { handleSize: 44 } })));
-    await page.goto("/editor/?example=blank");
+    await page.goto("/editor/?example=blank&year=2026");
     await page.locator(".cm-content").waitFor({ state: "attached" });
     await page.waitForFunction(() => window.__editor !== undefined);
     await page.locator("#tab-visuals").tap();

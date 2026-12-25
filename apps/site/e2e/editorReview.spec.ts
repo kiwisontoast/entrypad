@@ -60,7 +60,7 @@ test.describe("undo from anywhere in the editor", () => {
   });
 
   test("Ctrl+Z on a header button undoes the text, and a field outside the text keeps its own undo", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     const before = await text(page);
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
@@ -168,7 +168,7 @@ test.describe("the note after a save", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
   test("in batch mode it shows inside the form, where its Undo can be reached, and the next entry still saves", async ({ page }) => {
-    await openEditor(page, "?example=blank", { entryForm: { afterSave: "new-entry" } });
+    await openEditor(page, "?example=blank&year=2026", { entryForm: { afterSave: "new-entry" } });
     const before = await text(page);
     const entry = async (memo: string) => {
       await page.locator("#entry-memo").fill(memo);
@@ -194,7 +194,7 @@ test.describe("the note after a save", () => {
   });
 
   test("stays while its Undo has the focus, and goes once the focus leaves", async ({ page }) => {
-    await openEditor(page, "?example=blank", { entryForm: { toastSeconds: 1 } });
+    await openEditor(page, "?example=blank&year=2026", { entryForm: { toastSeconds: 1 } });
     await page.locator(".cm-content").click();
     await page.keyboard.press("Alt+N");
     await page.locator("#entry-memo").fill("Owner invests");
@@ -216,7 +216,7 @@ test.describe("the entry form", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
   test("a new entry shows no findings until something is entered, or Save is pressed", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").click();
     await expect(page.locator(".entry-form")).toBeVisible();
     await expect(page.locator(".form-findings")).toHaveCount(0);
@@ -293,7 +293,7 @@ test.describe("an empty book", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
   test("says its T-accounts and cards are empty, with nothing to export, until an entry arrives", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     for (const id of ["t-accounts", "cards"]) {
       await expect(page.locator(`#${id} .visual-empty`)).toBeVisible();
       await expect(page.locator(`#${id} .export`)).toHaveCount(0);
@@ -333,7 +333,7 @@ test.describe("on a tablet", () => {
   });
 
   test("the problem count is said through a live region, which is on the page from the start", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await expect(page.locator("#status-live")).toHaveAttribute("role", "status");
     await expect(page.locator("#status-live")).toHaveText("No problems");
     await page.evaluate(() => window.__editor.setText(`${window.__editor.text()}Jan 1 Owner invests\n  Cash 10,000\n      Comon Stock 10,000\n`));
@@ -383,7 +383,7 @@ test.describe("on a phone", () => {
   });
 
   test("the key bar stays while the focus is in it, and says the finding under the cursor through a live region", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await expect(page.locator("#key-finding-status")).toHaveAttribute("role", "status");
     await page.evaluate(() => window.__editor.setText(`${window.__editor.text()}Jan 1 Owner invests\n  Cash 10,000\n      Comon Stock 10,000\n`));
     await page.locator("#tab-text").tap();
@@ -410,7 +410,7 @@ test.describe("on a phone", () => {
 
 test.describe("seeing", () => {
   test("the entry form's fields have edges at 3:1", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator("#new-entry").click();
     for (const selector of ["#entry-memo", ".line-amount", ".line-account"]) {
       expect(await page.locator(selector).first().evaluate((el) => getComputedStyle(el).borderTopColor), selector).toBe("rgb(134, 142, 150)");

@@ -238,7 +238,7 @@ test.describe("bond schedule on a narrow screen", () => {
   for (const width of [320, 390, 1280]) {
     test(`the lines under the title and the bars' key stay inside the drawing at ${width} px wide, under both methods`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/editor/?example=blank");
+      await page.goto("/editor/?example=blank&year=2026");
       await page.waitForFunction(() => window.__editor !== undefined);
       await page.evaluate((t) => window.__editor.setText(t), copperline);
       await page.locator("#bond svg").first().waitFor();

@@ -139,7 +139,7 @@ test.describe("pack visuals' text", () => {
       for (const touch of [true, false]) {
         const context = await browser.newContext({ baseURL, viewport: { width: touch ? 390 : 1280, height: 900 }, ...(touch && { hasTouch: true, isMobile: true }) });
         const page = await context.newPage();
-        await page.goto("/editor/?example=blank");
+        await page.goto("/editor/?example=blank&year=2026");
         await page.waitForFunction(() => window.__editor !== undefined);
         await page.evaluate((t) => window.__editor.setText(t), text);
         if (touch) await page.locator("#tab-visuals").click();

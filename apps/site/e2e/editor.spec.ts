@@ -64,8 +64,24 @@ test.describe("editor", () => {
     expect(findings).not.toContain("error unreadable-line");
   });
 
-  test("typing an entry updates the visuals", async ({ page }) => {
+  test("a blank book covers this calendar year, or the four-digit year in the address", async ({ page }) => {
+    // The page and the test read the same machine's clock, so they agree on the year.
+    const year = new Date().getFullYear();
     await openEditor(page, "?example=blank");
+    expect(await text(page)).toBe(`book "My company" period ${year}-01-01..${year}-12-31\n\n`);
+    await openEditor(page, "?example=blank&year=31");
+    expect(await text(page)).toBe(`book "My company" period ${year}-01-01..${year}-12-31\n\n`);
+    await openEditor(page, "?example=blank&year=2031");
+    expect(await text(page)).toBe('book "My company" period 2031-01-01..2031-12-31\n\n');
+    // So a new entry can take any date in that year, and starts on its first day.
+    await page.locator("#new-entry").click();
+    await expect(page.locator("#entry-date")).toHaveAttribute("min", "2031-01-01");
+    await expect(page.locator("#entry-date")).toHaveAttribute("max", "2031-12-31");
+    await expect(page.locator("#entry-date")).toHaveValue("2031-01-01");
+  });
+
+  test("typing an entry updates the visuals", async ({ page }) => {
+    await openEditor(page, "?example=blank&year=2026");
     await append(page, "Jan 1 Owner invests\n  Cash 10,000\n      Common Stock 10,000\n");
     await expect(page.locator("#t-cash")).toContainText("10,000");
     await expect(page.locator("#card-e1")).toHaveCount(1);
@@ -73,7 +89,7 @@ test.describe("editor", () => {
   });
 
   test("Enter indents the way the shorthand expects", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("Jan 1 Owner invests");
@@ -84,7 +100,7 @@ test.describe("editor", () => {
   });
 
   test("squiggles a mistake and fixes it from the tooltip", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await append(page, "Jan 1 Owner invests\n  Cash 10,000\n      Comon Stock 10,000\n");
     const squiggle = page.locator(".cm-lintRange-error");
     await expect(squiggle).toHaveCount(1);
@@ -215,7 +231,7 @@ test.describe("editor", () => {
   });
 
   test("show lines pick the T-accounts", async ({ page }) => {
-    await openEditor(page, "?example=blank");
+    await openEditor(page, "?example=blank&year=2026");
     await append(page, "Jan 1 x: Cash 100 / Common Stock 100\n\nshow t-accounts: Common Stock\n");
     await expect(page.locator("#t-common-stock")).toBeVisible();
     await expect(page.locator("#t-cash")).toHaveCount(0);

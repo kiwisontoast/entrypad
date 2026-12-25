@@ -59,6 +59,20 @@ startMetrics();
  * rewrites just the entries it changed.
  */
 
+const params = new URLSearchParams(location.search);
+
+/**
+ * A blank book's text: a book for a whole calendar year, so that a new
+ * entry form, which keeps its dates within the book's period, can take any
+ * date in it. The year is this one, or the four-digit `year` in the address,
+ * so that a link can start another year's books (and a test can count on its year).
+ */
+function blankBook(): string {
+  const asked = params.get("year");
+  const year = asked !== null && /^[12]\d{3}$/.test(asked) ? Number(asked) : new Date().getFullYear();
+  return `book "My company" period ${year}-01-01..${year}-12-31\n\n`;
+}
+
 // Each example has an event name of its own in metrics.ts; `satisfies` keeps the two lists the same.
 const EXAMPLES: Record<string, { label: string; text: string }> = {
   bakery: { label: "Sunrise Bakery (January)", text: bakery },
@@ -68,10 +82,9 @@ const EXAMPLES: Record<string, { label: string; text: string }> = {
   "copperline-2027": { label: "Copperline Fabrication (2027)", text: copperline },
   "second-oven": { label: "Second oven (NPV)", text: SECOND_OVEN },
   ridgeline: { label: "Ridgeline Snowshoes (CVP)", text: RIDGELINE },
-  blank: { label: "Blank book", text: 'book "My company" period 2026-01-01..2026-01-31\n\n' },
+  blank: { label: "Blank book", text: blankBook() },
 } satisfies Record<ExampleId, { label: string; text: string }>;
 
-const params = new URLSearchParams(location.search);
 const STORAGE_KEY = "entrypad.editor.settings";
 // A share link carries the book in the hash; otherwise start from an example.
 const reader = loadSettings();
