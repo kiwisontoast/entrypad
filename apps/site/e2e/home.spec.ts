@@ -29,6 +29,18 @@ async function scrollThrough(page: Page): Promise<void> {
 test.describe("landing page", () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
 
+  test("Try it links to a blank book for this year in the editor", async ({ page }) => {
+    await page.goto("/");
+    const link = page.locator("section[aria-labelledby='try-title']").getByRole("link", { name: "open a blank book" });
+    await expect(link).toHaveAttribute("href", "/editor/?example=blank");
+    // Opened by its address rather than a click: the demo above it grows as it mounts, so the link can move
+    // between Playwright finding it and clicking it.
+    await page.goto("/editor/?example=blank");
+    await page.locator(".cm-content").waitFor();
+    const year = new Date().getFullYear();
+    await expect(page.locator(".cm-content")).toContainText(`book "My company" period ${year}-01-01..${year}-12-31`);
+  });
+
   test("loads without errors, with every section in place", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

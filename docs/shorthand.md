@@ -525,6 +525,10 @@ Every rule on this page that involves a choice has a setting, and the default is
 | `spreadsheet.groupRows` | `auto` | Pasted rows are grouped into entries by the Ref column, then by blank rows, then by a change in date or memo. `blank-rows` and `date-and-memo` use only that rule. |
 | `spreadsheet.amountSigns` | `negative-credit` | In a single Amount column with no Dr/Cr column, negative amounts are credits, or debits (`negative-debit`). |
 
+### Starting a book of your own
+
+In the editor, choose Blank book from the Example menu, or open [entrypad.devshroff.com/editor/?example=blank](https://entrypad.devshroff.com/editor/?example=blank). A blank book covers the current calendar year; to rename it or give it another period, change its `book` line. Then add entries with New entry, by typing them, or by pasting rows from a spreadsheet.
+
 ### Editing on a phone or tablet
 
 On a phone or tablet the editor uses a touch layout; the `touch.layout` setting can turn it on or off. A phone shows one pane at a time, chosen from the bar at the bottom: Entries, Visuals or Text. A tablet keeps the visuals on the right and switches the left pane between Entries and Text.

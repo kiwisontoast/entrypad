@@ -6,7 +6,7 @@ Entrypad is an open-source toolkit for accountants. It turns plain-text journal 
 
 > **Status:** version 1.0. The packages follow semantic versioning; [Stability](#stability) says what that covers.
 
-Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, open the editor, or step through a month of a sample business.
+Try it at [entrypad.devshroff.com](https://entrypad.devshroff.com): drag a card onto the books, step through a month of a sample business, or [start a blank book](https://entrypad.devshroff.com/editor/?example=blank) of your own in the editor.
 
 ## What it does
 
